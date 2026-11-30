@@ -15,6 +15,7 @@ Planning toward a destination. A calm, bright workspace (cool light ground, whit
 - **Numbers.** Onest (self-hosted), tabular lining numerals. Big figures 30–40px weight 700–750, tight tracking; labels 12–13px grey. Deltas are pills (green/red soft fills).
 - **Controls.** 10px radius inputs and buttons; primary buttons blue; segmented controls are pill tracks with a raised selection (tier-coloured when choosing need/want/wish); toggles are switches; sliders have a 6px blue track and the current plan marked in amber.
 - **Avatars.** People and advisors appear as initial circles (people white-on-blue in the hero; advisors tinted: you=blue, planner=green, tax=amber, estate=violet, insurance=pink).
+- **No side accents.** Never mark a card, row or callout with a coloured left (or right) edge bar. Show kind with a tag, dot, icon or tint instead.
 - **Density.** One idea per widget; secondary detail in `<details>` or expanders. Grid: 12 columns, 20px gap, max 1320px, sidebar 248px. One column under 860px with a horizontal nav.
 - **Motion.** Rings, bars, gauges and switches ease (`--ease`, 400–600ms); deltas fade up once. Reduced motion respected.
 

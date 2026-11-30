@@ -117,7 +117,6 @@
   padding: 8px 10px 8px 12px;
   border-radius: 12px;
   background: var(--wash);
-  box-shadow: inset 3px 0 0 var(--tier-base);
 }
 
 /* The name sits above the row as a label: it's worked out, not something to fill in. */
@@ -142,21 +141,9 @@
   min-width: 0;
 }
 
-.sav__acct--roth {
-  box-shadow: inset 3px 0 0 var(--green);
-}
 
-.sav__acct--taxable {
-  box-shadow: inset 3px 0 0 #5aa5ff;
-}
 
-.sav__acct--cash {
-  box-shadow: inset 3px 0 0 var(--tier-want);
-}
 
-.sav__acct--hsa {
-  box-shadow: inset 3px 0 0 var(--tier-wish);
-}
 
 .sav__bal {
   display: grid;

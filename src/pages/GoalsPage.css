@@ -440,7 +440,6 @@
 .ge-goal {
   border-radius: 14px;
   background: var(--wash);
-  box-shadow: inset 4px 0 0 var(--tier);
   transition: background-color 140ms ease-out;
 }
 

@@ -590,15 +590,6 @@ label.su-h3 {
   transition: background-color 200ms ease-out;
 }
 
-.su-goal::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--tier);
-  transition: background-color 200ms ease-out;
-}
-
 .su-goal--want {
   --tier: var(--tier-want);
   --tier-soft: #fdf0d2;
@@ -1290,8 +1281,7 @@ label.su-h3 {
   .su-choice,
   .su-switch__track,
   .su-switch__track::after,
-  .su-goal,
-  .su-goal::before {
+  .su-goal {
     transition: none;
   }
 }

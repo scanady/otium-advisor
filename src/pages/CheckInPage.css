@@ -547,7 +547,6 @@
   padding: 16px 18px;
   border-radius: 14px;
   background: var(--primary-soft);
-  box-shadow: inset 4px 0 0 var(--primary);
 }
 
 .ci-rows {
@@ -655,7 +654,6 @@
   padding: 14px 16px 16px;
   border-radius: 14px;
   background: var(--wash);
-  box-shadow: inset 4px 0 0 var(--tier);
 }
 
 .ci-tier--want {
