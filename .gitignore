@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Your real plan. Never commit it.
+data/
