@@ -1,7 +1,7 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Minus, Plus, Sparkles, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Delta } from "../components/answer";
-import { NumberField, Segmented, Slider } from "../components/fields";
+import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
 import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
@@ -272,7 +272,11 @@ function NewGoalFields({ goal: g, update }: { goal: Goal; update: UpdatePlan }) 
     <div className="ci-newgoal">
       <input className="text-input" aria-label="Goal name" placeholder="Name this goal" value={g.name} onChange={(e) => patchGoalIn(update, g.id, { name: e.target.value })} />
       <span className="ci-newgoal__price">
-        <NumberField kind="money" label={`${g.name || "New goal"}: cost`} min={0} width="9rem" value={g.amount} onChange={(amount) => patchGoalIn(update, g.id, { amount })} />
+        {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
+          <AnnualAmount label={`${g.name || "New goal"}: cost`} value={g.amount} onChange={(amount) => patchGoalIn(update, g.id, { amount })} />
+        ) : (
+          <NumberField kind="money" label={`${g.name || "New goal"}: cost`} min={0} width="9rem" value={g.amount} onChange={(amount) => patchGoalIn(update, g.id, { amount })} />
+        )}
         <small>{g.frequency === "once" ? "one time" : g.everyYears > 1 ? `every ${g.everyYears} years` : "a year"}</small>
       </span>
     </div>
@@ -732,6 +736,7 @@ function AmountRow({
   value,
   was,
   kind,
+  periodic = false,
   onChange,
 }: {
   name: string;
@@ -740,6 +745,8 @@ function AmountRow({
   value: number;
   was: number | undefined;
   kind: "money" | "percent";
+  /** A yearly amount that can be typed per month instead. */
+  periodic?: boolean;
   onChange: (n: number) => void;
 }) {
   const nudge = (f: number) => onChange(kind === "percent" ? Math.round(value * f * 10000) / 10000 : Math.round(value * f));
@@ -758,7 +765,11 @@ function AmountRow({
           <Minus size={12} strokeWidth={2.4} aria-hidden />
           10%
         </button>
-        <NumberField kind={kind} label={`${name} amount`} min={0} width={kind === "percent" ? "6rem" : "9rem"} value={value} onChange={onChange} />
+        {periodic ? (
+          <AnnualAmount label={`${name} amount`} value={value} onChange={onChange} />
+        ) : (
+          <NumberField kind={kind} label={`${name} amount`} min={0} width={kind === "percent" ? "6rem" : "9rem"} value={value} onChange={onChange} />
+        )}
         <button type="button" className="ci-nudge" aria-label={`Raise ${name} by 10%`} disabled={value <= 0} onClick={() => nudge(1.1)}>
           <Plus size={12} strokeWidth={2.4} aria-hidden />
           10%
@@ -785,7 +796,7 @@ function LivingCheck({ goal: g, update }: { goal: Goal; update: UpdatePlan }) {
           <small>The plan has {money(planned)} a year.</small>
         </span>
         <span className="ci-ask__control">
-          <NumberField kind="money" label="Actual spending over the last 12 months" min={0} width="11rem" value={actual} onChange={setActual} />
+          <AnnualAmount label="Actual spending over the last 12 months" width="10rem" value={actual} onChange={setActual} />
           <small>a year</small>
         </span>
       </div>
@@ -826,6 +837,7 @@ function SpendingStep({ plan, before, result, last, update }: Ctx) {
       value={g.amount}
       was={wasGoal(g.id)}
       kind="money"
+      periodic={(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1)}
       onChange={(amount) => patchGoalIn(update, g.id, { amount })}
     />
   );
@@ -884,6 +896,7 @@ function SpendingStep({ plan, before, result, last, update }: Ctx) {
                 value={b.amount}
                 was={before.baseline.find((x) => x.id === b.id)?.amount}
                 kind={BASELINE_INFO[b.id].unit === "share" ? "percent" : "money"}
+                periodic={BASELINE_INFO[b.id].unit !== "share"}
                 onChange={(amount) => update((p) => ({ ...p, baseline: p.baseline.map((x) => (x.id === b.id ? { ...x, amount } : x)) }))}
               />
             ))}

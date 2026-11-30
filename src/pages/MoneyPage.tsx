@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
-import { Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { newId, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
 import "./MoneyPage.css";
@@ -362,8 +362,8 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
                       <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                     </button>
                   </div>
-                  <Field label="Benefit at 67, per year" hint="From your Social Security statement, in today's dollars: the line for full retirement age.">
-                    <NumberField label={`${person.name} benefit at 67 per year`} kind="money" min={0} value={s.amount} width="9rem" onChange={(amount) => setIncome(s.id, { amount })} />
+                  <Field label="Benefit at 67" hint="From your Social Security statement, in today's dollars: the line for full retirement age.">
+                    <AnnualAmount label={`${person.name} benefit at 67`} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   <div className="field">
                     <span className="field__label">
@@ -411,8 +411,8 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
                   <Field label="What it is">
                     <input className="text-input" value={s.name} onChange={(e) => setIncome(s.id, { name: e.target.value })} />
                   </Field>
-                  <Field label="Per year, today's dollars">
-                    <NumberField label={`${s.name} per year`} kind="money" min={0} value={s.amount} width="9rem" onChange={(amount) => setIncome(s.id, { amount })} />
+                  <Field label="Amount, today's dollars">
+                    <AnnualAmount label={s.name} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   <Field label="Starts">
                     <WhenPicker label={`${s.name} start`} value={s.start} people={people} onChange={(start) => setIncome(s.id, { start })} />

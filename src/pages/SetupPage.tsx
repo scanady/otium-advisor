@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Gauge, Ring } from "../components/viz";
-import { Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { ageAt, monthAtAge, monthOf, project, socialSecurityFactor, type Result } from "../engine";
@@ -983,8 +983,12 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
             </Field>
           )}
           <div className="su-goal__fields">
-            <Q label={recurring ? "Cost each time" : "Total cost"} hint={tpl?.goal.name === "Everyday living" ? "A normal year now, without work costs or retirement saving." : undefined}>
-              <NumberField label={`${label}: cost`} kind="money" min={0} width="8.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
+            <Q label={recurring ? (g.count === 1 && g.everyYears <= 1 ? "Cost" : "Cost each time") : "Total cost"} hint={tpl?.goal.name === "Everyday living" ? "A normal month or year now, without work costs or retirement saving." : undefined}>
+              {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
+                <AnnualAmount label={`${label}: cost`} value={g.amount} onChange={(amount) => onPatch({ amount })} />
+              ) : (
+                <NumberField label={`${label}: cost`} kind="money" min={0} width="8.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
+              )}
             </Q>
             <Q label="How many">
               <NumberField label={`${label}: how many`} min={1} max={999} width="4.5rem" value={g.count} onChange={(count) => onPatch({ count })} />
@@ -1196,8 +1200,8 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
                 <Field label="What it is">
                   <input className="text-input" value={s.name} placeholder="e.g. Pension" onChange={(e) => setOther(s.id, { name: e.target.value })} />
                 </Field>
-                <Field label="Per year">
-                  <NumberField label={`${s.name || "Income"}: per year`} kind="money" min={0} width="9rem" value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
+                <Field label="Amount">
+                  <AnnualAmount label={`${s.name || "Income"}`} value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
                 </Field>
                 <Q label="Starts">
                   <WhenPicker label={`${s.name || "Income"} starts`} value={s.start} people={people} onChange={(start) => setOther(s.id, { start })} />
@@ -1264,8 +1268,8 @@ function CostsStep({ plan, result, update }: { plan: Plan; result: Result; updat
                     <NumberField label="Share of recurring goals" kind="percent" min={0} max={1} width="6rem" value={b.amount} onChange={(amount) => patch(b.id, { amount })} />
                   </Field>
                 ) : (
-                  <Field label={n > 1 ? "Per person, per year" : "Per year"}>
-                    <NumberField label={`${info.label}: ${n > 1 ? "per person, per year" : "per year"}`} kind="money" min={0} width="9rem" value={b.amount} onChange={(amount) => patch(b.id, { amount })} />
+                  <Field label={n > 1 ? "Per person" : "Amount"}>
+                    <AnnualAmount label={`${info.label}${n > 1 ? ", per person" : ""}`} value={b.amount} onChange={(amount) => patch(b.id, { amount })} />
                   </Field>
                 )}
                 {b.id === "long-term-care" && (

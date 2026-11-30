@@ -2,7 +2,7 @@ import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
 import { ageLabel, money, moneyShort, percent } from "../format";
-import { Field, NumberField, Segmented, WhenPicker } from "../components/fields";
+import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Ring } from "../components/viz";
 import {
   BASELINE_INFO,
@@ -648,7 +648,11 @@ function GoalEditor({ id, goal: g, people, autoFocus, onPatch, onDelete, onClose
 
         <Group label="Cost" hint={recurring ? "Each time it happens, in today's dollars." : "The whole cost, in today's dollars."}>
           <span data-amount>
-            <NumberField label="Amount" kind="money" min={0} value={g.amount} onChange={(amount) => onPatch({ amount })} />
+            {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
+              <AnnualAmount label="Amount" value={g.amount} onChange={(amount) => onPatch({ amount })} />
+            ) : (
+              <NumberField label="Amount" kind="money" min={0} value={g.amount} onChange={(amount) => onPatch({ amount })} />
+            )}
           </span>
         </Group>
         <Group label="How many" hint={recurring ? "For example 2 trips each time." : "For example 2 cars."}>
@@ -865,14 +869,8 @@ function BaselineEditor({ id, cost: b, people, onPatch }: BaselineEditorProps) {
             <NumberField label="Share of recurring goals" kind="percent" min={0} max={1} width="6rem" value={b.amount} onChange={(amount) => onPatch({ amount })} />
           </Field>
         ) : (
-          <Field label={people > 1 ? "Amount per person, per year" : "Amount per year"} hint="In today's dollars.">
-            <NumberField
-              label={people > 1 ? "Amount per person, per year" : "Amount per year"}
-              kind="money"
-              min={0}
-              value={b.amount}
-              onChange={(amount) => onPatch({ amount })}
-            />
+          <Field label={people > 1 ? "Amount per person" : "Amount"} hint="In today's dollars.">
+            <AnnualAmount label={people > 1 ? "Amount per person" : "Amount"} value={b.amount} onChange={(amount) => onPatch({ amount })} />
           </Field>
         )}
         {info.unit === "per-person" && (

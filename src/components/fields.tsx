@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
 
 interface NumberFieldProps {
@@ -192,6 +192,81 @@ export function Slider({ label, value, min, max, step, onChange, format, mark }:
         {mark !== undefined && mark !== value && <i className="slider__mark" style={{ left: pos(mark) }} title={`Current plan: ${format(mark)}`} />}
       </span>
       <output className="slider__value">{format(value)}</output>
+    </span>
+  );
+}
+
+export type Period = "month" | "year";
+
+const PERIOD_KEY = "haus-amount-period";
+const PERIOD_EVENT = "haus-amount-period";
+
+/**
+ * Whether the household prefers to type recurring amounts per month or per year. A UI
+ * preference, kept in this browser only; the plan always stores yearly amounts.
+ */
+export function usePeriod(): [Period, (p: Period) => void] {
+  const period = useSyncExternalStore(
+    (onChange) => {
+      addEventListener(PERIOD_EVENT, onChange);
+      addEventListener("storage", onChange);
+      return () => {
+        removeEventListener(PERIOD_EVENT, onChange);
+        removeEventListener("storage", onChange);
+      };
+    },
+    () => (localStorage.getItem(PERIOD_KEY) === "year" ? "year" : "month"),
+  );
+  const set = (p: Period) => {
+    localStorage.setItem(PERIOD_KEY, p);
+    dispatchEvent(new Event(PERIOD_EVENT));
+  };
+  return [period, set];
+}
+
+const roundMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+interface AnnualAmountProps {
+  /** Yearly amount, as stored in the plan. */
+  value: number;
+  onChange: (yearly: number) => void;
+  label: string;
+  width?: string;
+}
+
+/**
+ * A recurring amount typed per month or per year, whichever is easier to think in,
+ * with the other shown alongside. Switching period on one field switches them all.
+ */
+export function AnnualAmount({ value, onChange, label, width = "8.5rem" }: AnnualAmountProps) {
+  const [period, setPeriod] = usePeriod();
+  const monthly = period === "month";
+  const shown = monthly ? Math.round(value / 12) : value;
+  return (
+    <span className="annual">
+      <span className="annual__row">
+        <NumberField
+          kind="money"
+          label={`${label}, ${monthly ? "per month" : "per year"}`}
+          min={0}
+          width={width}
+          value={shown}
+          onChange={(n) => onChange(monthly ? n * 12 : n)}
+        />
+        <Segmented
+          size="sm"
+          label={`${label}: enter per month or per year`}
+          value={period}
+          options={[
+            { value: "month", label: "/mo" },
+            { value: "year", label: "/yr" },
+          ]}
+          onChange={setPeriod}
+        />
+      </span>
+      <span className="annual__other">
+        = {roundMoney.format(monthly ? value : value / 12)} {monthly ? "a year" : "a month"}
+      </span>
     </span>
   );
 }

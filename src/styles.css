@@ -844,6 +844,24 @@ textarea:focus,
   max-width: 52ch;
 }
 
+/** Amount typed per month or per year, with the other shown beneath. */
+.annual {
+  display: inline-grid;
+  gap: 3px;
+}
+
+.annual__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.annual__other {
+  font-size: 12px;
+  color: var(--grey);
+  white-space: nowrap;
+}
+
 .when {
   display: inline-flex;
   flex-wrap: wrap;
