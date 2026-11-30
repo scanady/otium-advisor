@@ -267,7 +267,6 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
     { id: "plan", title: "Your plan" },
   ];
 
-  const showAside = step >= 3 && step <= 7;
 
   const body: { heading: string; lead: ReactNode; content: ReactNode; next: string; disabled?: boolean } = (() => {
     switch (step) {
@@ -350,7 +349,6 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
       exitLabel="Finish later"
       heading={body.heading}
       lead={body.lead}
-      aside={showAside ? <Destination plan={plan} result={result} /> : undefined}
       next={{ label: body.next, onClick: () => (step === STEP_COUNT - 1 ? finish() : goStep(step + 1)), disabled: body.disabled }}
     >
       {body.content}
@@ -360,43 +358,6 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
 
 /* ---------------------------------------------------------------- the live destination */
 
-function Destination({ plan, result: r }: { plan: Plan; result: Result }) {
-  const t = r.timeline;
-  const enough = plan.goals.some((g) => g.amount > 0);
-  const away = t.freedom - t.start;
-  const lasts = Number.isFinite(r.odds.lasts) ? r.odds.lasts : null;
-  return (
-    <section className="su-dest" aria-label="Your destination so far">
-      <svg className="su-dest__ridges" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 52 L40 30 L75 44 L120 18 L165 40 L205 24 L250 46 L300 28 L300 80 L0 80Z" fill="rgb(255 255 255 / 0.12)" />
-        <path d="M0 66 L50 52 L100 62 L150 44 L200 60 L250 48 L300 58 L300 80 L0 80Z" fill="rgb(255 255 255 / 0.18)" />
-      </svg>
-      <h3 className="su-dest__title">Freedom in {monthLabelLong(t.freedom)}</h3>
-      <p className="su-dest__sub">
-        {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
-        {away > 0 && <> · {duration(away)} away</>}
-      </p>
-      {enough ? (
-        <div className="su-dest__body">
-          <Ring value={Math.max(0, r.fundedRatio)} size={92} stroke={9} className="su-ring">
-            <span className="su-ring__pct">{percent(Math.max(0, Math.min(r.fundedRatio, 9.99)))}</span>
-            <span className="su-ring__label">funded</span>
-          </Ring>
-          <div className="su-dest__facts">
-            {lasts !== null && (
-              <p>
-                <b>{percent(lasts)}</b> chance the money lasts
-              </p>
-            )}
-            <p>{r.gap <= 0 ? <>Fully funded, <b>{moneyShort(-r.gap)}</b> to spare.</> : <><b>{moneyShort(r.gap)}</b> short of the {moneyShort(r.requirement.nestEgg)} it takes.</>}</p>
-          </div>
-        </div>
-      ) : (
-        <p className="su-dest__wait">Put a cost on what freedom holds and this fills in: how far along you are and whether the money lasts.</p>
-      )}
-    </section>
-  );
-}
 
 /* ---------------------------------------------------------------- 1. welcome */
 

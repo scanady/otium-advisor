@@ -8,7 +8,7 @@ import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { monthAtAge, project, type Advisor, type Result } from "../engine";
-import { ageLabel, duration, money, moneyShort, monthLabel, monthLabelLong, percent, points, signed } from "../format";
+import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { ADVISORS } from "../guidance";
 import {
   ASSUMPTION_PRESETS,
@@ -1286,40 +1286,6 @@ function WrapStep({
 
 /* ----------------------------------------------------------------- aside */
 
-function Destination({ result, plan, changeCount }: { result: Result; plan: Plan; changeCount: number }) {
-  const t = result.timeline;
-  const away = t.freedom - t.start;
-  return (
-    <>
-      <section className="ci-dest" aria-label="Your destination">
-        <svg className="ci-dest__ridges" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 60 L50 34 L95 52 L150 22 L205 48 L255 30 L300 44 L300 90 L0 90Z" fill="rgb(255 255 255 / 0.12)" />
-          <path d="M0 78 L60 58 L120 72 L180 52 L240 70 L300 58 L300 90 L0 90Z" fill="rgb(255 255 255 / 0.18)" />
-        </svg>
-        <div className="ci-dest__body">
-          <div>
-            <p className="ci-dest__kind">Your destination now</p>
-            <h2 className="ci-dest__title">Freedom in {monthLabelLong(t.freedom)}</h2>
-            <p className="ci-dest__sub">{away > 0 ? duration(away) + " away" : "Already here"}</p>
-          </div>
-          <Ring value={Math.max(0, result.fundedRatio)} size={92} stroke={9} className="ci-dest__ring">
-            <span className="ci-dest__pct">{fundedText(result.fundedRatio)}</span>
-            <span className="ci-dest__pctlabel">funded</span>
-          </Ring>
-        </div>
-        <p className="ci-dest__lasts">
-          Money lasts in <b>{percent(result.odds.lasts)}</b> of markets
-        </p>
-      </section>
-      <section className="ci-sofar" aria-label="This check-in so far">
-        <b className="num">{changeCount}</b>
-        <span>
-          {plural(changeCount, "change", "changes")} so far for {plan.people.length > 1 ? "the two of you" : "you"}
-        </span>
-      </section>
-    </>
-  );
-}
 
 /* --------------------------------------------------------------- history */
 
@@ -1517,7 +1483,6 @@ function Flow(props: PageProps) {
 
   const s = steps[step];
   const nextTitle = steps[step + 1]?.title;
-  const changeCount = useMemo(() => describeChanges(before, plan).length, [before, plan]);
 
   let body: ReactNode;
   switch (step) {
@@ -1556,7 +1521,6 @@ function Flow(props: PageProps) {
         exitLabel="Finish later"
         heading={s.heading}
         lead={s.lead}
-        aside={<Destination result={result} plan={plan} changeCount={changeCount} />}
         next={step === LAST_STEP ? { label: "Complete check-in", onClick: finish } : { label: `Next: ${nextTitle}`, onClick: () => goStep(step + 1) }}
       >
         {body}
