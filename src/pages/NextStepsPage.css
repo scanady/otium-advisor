@@ -4,6 +4,8 @@
 }
 
 .next__head {
+  display: grid;
+  gap: 12px;
   max-width: 62rem;
 }
 

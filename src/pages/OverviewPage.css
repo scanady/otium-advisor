@@ -18,6 +18,10 @@
   white-space: normal;
 }
 
+.sec__head .link {
+  font-size: 13px;
+}
+
 .ov-tiers__comment {
   margin-top: 14px;
 }

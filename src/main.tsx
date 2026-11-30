@@ -1,4 +1,4 @@
-import "@fontsource-variable/inter";
+import "@fontsource-variable/hanken-grotesk";
 // Global tokens first, so page stylesheets (imported by the pages) can refine them.
 import "./styles.css";
 import { StrictMode } from "react";

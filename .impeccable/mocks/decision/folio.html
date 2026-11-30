@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Haus Advisor — Plan</title>
+<meta name="viewport" content="width=1440">
+<style>
+:root{--ground:#F6F5F1;--ink:#1F2328;--muted:#5A5348;--hair:#8A7A66;--green:#3F6B3A;--red:#B3261E;
+--serif:"Bitstream Charter","Charter","Nimbus Roman","Liberation Serif",Georgia,serif;
+--sans:"Lato","Nimbus Sans","Liberation Sans",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased}
+.wrap{width:1360px;margin:0 auto}
+.strip{font-size:12px;color:var(--muted);padding:9px 0 0;letter-spacing:.01em}
+header{display:flex;align-items:baseline;gap:56px;padding:14px 0 12px;border-bottom:1px solid var(--hair)}
+.brand{font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:-.01em}
+nav{display:flex;gap:30px;font-size:14px}
+nav a{color:var(--muted);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
+nav a.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+.hero{display:grid;grid-template-columns:1fr 380px;gap:56px;padding:26px 0 22px;align-items:end}
+h1{font-family:var(--serif);font-weight:400;font-size:44px;line-height:1.08;letter-spacing:-.02em}
+h1 .short{color:var(--red)}
+.hero p{font-family:var(--serif);font-size:16.5px;line-height:1.5;color:var(--muted);margin-top:12px;max-width:860px}
+.hero p b{color:var(--ink);font-weight:700}
+.legend{font-size:12.5px;color:var(--muted);display:grid;gap:7px}
+.legend div{display:flex;align-items:center;gap:10px}
+.legend svg{flex:none}
+.legend .t{font-size:11.5px;color:var(--muted);margin-bottom:2px}
+.stages{display:grid;grid-template-columns:repeat(3,1fr);gap:0 56px;border-top:1px solid var(--ink);border-bottom:1px solid var(--hair)}
+.stage{padding:16px 0 22px;position:relative}
+.stage+.stage::before{content:"";position:absolute;left:-28px;top:0;bottom:0;width:1px;background:var(--hair)}
+.stage h2{font-family:var(--serif);font-size:26px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:baseline;justify-content:space-between}
+.stage h2 small{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--muted);letter-spacing:0}
+.chart{display:block;width:100%;height:auto;margin:10px 0 2px}
+.ax{font-family:var(--sans);font-size:11px;fill:#5A5348}
+.lbl{font-family:var(--sans);font-size:11.5px;font-weight:700;paint-order:stroke;stroke:#F6F5F1;stroke-width:3.5px;stroke-linejoin:round}
+.lbl.red{fill:#B3261E}.lbl.green{fill:#3F6B3A}.lbl.ink{fill:#1F2328}.lbl.muted{fill:#5A5348;font-weight:400}
+.lead{font-family:var(--serif);font-size:36px;line-height:1.05;letter-spacing:-.02em;margin-top:12px}
+.lead small{font-family:var(--sans);font-size:13px;letter-spacing:0;color:var(--muted);display:block;margin-top:5px;line-height:1.4}
+.prog{height:6px;background:rgba(138,122,102,.25);margin:12px 0 4px;position:relative}
+.prog i{position:absolute;left:0;top:0;bottom:0;width:66%;background:var(--green)}
+.prog+.cap{font-size:12px;color:var(--muted);margin-bottom:6px}
+dl{margin-top:10px}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-top:1px solid rgba(138,122,102,.45);font-size:13.5px}
+dt{color:var(--muted)}
+dd{font-family:var(--serif);font-size:15.5px;text-align:right;font-weight:700}
+dd small{font-family:var(--sans);font-weight:400;font-size:12px;color:var(--muted)}
+.red{color:var(--red)}.green{color:var(--green)}
+.scalenote{font-size:12px;color:var(--muted);padding:9px 0 0;display:flex;justify-content:space-between}
+.lower{display:grid;grid-template-columns:1fr 370px;gap:64px;padding:44px 0 56px}
+h3{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 0;border-top:1px solid rgba(138,122,102,.45);text-align:left;font-weight:400;vertical-align:middle}
+thead th{font-size:12px;color:var(--muted);border-top:1px solid var(--ink);border-bottom:1px solid var(--hair);padding:7px 0}
+tbody th{font-family:var(--serif);font-size:15.5px;font-weight:700;width:250px}
+.basis{color:var(--muted);font-size:13px}
+.num{font-family:var(--serif);font-size:16px;text-align:right;width:104px}
+thead .num{font-family:var(--sans);font-size:12px}
+.bar{width:200px;padding-left:22px}
+.bar span{display:block;height:9px;background:var(--ink);opacity:.8}
+tr.neg .bar span{background:none;border:1.5px solid var(--green);height:9px;opacity:1}
+tr.neg .num{color:var(--green)}
+tfoot th,tfoot td{border-top:1px solid var(--ink);font-weight:700;padding-top:10px}
+tfoot th{font-family:var(--serif);font-size:16px}
+tfoot .num{font-weight:700}
+.blind ol{list-style:none;counter-reset:b}
+.blind li{padding:11px 0;border-top:1px solid rgba(138,122,102,.45);font-size:13.5px;color:var(--muted)}
+.blind li:first-child{border-top:1px solid var(--ink)}
+.blind li b{display:block;font-family:var(--serif);font-size:16px;color:var(--ink);margin-bottom:2px}
+.blind .fine{font-size:12.5px;color:var(--muted);margin-top:14px}
+</style></head>
+<body><div class="wrap">
+<div class="strip">Sample household — synthetic figures</div>
+<header><div class="brand">Haus Advisor</div>
+<nav><a class="on" href="#">Plan</a><a href="#">Goals</a><a href="#">Income &amp; savings</a><a href="#">Assumptions</a></nav></header>
+
+<section class="hero">
+<div>
+<h1>Freedom in Sep 2035, <span class="short">$1.6M short.</span></h1>
+<p>Alex will be 59½ and Jordan 57. Living off returns and keeping the principal for the next generation takes <b>$4.74M</b> in today’s dollars (about $6.16M in 2035 dollars). Saving as you do now reaches <b>$3.15M, 66% funded</b>; the earliest date it works is Jan 2040, when Alex is 63¾.</p>
+</div>
+<div class="legend" aria-label="Chart key">
+<div class="t">How to read the three panels: all use the same dollar scale, $0 to $5M, today’s dollars.</div>
+<div><svg width="30" height="10"><line x1="0" x2="30" y1="5" y2="5" stroke="#3F6B3A" stroke-width="2.4"/></svg>Funded path: saving $19,566/mo</div>
+<div><svg width="30" height="12"><rect x="0" y="1" width="30" height="10" fill="#1F2328" fill-opacity=".14"/><line x1="0" x2="30" y1="1" y2="1" stroke="#1F2328" stroke-width="1.6"/></svg>Current path: saving $7,500/mo</div>
+<div><svg width="30" height="12"><defs><pattern id="hl" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#B3261E" stroke-width="1" opacity=".55"/></pattern></defs><rect x="0" y="1" width="30" height="10" fill="url(#hl)"/></svg>Shortfall: funded outline minus actual</div>
+</div>
+</section>
+
+<section class="stages">
+<article class="stage">
+<h2>Building <small>now → Sep 2035</small></h2>
+<svg viewBox="0 0 400 285" role="img" aria-label="1" class="chart">
+<defs><pattern id="hatch1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#B3261E" stroke-width="1" opacity=".55"/></pattern></defs>
+<line x1="36" x2="396" y1="250.0" y2="250.0" stroke="#8A7A66" stroke-width="1" opacity="1"/>
+<text x="28" y="254.0" text-anchor="end" class="ax">$0M</text>
+<line x1="36" x2="396" y1="203.2" y2="203.2" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="207.2" text-anchor="end" class="ax">$1M</text>
+<line x1="36" x2="396" y1="156.4" y2="156.4" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="160.4" text-anchor="end" class="ax">$2M</text>
+<line x1="36" x2="396" y1="109.6" y2="109.6" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="113.6" text-anchor="end" class="ax">$3M</text>
+<line x1="36" x2="396" y1="62.8" y2="62.8" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="66.8" text-anchor="end" class="ax">$4M</text>
+<line x1="36" x2="396" y1="16.0" y2="16.0" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="20.0" text-anchor="end" class="ax">$5M</text>
+<line x1="36" x2="396" y1="28.2" y2="28.2" stroke="#1F2328" stroke-width="1" stroke-dasharray="2 3"/>
+<polygon points="36.0,183.1 156.0,140.0 276.0,88.5 396.0,28.2 396.0,102.6 276.0,131.1 156.0,159.2 36.0,183.1" fill="url(#hatch1)"/>
+<polygon points="36.0,183.1 156.0,159.2 276.0,131.1 396.0,102.6 396.0,250.0 36.0,250.0" fill="#1F2328" fill-opacity=".14"/>
+<polyline points="36.0,183.1 156.0,159.2 276.0,131.1 396.0,102.6" fill="none" stroke="#1F2328" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="36.0,183.1 156.0,140.0 276.0,88.5 396.0,28.2" fill="none" stroke="#3F6B3A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="36.0" x2="36.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="36.0" y="267" text-anchor="start" class="ax">2026</text>
+<line x1="156.0" x2="156.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="156.0" y="267" text-anchor="middle" class="ax">2029</text>
+<line x1="276.0" x2="276.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="276.0" y="267" text-anchor="middle" class="ax">2032</text>
+<line x1="396.0" x2="396.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="396.0" y="267" text-anchor="end" class="ax">2035</text>
+<line x1="390.0" x2="390.0" y1="31.2" y2="99.6" stroke="#B3261E" stroke-width="1.4"/><text x="382.0" y="62.4" text-anchor="end" class="lbl red">$1.6M short</text><text x="382.0" y="76.4" text-anchor="end" class="lbl red">at freedom</text><text x="42.0" y="22.2" class="lbl ink">$4.74M needed</text><circle cx="396.0" cy="102.6" r="3.5" fill="#1F2328"/><text x="42.0" y="205.1" class="lbl ink">$1.43M end of 2026</text><text x="230.0" y="183.8" class="lbl muted" text-anchor="middle"></text><text x="256.0" y="160.4" class="lbl ink" text-anchor="middle" transform="rotate(-9 256.0 160.4)">saving $7,500/mo</text><text x="168.0" y="109.6" class="lbl green" text-anchor="middle" transform="rotate(-28 168.0 109.6)">saving $19,566/mo</text>
+</svg>
+<div class="lead">$3.15M<small>projected at freedom, against $4.74M needed</small></div>
+<div class="prog" role="img" aria-label="66% funded"><i></i></div><div class="cap">66% funded</div>
+<dl>
+<div><dt>Balance today</dt><dd>$1.40M</dd></div>
+<div><dt>Saving per month</dt><dd>$7,500 <small>vs $19,566 needed</small></dd></div>
+<div><dt>To close the gap</dt><dd class="red">+$12,066/mo</dd></div>
+</dl>
+</article>
+
+<article class="stage">
+<h2>Freedom <small>Sep 2035 → 2056</small></h2>
+<svg viewBox="0 0 400 285" role="img" aria-label="2" class="chart">
+<defs><pattern id="hatch2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#B3261E" stroke-width="1" opacity=".55"/></pattern></defs>
+<line x1="36" x2="396" y1="250.0" y2="250.0" stroke="#8A7A66" stroke-width="1" opacity="1"/>
+<text x="28" y="254.0" text-anchor="end" class="ax">$0M</text>
+<line x1="36" x2="396" y1="203.2" y2="203.2" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="207.2" text-anchor="end" class="ax">$1M</text>
+<line x1="36" x2="396" y1="156.4" y2="156.4" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="160.4" text-anchor="end" class="ax">$2M</text>
+<line x1="36" x2="396" y1="109.6" y2="109.6" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="113.6" text-anchor="end" class="ax">$3M</text>
+<line x1="36" x2="396" y1="62.8" y2="62.8" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="66.8" text-anchor="end" class="ax">$4M</text>
+<line x1="36" x2="396" y1="16.0" y2="16.0" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="20.0" text-anchor="end" class="ax">$5M</text>
+<line x1="36" x2="396" y1="28.2" y2="28.2" stroke="#1F2328" stroke-width="1" stroke-dasharray="2 3"/>
+<polygon points="36.0,28.2 36.0,62.8 87.4,58.1 138.9,48.8 190.3,62.8 241.7,44.1 293.1,67.5 344.6,48.8 396.0,58.1 396.0,250.0 344.6,240.6 293.1,226.6 241.7,212.6 190.3,198.5 138.9,181.7 87.4,160.6 36.0,140.5 36.0,102.6" fill="url(#hatch2)"/>
+<polygon points="36.0,102.6 36.0,140.5 87.4,160.6 138.9,181.7 190.3,198.5 241.7,212.6 293.1,226.6 344.6,240.6 396.0,250.0 396.0,250.0 36.0,250.0" fill="#1F2328" fill-opacity=".14"/>
+<polyline points="36.0,102.6 36.0,140.5 87.4,160.6 138.9,181.7 190.3,198.5 241.7,212.6 293.1,226.6 344.6,240.6 396.0,250.0" fill="none" stroke="#1F2328" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="36.0,28.2 36.0,62.8 87.4,58.1 138.9,48.8 190.3,62.8 241.7,44.1 293.1,67.5 344.6,48.8 396.0,58.1" fill="none" stroke="#3F6B3A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="36.0" x2="36.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="36.0" y="267" text-anchor="start" class="ax">2035</text>
+<line x1="138.9" x2="138.9" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="138.9" y="267" text-anchor="middle" class="ax">2041</text>
+<line x1="241.7" x2="241.7" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="241.7" y="267" text-anchor="middle" class="ax">2047</text>
+<line x1="344.6" x2="344.6" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="344.6" y="267" text-anchor="middle" class="ax">2053</text>
+<line x1="396.0" x2="396.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="396.0" y="267" text-anchor="end" class="ax">2056</text>
+<text x="44.0" y="80.8" class="lbl red">retreat bought, $650K</text><circle cx="36.0" cy="102.6" r="3.5" fill="#1F2328"/><text x="44.0" y="117.6" class="lbl muted">$3.15M in, $2.34M after</text><circle cx="396.0" cy="250.0" r="3.5" fill="#B3261E"/><text x="388.0" y="216.0" text-anchor="end" class="lbl red">runs out 2056</text><text x="190.3" y="190.5" class="lbl ink">$1.10M</text><text x="89.4" y="152.6" class="lbl ink">$1.91M</text>
+</svg>
+<div class="lead">$191,000/yr<small>spent at freedom, in today’s dollars; the NC retreat is bought in 2035</small></div>
+<dl>
+<div><dt>Social Security</dt><dd>from 67 <small>Alex $36K · Jordan $29K</small></dd></div>
+<div><dt>Earliest freedom, current saving</dt><dd>Jan 2040 <small>Alex 63¾</small></dd></div>
+<div><dt>Current path runs out</dt><dd class="red">2056 <small>Alex ~80</small></dd></div>
+</dl>
+</article>
+
+<article class="stage">
+<h2>Legacy <small>2056 → 2074, what passes on</small></h2>
+<svg viewBox="0 0 400 285" role="img" aria-label="3" class="chart">
+<defs><pattern id="hatch3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#B3261E" stroke-width="1" opacity=".55"/></pattern></defs>
+<line x1="36" x2="396" y1="250.0" y2="250.0" stroke="#8A7A66" stroke-width="1" opacity="1"/>
+<text x="28" y="254.0" text-anchor="end" class="ax">$0M</text>
+<line x1="36" x2="396" y1="203.2" y2="203.2" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="207.2" text-anchor="end" class="ax">$1M</text>
+<line x1="36" x2="396" y1="156.4" y2="156.4" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="160.4" text-anchor="end" class="ax">$2M</text>
+<line x1="36" x2="396" y1="109.6" y2="109.6" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="113.6" text-anchor="end" class="ax">$3M</text>
+<line x1="36" x2="396" y1="62.8" y2="62.8" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="66.8" text-anchor="end" class="ax">$4M</text>
+<line x1="36" x2="396" y1="16.0" y2="16.0" stroke="#8A7A66" stroke-width="0.6" opacity="0.45"/>
+<text x="28" y="20.0" text-anchor="end" class="ax">$5M</text>
+<line x1="36" x2="396" y1="28.2" y2="28.2" stroke="#1F2328" stroke-width="1" stroke-dasharray="2 3"/>
+<polygon points="36.0,58.1 96.0,44.1 156.0,67.5 216.0,39.4 276.0,53.4 336.0,30.0 396.0,48.8 396.0,250.0 36.0,250.0" fill="url(#hatch3)"/>
+<polygon points="36.0,250.0 396.0,250.0 396.0,250.0 36.0,250.0" fill="#1F2328" fill-opacity=".14"/>
+<polyline points="36.0,250.0 396.0,250.0" fill="none" stroke="#1F2328" stroke-width="1.6" stroke-linejoin="round"/>
+<polyline points="36.0,58.1 96.0,44.1 156.0,67.5 216.0,39.4 276.0,53.4 336.0,30.0 396.0,48.8" fill="none" stroke="#3F6B3A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="36.0" x2="36.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="36.0" y="267" text-anchor="start" class="ax">2056</text>
+<line x1="156.0" x2="156.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="156.0" y="267" text-anchor="middle" class="ax">2062</text>
+<line x1="276.0" x2="276.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="276.0" y="267" text-anchor="middle" class="ax">2068</text>
+<line x1="396.0" x2="396.0" y1="250" y2="254" stroke="#8A7A66"/>
+<text x="396.0" y="267" text-anchor="end" class="ax">2074</text>
+<text x="216.0" y="22.2" text-anchor="middle" class="lbl ink">$4.74M principal preserved</text><text x="216.0" y="142.4" text-anchor="middle" class="lbl red">$4.7M not passed on</text><text x="216.0" y="156.4" text-anchor="middle" class="lbl red">on current path</text><text x="216.0" y="243.0" text-anchor="middle" class="lbl red">$0 after 2056</text>
+</svg>
+<div class="lead">$4.74M<small>principal preserved for the next generation (about $6.16M in 2035 dollars)</small></div>
+<dl>
+<div><dt>Mode</dt><dd>Live off returns</dd></div>
+<div><dt>Funded path holds</dt><dd class="green">$3.9–4.7M <small>through 2074</small></dd></div>
+<div><dt>Current path leaves</dt><dd class="red">$0 <small>depleted 2056</small></dd></div>
+</dl>
+</article>
+</section>
+
+<section class="lower">
+<div>
+<h3>What the $4.74M pays for</h3>
+<div class="sub">Each goal’s yearly cost at freedom and its share of the nest egg. Today’s dollars.</div>
+<table>
+<thead><tr><th>Goal</th><th>Detail</th><th class="num">Per year</th><th class="num">Share of nest egg</th><th class="bar"></th></tr></thead>
+<tbody>
+<tr class=""><th scope="row">Everyday living</th><td class="basis"></td><td class="num">$90,000</td><td class="num">$2.70M</td><td class="bar"><span style="width:100.0%"></span></td></tr>
+<tr class=""><th scope="row">Tampa residence upkeep</th><td class="basis"></td><td class="num">$24,000</td><td class="num">$721K</td><td class="bar"><span style="width:26.7%"></span></td></tr>
+<tr class=""><th scope="row">NC mountain retreat purchase</th><td class="basis">one-time $650,000</td><td class="num">one-time</td><td class="num">$977K</td><td class="bar"><span style="width:36.2%"></span></td></tr>
+<tr class=""><th scope="row">NC retreat upkeep</th><td class="basis"></td><td class="num">$16,000</td><td class="num">$481K</td><td class="bar"><span style="width:17.8%"></span></td></tr>
+<tr class=""><th scope="row">Big trips</th><td class="basis">2 × $12,500</td><td class="num">$25,000</td><td class="num">$607K</td><td class="bar"><span style="width:22.5%"></span></td></tr>
+<tr class=""><th scope="row">Small trips</th><td class="basis">5 × $2,000</td><td class="num">$10,000</td><td class="num">$300K</td><td class="bar"><span style="width:11.1%"></span></td></tr>
+<tr class=""><th scope="row">Health insurance</th><td class="basis">until Medicare</td><td class="num">$26,000</td><td class="num">$194K</td><td class="bar"><span style="width:7.2%"></span></td></tr>
+<tr class="neg"><th scope="row">Social Security</th><td class="basis">Alex $36K from 67 · Jordan $29K from 67</td><td class="num">from 67</td><td class="num">−$972K</td><td class="bar"><span style="width:36.0%"></span></td></tr>
+</tbody>
+<tfoot><tr><th scope="row">Total</th><td></td><td class="num">$191,000/yr</td><td class="num">$4.74M</td><td></td></tr></tfoot>
+</table>
+</div>
+<aside class="blind">
+<h3>What this can’t see</h3>
+<div class="sub">The plan is steady where life is not.</div>
+<ol>
+<li><b>Steady returns</b>Every year earns the same return. A bad stretch early in freedom would hurt more than this shows.</li>
+<li><b>Flat tax</b>One tax rate throughout, with no brackets and no tax on Social Security benefits.</li>
+<li><b>Health costs</b>Health costs rise with general inflation here. In practice they have tended to rise faster.</li>
+</ol>
+</aside>
+</section>
+</div></body></html>

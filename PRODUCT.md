@@ -1,0 +1,57 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Local web app: React + TypeScript + Vite, run with one command and used at localhost. Plan data lives in a plain JSON file inside the project folder (`data/plan.json`), excluded from git, read and written by a localhost-only endpoint on the dev server.
+
+## Users
+
+A couple planning their own financial future together, on their own machine. They are disappointed with their human financial advisor and want to see, in plain terms, whether their life goals are funded and what it takes to fund them. Two people: two ages, two incomes, two Social Security benefits.
+
+## Product Purpose
+
+Turn a household's life goals into financial targets, and help the two of them decide. The household describes what their "freedom period" (retirement) should hold: a home kept in Tampa, a family retreat in the North Carolina mountains, two big trips and several small ones each year, a lifestyle equivalent to today's, wealth that outlives them across generations, freedom at 59½. Goals are open-ended; these are illustrative, not a fixed list.
+
+The app helps them:
+
+1. **Plan what freedom should be**: each goal is a need, want or wish, and each partner can give their own view so differences surface and get talked through.
+2. **Set assumptions** from sensible defaults (cautious / middle / optimistic), with each assumption's sensitivity shown.
+3. **Decide**: try decisions (date, saving, Social Security timing, lifestyle, legacy) on a draft and see the impact live before adopting it; the biggest moves are ranked.
+4. **Optimize with help**: rule-based next steps grouped by who can help (the two of them, a fee-only planner, tax advisor, estate attorney, insurance broker), with questions to bring.
+5. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
+
+Success: the couple can change a goal or a decision and immediately see what it does to the freedom date, the required saving and the chance the money lasts, and they leave knowing what to do next and whom to ask.
+
+## Positioning
+
+Private by construction. No account, no cloud, no telemetry, no LLM: the numbers never leave the machine. Goals come first; accounts and products come later.
+
+## Operating Context
+
+Used occasionally and deliberately, often by two people at one screen, revisiting the plan when life changes or once a quarter. Inputs are estimates in today's dollars.
+
+## Capabilities and Constraints
+
+- Goals (needs/wants/wishes, each partner's view), income incl. Social Security claiming age, savings, assumptions → targets, gap, required saving, earliest freedom, needs/wants/wishes coverage, chance the money lasts, year-by-year projection, ranked decisions, next steps.
+- Steady projection in today's (real) dollars; inflation used only to show future-dollar equivalents. Odds from 1,000 seeded market histories (lognormal returns) replaying the same cash flows.
+- Legacy intent is modelled: spend down, leave a target amount, or preserve principal (live off returns).
+- Out of scope: account-level tax optimization, Roth conversion modelling, RMDs, Social Security survivor rules, account aggregation. Guidance points to the professionals who handle these.
+- No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics.
+
+## Evidence on Hand
+
+None. All shipped example data is synthetic and must be labelled as such. No real figures, testimonials, or performance claims.
+
+## Product Principles
+
+1. Privacy is structural, not a setting: nothing leaves the machine.
+2. Goals before accounts: start from the life, derive the money.
+3. Every number explains itself: show the assumption behind each target.
+4. Honest about uncertainty: name what a deterministic plan cannot see.
+5. Two people, one plan: legible at a shared screen.

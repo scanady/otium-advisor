@@ -73,7 +73,7 @@ export function planStore(file: string): Plugin {
               return send(res, 415, JSON.stringify({ error: "Expected JSON." }));
             }
             const parsed = JSON.parse(await readBody(req));
-            if (typeof parsed !== "object" || parsed === null || parsed.version !== 1) {
+            if (typeof parsed !== "object" || parsed === null || parsed.version !== 2) {
               return send(res, 400, JSON.stringify({ error: "Not a plan file." }));
             }
             await mkdir(path.dirname(target), { recursive: true });

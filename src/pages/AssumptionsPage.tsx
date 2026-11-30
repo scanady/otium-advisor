@@ -1,6 +1,3 @@
-import type { UpdatePlan } from "../App";
-import { Field, NumberField } from "../components/fields";
-import type { LegacyMode, Plan } from "../plan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
@@ -10,9 +7,6 @@ import { ASSUMPTION_PRESETS, type Assumptions, type LegacyMode, type Plan } from
 import type { PageProps } from "./types";
 import "./AssumptionsPage.css";
 
-interface Props {
-  plan: Plan;
-  update: UpdatePlan;
 type Key = keyof Assumptions;
 
 /** One decimal only when it matters: 5% and 6.5%. */
@@ -24,10 +18,6 @@ function matchingPreset(a: Assumptions) {
   return ASSUMPTION_PRESETS.find((p) => (Object.keys(p.values) as (keyof typeof p.values)[]).every((k) => same(p.values[k], a[k])));
 }
 
-const LEGACY: { mode: LegacyMode; title: string; body: string }[] = [
-  { mode: "preserve", title: "Live off returns", body: "Spend only what the money earns. The full nest egg passes to the next generation, in today's dollars." },
-  { mode: "target", title: "Leave a set amount", body: "Spend down, but keep a chosen amount for heirs or causes at the end of the plan." },
-  { mode: "spend", title: "Spend it all", body: "Use everything by the end of the plan. The smallest nest egg, and no margin past the last year." },
 interface FieldSpec {
   key: Key;
   label: string;
@@ -46,7 +36,6 @@ const FIELDS: FieldSpec[] = [
   { key: "withdrawalTax", label: "Tax on withdrawals", worse: 0.01, min: 0, max: 0.6 },
 ];
 
-export function AssumptionsPage({ plan, update }: Props) {
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
     case "returnBefore":
@@ -148,7 +137,6 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
 
 export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   const a = plan.assumptions;
-  const setA = (patch: Partial<Plan["assumptions"]>) => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...patch } }));
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
 
@@ -190,10 +178,6 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   );
 
   return (
-    <div className="page">
-      <header className="page__head">
-        <h1>Assumptions</h1>
-        <p className="page__lede">The few numbers everything else rests on. Change one and the summary above shows what it moves.</p>
     <div className="stack as">
       <header className="page-head">
         <h1>The few numbers everything rests on</h1>
@@ -203,9 +187,6 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </p>
       </header>
 
-      <section className="card">
-        <div className="card__head">
-          <h2>Legacy</h2>
       <section className="sec" aria-labelledby="as-presets">
         <div className="sec__head">
           <h2 className="sec__title" id="as-presets">
@@ -213,19 +194,6 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           </h2>
           <span className="sec__aside">{preset ? `Your plan is on ${preset.label}` : "Your plan is on Custom numbers"}</span>
         </div>
-        <div className="choice-group" role="radiogroup" aria-label="Legacy">
-          {LEGACY.map((o) => (
-            <label key={o.mode} className={`choice${plan.legacy.mode === o.mode ? " is-selected" : ""}`}>
-              <input
-                type="radio"
-                name="legacy"
-                value={o.mode}
-                checked={plan.legacy.mode === o.mode}
-                onChange={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: o.mode } }))}
-              />
-              <span className="choice__title">{o.title}</span>
-              <span className="choice__body">{o.body}</span>
-            </label>
         <div className="as-choices" role="radiogroup" aria-label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
             <button
@@ -336,9 +304,6 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           })}
         </div>
         {plan.legacy.mode === "target" && (
-          <Field label="Amount to leave, in today's dollars">
-            <NumberField kind="money" label="Legacy amount" value={plan.legacy.target} min={0} width="11rem" onChange={(target) => update((p) => ({ ...p, legacy: { ...p.legacy, target } }))} />
-          </Field>
           <div className="as-target">
             <label className="as-target__field">
               <span>Amount to leave, in today's dollars</span>
@@ -365,23 +330,6 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </p>
       </section>
 
-      <section className="card">
-        <div className="card__head">
-          <h2>Markets and taxes</h2>
-        </div>
-        <div className="assumption-grid">
-          <Field label="Return while saving" hint="After inflation, averaged over many years. Lower is more cautious.">
-            <NumberField kind="percent" label="Return while saving" value={a.returnBefore} min={-0.05} max={0.15} width="6rem" onChange={(returnBefore) => setA({ returnBefore })} />
-          </Field>
-          <Field label="Return in freedom" hint="After inflation. Often set lower than while saving, since the mix usually gets safer once you draw on it.">
-            <NumberField kind="percent" label="Return in freedom" value={a.returnAfter} min={-0.05} max={0.15} width="6rem" onChange={(returnAfter) => setA({ returnAfter })} />
-          </Field>
-          <Field label="Inflation" hint="Only converts today's dollars into future dollars for display. The plan itself is in today's dollars.">
-            <NumberField kind="percent" label="Inflation" value={a.inflation} min={0} max={0.15} width="6rem" onChange={(inflation) => setA({ inflation })} />
-          </Field>
-          <Field label="Tax on withdrawals" hint="One blended rate across traditional (taxed), Roth (untaxed) and brokerage money.">
-            <NumberField kind="percent" label="Tax on withdrawals" value={a.withdrawalTax} min={0} max={0.6} width="6rem" onChange={(withdrawalTax) => setA({ withdrawalTax })} />
-          </Field>
       <section className="sec" aria-labelledby="as-how">
         <div className="sec__head">
           <h2 className="sec__title" id="as-how">
