@@ -1,88 +1,248 @@
-/* Year by year: the almanac. Dense, ruled, with a reason beside every year. */
+/* Year by year: the destination in one widget, what's next as a strip, then every year in a table widget. */
 
-.yr-top {
-  align-items: start;
-  row-gap: 32px;
+.yr-kind--freedom {
+  --kind: var(--primary);
 }
 
-.yr-up {
-  grid-column: 1 / span 7;
+.yr-kind--purchase {
+  --kind: var(--tier-want);
 }
 
-.yr-key {
-  grid-column: 9 / span 4;
+.yr-kind--income {
+  --kind: var(--green);
 }
 
-.yr-key__note {
-  margin-top: 14px;
+.yr-kind--health {
+  --kind: var(--tier-wish);
 }
+
+.yr-kind--out {
+  --kind: var(--red);
+}
+
+.yr-kind--goal {
+  --kind: var(--tier-base);
+}
+
+.yr-kind--other {
+  --kind: var(--tier-tax);
+}
+
+.yr-dot {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--kind, var(--grey-mid));
+}
+
+/* ---------------------------------------------------------------- header widget */
+
+.yr-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 32px;
+  align-items: center;
+  padding: 26px 30px;
+  border-radius: 22px;
+  background: var(--hero);
+  color: #fff;
+  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  isolation: isolate;
+}
+
+.yr-hero::before {
+  content: "";
+  position: absolute;
+  top: -90px;
+  right: 40px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 179 / 0.5), rgb(255 236 179 / 0) 68%);
+  z-index: -1;
+}
+
+.yr-hero__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.yr-hero__label {
+  font-size: 13px;
+  font-weight: 550;
+  color: rgb(255 255 255 / 0.82);
+}
+
+.yr-hero__big {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+
+.yr-hero__sub {
+  font-size: 14.5px;
+  color: rgb(255 255 255 / 0.88);
+}
+
+.yr-hero__stats {
+  display: flex;
+  gap: 12px;
+}
+
+.yr-hero__stat {
+  display: grid;
+  gap: 2px;
+  min-width: 128px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.15);
+  backdrop-filter: blur(6px);
+}
+
+.yr-hero__num {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+
+.yr-hero__verdict {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b6b39;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.yr-hero__verdict b {
+  font-weight: 750;
+}
+
+.yr-hero__verdict.is-out {
+  color: #b3262b;
+}
+
+/* ---------------------------------------------------------------- coming up */
 
 .yr-up__list {
-  margin: 0;
+  margin: 0 -22px;
+  padding: 2px 22px 8px;
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 22px;
+}
+
+.yr-up__card {
+  flex: 1 0 200px;
+  max-width: 280px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 14px 16px 15px;
+  border-radius: 14px;
+  background: var(--wash);
+  scroll-snap-align: start;
+}
+
+.yr-up__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.yr-up__label {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.yr-up__card.yr-kind--out .yr-up__label {
+  color: var(--red);
+}
+
+.yr-up__card.yr-kind--freedom .yr-up__label {
+  color: var(--primary-ink);
+}
+
+.yr-up__ages {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+/* ---------------------------------------------------------------- table widget */
+
+.yr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: -4px 0 14px;
   padding: 0;
   list-style: none;
 }
 
-.yr-up__row {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 2px 16px;
-  padding: 8px 0 7px;
-  border-bottom: 1px solid var(--rule);
-  font-size: 14px;
+.yr-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px 3px 9px;
+  border-radius: 999px;
+  background: var(--wash);
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text);
 }
 
-.yr-up__row:first-child {
-  padding-top: 2px;
-}
-
-.yr-up__label.is-strong {
-  font-weight: 650;
-}
-
-.yr-up__label.is-red {
-  color: var(--red);
-  font-weight: 650;
-}
-
-.yr-up__ages {
-  font-size: 13px;
-  color: var(--grey);
-  text-align: right;
-  white-space: normal;
-}
-
-/* ---------------------------------------------------------------- table */
-
-/* The table scrolls inside its own frame so the header can stay put in both directions. */
+/* The table scrolls inside its own frame so the header and year column can stay put. */
 .yr-scroll {
   overflow: auto;
   max-height: min(78vh, 920px);
-  border-bottom: 1px solid var(--ink);
+  border-radius: 14px;
   overscroll-behavior: contain;
 }
 
 .yr-table {
   min-width: 1360px;
-  border-collapse: separate;
-  border-spacing: 0;
   font-size: 14px;
+}
+
+.yr-table td,
+.yr-table tbody th {
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 
 .yr-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #fff;
   line-height: 1.25;
   padding-top: 10px;
+  padding-bottom: 10px;
 }
 
 .yr-sub {
   display: block;
   font-size: 11.5px;
-  font-weight: 400;
+  font-weight: 450;
   color: var(--grey);
 }
 
@@ -90,17 +250,32 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 5.75rem;
-  padding: 8px 14px 8px 0;
+  min-width: 7rem;
+  padding: 7px 14px;
   text-align: left;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   white-space: nowrap;
-  border-right: 1px solid var(--rule);
+  box-shadow: 1px 0 0 var(--rule);
 }
 
 .yr-table thead .yr-year {
   z-index: 3;
-  font-weight: 400;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.yr-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.yr-dots .yr-dot {
+  width: 8px;
+  height: 8px;
 }
 
 .yr-age {
@@ -120,7 +295,7 @@
 }
 
 .yr-table thead .yr-why {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .yr-row > * {
@@ -128,22 +303,40 @@
 }
 
 .yr-row.is-freedom {
-  --row-bg: var(--green-soft);
+  --row-bg: var(--primary-soft);
 }
 
-.yr-row:not(.is-freedom):hover {
+.yr-row.is-out {
+  --row-bg: var(--red-soft);
+}
+
+.yr-row:not(.is-freedom):not(.is-out):hover {
   --row-bg: var(--wash);
 }
 
-.yr-table .is-red {
+.yr-row.is-out th.yr-year {
   color: var(--red);
 }
 
-/* Phase bands. */
+.yr-row.is-freedom th.yr-year {
+  color: var(--primary-ink);
+}
+
+.yr-bal {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.yr-table .is-red,
+.yr-table .yr-bal.is-red {
+  color: var(--red);
+}
+
+/* Phase bands: a pill that stays in view while the table scrolls sideways. */
 .yr-table .yr-band th {
-  padding: 0;
-  background: var(--wash);
-  border-top: 1px solid var(--ink);
+  padding: 14px 0 8px;
+  background: #fff;
+  border-bottom: 0;
   font-size: 12.5px;
   font-weight: 700;
   text-align: left;
@@ -151,31 +344,20 @@
 
 .yr-band__text {
   position: sticky;
-  left: 0;
+  left: 14px;
   display: inline-block;
-  padding: 6px 0;
+  padding: 4px 12px;
+  border-radius: 999px;
 }
 
-/* Red-letter years. */
-.yr-mark {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 8px;
-  vertical-align: 1px;
-  background: var(--ink);
+.yr-band--saving .yr-band__text {
+  background: var(--amber-soft);
+  color: var(--amber);
 }
 
-.yr-mark--red {
-  background: var(--red);
-}
-
-.yr-mark--none {
-  visibility: hidden;
-}
-
-.yr-key__note .yr-mark {
-  margin: 0 2px 0 0;
+.yr-band--freedom .yr-band__text {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 .yr-events {
@@ -188,6 +370,7 @@
 
 .yr-events b {
   font-weight: 700;
+  color: var(--ink);
 }
 
 .yr-events__when {
@@ -195,6 +378,8 @@
   color: var(--grey);
 }
 
+.yr-events .is-red,
+.yr-events .is-red b,
 .yr-events .is-red .yr-events__when {
   color: var(--red);
 }
@@ -204,22 +389,36 @@
 }
 
 .yr-foot {
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 @media (max-width: 760px) {
-  .yr-up,
-  .yr-key {
-    grid-column: 1 / -1;
+  .yr-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
   }
 
-  .yr-up__row {
-    grid-template-columns: 5.5rem minmax(0, 1fr);
+  .yr-hero__big {
+    font-size: 32px;
   }
 
-  .yr-up__ages {
-    grid-column: 2;
-    text-align: left;
+  .yr-hero__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yr-hero__stat {
+    min-width: 0;
+  }
+
+  .yr-up__list {
+    margin: 0 -16px;
+    padding: 2px 16px 8px;
+    scroll-padding: 0 16px;
+  }
+
+  .yr-up__card {
+    flex-basis: 220px;
   }
 
   .yr-scroll {

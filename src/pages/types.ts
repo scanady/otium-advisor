@@ -7,11 +7,11 @@ export type UpdatePlan = (fn: (p: Plan) => Plan) => void;
 export const PAGES = [
   { id: "overview", label: "Overview" },
   { id: "goals", label: "Goals" },
-  { id: "whatif", label: "What if" },
   { id: "money", label: "Money" },
-  { id: "assumptions", label: "Assumptions" },
-  { id: "years", label: "Year by year" },
+  { id: "whatif", label: "What if" },
   { id: "next", label: "Next steps" },
+  { id: "years", label: "Year by year" },
+  { id: "assumptions", label: "Assumptions" },
 ] as const;
 
 export type PageId = (typeof PAGES)[number]["id"];

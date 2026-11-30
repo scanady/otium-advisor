@@ -2,26 +2,22 @@
 
 <!-- Visual authority for Haus Advisor. Product truth lives in PRODUCT.md. -->
 
-## World: the private statement
+## World: Summit
 
-Swiss typographic order meets a private-bank annual statement, with an almanac's habit of writing commentary beside the figures. Calm, exact, trustworthy. Chosen from four mocks in `.impeccable/mocks/decision/` (ledger); the almanac contributed commentary-with-data and the year-by-year table with marked event years, kept off the main view.
+Planning toward a destination. A calm, bright workspace (cool light ground, white rounded widgets that each do one job) with one confident blue for the plan and the road, and bold colour spent on the destination and on the things you can act on. Replaces the earlier "private statement" look, which read as an advisor's report. References the household chose: modern operational dashboards (Beterra, Growly by Phenomenon Studio): clean widgets, soft surfaces, saturated hero widget, colourful but legible data.
 
 ## Rules
 
-- **Ground and ink.** White ground, ink `#111` type, hairline rules `#d9d9d6`. Sections open with a full 1px ink rule and a 14px bold title. No cards, no shadows (the chart readout is the one floating surface).
-- **One money colour.** Green `#0f5132` means funded / better. Unfunded is shown as ink hatching (`--hatch`), never red. Red `#a11d1d` is reserved for the money running out and for "now" urgency. Amber only for the sample-data notice.
-- **Needs / wants / wishes** have fixed treatments everywhere: need = solid green, want = mid green `#3f7d5c`, wish = light hatch. Use `.tag--need|want|wish` and `.seg__opt--need|want|wish`.
-- **Answer, then action.** The first screen of a page states where the plan stands and puts the way to act on it beside it (on Overview: the moves that close the gap, combinable, with their joint effect). Secondary detail sits behind `<details>` or an expand control; never stack more than one hairline list per screen.
-- **The action panel.** A light wash panel (`--wash`, 2px ink top rule, no shadow) is allowed for the one grouped action area on a page. It's the only grouped surface; everything else stays on the open page.
-- **Built-in costs are visible.** Health care, long-term care, an unplanned-cost cushion, tax and fees are shown as their own lines wherever costs are summed; they use the darkest green (`#0a2e1d`) as a layer beneath needs.
-- **Answer first.** Each page opens with a sentence-led answer or statement (`.answer`, `.page-head`), in large regular-weight type with the key figures emphasised by colour or weight, not size.
-- **Commentary beside data.** Plain-language notes (`.comment`) sit next to the numbers they explain, written from the plan's own figures (`src/narrative.ts`).
-- **Every change shows its effect.** Edits update the sticky outcome bar with green/red deltas against the plan as it was when the page opened. Never make a user switch pages to see what an edit did.
-- **Type.** Hanken Grotesk (self-hosted), tabular lining numerals everywhere. Scale: 38 answer, 34 page title, 22 statement figures, 15 body, 14 section titles and table text, 12.5 notes.
-- **Grid.** 12 columns, 24px gutter, 56px page padding, 1360px max width. Collapses to one column under 760px.
-- **Controls.** 2px radius, ink borders, ink primary buttons, green focus ring. Segmented controls for small choices; sliders with the current plan marked in green on the track.
-- **Motion.** Only bars and deltas move: 400ms exponential ease-out on width/position; deltas fade up once. Respects reduced motion.
+- **Ground and surfaces.** Ground `--bg #f2f4f8`. Content sits in white widgets (`.sec`: 18px radius, soft two-layer shadow, 20–22px padding). No hairline-ledger sections, no ink rules as structure. Inner groupings use `--wash` fills with 12–14px radius, not borders.
+- **The destination is the hero.** Overview opens with a saturated blue gradient card (`--hero`) holding the freedom date, how far along you are (ring), and both partners' own words, over layered ridgelines. Only one hero per page; other pages may use a smaller gradient header card for their single most important number.
+- **Colour has jobs.** Blue `--primary #2452f1` = the plan, primary actions, the road. Each kind of spending has a fixed colour everywhere (bars, donut, keys, tags, segmented choices): built-in `--tier-base #0f2d6b`, need `--tier-need` (blue), want `--tier-want #f2a516` (amber), wish `--tier-wish #9b6bf2` (violet), tax `--tier-tax` (grey). Green = better/funded/income; red = money running out, "now", worse. Amber soft = sample-data notice and "before freedom".
+- **Act where you look.** Every widget that shows a result should offer the control that changes it, or a one-click route to it. Drafts are local until the user chooses "Keep these changes" / "Make this the plan".
+- **Numbers.** Onest (self-hosted), tabular lining numerals. Big figures 30–40px weight 700–750, tight tracking; labels 12–13px grey. Deltas are pills (green/red soft fills).
+- **Controls.** 10px radius inputs and buttons; primary buttons blue; segmented controls are pill tracks with a raised selection (tier-coloured when choosing need/want/wish); toggles are switches; sliders have a 6px blue track and the current plan marked in amber.
+- **Avatars.** People and advisors appear as initial circles (people white-on-blue in the hero; advisors tinted: you=blue, planner=green, tax=amber, estate=violet, insurance=pink).
+- **Density.** One idea per widget; secondary detail in `<details>` or expanders. Grid: 12 columns, 20px gap, max 1320px, sidebar 248px. One column under 860px with a horizontal nav.
+- **Motion.** Rings, bars, gauges and switches ease (`--ease`, 400–600ms); deltas fade up once. Reduced motion respected.
 
 ## Components
 
-`src/components/`: `answer.tsx` (Sentence, Delta, TierBar, OutcomeBar), `BalanceChart.tsx` (keyboard and pointer readout, percentile band, markers, age rows), `fields.tsx` (NumberField, Field, WhenPicker, Segmented, Slider). Page-specific CSS lives next to each page as `src/pages/<Page>.css`.
+`src/components/`: `answer.tsx` (Sentence, Delta, TierBar, OutcomeBar), `viz.tsx` (Ring, Gauge, Donut), `BalanceChart.tsx`, `fields.tsx` (NumberField, Field, WhenPicker, Segmented, Slider). Page CSS lives next to each page.

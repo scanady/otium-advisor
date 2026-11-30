@@ -92,7 +92,7 @@ function sensitivities(plan: Plan): Partial<Record<Key, Sensitivity>> {
   return out;
 }
 
-function Sens({ field, s, stale }: { field: FieldSpec; s: Sensitivity | undefined; stale: boolean }) {
+function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | undefined; stale: boolean; scale: number }) {
   if (field.worse === null) {
     return <p className="note">Changing this moves none of the results above. It only changes the future-dollar figures on Year by year.</p>;
   }
@@ -101,25 +101,52 @@ function Sens({ field, s, stale }: { field: FieldSpec; s: Sensitivity | undefine
   const unit = `${size} ${size === 1 ? "point" : "points"} ${dir}`;
   const eg = field.key === "fees" ? " (e.g. a 1% advisor)" : "";
   if (!s) return <p className="note">Working out what a {unit} number would change…</p>;
-  const parts: ReactNode[] = [];
-  if (Math.abs(s.funded) >= 0.5) parts.push(<><Delta value={s.funded} format={points} better="up" /> funded</>);
-  if (Math.abs(s.lasts) >= 0.5) parts.push(<><Delta value={s.lasts} format={points} better="up" /> chance</>);
-  if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) parts.push(<Delta value={s.monthly} format={(n) => `${signed(n)}/mo`} better="down" />);
+  const pills: ReactNode[] = [];
+  if (Math.abs(s.funded) >= 0.5) {
+    pills.push(
+      <span className="as-pill">
+        <Delta value={s.funded} format={points} better="up" />
+        <small>funded</small>
+      </span>,
+    );
+  }
+  if (Math.abs(s.lasts) >= 0.5) {
+    pills.push(
+      <span className="as-pill">
+        <Delta value={s.lasts} format={points} better="up" />
+        <small>chance it lasts</small>
+      </span>,
+    );
+  }
+  if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) {
+    pills.push(
+      <span className="as-pill">
+        <Delta value={s.monthly} format={(n) => `${signed(n)}/mo`} better="down" />
+        <small>saving needed</small>
+      </span>,
+    );
+  }
   return (
-    <p className={`as-sens${stale ? " is-stale" : ""}`}>
-      <span className="as-sens__title">
+    <div className={`as-sens${stale ? " is-stale" : ""}`}>
+      <p className="as-sens__title">
         If this is {unit}
         {eg}:
-      </span>{" "}
-      {parts.length === 0
-        ? "no change to any result"
-        : parts.map((x, i) => (
-            <span key={i}>
-              {i > 0 && ", "}
-              {x}
-            </span>
+      </p>
+      {pills.length === 0 ? (
+        <p className="as-sens__none">No change to any result</p>
+      ) : (
+        <div className="as-sens__pills">
+          {pills.map((x, i) => (
+            <span key={i}>{x}</span>
           ))}
-    </p>
+        </div>
+      )}
+      {Math.abs(s.funded) >= 0.5 && (
+        <span className="as-meter" aria-hidden>
+          <i style={{ width: `${Math.min(100, (Math.abs(s.funded) / scale) * 100)}%` }} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -157,6 +184,8 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
     for (const l of LEGACY) out[l.mode] = project({ ...deferred, legacy: { ...deferred.legacy, mode: l.mode } }, { runs: 0, skipEarliest: true }).requirement.nestEgg;
     return out;
   }, [deferred]);
+  // The biggest swing in funding, so each row's meter reads against the others.
+  const scale = Math.max(1, ...Object.values(sens).map((s) => Math.abs(s.funded)));
 
   const setAssumption = (key: Key, value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
   const lastAge = Math.max(...plan.people.map((p) => p.lifeExpectancy));
@@ -188,10 +217,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
     <div className="stack as">
       <header className="page-head">
         <h1>The few numbers everything rests on</h1>
-        <p>
-          Nobody knows what markets or prices will do, so every plan leans on a handful of guesses. The defaults are the Middle preset: moderate returns and typical swings. Change one and the sensitivity beside it
-          shows how much that guess matters; the bar above shows what it did to your plan.
-        </p>
+        <p>Nobody knows what markets or prices will do, so every plan leans on a handful of guesses. Change one and see how much it matters to yours.</p>
       </header>
 
       <section className="sec" aria-labelledby="as-presets">
@@ -201,34 +227,32 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           </h2>
           <span className="sec__aside">{preset ? `Your plan is on ${preset.label}` : "Your plan is on Custom numbers"}</span>
         </div>
-        <div className="as-choices" role="radiogroup" aria-label="Assumption preset">
+        <div className="as-cards" role="radiogroup" aria-label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
             <button
               key={pr.id}
               type="button"
               role="radio"
               aria-checked={preset?.id === pr.id}
-              className="as-choice as-choice--preset"
+              className="as-card"
               onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
             >
-              <span className="as-dot" aria-hidden />
-              <span className="as-choice__main">
-                <b>
-                  {pr.label}
-                  {pr.id === "middle" && <small> · default</small>}
-                </b>
-                <span className="as-choice__text">{pr.summary}</span>
+              <span className="as-card__top">
+                <b className="as-card__title">{pr.label}</b>
+                {pr.id === "middle" && <span className="tag tag--need">Default</span>}
+                <span className="as-dot" aria-hidden />
               </span>
+              <span className="as-card__text">{pr.summary}</span>
               {rowOf(pr.values)}
             </button>
           ))}
           {!preset && (
-            <button type="button" role="radio" aria-checked className="as-choice as-choice--preset" disabled>
-              <span className="as-dot" aria-hidden />
-              <span className="as-choice__main">
-                <b>Custom</b>
-                <span className="as-choice__text">Your own numbers, set below. Choosing a preset replaces them (fees and tax on withdrawals stay as they are).</span>
+            <button type="button" role="radio" aria-checked className="as-card as-card--custom" disabled>
+              <span className="as-card__top">
+                <b className="as-card__title">Custom</b>
+                <span className="as-dot" aria-hidden />
               </span>
+              <span className="as-card__text">Your own numbers, set below. Choosing a preset replaces them (fees and tax on withdrawals stay as they are).</span>
               {rowOf(a)}
             </button>
           )}
@@ -265,13 +289,13 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                       {f.key === "fees" ? `Use the default ${fmt(dflt)}` : `Use Middle’s ${fmt(dflt)}`}
                     </button>
                   ) : dflt !== null ? (
-                    <span className="note">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
+                    <span className="as-same">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
                   ) : (
-                    <span className="note">Not in any preset</span>
+                    <span className="as-same">Not in any preset</span>
                   )}
                 </div>
                 <div className="as-row__sens">
-                  <Sens field={f} s={sens[f.key]} stale={stale} />
+                  <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
                   {f.key === "fees" && feeCost !== undefined && (
                     <p className="as-fees-cost">
                       At {pct2(a.fees)}, fees cost you about <b className="num">{money(Math.abs(feeCost))}</b> a year on average in freedom.
@@ -291,7 +315,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           </h2>
           <span className="sec__aside">Plan runs to age {lastAge}, the later of your two life expectancies</span>
         </div>
-        <div className="as-choices" role="radiogroup" aria-label="What to leave behind">
+        <div className="as-cards" role="radiogroup" aria-label="What to leave behind">
           {LEGACY.map((l) => {
             const on = plan.legacy.mode === l.mode;
             return (
@@ -300,14 +324,14 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className="as-choice as-choice--legacy"
+                className="as-card as-card--legacy"
                 onClick={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}
               >
-                <span className="as-dot" aria-hidden />
-                <span className="as-choice__main">
-                  <b>{l.title}</b>
-                  <span className="as-choice__text">{l.text}</span>
+                <span className="as-card__top">
+                  <b className="as-card__title">{l.title}</b>
+                  <span className="as-dot" aria-hidden />
                 </span>
+                <span className="as-card__text">{l.text}</span>
                 <span className="as-figure">
                   <i>Nest egg needed at freedom</i>
                   <b className="num">{moneyShort(needed[l.mode])}</b>
@@ -343,7 +367,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </p>
       </section>
 
-      <details className="as-how-wrap">
+      <details className="sec as-how-wrap">
         <summary>How the plan works</summary>
         <dl className="as-how">
           <div>

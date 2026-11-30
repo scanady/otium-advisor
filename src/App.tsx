@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { CalendarRange, Compass, Gauge, ListChecks, Lock, Mountain, SlidersHorizontal, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { OutcomeBar } from "./components/answer";
 import { project } from "./engine";
@@ -13,6 +13,22 @@ import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/typ
 import { WhatIfPage } from "./pages/WhatIfPage";
 import { YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
+
+const NAV_ICON: Record<PageId, LucideIcon> = {
+  overview: Compass,
+  goals: Mountain,
+  money: Wallet,
+  whatif: SlidersHorizontal,
+  next: ListChecks,
+  years: CalendarRange,
+  assumptions: Gauge,
+};
+
+const NAV_GROUPS: { label: string; pages: PageId[] }[] = [
+  { label: "Your plan", pages: ["overview", "goals", "money"] },
+  { label: "Decide", pages: ["whatif", "next"] },
+  { label: "Detail", pages: ["years", "assumptions"] },
+];
 
 const pageFromHash = (): PageId => {
   const id = location.hash.replace(/^#\/?/, "");
@@ -116,59 +132,83 @@ export function App() {
   const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf };
   const showBar = page !== "overview" && page !== "whatif";
 
+  const nowCount = recs.filter((r) => r.urgency === "now").length;
+  const navLink = (id: PageId) => {
+    const meta = PAGES.find((p) => p.id === id)!;
+    const Icon = NAV_ICON[id];
+    return (
+      <li key={id}>
+        <a href={`#/${id}`} aria-current={page === id ? "page" : undefined}>
+          <Icon size={18} strokeWidth={1.9} aria-hidden />
+          {meta.label}
+          {id === "next" && nowCount > 0 && (
+            <span className="nav__step" aria-label={`${nowCount} to do now`}>
+              {nowCount}
+            </span>
+          )}
+        </a>
+      </li>
+    );
+  };
+
   return (
     <div className="app">
-      <header className="masthead">
-        <div className="masthead__inner">
-          <a className="brand" href="#/overview">
-            Haus Advisor
-          </a>
-          <nav aria-label="Sections">
-            <ul className="nav">
-              {PAGES.map(({ id, label }) => (
-                <li key={id}>
-                  <a href={`#/${id}`} aria-current={page === id ? "page" : undefined}>
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <p className={`status status--${save}`} role="status">
-            <Lock size={13} strokeWidth={2} aria-hidden />
-            <span>
-              {save === "error"
-                ? saveError ?? "Not saved"
-                : save === "saving"
-                  ? "Saving to this computer…"
-                  : save === "loading"
-                    ? "Loading…"
-                    : "Saved on this computer only"}
-            </span>
-          </p>
-        </div>
-        {showBar && (
-          <div className="masthead__bar">
-            <OutcomeBar plan={plan} result={result} baseline={baseline?.page === page ? baseline.result : undefined} />
-          </div>
-        )}
-      </header>
-
-      {plan.synthetic && (
-        <div className="sample" role="note">
-          <p>
-            <b>Sample household.</b> Every figure is made up. Replace them with yours; nothing leaves this computer.
-          </p>
-          <span className="sample__actions">
-            <button type="button" className="btn btn--line btn--sm" onClick={() => update(() => blankPlan())}>
-              Start from blank
-            </button>
-            <button type="button" className="btn btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
-              Edit this one
-            </button>
+      <aside className="sidebar">
+        <a className="brand" href="#/overview">
+          <span className="brand__mark" aria-hidden>
+            <svg viewBox="0 0 20 20" width="18" height="18">
+              <path d="M1.5 16.5 7 7.5l3 4.6 2.4-3.4 6.1 7.8Z" fill="currentColor" />
+              <circle cx="14.6" cy="4.6" r="1.8" fill="currentColor" />
+            </svg>
+          </span>
+          Haus Advisor
+        </a>
+        <nav aria-label="Sections" className="nav-groups">
+          {NAV_GROUPS.map((g) => (
+            <div className="nav-group" key={g.label}>
+              <p className="nav-group__label">{g.label}</p>
+              <ul className="nav">{g.pages.map(navLink)}</ul>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar__foot">
+          <b>
+            <Lock size={13} strokeWidth={2.2} aria-hidden /> Private by design
+          </b>
+          <span>Your plan never leaves this computer: no cloud, no tracking, no AI.</span>
+          <span className={`status status--${save}`} role="status">
+            <i className="status__dot" aria-hidden />
+            {save === "error" ? saveError ?? "Not saved" : save === "saving" ? "Saving…" : save === "loading" ? "Loading…" : "Saved"}
           </span>
         </div>
-      )}
+      </aside>
+
+      <div className="workspace">
+        {showBar && (
+          <div className="topbar">
+            <div className="topbar__inner">
+              <OutcomeBar plan={plan} result={result} baseline={baseline?.page === page ? baseline.result : undefined} />
+            </div>
+          </div>
+        )}
+
+        {plan.synthetic && (
+          <div className="sample" role="note">
+            <div className="sample__inner">
+              <p>
+                <b>Sample household.</b> Every figure is made up. Replace them with yours; nothing leaves this computer.
+              </p>
+              <span className="sample__actions">
+                <button type="button" className="btn btn--line btn--sm" onClick={() => update(() => blankPlan())}>
+                  Start from blank
+                </button>
+                <button type="button" className="btn btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
+                  Edit this one
+                </button>
+              </span>
+            </div>
+          </div>
+        )}
 
       <main className="main" id="main">
         {page === "overview" && <OverviewPage {...props} />}
@@ -180,12 +220,13 @@ export function App() {
         {page === "next" && <NextStepsPage {...props} />}
       </main>
 
-      <footer className="foot">
-        <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
-        <p>
-          Your plan is stored in <code>data/plan.json</code> in this folder.
-        </p>
-      </footer>
+        <footer className="foot">
+          <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
+          <p>
+            Your plan is stored in <code>data/plan.json</code> in this folder.
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

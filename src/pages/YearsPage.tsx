@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { Segmented } from "../components/fields";
-import { ageAt, project, yearOfMonth, type PlanEvent, type YearRow } from "../engine";
+import { ageAt, project, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
 import { money, monthLabel, monthLabelLong } from "../format";
 import { yearCommentary } from "../narrative";
 import type { PageProps } from "./types";
@@ -10,8 +10,37 @@ type Filter = "all" | "events";
 
 const FILTER_OPTIONS: { value: Filter; label: string }[] = [
   { value: "all", label: "Every year" },
-  { value: "events", label: "Only years when something happens" },
+  { value: "events", label: "Event years" },
 ];
+
+/** Dot colours match the road on Overview. */
+type Kind = "freedom" | "purchase" | "income" | "health" | "out" | "goal" | "other";
+const KIND_LABEL: Record<Kind, string> = { freedom: "Freedom", purchase: "Purchase", income: "Income starts", health: "Health", out: "Money runs out", goal: "Goal starts or ends", other: "Other milestone" };
+const KIND_ORDER: Kind[] = ["out", "freedom", "purchase", "income", "health", "goal", "other"];
+
+const kindOf = (e: PlanEvent): Kind => {
+  switch (e.kind) {
+    case "depletion":
+      return "out";
+    case "freedom":
+      return "freedom";
+    case "purchase":
+      return "purchase";
+    case "income":
+      return "income";
+    case "goal-start":
+    case "goal-end":
+      return "goal";
+    default:
+      return /Medicare/.test(e.label) ? "health" : "other";
+  }
+};
+
+/** The distinct kinds in a year, most important first. */
+const kindsOf = (events: PlanEvent[]): Kind[] => {
+  const seen = new Set(events.map(kindOf));
+  return KIND_ORDER.filter((k) => seen.has(k));
+};
 
 /** Negative amounts keep their sign, set with a true minus. Withdrawn goes negative when income beats spending. */
 const balance = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
@@ -48,71 +77,86 @@ export function YearsPage({ plan, result }: PageProps) {
     [result.years, filter],
   );
 
-  const agesAt = (e: PlanEvent) => plan.people.map((p) => `${p.name} ${Math.floor(ageAt(p, e.month))}`).join(", ");
+  const agesAt = (month: Month) => plan.people.map((p) => `${p.name} ${Math.floor(ageAt(p, month))}`).join(", ");
+  const yearsToFreedom = Math.max(0, yearOfMonth(t.freedom) - yearOfMonth(t.start));
+  const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
 
   return (
     <div className="stack">
       <header className="page-head">
-        <h1>
-          Freedom begins in <span className="em--strong">{monthLabelLong(t.freedom)}</span>.{" "}
-          {result.depletion === null ? (
-            <>
-              On steady returns the money <span className="em--green">lasts through {lastYear}</span>.
-            </>
-          ) : (
-            <>
-              On steady returns the money <span className="em--red">runs out in {monthLabelLong(result.depletion)}</span>.
-            </>
-          )}
-        </h1>
-        <p>
-          One row per year, with the reason for each figure beside it. Amounts are in today's dollars unless a column says otherwise. Years in which something happens
-          are marked.
-        </p>
+        <h1>Year by year</h1>
+        <p>One row per year with the reason for each figure beside it. Amounts are in today's dollars unless a column says otherwise.</p>
       </header>
 
-      <div className="grid yr-top">
-        <section className="sec yr-up" aria-labelledby="yr-up">
-          <div className="sec__head">
-            <h2 className="sec__title" id="yr-up">
-              Coming up
-            </h2>
-            <span className="sec__aside">The next {upcoming.length} milestones</span>
+      <section className="yr-hero" aria-label="Freedom and how long the money lasts">
+        <div className="yr-hero__main">
+          <span className="yr-hero__label">Freedom begins</span>
+          <b className="yr-hero__big">{monthLabelLong(t.freedom)}</b>
+          <span className="yr-hero__sub num">{agesAt(t.freedom)}</span>
+        </div>
+        <div className="yr-hero__stats">
+          <div className="yr-hero__stat">
+            <span className="yr-hero__label">{yearsToFreedom === 1 ? "Year" : "Years"} of saving left</span>
+            <b className="yr-hero__num">{yearsToFreedom}</b>
           </div>
-          {upcoming.length ? (
-            <ol className="yr-up__list">
-              {upcoming.map((e) => (
-                <li key={`${e.month}-${e.label}`} className="yr-up__row">
-                  <span className="num yr-up__date">{monthLabel(e.month)}</span>
-                  <span className={`yr-up__label${e.kind === "depletion" ? " is-red" : ""}${e.kind === "freedom" ? " is-strong" : ""}`}>{e.label}</span>
-                  <span className="yr-up__ages num">{agesAt(e)}</span>
-                </li>
-              ))}
-            </ol>
+          <div className="yr-hero__stat">
+            <span className="yr-hero__label">Years in freedom</span>
+            <b className="yr-hero__num">{yearsFree}</b>
+          </div>
+        </div>
+        <div className={`yr-hero__verdict${result.depletion === null ? "" : " is-out"}`}>
+          {result.depletion === null ? (
+            <>
+              On steady returns the money <b>lasts through {lastYear}</b>.
+            </>
           ) : (
-            <p className="comment">Nothing is scheduled in the years ahead.</p>
+            <>
+              On steady returns the money <b>runs out in {monthLabelLong(result.depletion)}</b>.
+            </>
           )}
-        </section>
+        </div>
+      </section>
 
-        <section className="sec yr-key" aria-labelledby="yr-key">
-          <div className="sec__head">
-            <h2 className="sec__title" id="yr-key">
-              Show
-            </h2>
-          </div>
+      <section className="sec yr-up" aria-labelledby="yr-up">
+        <div className="sec__head">
+          <h2 className="sec__title" id="yr-up">
+            Coming up
+          </h2>
+          {upcoming.length > 0 && <span className="sec__aside">The next {upcoming.length} milestones</span>}
+        </div>
+        {upcoming.length ? (
+          <ol className="yr-up__list">
+            {upcoming.map((e) => (
+              <li key={`${e.month}-${e.label}`} className={`yr-up__card yr-kind--${kindOf(e)}`}>
+                <span className="yr-up__date num">
+                  <span className="yr-dot" aria-hidden />
+                  {monthLabel(e.month)}
+                </span>
+                <span className="yr-up__label">{e.label}</span>
+                <span className="yr-up__ages num">{agesAt(e.month)}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="comment">Nothing is scheduled in the years ahead.</p>
+        )}
+      </section>
+
+      <section className="sec yr-table-wrap" aria-labelledby="yr-table-title">
+        <div className="sec__head">
+          <h2 className="sec__title" id="yr-table-title">
+            Every year of the plan
+          </h2>
           <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
-          <p className="note yr-key__note">
-            <span className="yr-mark" aria-hidden /> marks a year when something happens: freedom begins, a purchase, income starting, a Medicare or required-withdrawal
-            milestone, or the money running out. A green row is the year freedom begins; red figures are money that has run out.
-          </p>
-        </section>
-      </div>
-
-      <section aria-labelledby="yr-table-title">
-        <h2 className="sr-only" id="yr-table-title">
-          Every year of the plan
-        </h2>
-        <div className="yr-scroll" role="region" aria-labelledby="yr-table-title" tabIndex={0}>
+        </div>
+        <ul className="yr-legend" aria-label="What the dots mean">
+          {(["freedom", "purchase", "income", "health", "out"] as Kind[]).map((k) => (
+            <li key={k} className={`yr-kind--${k}`}>
+              <span className="yr-dot" aria-hidden /> {KIND_LABEL[k]}
+            </li>
+          ))}
+        </ul>
+        <div className="yr-scroll" role="region" aria-label="Every year of the plan" tabIndex={0}>
           <table className="table yr-table">
             <thead>
               <tr>
@@ -173,16 +217,20 @@ export function YearsPage({ plan, result }: PageProps) {
                 return (
                   <Fragment key={row.year}>
                     {newGroup && (
-                      <tr className="yr-band">
+                      <tr className={`yr-band yr-band--${group}`}>
                         <th scope="colgroup" colSpan={columns}>
                           <span className="yr-band__text">{group === "saving" ? "Saving years" : `Freedom from ${monthLabelLong(t.freedom)}`}</span>
                         </th>
                       </tr>
                     )}
-                    <tr className={`yr-row${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}`}>
+                    <tr className={`yr-row${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}`}>
                       <th scope="row" className="yr-year num">
-                        {row.events.length > 0 ? <span className={`yr-mark${red ? " yr-mark--red" : ""}`} aria-hidden /> : <span className="yr-mark yr-mark--none" aria-hidden />}
                         {row.year}
+                        <span className="yr-dots" aria-hidden>
+                          {kindsOf(row.events).map((k) => (
+                            <span key={k} className={`yr-dot yr-kind--${k}`} />
+                          ))}
+                        </span>
                         {row.events.length > 0 && <span className="sr-only">, a year when something happens</span>}
                       </th>
                       {plan.people.map((p, pi) => (

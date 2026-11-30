@@ -1,51 +1,224 @@
-.money {
+/* Money: savings today and what comes in, then the people, the date, Social Security and other income. */
+
+/* ------------------------------------------------------------ header widget */
+
+.mn-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 30px 28px;
+  border-radius: 22px;
+  background: var(--hero);
+  color: #fff;
+  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  isolation: isolate;
+}
+
+.mn-hero::before {
+  content: "";
+  position: absolute;
+  top: -90px;
+  left: 38%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 179 / 0.45), rgb(255 236 179 / 0) 68%);
+  z-index: -1;
+}
+
+.mn-hero__body {
   display: grid;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px 40px;
+  align-items: center;
 }
 
-.money__grid {
-  align-items: start;
-  row-gap: 40px;
-}
-
-.money__main {
-  grid-column: 1 / span 8;
-  gap: 40px;
-}
-
-.money__aside {
-  grid-column: 10 / span 3;
-  position: sticky;
-  top: 140px;
-}
-
-.money__people {
+.mn-hero__text {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 24px;
-}
-
-.money__person {
-  display: grid;
-  gap: 14px;
-  border: 0;
-  padding: 0;
-  margin: 0;
+  gap: 10px;
   min-width: 0;
 }
 
-.money__row {
+.mn-hero__title {
+  display: grid;
+  gap: 2px;
+  color: #fff;
+}
+
+.mn-hero__lead {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.mn-hero__figure {
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.mn-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mn-hero__chips li {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.15);
+  backdrop-filter: blur(6px);
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.mn-hero__chips b {
+  font-weight: 700;
+  color: #fff;
+}
+
+.mn-hero__in {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(6px);
+}
+
+.mn-hero__income {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.mn-hero__income b {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.mn-hero__income span {
+  font-size: 15px;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.mn-hero__meter {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  overflow: hidden;
+}
+
+.mn-hero__meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+  transition: width 500ms var(--ease);
+}
+
+.mn-hero__cover {
+  font-size: 13.5px;
+  color: rgb(255 255 255 / 0.9);
+}
+
+.mn-hero__cover b {
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ------------------------------------------------------------ income summary */
+
+.mn-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mn-stat {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+
+.mn-stat__label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey);
+}
+
+.mn-stat__value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.mn-stat__value--green {
+  color: var(--green);
+}
+
+.mn-stat__note {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--grey);
+}
+
+.mn-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tier-base);
+}
+
+.mn-note {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--ink);
+  max-width: none;
+}
+
+/* ------------------------------------------------------------ layout */
+
+.mn-grid {
+  align-items: stretch;
+}
+
+.mn-span-12 {
+  grid-column: 1 / span 12;
+}
+
+.mn-span-6 {
+  grid-column: span 6;
+}
+
+.mn-row {
   display: flex;
   flex-wrap: wrap;
   gap: 14px 28px;
   align-items: start;
 }
 
-.money__row--wide {
-  gap: 20px 40px;
-}
-
-.money__actions {
+.mn-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -53,123 +226,407 @@
   margin-top: 16px;
 }
 
-.money__actions .btn {
+.mn-actions .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.money__freedom {
-  display: grid;
-  gap: 14px;
+.mn-count {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
-.money__when {
+.mn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.mn-chip:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.mn-h3 {
   font-size: 16px;
-  max-width: 60ch;
-}
-
-.money__h3 {
-  font-size: 15px;
   font-weight: 650;
 }
 
-.money__ss {
+/* ------------------------------------------------------------ people */
+
+.mn-avatar {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
-  gap: 32px 24px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 750;
+  color: #fff;
 }
 
-.money__ss-item {
+.mn-avatar--0 {
+  background: var(--primary);
+}
+
+.mn-avatar--1 {
+  background: #e0457b;
+}
+
+.mn-avatar--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 11.5px;
+}
+
+.mn-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 14px;
+}
+
+.mn-person {
   display: grid;
   gap: 14px;
   align-content: start;
   min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--wash);
 }
 
-.money__ss-head {
+.mn-person__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 
-.money__claimed {
-  font-size: 15px;
+.mn-person__who {
+  display: grid;
+  min-width: 0;
 }
 
-.money__compare {
-  font-size: 13.5px;
+.mn-person__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
 }
 
-.money__compare th {
+.mn-person__meta {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+/* ------------------------------------------------------------ freedom date + savings */
+
+.mn-freedom {
+  display: grid;
+  gap: 16px;
+}
+
+.mn-when {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--primary-soft);
+}
+
+.mn-when__label {
+  font-size: 12.5px;
   font-weight: 600;
+  color: var(--primary-ink);
 }
 
-.money__ss-note {
-  margin-top: 20px;
+.mn-when__date {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--primary-ink);
 }
 
-.money__other {
+.mn-when__ages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 6px 0 0;
+  padding: 0;
   list-style: none;
+}
+
+.mn-when__ages li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.mn-when__ages b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.mn-savings {
+  display: grid;
+  gap: 12px;
+}
+
+.mn-tile {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+
+/* ------------------------------------------------------------ Social Security */
+
+.mn-ss {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 14px;
+}
+
+.mn-ss-item {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+
+.mn-ss-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mn-ss-remove {
+  margin-left: auto;
+}
+
+.mn-ss-add {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+}
+
+.mn-claimed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.mn-claimed b {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.mn-claimed > span:not(.tag) {
+  font-size: 14px;
+  color: var(--grey);
+}
+
+.mn-claimed__pill--up {
+  background: var(--green-soft);
+  color: #0b6b39;
+}
+
+.mn-claimed__pill--down {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.mn-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.mn-bar {
+  display: grid;
+  grid-template-rows: auto 112px auto;
+  gap: 6px;
+  justify-items: center;
+  min-width: 0;
+}
+
+.mn-bar__value {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--grey);
+  white-space: nowrap;
+}
+
+.mn-bar__col {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 4.5rem;
+  height: 100%;
+}
+
+.mn-bar__col i {
+  display: block;
+  width: 100%;
+  border-radius: 10px 10px 4px 4px;
+  background: #d6e0ff;
+  transition: height 500ms var(--ease), background-color 200ms ease-out;
+}
+
+.mn-bar__age {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--grey);
+  white-space: nowrap;
+}
+
+.mn-bar.is-pick .mn-bar__value,
+.mn-bar.is-pick .mn-bar__age {
+  color: var(--primary-ink);
+  font-weight: 750;
+}
+
+.mn-bar.is-pick .mn-bar__value {
+  font-size: 14px;
+}
+
+.mn-bar.is-pick .mn-bar__col i {
+  background: var(--primary);
+}
+
+.mn-ss-note {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  max-width: none;
+}
+
+/* ------------------------------------------------------------ other income */
+
+.mn-other {
+  display: grid;
+  gap: 10px;
   margin: 0;
   padding: 0;
-  display: grid;
+  list-style: none;
 }
 
-.money__other-item {
+.mn-other-item {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 24px;
   align-items: start;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--wash);
 }
 
-.money__other-item:first-child {
-  padding-top: 0;
-}
-
-.money__remove {
-  margin-top: 24px;
+.mn-remove {
+  margin-top: 22px;
   margin-left: auto;
 }
 
-.money__aside-note {
-  margin-top: 14px;
+.mn-empty {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--wash);
+  max-width: none;
 }
 
-.money__aside-link {
-  margin-top: 12px;
-}
+/* ------------------------------------------------------------ narrow */
 
 @media (max-width: 1100px) {
-  .money__main {
+  .mn-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mn-span-6 {
     grid-column: 1 / span 12;
   }
 
-  .money__aside {
-    grid-column: 1 / span 12;
-    position: static;
-    order: -1;
+  .mn-hero__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .mn-hero {
+    padding: 22px 18px 24px;
+    border-radius: 20px;
+  }
+
+  .mn-hero__figure {
+    font-size: 38px;
+  }
+
+  .mn-hero__income b {
+    font-size: 28px;
   }
 }
 
 @media (max-width: 760px) {
-  .money__aside {
-    position: static;
-  }
-
-  .money__remove {
-    margin-top: 0;
-  }
-
-  .money__people,
-  .money__ss {
+  .mn-stats,
+  .mn-people,
+  .mn-ss {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .money__when {
-    font-size: 15px;
+  .mn-remove {
+    margin-top: 0;
+  }
+
+  .mn-person,
+  .mn-ss-item {
+    padding: 14px;
+  }
+
+  .mn-bars {
+    gap: 6px;
+    padding: 12px 8px 10px;
+  }
+
+  .mn-bar__value {
+    font-size: 12px;
+  }
+
+  .mn-when__date {
+    font-size: 26px;
   }
 }

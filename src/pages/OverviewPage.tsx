@@ -1,117 +1,264 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
-import { ageAt, project, TIER_LABEL, withContribution, yearOfMonth, type CostLine, type LeverImpact, type Result, type Tier } from "../engine";
-import { ageLabel, money, moneyRound, moneyShort, monthLabel, monthLabelLong, percent, points, signed } from "../format";
+import { Slider } from "../components/fields";
+import { Donut, Gauge, Ring } from "../components/viz";
+import { ageAt, monthAtAge, project, TIER_LABEL, withContribution, yearOfMonth, type Advisor, type LeverImpact, type Month, type Result, type Tier } from "../engine";
+import { ageLabel, duration, money, moneyRound, moneyShort, monthLabel, monthLabelLong, percent, points } from "../format";
 import { ADVISORS } from "../guidance";
 import { oddsWord, tierSentence, type Segment } from "../narrative";
+import type { Plan } from "../plan";
 import type { PageProps } from "./types";
 import "./OverviewPage.css";
 
 const URGENCY_LABEL = { now: "Now", soon: "Before freedom", later: "Worth doing" } as const;
-const MOVES_SHOWN = 4;
+/** Moves the sliders already cover; the quick-move list shows the others. */
+const SLIDER_LEVERS: Record<string, true> = { "work-longer": true, "save-more": true };
+const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
-/** The status half of the answer: where you stand, nothing about what to do. */
-function status(r: Result): Segment[] {
-  const when = monthLabelLong(r.timeline.freedom);
-  if (r.gap <= 0) {
-    return [{ text: "You're on track for freedom in " }, { text: when, tone: "strong" }, { text: ", with " }, { text: moneyShort(-r.gap), tone: "green" }, { text: " to spare." }];
-  }
-  return [
-    { text: "You're " },
-    { text: percent(Math.max(0, r.fundedRatio)), tone: "green" },
-    { text: " of the way to freedom in " },
-    { text: when, tone: "strong" },
-    { text: ". " },
-    { text: `${moneyShort(r.gap)} short`, tone: "strong" },
-    { text: ` of the ${moneyShort(r.requirement.nestEgg)} it takes.` },
-  ];
+function statusLine(r: Result): Segment[] {
+  if (r.gap <= 0) return [{ text: "Fully funded, with " }, { text: moneyShort(-r.gap), tone: "strong" }, { text: " to spare." }];
+  return [{ text: `${moneyShort(r.gap)} short`, tone: "strong" }, { text: ` of the ${moneyShort(r.requirement.nestEgg)} it takes.` }];
 }
 
-function impactWords(i: LeverImpact): string {
-  const parts = [`${points(i.dFunded)} funded`];
-  if (i.dRequiredMonthly !== null && Math.abs(i.dRequiredMonthly) >= 1) parts.push(`${signed(i.dRequiredMonthly)}/mo`);
-  return parts.join(" · ");
-}
-
-/** Pick moves, see them together, carry them into What if. */
-function ClosePanel({ plan, result, levers, recs, go, openWhatIf }: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "go" | "openWhatIf">) {
-  const moves = useMemo(() => levers.slice(0, MOVES_SHOWN), [levers]);
-  const [picked, setPicked] = useState<string[]>([]);
-  const chosen = useMemo(() => moves.filter((m) => picked.includes(m.lever.id)), [moves, picked]);
-  const draft = useMemo(() => chosen.reduce((p, m) => m.lever.apply(p), plan), [chosen, plan]);
-  const deferredDraft = useDeferredValue(draft);
-  const combined = useMemo(
-    () => (deferredDraft !== plan ? project(deferredDraft, { runs: 300, skipEarliest: true }) : null),
-    [deferredDraft, plan],
-  );
-  const onTrack = result.gap <= 0;
-  const first = recs[0];
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-
+/** The destination: where you're heading, how far along you are. Reflects the draft. */
+function Destination({ plan, r, dirty }: { plan: Plan; r: Result; dirty: boolean }) {
+  const t = r.timeline;
+  const away = t.freedom - t.start;
+  const visions = plan.people.filter((p) => p.vision.trim());
   return (
-    <section className="ov-act" aria-labelledby="ov-act-title">
-      <h2 id="ov-act-title" className="ov-act__title">
-        {onTrack ? "Make it sturdier" : `Ways to close the ${moneyShort(result.gap)} gap`}
-      </h2>
-      {result.requiredMonthly !== null && !onTrack && (
-        <p className="ov-act__lede">
-          Saving <b>{money(result.requiredMonthly)}</b> a month closes it alone, {money(result.requiredMonthly - plan.savings.monthlyContribution)} more than today. Or combine
-          smaller moves:
-        </p>
-      )}
-      {moves.length === 0 ? (
-        <p className="ov-act__lede">Working out your options…</p>
-      ) : (
-        <ul className="ov-moves">
-          {moves.map((m) => (
-            <li key={m.lever.id}>
-              <label className={`ov-move${picked.includes(m.lever.id) ? " is-on" : ""}`}>
-                <input type="checkbox" checked={picked.includes(m.lever.id)} onChange={() => toggle(m.lever.id)} />
-                <span className="ov-move__label">{m.lever.label}</span>
-                <span className={`ov-move__impact${m.dFunded > 0.5 ? " is-good" : ""}`}>{impactWords(m)}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="ov-act__result" aria-live="polite">
-        {combined ? (
-          <>
-            <p>
-              Together: <b>{percent(Math.max(0, result.fundedRatio))}</b> → <b className="em--green">{percent(Math.max(0, combined.fundedRatio))}</b> funded
-              {combined.requiredMonthly !== null && result.requiredMonthly !== null && (
-                <>
-                  , saving needed <b>{money(combined.requiredMonthly)}</b>/mo
-                </>
-              )}
-              , money lasts in <b>{percent(combined.odds.lasts)}</b> of market histories (now {percent(result.odds.lasts)}).
-            </p>
-            <button type="button" className="btn btn--green" onClick={() => openWhatIf(draft)}>
-              Try these in What if
-            </button>
-          </>
-        ) : (
-          <p className="muted">Tick moves to see what they do together. Nothing changes until you choose.</p>
+    <section className="ov-hero" aria-labelledby="ov-hero-title">
+      <svg className="ov-hero__ridges" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 150 L90 98 L160 130 L250 62 L340 120 L420 84 L520 140 L610 70 L700 112 L800 80 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.10)" />
+        <path d="M0 178 L70 140 L150 168 L240 118 L330 160 L430 126 L540 172 L640 128 L730 156 L800 136 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.14)" />
+        <path d="M0 204 L110 176 L210 196 L320 168 L440 198 L560 172 L680 196 L800 178 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.2)" />
+      </svg>
+      <div className="ov-hero__body">
+        <div className="ov-hero__text">
+          <p className="ov-hero__kind">{dirty ? "Your destination, with your changes" : "Your destination"}</p>
+          <h1 id="ov-hero-title" className="ov-hero__title">
+            Freedom in {monthLabelLong(t.freedom)}
+          </h1>
+          <p className="ov-hero__sub">
+            {plan.people.map((p) => `${p.name} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")} · {away > 0 ? `${duration(away)} away` : "already here"}
+          </p>
+          <Sentence segments={statusLine(r)} className="ov-hero__status" />
+          {visions.length > 0 && (
+            <ul className="ov-hero__visions">
+              {visions.map((p) => (
+                <li key={p.name}>
+                  <span className="ov-hero__avatar" aria-hidden>
+                    {p.name.slice(0, 1)}
+                  </span>
+                  <q>{p.vision}</q>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <Ring value={Math.max(0, r.fundedRatio)} size={168} stroke={14} className="ov-hero__ring">
+          <span className="ov-hero__pct">{percent(Math.max(0, Math.min(r.fundedRatio, 9.99)))}</span>
+          <span className="ov-hero__pct-label">funded</span>
+        </Ring>
+      </div>
+    </section>
+  );
+}
+
+/** Sliders and moves on a draft; nothing changes until "Keep these changes". */
+function PlanIt({
+  plan,
+  base,
+  levers,
+  age,
+  setAge,
+  saving,
+  setSaving,
+  picked,
+  setPicked,
+  draft,
+  draftResult,
+  dirty,
+  onKeep,
+  onReset,
+  openWhatIf,
+}: {
+  plan: Plan;
+  base: Result;
+  levers: LeverImpact[];
+  age: number;
+  setAge: (n: number) => void;
+  saving: number;
+  setSaving: (n: number) => void;
+  picked: string[];
+  setPicked: (f: (p: string[]) => string[]) => void;
+  draft: Plan;
+  draftResult: Result;
+  dirty: boolean;
+  onKeep: () => void;
+  onReset: () => void;
+  openWhatIf: (p: Plan) => void;
+}) {
+  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  const moves = levers.filter((l) => SLIDER_LEVERS[l.lever.id] !== true).slice(0, 3);
+  const freedomAt = monthAtAge(lead, age);
+  return (
+    <section className="sec ov-plan" aria-labelledby="ov-plan-title">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ov-plan-title">
+          {base.gap > 0 ? `Close the ${moneyShort(base.gap)} gap` : "Shape the plan"}
+        </h2>
+        {dirty && (
+          <button type="button" className="link" onClick={onReset}>
+            Reset
+          </button>
         )}
       </div>
-      <p className="ov-act__more">
-        <button type="button" className="link" onClick={() => go("whatif")}>
-          All {levers.length} moves and every control
-        </button>
-      </p>
-      {first && (
-        <div className="ov-act__step">
-          <span className={`tag tag--${first.urgency}`}>{URGENCY_LABEL[first.urgency]}</span>
-          <p>
-            <b>{first.title}</b>
-            <span className="muted"> · {ADVISORS[first.advisor].title}</span>
+
+      <div className="ov-plan__control">
+        <div className="ov-plan__label">
+          <span>When {lead.name} stops working</span>
+          <b>{monthLabel(freedomAt)}</b>
+        </div>
+        <Slider label="Freedom age" value={age} min={50} max={70} step={0.25} mark={plan.freedom.age} onChange={setAge} format={(n) => `age ${ageLabel(n)}`} />
+      </div>
+      <div className="ov-plan__control">
+        <div className="ov-plan__label">
+          <span>Saved each month</span>
+          {base.requiredMonthly !== null && <span className="muted">fully funded at {moneyRound(draftResult.requiredMonthly ?? base.requiredMonthly)}</span>}
+        </div>
+        <Slider label="Monthly saving" value={saving} min={0} max={Math.max(40_000, Math.ceil((base.requiredMonthly ?? 0) / 5000) * 5000)} step={250} mark={plan.savings.monthlyContribution} onChange={setSaving} format={money} />
+      </div>
+
+      {moves.length > 0 && (
+        <div className="ov-plan__moves">
+          <p className="ov-plan__label">
+            <span>Quick moves</span>
           </p>
-          <button type="button" className="link" onClick={() => go("next")}>
-            All {recs.length} next steps
-          </button>
+          {moves.map((m) => {
+            const on = picked.includes(m.lever.id);
+            return (
+              <label key={m.lever.id} className={`ov-move${on ? " is-on" : ""}`}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={on}
+                  onChange={() => setPicked((p) => (on ? p.filter((x) => x !== m.lever.id) : [...p, m.lever.id]))}
+                />
+                <span className="ov-move__switch" aria-hidden />
+                <span className="ov-move__label">{m.lever.label}</span>
+                <span className="ov-move__impact">{points(m.dFunded)}</span>
+              </label>
+            );
+          })}
         </div>
       )}
+
+      <div className={`ov-plan__result${dirty ? " is-dirty" : ""}`} aria-live="polite">
+        {dirty ? (
+          <>
+            <p>
+              <b>{percent(Math.max(0, base.fundedRatio))}</b> → <b className="ov-up">{percent(Math.max(0, draftResult.fundedRatio))}</b> funded · money lasts in{" "}
+              <b>{percent(draftResult.odds.lasts)}</b> of markets
+            </p>
+            <div className="ov-plan__actions">
+              <button type="button" className="btn" onClick={onKeep}>
+                Keep these changes
+              </button>
+              <button type="button" className="btn btn--line" onClick={() => openWhatIf(draft)}>
+                More options
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="muted">Drag or switch anything above. The destination updates as you go; your plan changes only if you keep it.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Milestones from today to the end of the plan, positioned in time. */
+function Road({ plan, r }: { plan: Plan; r: Result }) {
+  const t = r.timeline;
+  const span = Math.max(1, t.end - t.start);
+  const at = (m: Month) => `${Math.min(100, Math.max(0, ((m - t.start) / span) * 100))}%`;
+  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  type Kind = "today" | "freedom" | "purchase" | "income" | "health" | "end" | "out";
+  type Stop = { month: Month; label: string; detail: string; kind: Kind };
+  const agesAt = (m: Month) => `${yearOfMonth(m)} · ${plan.people.map((p) => Math.floor(ageAt(p, m))).join("/")}`;
+  const stops: Stop[] = [{ month: t.start, label: "Today", detail: agesAt(t.start), kind: "today" }];
+  const purchasesAtFreedom = r.events.filter((e) => e.kind === "purchase" && e.month === t.freedom).map((e) => e.label);
+  stops.push({ month: t.freedom, label: "Freedom", detail: purchasesAtFreedom.length ? `${agesAt(t.freedom)} · ${purchasesAtFreedom.join(", ")}` : agesAt(t.freedom), kind: "freedom" });
+  for (const e of r.events) {
+    if (e.kind === "purchase" && e.month !== t.freedom) stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "purchase" });
+    else if (e.kind === "depletion") stops.push({ month: e.month, label: "Money runs out", detail: agesAt(e.month), kind: "out" });
+  }
+  // People-level milestones collapse into one stop each, so a couple's dates don't stack up.
+  const grouped = (kind: Kind, label: string, events: typeof r.events) => {
+    if (!events.length) return;
+    stops.push({ month: events[0].month, label, detail: events.map((e) => `${e.label.split(/[: ]/)[0]} ${yearOfMonth(e.month)}`).join(" · "), kind });
+  };
+  grouped("income", "Social Security", r.events.filter((e) => e.kind === "income"));
+  grouped("health", "Medicare", r.events.filter((e) => e.kind === "milestone" && /Medicare/.test(e.label)));
+  const legacy = plan.legacy.mode === "spend" ? "Plan ends" : plan.legacy.mode === "preserve" ? `${moneyShort(r.requirement.nestEgg)} passes on` : `${moneyShort(plan.legacy.target)} passes on`;
+  stops.push({ month: t.end - 1, label: legacy, detail: agesAt(t.end - 1), kind: "end" });
+  stops.sort((a, b) => a.month - b.month);
+  // Greedy lanes: above, below, higher above, lower below; a label claims ~15% of the width.
+  const pct = (m: Month) => Math.min(100, Math.max(0, ((m - t.start) / span) * 100));
+  const laneEnd = [-Infinity, -Infinity, -Infinity, -Infinity];
+  const lanes = stops.map((s) => {
+    const x = pct(s.month);
+    let lane = laneEnd.findIndex((end) => end <= x);
+    if (lane < 0) lane = laneEnd.indexOf(Math.min(...laneEnd));
+    laneEnd[lane] = x + 15;
+    return lane;
+  });
+  const freedomPct = ((t.freedom - t.start) / span) * 100;
+
+  return (
+    <section className="sec ov-road" aria-labelledby="ov-road-title">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ov-road-title">
+          The road from here
+        </h2>
+        <span className="sec__aside">
+          {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {lead.name} {ageLabel(ageAt(lead, t.start))} to {lead.lifeExpectancy}
+        </span>
+      </div>
+      <div className="ov-road__track">
+        <span className="ov-road__line" />
+        <span className="ov-road__saving" style={{ width: `${freedomPct}%` }} />
+        {r.depletion !== null && <span className="ov-road__short" style={{ left: at(r.depletion), right: 0 }} />}
+        <ol className="ov-road__stops">
+          {stops.map((s, i) => (
+            <li
+              key={`${s.month}-${s.label}`}
+              className={`ov-stop ov-stop--${s.kind} ov-stop--lane${lanes[i]}${pct(s.month) > 85 ? " is-right" : ""}`}
+              style={{ left: at(s.month) }}
+            >
+              <span className="ov-stop__dot" aria-hidden />
+              <span className="ov-stop__text">
+                <b>{s.label}</b>
+                <small>{s.detail}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <ul className="ov-road__key">
+        <li>
+          <i className="ov-road__swatch ov-road__swatch--saving" /> Saving years
+        </li>
+        <li>
+          <i className="ov-road__swatch ov-road__swatch--free" /> Freedom
+        </li>
+        {r.depletion !== null && (
+          <li>
+            <i className="ov-road__swatch ov-road__swatch--short" /> Money gone on steady returns
+          </li>
+        )}
+      </ul>
     </section>
   );
 }
@@ -124,185 +271,213 @@ const COST_GROUPS: { id: Tier | "tax"; label: string }[] = [
   { id: "tax", label: "Tax" },
 ];
 
-/** What a year of freedom costs, where the money comes from, and the built-in costs made visible. */
-function CostOfFreedom({ plan, result, go }: Pick<PageProps, "plan" | "result" | "go">) {
-  const costs = result.costs;
-  const sumOf = (g: string) => costs.filter((c) => c.group === g).reduce((a, c) => a + c.averageAnnual, 0);
-  const total = result.averageAnnualCost;
+function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
+  const sumOf = (g: string) => r.costs.filter((c) => c.group === g).reduce((a, c) => a + c.averageAnnual, 0);
+  const total = r.averageAnnualCost;
   const income = -sumOf("income");
-  const fromSavings = Math.max(0, total - income);
   const groups = COST_GROUPS.map((g) => ({ ...g, value: sumOf(g.id) })).filter((g) => g.value > 0.5);
-  const base = costs.filter((c) => c.group === "base");
-  const fees = costs.find((c) => c.id === "fees");
-  const tax = costs.find((c) => c.id === "tax");
-  const each = plan.people.length > 1 ? " each" : "";
-  const describe = (c: CostLine): string => {
-    const b = plan.baseline.find((x) => x.id === c.id);
-    if (!b || !b.enabled) return "Off";
-    if (b.id === "unplanned") return `${percent(b.amount)} on top of recurring goals`;
-    if (b.id === "long-term-care") return `${moneyRound(b.amount)} a year${each}, ${b.years ?? 2} years from ${b.startAge ?? 85}`;
-    if (b.id === "health-before-medicare") return `${moneyRound(b.amount)} a year${each} until 65`;
-    return `${moneyRound(b.amount)} a year${each} from 65, rising faster than inflation`;
-  };
-
+  const base = r.costs.filter((c) => c.group === "base" && c.averageAnnual > 0.5);
   return (
-    <section className="sec" aria-labelledby="ov-cost">
+    <section className="sec ov-cost" aria-labelledby="ov-cost-title">
       <div className="sec__head">
-        <h2 className="sec__title" id="ov-cost">
+        <h2 className="sec__title" id="ov-cost-title">
           What a year of freedom costs
         </h2>
-        <span className="sec__aside">Average across freedom, today's dollars</span>
+        <span className="sec__aside">Average, today's dollars</span>
       </div>
-      <p className="ov-cost__answer">
-        About <b>{moneyRound(total)}</b> a year. {income > 0 ? (
-          <>
-            Social Security and other income cover <b>{moneyRound(income)}</b>; your savings cover <b>{moneyRound(fromSavings)}</b>.
-          </>
-        ) : (
-          <>Your savings cover all of it.</>
-        )}
+      <div className="ov-cost__body">
+        <Donut slices={groups.map((g) => ({ id: g.id, value: g.value }))} label={groups.map((g) => `${g.label} ${moneyRound(g.value)}`).join(", ")}>
+          <b>{moneyRound(total)}</b>
+          <span>a year</span>
+        </Donut>
+        <ul className="ov-cost__legend">
+          {groups.map((g) => (
+            <li key={g.id}>
+              <i className={`ov-key ov-key--${g.id}`} aria-hidden />
+              <span>{g.label}</span>
+              <b className="num">{moneyRound(g.value)}</b>
+            </li>
+          ))}
+          {income > 0 && (
+            <li className="ov-cost__income">
+              <i className="ov-key ov-key--income" aria-hidden />
+              <span>Paid by Social Security</span>
+              <b className="num">−{moneyRound(income)}</b>
+            </li>
+          )}
+        </ul>
+      </div>
+      <p className="ov-cost__base">
+        <b>Built in for you:</b> {base.map((c) => `${c.label} ${moneyRound(c.averageAnnual)}`).join(", ")}.{" "}
+        <button type="button" className="link" onClick={() => go("goals")}>
+          Adjust
+        </button>
       </p>
+    </section>
+  );
+}
 
-      <div className="ov-cost__bar" role="img" aria-label={groups.map((g) => `${g.label} ${moneyRound(g.value)}`).join(", ")}>
-        {groups.map((g) => (
-          <span key={g.id} className={`ov-cost__seg ov-cost__seg--${g.id}`} style={{ flexGrow: g.value }} />
+function Steps({ recs, go }: Pick<PageProps, "recs" | "go">) {
+  return (
+    <section className="sec ov-steps" aria-labelledby="ov-steps-title">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ov-steps-title">
+          Next steps
+        </h2>
+        <button type="button" className="link" onClick={() => go("next")}>
+          All {recs.length}
+        </button>
+      </div>
+      <ul className="ov-steps__list">
+        {recs.slice(0, 4).map((r) => (
+          <li key={r.id}>
+            <span className={`ov-avatar ov-avatar--${r.advisor}`} aria-hidden>
+              {ADVISOR_INITIALS[r.advisor]}
+            </span>
+            <span className="ov-steps__text">
+              <b>{r.title}</b>
+              <small>{ADVISORS[r.advisor].title}</small>
+            </span>
+            <span className={`tag tag--${r.urgency}`}>{URGENCY_LABEL[r.urgency]}</span>
+          </li>
         ))}
-      </div>
-      <div className="ov-cost__keys">
-        {groups.map((g) => (
-          <span key={g.id} style={{ flexGrow: g.value }}>
-            <i className={`ov-cost__key ov-cost__key--${g.id}`} aria-hidden />
-            {g.label} <b className="num">{moneyRound(g.value)}</b>
-          </span>
-        ))}
-      </div>
-      {income > 0 && (
-        <div className="ov-cost__income">
-          <span className="ov-cost__income-bar" style={{ width: `${Math.min(100, (income / total) * 100)}%` }} />
-          <span className="ov-cost__income-label">
-            Paid by income <b className="num">{moneyRound(income)}</b>
-          </span>
-        </div>
-      )}
-
-      <div className="grid ov-cost__detail">
-        <div className="ov-cost__base">
-          <h3 className="ov-h3">Built in, whether or not you list them</h3>
-          <ul className="ov-lines">
-            {base.map((c) => (
-              <li key={c.id} className={c.averageAnnual <= 0.5 && describe(c) === "Off" ? "is-off" : ""}>
-                <span>
-                  {c.label}
-                  <small>{describe(c)}</small>
-                </span>
-                <b className="num">{moneyRound(c.averageAnnual)}</b>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="link" onClick={() => go("goals")}>
-            See or adjust built-in costs
-          </button>
-        </div>
-        <div className="ov-cost__other">
-          <h3 className="ov-h3">Also inside the numbers</h3>
-          <ul className="ov-lines">
-            {tax && (
-              <li>
-                <span>
-                  {tax.label}
-                  <small>On what you draw from savings</small>
-                </span>
-                <b className="num">{moneyRound(tax.averageAnnual)}</b>
-              </li>
-            )}
-            {fees && (
-              <li>
-                <span>
-                  {fees.label}
-                  <small>Taken from returns; adds {moneyRound(fees.nestEggShare)} to the nest egg</small>
-                </span>
-                <b className="num">{moneyRound(fees.averageAnnual)}</b>
-              </li>
-            )}
-          </ul>
-          <button type="button" className="link" onClick={() => go("assumptions")}>
-            Change tax and fee assumptions
-          </button>
-        </div>
-      </div>
+      </ul>
     </section>
   );
 }
 
 export function OverviewPage(props: PageProps) {
-  const { plan, result, go } = props;
-  const t = result.timeline;
-  const o = result.odds;
-  const hasOdds = o.runs > 0 && !Number.isNaN(o.lasts);
+  const { plan, result, update, levers, recs, go, openWhatIf } = props;
+
+  // A local draft driven by the sliders and quick moves.
+  const [age, setAge] = useState(plan.freedom.age);
+  const [saving, setSaving] = useState(plan.savings.monthlyContribution);
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => setAge(plan.freedom.age), [plan.freedom.age]);
+  useEffect(() => setSaving(plan.savings.monthlyContribution), [plan.savings.monthlyContribution]);
+  const dirty = age !== plan.freedom.age || saving !== plan.savings.monthlyContribution || picked.length > 0;
+  const draft = useMemo(() => {
+    let p: Plan = { ...plan, freedom: { ...plan.freedom, age }, savings: { ...plan.savings, monthlyContribution: saving } };
+    for (const l of levers) if (picked.includes(l.lever.id)) p = l.lever.apply(p);
+    return p;
+  }, [plan, age, saving, picked, levers]);
+  const deferredDraft = useDeferredValue(draft);
+  const draftResult = useMemo(() => (dirty ? project(deferredDraft, { runs: 500 }) : result), [dirty, deferredDraft, result]);
+  const r = draftResult;
+  const reset = () => {
+    setAge(plan.freedom.age);
+    setSaving(plan.savings.monthlyContribution);
+    setPicked([]);
+  };
+  const keep = () => {
+    update(() => draft);
+    setPicked([]);
+  };
+
+  const t = r.timeline;
+  const o = r.odds;
   const freedomYear = yearOfMonth(t.freedom);
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
-
-  const required = result.requiredMonthly;
-  const showFunded = required !== null && Math.abs(required - plan.savings.monthlyContribution) >= 1;
+  const required = r.requiredMonthly;
   const funded = useMemo(
-    () => (showFunded && required !== null ? project(withContribution(plan, required), { runs: 0, skipEarliest: true }) : null),
-    [plan, required, showFunded],
+    () => (required !== null && Math.abs(required - deferredDraft.savings.monthlyContribution) >= 1 ? project(withContribution(deferredDraft, required), { runs: 0, skipEarliest: true }) : null),
+    [deferredDraft, required],
   );
-
   const chart = useMemo(() => {
-    const years = result.years.map((y) => y.year);
-    const series: ChartSeries[] = [
-      { id: "steady", label: "Today's saving", values: result.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "ink" },
-    ];
+    const years = r.years.map((y) => y.year);
+    const series: ChartSeries[] = [];
+    if (dirty) series.push({ id: "plan", label: "Your plan", values: result.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "grey" });
+    series.push({ id: "steady", label: dirty ? "With your changes" : "Today's saving", values: r.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "ink" });
     if (funded && required !== null && funded.years.length === years.length) {
-      series.push({ id: "funded", label: `Saving ${money(required)}/mo`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
+      series.push({ id: "funded", label: `Fully funded (${moneyRound(required)}/mo)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
     }
-    const band =
-      o.p10.length === years.length && o.p90.length === years.length
-        ? { low: o.p10.map((v) => Math.max(0, v)), high: o.p90, label: "Middle 80% of market histories" }
-        : undefined;
+    const band = o.p10.length === years.length ? { low: o.p10.map((v) => Math.max(0, v)), high: o.p90, label: "Middle 80% of markets" } : undefined;
     const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }];
-    if (result.depletion !== null) markers.push({ year: yearOfMonth(result.depletion), label: "Runs out", tone: "red" });
+    if (r.depletion !== null) markers.push({ year: yearOfMonth(r.depletion), label: "Runs out", tone: "red" });
     const notes: Record<number, string[]> = {};
-    for (const y of result.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
-    const ages = plan.people.map((p, i) => ({ name: p.name, ages: result.years.map((y) => y.ages[i]) }));
+    for (const y of r.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
+    const ages = plan.people.map((p, i) => ({ name: p.name, ages: r.years.map((y) => y.ages[i]) }));
     return { years, series, band, markers, notes, ages };
-  }, [result, funded, required, o, plan.people, freedomYear]);
+  }, [r, result, funded, required, o, plan.people, freedomYear, dirty]);
+
+  const savingGapPct = required ? Math.min(100, (deferredDraft.savings.monthlyContribution / required) * 100) : 100;
 
   return (
     <div className="stack ov">
-      <div className="grid ov-hero">
-        <div className="ov-hero__status">
-          <Sentence as="h1" segments={status(result)} className="answer ov-hero__answer" />
-          <p className="ov-hero__ages">
-            {plan.people.map((p) => `${p.name} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")} at freedom
-            {result.earliestFreedom !== null && result.earliestFreedom > t.freedom && (
-              <> · today's saving gets there in {monthLabel(result.earliestFreedom)} ({lead.name} {ageLabel(ageAt(lead, result.earliestFreedom))})</>
-            )}
-          </p>
-          <TierBar result={result} compact />
-          <p className="comment">{tierSentence(result)}</p>
-          {hasOdds && (
-            <p className="ov-hero__odds">
-              <span>
-                Money lasts in <b className={o.lasts < 0.35 ? "em--red" : o.lasts >= 0.75 ? "em--green" : ""}>{percent(o.lasts)}</b> of market histories
-                <span className="muted"> ({oddsWord(o.lasts).toLowerCase()})</span>
-              </span>
-              <span>
-                Built-in costs and needs alone: <b className={o.needsLast >= 0.75 ? "em--green" : ""}>{percent(o.needsLast)}</b>
-              </span>
-            </p>
-          )}
-        </div>
-        <ClosePanel {...props} />
+      <div className="grid ov-top">
+        <Destination plan={plan} r={r} dirty={dirty} />
+        <PlanIt
+          plan={plan}
+          base={result}
+          levers={levers}
+          age={age}
+          setAge={setAge}
+          saving={saving}
+          setSaving={setSaving}
+          picked={picked}
+          setPicked={setPicked}
+          draft={draft}
+          draftResult={r}
+          dirty={dirty}
+          onKeep={keep}
+          onReset={reset}
+          openWhatIf={openWhatIf}
+        />
       </div>
 
-      <CostOfFreedom plan={plan} result={result} go={go} />
+      <div className="grid ov-stats">
+        <section className="sec ov-stat" aria-labelledby="ov-odds">
+          <h2 className="sec__title" id="ov-odds">
+            Chance the money lasts
+          </h2>
+          <div className="ov-stat__gauge">
+            <Gauge value={o.lasts} label={`${percent(o.lasts)} of market histories`} />
+            <p className="ov-stat__big">{percent(o.lasts)}</p>
+          </div>
+          <p className="ov-stat__sub">
+            <b>{oddsWord(o.lasts)}</b> across 1,000 market histories. Built-in costs and needs alone: <b>{percent(o.needsLast)}</b>.
+          </p>
+        </section>
+        <section className="sec ov-stat" aria-labelledby="ov-save">
+          <h2 className="sec__title" id="ov-save">
+            Saving each month
+          </h2>
+          <p className="ov-stat__big">
+            {money(deferredDraft.savings.monthlyContribution)}
+            <small> of {required === null ? "—" : money(required)}</small>
+          </p>
+          <div className="ov-meter" role="img" aria-label={`${Math.round(savingGapPct)}% of the saving needed`}>
+            <span style={{ width: `${savingGapPct}%` }} />
+          </div>
+          <p className="ov-stat__sub">
+            {required !== null && required > deferredDraft.savings.monthlyContribution
+              ? `${money(required - deferredDraft.savings.monthlyContribution)} more a month funds everything.`
+              : "You're saving enough to fund everything."}
+          </p>
+        </section>
+        <section className="sec ov-stat" aria-labelledby="ov-egg">
+          <h2 className="sec__title" id="ov-egg">
+            Nest egg at freedom
+          </h2>
+          <p className="ov-stat__big">
+            {moneyShort(r.projectedAtFreedom)}
+            <small> of {moneyShort(r.requirement.nestEgg)}</small>
+          </p>
+          <TierBar result={r} compact />
+          <p className="ov-stat__sub">{tierSentence(r)}</p>
+        </section>
+      </div>
+
+      <Road plan={plan} r={r} />
+
+      <div className="grid ov-mid">
+        <YearCost r={r} go={go} />
+        <Steps recs={recs} go={go} />
+      </div>
 
       <section className="sec" aria-labelledby="ov-chart">
         <div className="sec__head">
           <h2 className="sec__title" id="ov-chart">
-            Where the money goes
+            Your nest egg over time
           </h2>
           <ChartLegend
             items={[
@@ -316,7 +491,7 @@ export function OverviewPage(props: PageProps) {
           series={chart.series}
           band={chart.band}
           markers={chart.markers}
-          target={{ year: freedomYear, value: result.requirement.nestEgg, label: `Needed at freedom ${moneyShort(result.requirement.nestEgg)}` }}
+          target={{ year: freedomYear, value: r.requirement.nestEgg, label: `Needed ${moneyShort(r.requirement.nestEgg)}` }}
           ages={chart.ages}
           notes={chart.notes}
           height={300}
@@ -324,24 +499,11 @@ export function OverviewPage(props: PageProps) {
         />
         <p className="note">
           Hover or use the arrow keys for any year.{" "}
-          {result.depletion !== null
-            ? `On steady returns and today's saving, the money runs out in ${monthLabel(result.depletion)}.`
-            : "On steady returns and today's saving, the money lasts through the plan."}{" "}
           <button type="button" className="link" onClick={() => go("years")}>
-            Year by year
+            See year by year
           </button>
         </p>
       </section>
-
-      <details className="ov-more">
-        <summary>What this plan can't see</summary>
-        <ul>
-          <li>The main line uses steady average returns; the shaded band and the chances come from 1,000 simulated market histories.</li>
-          <li>Tax is one flat rate on what you withdraw, not your real brackets, accounts or state.</li>
-          <li>Social Security survivor benefits aren't modelled: when one of you dies, the household keeps the larger benefit, not both.</li>
-          <li>Built-in costs are national estimates. Your own quotes are better; change them on Goals.</li>
-        </ul>
-      </details>
     </div>
   );
 }

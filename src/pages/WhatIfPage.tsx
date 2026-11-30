@@ -23,6 +23,7 @@ import {
   type When,
 } from "../plan";
 import type { WhatIfProps } from "./types";
+import { Ring } from "../components/viz";
 import "./WhatIfPage.css";
 
 /* ------------------------------------------------------------ helpers */
@@ -40,6 +41,8 @@ function baselineAmount(b: BaselineCost): string {
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 const leadOf = (p: Plan) => p.people[p.freedom.person] ?? p.people[0];
+
+const ADVISOR_INITIALS: Record<LeverImpact["lever"]["advisor"], string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
 const isSocialSecurity = (i: IncomeStream): i is SocialSecurity => i.kind === "social-security";
@@ -259,20 +262,23 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
 
 /* ------------------------------------------------------------ small pieces */
 
-function Control({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+function Control({ label, hint, tone, children }: { label: string; hint?: ReactNode; tone?: Priority; children: ReactNode }) {
   return (
     <div className="wi-control">
-      <p className="wi-control__label">{label}</p>
+      <p className="wi-control__label">
+        {tone && <i className={`wi-dot wi-dot--${tone}`} aria-hidden />}
+        {label}
+      </p>
       {children}
       {hint && <p className="note">{hint}</p>}
     </div>
   );
 }
 
-/** A collapsible group of controls; the summary line shows the current value so the list scans fast. */
+/** A collapsible widget of controls; the summary pill carries the current value so the list scans fast. */
 function Group({ id, title, summary, note, open, children }: { id: string; title: string; summary: string; note?: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="wi-group" open={open}>
+    <details className="sec wi-group" open={open}>
       <summary>
         <h2 className="sec__title" id={id}>
           {title}
@@ -288,7 +294,7 @@ function Group({ id, title, summary, note, open, children }: { id: string; title
 }
 
 function Effect({ value, format, better }: { value: number | null; format: (n: number) => string; better: "up" | "down" }) {
-  if (value === null || Math.abs(value) < 0.5) return <span className="grey">no change</span>;
+  if (value === null || Math.abs(value) < 0.5) return <span className="wi-nochange">no change</span>;
   return <Delta value={value} format={format} better={better} />;
 }
 
@@ -297,12 +303,15 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
   const advisor = lever.advisor === "you" ? "Just the two of you" : `Worth asking: ${ADVISORS[lever.advisor].title}`;
   return (
     <li className="wi-move">
+      <span className={`wi-avatar wi-avatar--${lever.advisor}`} aria-hidden>
+        {ADVISOR_INITIALS[lever.advisor]}
+      </span>
       <div className="wi-move__main">
         <b>{lever.label}</b>
         <p className="note">{lever.detail}</p>
         <p className="wi-move__who">{advisor}</p>
       </div>
-      <button type="button" className="btn btn--line btn--sm" onClick={onTry} aria-label={`Try it: ${lever.label}`}>
+      <button type="button" className="btn btn--sm" onClick={onTry} aria-label={`Try it: ${lever.label}`}>
         Try it
       </button>
       <dl className="wi-move__fx">
@@ -452,47 +461,69 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
       <div className="grid wi-grid">
         <aside className="wi-side" aria-label="Outcome of this scenario">
           <div className="wi-side__inner">
-            <div className="wi-actions">
-              <p className="wi-actions__status" aria-live="polite">
-                {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
-              </p>
-              <button type="button" className="btn btn--line btn--sm" disabled={!active} onClick={() => setScenario(null)}>
-                Reset
-              </button>
-              <button type="button" className="btn btn--sm" disabled={!active} onClick={adopt}>
-                Make this the plan
-              </button>
-            </div>
+            <section className="wi-hero" aria-label="Headline for this scenario">
+              <div className="wi-hero__bar">
+                <p className="wi-hero__status" aria-live="polite">
+                  {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
+                </p>
+                <div className="wi-hero__actions">
+                  <button type="button" className="btn btn--line btn--sm" disabled={!active} onClick={() => setScenario(null)}>
+                    Reset
+                  </button>
+                  <button type="button" className="btn btn--sm" disabled={!active} onClick={adopt}>
+                    Make this the plan
+                  </button>
+                </div>
+              </div>
+              <div className="wi-hero__body">
+                <Sentence as="h2" className="answer wi-answer" segments={headline(outPlan, out)} />
+                <div className="wi-hero__ringcol">
+                  <Ring value={out.fundedRatio} size={124} stroke={11} className="wi-ring">
+                    <span className="wi-ring__pct">{percent(Math.max(0, out.fundedRatio))}</span>
+                    <span className="wi-ring__label">funded</span>
+                  </Ring>
+                  {active && <Delta value={dFunded} format={points} better="up" />}
+                </div>
+              </div>
+              <Commentary active={changes.length > 0} base={result} now={out} list={list} />
+            </section>
 
-            <Sentence as="h2" className="answer wi-answer" segments={headline(outPlan, out)} />
             <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this scenario" />
-            <Commentary active={changes.length > 0} base={result} now={out} list={list} />
-            <TierBar result={out} compact />
 
-            <figure className="wi-chart">
-              <BalanceChart
-                years={years}
-                series={series}
-                band={band}
-                markers={markers}
-                ages={ages}
-                height={270}
-                ariaLabel={`Projected savings by year in today's dollars${active ? ", your plan compared with this scenario" : ""}.`}
-              />
-              <ChartLegend
-                items={[
-                  ...(active ? [{ label: "Your plan", kind: "line" as const, tone: "grey" as const }] : []),
-                  { label: active ? "This scenario" : "Your plan", kind: "line", tone: "ink" },
-                  ...(band ? [{ label: "Middle 80% of market histories, this scenario", kind: "band" as const }] : []),
-                ]}
-              />
-              {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this scenario.</figcaption>}
-            </figure>
+            <section className="sec wi-chartw" aria-labelledby="wi-chart-title">
+              <div className="sec__head">
+                <h2 className="sec__title" id="wi-chart-title">
+                  What it pays for <small>and how the savings move</small>
+                </h2>
+              </div>
+              <div className="wi-tiers">
+                <TierBar result={out} compact />
+              </div>
+              <figure className="wi-chart">
+                <BalanceChart
+                  years={years}
+                  series={series}
+                  band={band}
+                  markers={markers}
+                  ages={ages}
+                  height={270}
+                  ariaLabel={`Projected savings by year in today's dollars${active ? ", your plan compared with this scenario" : ""}.`}
+                />
+                <ChartLegend
+                  items={[
+                    ...(active ? [{ label: "Your plan", kind: "line" as const, tone: "grey" as const }] : []),
+                    { label: active ? "This scenario" : "Your plan", kind: "line", tone: "ink" },
+                    ...(band ? [{ label: "Middle 80% of market histories, this scenario", kind: "band" as const }] : []),
+                  ]}
+                />
+                {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this scenario.</figcaption>}
+              </figure>
+            </section>
 
             {changes.length > 0 && (
-              <section className="wi-changes" aria-labelledby="wi-changes">
+              <section className="sec wi-changes" aria-labelledby="wi-changes">
                 <h3 id="wi-changes" className="sec__title">
-                  Changes from your plan
+                  Changes from your plan <small>{changes.length}</small>
                 </h3>
                 <ul>
                   {changes.map((c) => (
@@ -509,7 +540,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
             id="wi-when"
             title="When and how much you save"
             summary={`Freedom at ${ageLabel(draft.freedom.age)}, saving ${money(draft.savings.monthlyContribution)} a month`}
-            note="The green tick on a slider is your plan."
+            note="The amber mark on a slider is your plan."
             open
           >
             <Control
@@ -553,6 +584,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
               return (
                 <Control
                   key={p}
+                  tone={p}
                   label={label}
                   hint={
                     included
@@ -581,7 +613,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                 const inPlan = plan.goals.filter((g) => g.priority === p);
                 if (inPlan.length === 0) return null;
                 return (
-                  <div className="wi-goals__group" key={p}>
+                  <div className={`wi-goals__group wi-goals__group--${p}`} key={p}>
                     <span className={`tag tag--${p}`}>{PRIORITY_LABEL[p]}s</span>
                     <ul>
                       {inPlan.map((g) => {
@@ -590,6 +622,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                           <li key={g.id}>
                             <label className="wi-check">
                               <input type="checkbox" checked={!!now} onChange={(e) => toggleGoal(g, e.target.checked)} />
+                              <span className="wi-switch" aria-hidden />
                               <span className="wi-check__name">{g.name}</span>
                               <span className="num wi-check__amount">{goalAmount(now ?? g)}</span>
                             </label>
@@ -651,7 +684,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
               />
             </Control>
             {healthAt !== null && (
-              <Control label="Health costs" hint={`Health insurance and care come to ${money(healthCost)} a year on average in freedom. Your plan's figures are the 100% tick.`}>
+              <Control label="Health costs" hint={`Health insurance and care come to ${money(healthCost)} a year on average in freedom. Your plan's figures are the 100% mark.`}>
                 <Slider
                   label="Health costs, share of planned amounts"
                   value={healthScale}
@@ -666,7 +699,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
             )}
             <fieldset className="wi-goals">
               <legend className="wi-control__label">Switch a built-in cost off to see what it weighs</legend>
-              <div className="wi-goals__group">
+              <div className="wi-goals__group wi-goals__group--base">
                 <ul>
                   {plan.baseline.map((b) => {
                     const now = draft.baseline.find((x) => x.id === b.id) ?? b;
@@ -674,6 +707,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                       <li key={b.id}>
                         <label className="wi-check">
                           <input type="checkbox" checked={now.enabled} onChange={(e) => toggleBaseline(b.id, e.target.checked)} />
+                          <span className="wi-switch" aria-hidden />
                           <span className="wi-check__name">{BASELINE_INFO[b.id].label}</span>
                           <span className="num wi-check__amount">{baselineAmount(now)}</span>
                         </label>
@@ -728,7 +762,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
             </Control>
           </Group>
 
-          <section className="sec" aria-labelledby="wi-moves">
+          <section className="sec wi-movesw" aria-labelledby="wi-moves">
             <div className="sec__head">
               <h2 className="sec__title" id="wi-moves">
                 Ranked moves <small>by how much they close the gap</small>
