@@ -1,6 +1,7 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Minus, Plus, Sparkles, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Delta } from "../components/answer";
+import { ImportExport } from "../components/ImportExport";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
@@ -440,6 +441,7 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
   const scale = h ? Math.max(h.expected, h.actual, 1) : 1;
   return (
     <>
+      <ImportExport plan={plan} update={update} />
       {plan.savings.detail === "total" ? (
         <section className="ci-group" aria-label="Invested total">
           <div className="ci-ask">

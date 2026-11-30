@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
+import { ImportExport } from "../components/ImportExport";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
@@ -1014,6 +1015,7 @@ function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
         Everything {couple ? "the two of you" : "you"} could draw on in freedom: retirement accounts, brokerage and cash savings. Leave out the home you live in. Entering each account
         takes a few minutes longer, but it's the easiest to keep up at each check-in, and the account types show how your withdrawals will be taxed.
       </p>
+      <ImportExport plan={plan} update={update} />
       <SavingsEditor plan={plan} update={update} />
       {plan.savings.balance === 0 && plan.savings.monthlyContribution === 0 && (
         <p className="su-notice" role="note">

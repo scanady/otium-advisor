@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
+import { ImportExport } from "../components/ImportExport";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
@@ -298,6 +299,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
               Savings
             </h2>
           </div>
+          <ImportExport plan={plan} update={update} />
           <SavingsEditor plan={plan} update={update} />
         </section>
 
