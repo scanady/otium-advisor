@@ -864,6 +864,16 @@
   align-items: start;
 }
 
+.ge-editor__priority {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--wash);
+}
+
 .ge-editor__grid > .field:last-child {
   grid-column: 1 / -1;
 }

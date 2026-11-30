@@ -508,6 +508,11 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
               >
                 {talk ? "Hide" : "Talk it through"}
               </button>
+              {!open && (
+                <button type="button" className="link" aria-label={`Change each view of ${label}`} onClick={onToggle}>
+                  Change a view
+                </button>
+              )}
             </p>
           )}
           {state !== "differ" && bothSame && (
@@ -593,7 +598,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
         </div>
       )}
 
-      {open && <GoalEditor id={editorId} goal={g} people={people} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
+      {open && <GoalEditor id={editorId} goal={g} people={people} paired={paired} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
     </li>
   );
 }
@@ -602,6 +607,9 @@ interface EditorProps {
   id: string;
   goal: Goal;
   people: Person[];
+  paired: boolean;
+  onPriority: (p: Priority) => void;
+  onVote: (person: number, v: Vote) => void;
   autoFocus: boolean;
   onPatch: (patch: Partial<Goal>) => void;
   onDelete: () => void;
@@ -620,7 +628,7 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function GoalEditor({ id, goal: g, people, autoFocus, onPatch, onDelete, onClose }: EditorProps) {
+function GoalEditor({ id, goal: g, people, paired, autoFocus, onPriority, onVote, onPatch, onDelete, onClose }: EditorProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -680,6 +688,18 @@ function GoalEditor({ id, goal: g, people, autoFocus, onPatch, onDelete, onClose
             </span>
           )}
         </Group>
+
+        <div className="ge-editor__priority">
+          {paired &&
+            people.slice(0, 2).map((person, i) => (
+              <Group key={i} label={`${person.name || `Person ${i + 1}`} says`}>
+                <Segmented size="sm" label={`${person.name}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+              </Group>
+            ))}
+          <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>
+            <Segmented size="sm" label={`Plan priority for ${g.name.trim() || "this goal"}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
+          </Group>
+        </div>
 
         <Group label={recurring ? "Starts" : "When"}>
           <WhenPicker label={recurring ? "Starts" : "When"} value={g.start} people={people} onChange={(start) => onPatch({ start })} />
