@@ -196,6 +196,57 @@ export function Slider({ label, value, min, max, step, onChange, format, mark }:
   );
 }
 
+interface AutoNameProps {
+  /** Your own name, or "" for automatic. */
+  value: string;
+  /** The name the app works out. */
+  auto: string;
+  onChange: (name: string) => void;
+  /** What's being named, for screen readers, e.g. "account". */
+  thing: string;
+}
+
+/**
+ * A name shown as a label, not a field, so nobody feels they must fill it in. "Rename"
+ * opens a small input; clearing it, or "Use automatic name", goes back to the derived one.
+ */
+export function AutoName({ value, auto, onChange, thing }: AutoNameProps) {
+  const [editing, setEditing] = useState(false);
+  const custom = value.trim() !== "";
+  if (editing) {
+    return (
+      <span className="autoname autoname--editing">
+        <input
+          className="text-input"
+          aria-label={`${thing} name`}
+          placeholder={auto}
+          value={value}
+          autoFocus
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "Escape") setEditing(false);
+          }}
+        />
+        <small>Leave empty to use "{auto}"</small>
+      </span>
+    );
+  }
+  return (
+    <span className="autoname">
+      <b>{custom ? value.trim() : auto}</b>
+      <button type="button" className="autoname__btn" onClick={() => setEditing(true)} aria-label={`Rename ${custom ? value : auto}`}>
+        Rename
+      </button>
+      {custom && (
+        <button type="button" className="autoname__btn" onClick={() => onChange("")}>
+          Use "{auto}"
+        </button>
+      )}
+    </span>
+  );
+}
+
 export type Period = "month" | "year";
 
 const PERIOD_KEY = "haus-amount-period";

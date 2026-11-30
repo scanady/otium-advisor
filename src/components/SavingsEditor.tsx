@@ -3,7 +3,7 @@ import { accountLabel, ASSUMED_ORDINARY_RATE, bucketTotals, estimatedWithdrawalT
 import { money, moneyRound, percent } from "../format";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
 import type { UpdatePlan } from "../pages/types";
-import { NumberField, Segmented } from "./fields";
+import { AutoName, NumberField, Segmented } from "./fields";
 import "./SavingsEditor.css";
 
 const QUICK: AccountKind[] = ["401k", "roth-ira", "traditional-ira", "roth-401k", "brokerage", "cash", "hsa"];
@@ -102,7 +102,6 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
         <div className="sav__accounts">
           {s.accounts.length > 0 && (
             <div className="sav__head" aria-hidden>
-              <span>Account</span>
               <span>Type</span>
               <span>Owner</span>
               <span>Balance</span>
@@ -118,7 +117,9 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
               const label = accountLabel(a, plan.people);
               return (
                 <li key={a.id} className={`sav__acct sav__acct--${bucket}`}>
-                  <input className="text-input" aria-label="Account name" placeholder={label} title="Leave blank to name it from owner and type" value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
+                  <span className="sav__name">
+                    <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people)} onChange={(name) => patchAccount(a.id, { name })} />
+                  </span>
                   <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
                     {KIND_GROUPS.map((g) => (
                       <optgroup key={g.label} label={g.label}>

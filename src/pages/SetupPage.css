@@ -1295,9 +1295,3 @@ label.su-h3 {
     transition: none;
   }
 }
-
-/* Automatic names read as real names, not hints. */
-.su-autoname::placeholder {
-  color: var(--ink);
-  opacity: 1;
-}

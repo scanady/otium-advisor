@@ -93,7 +93,7 @@
 .sav__head,
 .sav__acct {
   display: grid;
-  grid-template-columns: minmax(9rem, 1.4fr) minmax(9rem, 1.2fr) minmax(6rem, 0.8fr) minmax(8rem, 1fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 34px;
+  grid-template-columns: minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 34px;
   gap: 8px;
   align-items: start;
 }
@@ -118,6 +118,22 @@
   border-radius: 12px;
   background: var(--wash);
   box-shadow: inset 3px 0 0 var(--tier-base);
+}
+
+/* The name sits above the row as a label: it's worked out, not something to fill in. */
+.sav__name {
+  grid-row: 1;
+  grid-column: 1 / -2;
+  padding: 2px 2px 0;
+}
+
+.sav__acct .icon-btn {
+  grid-row: 1;
+  grid-column: -2;
+}
+
+.sav__head {
+  margin-bottom: -4px;
 }
 
 .sav__acct .text-input,
@@ -297,14 +313,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)) 34px;
   }
 
-  .sav__acct .text-input {
-    grid-column: 1 / 3;
-  }
 
-  .sav__acct .icon-btn {
-    grid-column: 3;
-    grid-row: 1;
-  }
 }
 
 @media (max-width: 520px) {
@@ -312,7 +321,7 @@
     grid-template-columns: minmax(0, 1fr) 34px;
   }
 
-  .sav__acct > *:not(.icon-btn) {
+  .sav__acct > *:not(.icon-btn):not(.sav__name) {
     grid-column: 1;
   }
 

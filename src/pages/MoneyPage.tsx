@@ -2,7 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { SavingsEditor } from "../components/SavingsEditor";
-import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
 import "./MoneyPage.css";
@@ -387,8 +387,17 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
             <ul className="mn-other">
               {others.map((s) => (
                 <li key={s.id} className="mn-other-item">
-                  <Field label="What it is">
-                    <input className="text-input mn-autoname" value={s.name} placeholder={incomeLabel(s, people)} title="Leave blank to name it from what it is" onChange={(e) => setIncome(s.id, { name: e.target.value })} />
+                  <span className="income-name">
+                    <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setIncome(s.id, { name })} />
+                  </span>
+                  <Field label="Kind">
+                    <select value={s.source} onChange={(e) => setIncome(s.id, { source: e.target.value as IncomeSource })}>
+                      {(Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => (
+                        <option key={k} value={k}>
+                          {INCOME_SOURCES[k].label}
+                        </option>
+                      ))}
+                    </select>
                   </Field>
                   <Field label="Amount, today's dollars">
                     <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />

@@ -1636,3 +1636,50 @@ details > summary::-webkit-details-marker {
     border: 1px solid var(--rule);
   }
 }
+
+/* ------------------------------------------------------------ automatic names */
+
+.autoname {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.autoname b {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.autoname__btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+
+.autoname__btn:hover {
+  text-decoration: underline;
+}
+
+.autoname--editing {
+  display: grid;
+  gap: 3px;
+  width: min(100%, 22rem);
+}
+
+.autoname--editing small {
+  font-size: 12px;
+  color: var(--grey);
+}
+
+/* Income cards: the name is a heading line across the card. */
+.income-name {
+  grid-column: 1 / -1;
+}

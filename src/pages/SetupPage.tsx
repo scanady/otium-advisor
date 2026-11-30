@@ -26,7 +26,7 @@ import {
 import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
 import { SavingsEditor } from "../components/SavingsEditor";
-import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { ageAt, monthAtAge, monthOf, project, socialSecurityFactor, type Result } from "../engine";
@@ -1114,8 +1114,17 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
           <ul className="su-others">
             {others.map((s) => (
               <li key={s.id} className="su-other">
-                <Field label="What it is">
-                  <input className="text-input su-autoname" value={s.name} placeholder={incomeLabel(s, people)} title="Leave blank to name it from what it is" onChange={(e) => setOther(s.id, { name: e.target.value })} />
+                <span className="income-name">
+                  <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setOther(s.id, { name })} />
+                </span>
+                <Field label="Kind">
+                  <select value={s.source} onChange={(e) => setOther(s.id, { source: e.target.value as IncomeSource })}>
+                    {(Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => (
+                      <option key={k} value={k}>
+                        {INCOME_SOURCES[k].label}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Amount">
                   <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
