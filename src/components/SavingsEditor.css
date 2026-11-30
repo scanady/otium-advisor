@@ -324,3 +324,9 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Automatic names (from owner and type) read as real names, not hints. */
+.sav__acct .text-input::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}

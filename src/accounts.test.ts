@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketTotals, estimatedWithdrawalTax, newAccount, switchDetail, syncTotals } from "./accounts";
+import { accountLabel, bucketTotals, estimatedWithdrawalTax, newAccount, switchDetail, syncTotals } from "./accounts";
 import { emptySavings, type Savings } from "./plan";
 
 const withAccounts = (): Savings =>
@@ -40,5 +40,13 @@ describe("accounts", () => {
     expect(estimatedWithdrawalTax(allPreTax)).toBeCloseTo(0.2, 6);
     expect(estimatedWithdrawalTax(withAccounts())!).toBeLessThan(0.2);
     expect(estimatedWithdrawalTax(emptySavings())).toBeNull();
+  });
+
+  it("names accounts from owner and type unless you name them", () => {
+    const people = [{ name: "Sean" }, { name: "Eileen" }] as Parameters<typeof accountLabel>[1];
+    expect(accountLabel(newAccount("401k", 0), people)).toBe("Sean's 401(k)");
+    expect(accountLabel(newAccount("roth-ira", 1), people)).toBe("Eileen's Roth IRA");
+    expect(accountLabel(newAccount("brokerage", "joint"), people)).toBe("Joint brokerage");
+    expect(accountLabel({ ...newAccount("cash", "joint"), name: "Emergency fund" }, people)).toBe("Emergency fund");
   });
 });

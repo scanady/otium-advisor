@@ -1,5 +1,5 @@
 import { Landmark, LineChart, PiggyBank, Plus, Trash2 } from "lucide-react";
-import { ASSUMED_ORDINARY_RATE, bucketTotals, estimatedWithdrawalTax, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
+import { accountLabel, ASSUMED_ORDINARY_RATE, bucketTotals, estimatedWithdrawalTax, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { money, moneyRound, percent } from "../format";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
 import type { UpdatePlan } from "../pages/types";
@@ -115,10 +115,11 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
             {s.accounts.map((a) => {
               const bucket = ACCOUNT_KINDS[a.kind].bucket;
               const was = wasBalance(a.id);
+              const label = accountLabel(a, plan.people);
               return (
                 <li key={a.id} className={`sav__acct sav__acct--${bucket}`}>
-                  <input className="text-input" aria-label="Account name" value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
-                  <select aria-label={`${a.name} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
+                  <input className="text-input" aria-label="Account name" placeholder={label} title="Leave blank to name it from owner and type" value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
+                  <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
                     {KIND_GROUPS.map((g) => (
                       <optgroup key={g.label} label={g.label}>
                         {g.kinds.map((k) => (
@@ -129,7 +130,7 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                       </optgroup>
                     ))}
                   </select>
-                  <select aria-label={`${a.name} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+                  <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
                     {owners.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
@@ -137,7 +138,7 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                     ))}
                   </select>
                   <span className="sav__bal">
-                    <NumberField label={`${a.name} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
+                    <NumberField label={`${label} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
                     {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
                       <small className={a.balance >= was ? "is-up" : "is-down"}>
                         was {moneyRound(was)} ({a.balance >= was ? "+" : "−"}
@@ -145,9 +146,9 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                       </small>
                     )}
                   </span>
-                  <NumberField label={`${a.name}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
-                  <NumberField label={`${a.name}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
-                  <button type="button" className="icon-btn" aria-label={`Remove ${a.name}`} onClick={() => set((x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) }))}>
+                  <NumberField label={`${label}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
+                  <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                  <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => set((x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) }))}>
                     <Trash2 size={16} strokeWidth={1.8} />
                   </button>
                 </li>

@@ -1,4 +1,4 @@
-import { ACCOUNT_KINDS, newId, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "./plan";
+import { ACCOUNT_KINDS, newId, type Person, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "./plan";
 
 /** Recomputes the totals the projection uses from groups or accounts. */
 export function syncTotals(s: Savings): Savings {
@@ -19,7 +19,7 @@ export function setSavings(plan: Plan, f: (s: Savings) => Savings): Plan {
 }
 
 export function newAccount(kind: AccountKind, owner: Account["owner"] = 0, balance = 0): Account {
-  return { id: newId(), name: ACCOUNT_KINDS[kind].label, kind, owner, balance, monthlyContribution: 0, employerMatch: 0 };
+  return { id: newId(), name: "", kind, owner, balance, monthlyContribution: 0, employerMatch: 0 };
 }
 
 /**
@@ -40,7 +40,7 @@ export function switchDetail(s: Savings, to: SavingsDetail): Savings {
   if (to === "accounts" && s.accounts.length === 0) {
     const g = s.detail === "groups" ? s.groups : { retirement: s.balance, brokerage: 0, cash: 0 };
     const accounts: Account[] = [];
-    if (g.retirement > 0) accounts.push({ ...newAccount("retirement-other", 0, g.retirement), name: "Retirement accounts", monthlyContribution: s.monthlyContribution });
+    if (g.retirement > 0) accounts.push({ ...newAccount("retirement-other", 0, g.retirement), monthlyContribution: s.monthlyContribution });
     if (g.brokerage > 0) accounts.push(newAccount("brokerage", "joint", g.brokerage));
     if (g.cash > 0) accounts.push(newAccount("cash", "joint", g.cash));
     next.accounts = accounts;
@@ -86,3 +86,22 @@ export function reachableEarly(s: Savings): number | null {
   const by = bucketTotals(s);
   return by.taxable + by.cash;
 }
+
+/**
+ * What to call an account: your own name if you gave one, otherwise owner and type,
+ * e.g. "Sean's 401(k)" or "Joint brokerage", so it follows the type and owner as they change.
+ */
+export function accountLabel(a: Account, people: Person[]): string {
+  if (a.name.trim()) return a.name.trim();
+  // Generic kinds read as ordinary words after an owner; product names keep their capitals.
+  const type = GENERIC_KIND[a.kind] ?? ACCOUNT_KINDS[a.kind].label;
+  if (a.owner === "joint") return `Joint ${type}`;
+  const who = people[a.owner]?.name?.trim();
+  return who ? `${who}'s ${type}` : ACCOUNT_KINDS[a.kind].label;
+}
+
+const GENERIC_KIND: Partial<Record<AccountKind, string>> = {
+  brokerage: "brokerage",
+  cash: "cash and savings",
+  "retirement-other": "retirement account",
+};
