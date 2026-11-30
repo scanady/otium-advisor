@@ -30,6 +30,8 @@ Monthly, in today's dollars. Before freedom the balance earns the "while saving"
 
 The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
 
+Built-in costs are added on top of your goals, because nearly every household has them whether or not they're listed: health insurance before Medicare and health care on Medicare (per person, rising faster than inflation), long-term care late in life, and an unplanned-cost cushion (a share of recurring spending). Each has a sourced default and can be adjusted or switched off on Goals. Investment and advice fees are subtracted from returns, and Overview shows what tax and fees cost in dollars.
+
 Chances come from 1,000 market histories (lognormal monthly returns at your return and swing assumptions) replaying the same cash flows. The histories are fixed, so comparing two plans compares the plans, not the luck.
 
 Not modelled: account-by-account taxes, Roth conversions, required minimum distributions, Social Security survivor rules. Next steps points to who handles them.

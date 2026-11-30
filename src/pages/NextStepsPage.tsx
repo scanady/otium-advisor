@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
-import type { Advisor } from "../engine";
+import type { Advisor, LeverImpact } from "../engine";
 import { ADVISORS, ADVISOR_ORDER, type Recommendation } from "../guidance";
 import { money, monthLabelLong, percent, points } from "../format";
 import type { PageProps } from "./types";
@@ -9,6 +9,11 @@ import "./NextStepsPage.css";
 const STORAGE_KEY = "haus-next-checked";
 
 const URGENCY_LABEL: Record<Recommendation["urgency"], string> = { now: "Now", soon: "Before freedom", later: "Worth doing" };
+
+const START_COUNT = 3;
+
+/** The first sentence, enough to say why without the whole case. */
+const firstSentence = (text: string) => text.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? text;
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const word = (n: number) => WORDS[n] ?? String(n);
@@ -74,6 +79,44 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
   const printable = groups.filter((g) => g.advisor !== "you" || g.items.some((r) => r.questions.length > 0));
   const printGroup = printing ? groups.find((g) => g.advisor === printing) : undefined;
 
+  const start = recs.slice(0, START_COUNT);
+  const startIds = new Set(start.map((r) => r.id));
+  const rest = groups.map((g) => ({ advisor: g.advisor, items: g.items.filter((r) => !startIds.has(r.id)) })).filter((g) => g.items.length > 0);
+
+  const impactOf = (rec: Recommendation) => (rec.leverId ? levers.find((l) => l.lever.id === rec.leverId) : undefined);
+
+  const questionsOf = (rec: Recommendation) =>
+    rec.questions.length > 0 && (
+      <details className="next__more">
+        <summary>
+          {rec.advisor === "you" ? "Talk it over" : "Questions to ask"} ({rec.questions.length})
+        </summary>
+        <fieldset className="next__questions">
+          <legend className="sr-only">{rec.advisor === "you" ? "Talk it over" : "Questions to ask"}</legend>
+          {rec.questions.map((q, i) => {
+            const key = `${rec.id}:${i}`;
+            return (
+              <label key={key} className={`next__q${checked[key] ? " is-done" : ""}`}>
+                <input type="checkbox" checked={!!checked[key]} onChange={() => toggle(key)} />
+                <span>{q}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      </details>
+    );
+
+  const impactLine = (impact: LeverImpact) => (
+    <>
+      <span className={impact.dFunded > 0.5 ? "em--green" : impact.dFunded < -0.5 ? "em--red" : undefined}>{points(impact.dFunded)} funded</span>
+      {Math.abs(impact.dLasts) >= 0.5 && (
+        <>
+          , <span className={impact.dLasts > 0 ? "em--green" : "em--red"}>{points(impact.dLasts)} chance it lasts</span>
+        </>
+      )}
+    </>
+  );
+
   return (
     <div className={`next${printing ? " next--printing" : ""}`}>
       <header className="next__head no-print">
@@ -81,71 +124,112 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
         {recs.length > 0 && <p>Each item comes from your own numbers. Tick off the questions as you get answers; the ticks stay on this machine.</p>}
       </header>
 
-      <div className="stack next__groups no-print">
-        {groups.map(({ advisor, items }) => {
-          const info = ADVISORS[advisor];
-          return (
-            <section key={advisor} className="sec next__group" aria-labelledby={`adv-${advisor}`}>
-              <div className="next__who">
-                <h2 className="sec__title" id={`adv-${advisor}`}>
-                  {info.title}
-                </h2>
-                <p className="comment">{info.role}</p>
-                <p className="note">
-                  <b>How to find one.</b> {info.find}
-                </p>
-              </div>
-              <ol className="next__recs">
-                {items.map((rec) => {
-                  const impact = rec.leverId ? levers.find((l) => l.lever.id === rec.leverId) : undefined;
-                  return (
-                    <li key={rec.id} className="next__rec">
-                      <div className="next__rec-head">
-                        <span className={`tag tag--${rec.urgency}`}>{URGENCY_LABEL[rec.urgency]}</span>
-                        <h3 className="next__title">{rec.title}</h3>
-                      </div>
-                      <p className="comment">{rec.why}</p>
-                      {rec.questions.length > 0 && (
-                        <fieldset className="next__questions">
-                          <legend className="next__legend">{advisor === "you" ? "Talk it over" : "Questions to ask"}</legend>
-                          {rec.questions.map((q, i) => {
-                            const key = `${rec.id}:${i}`;
-                            return (
-                              <label key={key} className={`next__q${checked[key] ? " is-done" : ""}`}>
-                                <input type="checkbox" checked={!!checked[key]} onChange={() => toggle(key)} />
-                                <span>{q}</span>
-                              </label>
-                            );
-                          })}
-                        </fieldset>
-                      )}
-                      {impact && (
-                        <div className="next__try">
-                          <p className="comment">
-                            <b>Trying this:</b> {impact.lever.detail}{" "}
-                            <span className={impact.dFunded > 0.5 ? "em--green" : impact.dFunded < -0.5 ? "em--red" : undefined}>
-                              {points(impact.dFunded)} funded
-                            </span>
-                            {Math.abs(impact.dLasts) >= 0.5 && (
-                              <>
-                                , <span className={impact.dLasts > 0 ? "em--green" : "em--red"}>{points(impact.dLasts)} chance it lasts</span>
-                              </>
+      {start.length > 0 && (
+        <section className="next__start no-print" aria-labelledby="start">
+          <h2 className="sec__title" id="start">
+            Start here
+          </h2>
+          <ol className="next__start-list">
+            {start.map((rec) => {
+              const impact = impactOf(rec);
+              return (
+                <li key={rec.id} className="next__card">
+                  <span className={`tag tag--${rec.urgency}`}>{URGENCY_LABEL[rec.urgency]}</span>
+                  <h3 className="next__card-title">{rec.title}</h3>
+                  <p className="next__card-why">{firstSentence(rec.why)}</p>
+                  <p className="note next__card-who">
+                    <b>Who helps:</b> {ADVISORS[rec.advisor].title}
+                  </p>
+                  {impact && (
+                    <div className="next__try">
+                      <p className="comment">
+                        <b>Trying this:</b> {impactLine(impact)}.
+                      </p>
+                      <button type="button" className="btn btn--line btn--sm" onClick={() => go("whatif")}>
+                        See it in What if
+                      </button>
+                    </div>
+                  )}
+                  {questionsOf(rec)}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {rest.length > 0 && (
+        <section className="next__rest no-print" aria-labelledby="rest">
+          <h2 className="sec__title" id="rest">
+            {start.length > 0 ? "Everything else, by who can help" : "By who can help"}
+          </h2>
+          <div className="next__groups">
+            {rest.map(({ advisor, items }) => {
+              const info = ADVISORS[advisor];
+              const top = items[0].urgency;
+              return (
+                <details key={advisor} className="next__group" open={advisor === "you" ? true : undefined}>
+                  <summary className="next__group-sum">
+                    <span className="next__group-title">{info.title}</span>
+                    <span className="next__group-meta">
+                      {items.length} {items.length === 1 ? "item" : "items"}
+                      <span className={`tag tag--${top}`}>{URGENCY_LABEL[top]}</span>
+                    </span>
+                  </summary>
+                  <div className="next__group-body">
+                    <p className="comment">{info.role}</p>
+                    <p className="note">
+                      <b>How to find one.</b> {info.find}
+                    </p>
+                    <ol className="next__recs">
+                      {items.map((rec) => {
+                        const impact = impactOf(rec);
+                        return (
+                          <li key={rec.id} className="next__rec">
+                            <div className="next__rec-head">
+                              <span className={`tag tag--${rec.urgency}`}>{URGENCY_LABEL[rec.urgency]}</span>
+                              <h3 className="next__title">{rec.title}</h3>
+                            </div>
+                            <p className="comment">{firstSentence(rec.why)}</p>
+                            {impact && (
+                              <p className="comment">
+                                <b>Trying this:</b> {impactLine(impact)}.{" "}
+                                <button type="button" className="btn btn--line btn--sm" onClick={() => go("whatif")}>
+                                  See it in What if
+                                </button>
+                              </p>
                             )}
-                            .
-                          </p>
-                          <button type="button" className="btn btn--line btn--sm" onClick={() => go("whatif")}>
-                            See it in What if
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
+                            {(rec.questions.length > 0 || firstSentence(rec.why) !== rec.why) && (
+                              <details className="next__more">
+                                <summary>{rec.questions.length > 0 ? `${advisor === "you" ? "Talk it over" : "Questions to ask"} (${rec.questions.length})` : "Why this matters"}</summary>
+                                {firstSentence(rec.why) !== rec.why && <p className="comment">{rec.why}</p>}
+                                {rec.questions.length > 0 && (
+                                  <fieldset className="next__questions">
+                                    <legend className="sr-only">{advisor === "you" ? "Talk it over" : "Questions to ask"}</legend>
+                                    {rec.questions.map((q, i) => {
+                                      const key = `${rec.id}:${i}`;
+                                      return (
+                                        <label key={key} className={`next__q${checked[key] ? " is-done" : ""}`}>
+                                          <input type="checkbox" checked={!!checked[key]} onChange={() => toggle(key)} />
+                                          <span>{q}</span>
+                                        </label>
+                                      );
+                                    })}
+                                  </fieldset>
+                                )}
+                              </details>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {printable.length > 0 && (
         <section className="sec next__prep no-print" aria-labelledby="prep">

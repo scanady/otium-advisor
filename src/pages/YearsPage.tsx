@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { Segmented } from "../components/fields";
-import { ageAt, yearOfMonth, type PlanEvent, type YearRow } from "../engine";
+import { ageAt, project, yearOfMonth, type PlanEvent, type YearRow } from "../engine";
 import { money, monthLabel, monthLabelLong } from "../format";
 import { yearCommentary } from "../narrative";
 import type { PageProps } from "./types";
@@ -29,7 +29,14 @@ export function YearsPage({ plan, result }: PageProps) {
   const t = result.timeline;
   const hasP10 = result.odds.p10.length === result.years.length;
   const lastYear = yearOfMonth(t.end - 1);
-  const columns = 9 + plan.people.length;
+  const columns = 10 + plan.people.length;
+
+  /** Built-in costs by year: the full plan's spending minus the same plan with every built-in cost switched off. Baseline flows are additive, so this is exact. */
+  const builtInByYear = useMemo(() => {
+    const bare = project({ ...plan, baseline: plan.baseline.map((b) => ({ ...b, enabled: false })) }, { runs: 0, skipEarliest: true });
+    const without = new Map(bare.years.map((r) => [r.year, r.goalSpending]));
+    return new Map(result.years.map((r) => [r.year, Math.max(0, r.goalSpending - (without.get(r.year) ?? r.goalSpending))]));
+  }, [plan, result.years]);
 
   const upcoming = useMemo(() => result.events.filter((e) => e.month >= t.start).slice(0, 5), [result.events, t.start]);
 
@@ -124,7 +131,11 @@ export function YearsPage({ plan, result }: PageProps) {
                 </th>
                 <th scope="col" className="num">
                   Goals
-                  <span className="yr-sub">spending</span>
+                  <span className="yr-sub">your goals</span>
+                </th>
+                <th scope="col" className="num" title="Health, long-term care and the cushion for the unplanned">
+                  Built-in costs
+                  <span className="yr-sub">health, care, unplanned</span>
                 </th>
                 <th scope="col" className="num">
                   Income
@@ -180,7 +191,8 @@ export function YearsPage({ plan, result }: PageProps) {
                         </td>
                       ))}
                       <td className="num">{dash(row.contributions)}</td>
-                      <td className="num">{dash(row.goalSpending)}</td>
+                      <td className="num">{dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0))}</td>
+                      <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>
                       <td className="num">{dash(row.income)}</td>
                       <td className="num">{dash(row.withdrawals, balance)}</td>
                       <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{balance(row.endBalance)}</td>
@@ -212,7 +224,7 @@ export function YearsPage({ plan, result }: PageProps) {
         </div>
         <p className="note yr-foot">
           Steady balance uses {pct1(plan.assumptions.returnBefore)} a year after inflation while saving and {pct1(plan.assumptions.returnAfter)} in freedom. In that
-          year's dollars grows it by {pct1(plan.assumptions.inflation)} inflation a year. Withdrawn is what leaves savings to pay for goals after income, including the{" "}
+          year's dollars grows it by {pct1(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the unplanned; they are counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the{" "}
           {pct1(plan.assumptions.withdrawalTax)} tax on it.
         </p>
       </section>

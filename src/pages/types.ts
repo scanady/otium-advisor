@@ -26,6 +26,8 @@ export interface PageProps {
   recs: Recommendation[];
   /** Navigate to another page. */
   go: (page: PageId) => void;
+  /** Open What if with this draft already applied (e.g. moves picked on Overview). */
+  openWhatIf: (draft: Plan) => void;
 }
 
 export interface WhatIfProps extends PageProps {

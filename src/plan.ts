@@ -83,7 +83,78 @@ export interface Assumptions {
   inflation: number;
   /** Effective tax on money withdrawn to pay for goals. */
   withdrawalTax: number;
+  /** Yearly investment and advice fees, as a share of the balance. */
+  fees: number;
 }
+
+export type BaselineId = "health-before-medicare" | "health-medicare" | "long-term-care" | "unplanned";
+
+/**
+ * Costs nearly every household has in freedom whether or not they list them as goals.
+ * The plan includes them by default; each can be adjusted or switched off.
+ */
+export interface BaselineCost {
+  id: BaselineId;
+  enabled: boolean;
+  /** Per person per year in today's dollars; for "unplanned", a share of recurring goal spending. */
+  amount: number;
+  /** Real growth per year above general inflation (health care has outpaced it). */
+  growth: number;
+  /** Long-term care: the age care starts. */
+  startAge?: number;
+  /** Long-term care: years of care. */
+  years?: number;
+}
+
+export interface BaselineInfo {
+  label: string;
+  /** What it covers and when, in plain words. */
+  explain: string;
+  /** Where the default comes from. */
+  basis: string;
+  /** How `amount` is entered. */
+  unit: "per-person" | "share";
+}
+
+export const BASELINE_INFO: Record<BaselineId, BaselineInfo> = {
+  "health-before-medicare": {
+    label: "Health insurance before Medicare",
+    explain: "Cover and out-of-pocket costs for each of you from freedom until 65, when Medicare starts. Only applies if you stop working before 65.",
+    basis: "Unsubsidized marketplace cover for someone in their early 60s often runs $1,000 a month or more. Premium help can lower it, depending on the income you report.",
+    unit: "per-person",
+  },
+  "health-medicare": {
+    label: "Health care on Medicare",
+    explain: "Medicare Part B and D premiums, a supplement or Advantage plan, dental, vision and out-of-pocket costs for each of you from 65.",
+    basis: "Part B alone is $209.40 a month in 2027. Fidelity estimates a 65-year-old will spend about $185,500 on health care over retirement, not counting long-term care.",
+    unit: "per-person",
+  },
+  "long-term-care": {
+    label: "Long-term care",
+    explain: "Help at home or in a facility late in life, for each of you. Medicare doesn't pay for ongoing custodial care.",
+    basis: "The 2024 national median for a home health aide was about $75,500 a year (Genworth/CareScout). Assisted living and nursing homes cost more.",
+    unit: "per-person",
+  },
+  unplanned: {
+    label: "Unplanned costs",
+    explain: "A cushion on top of your recurring goals for what no list catches: a new roof, a family emergency, a car that dies early.",
+    basis: "A share of your recurring spending. 5% is a modest cushion; plans with older homes or more dependants may want more.",
+    unit: "share",
+  },
+};
+
+export const BASELINE_ORDER: BaselineId[] = ["health-before-medicare", "health-medicare", "long-term-care", "unplanned"];
+
+export function defaultBaseline(): BaselineCost[] {
+  return [
+    { id: "health-before-medicare", enabled: true, amount: 14_000, growth: 0.015 },
+    { id: "health-medicare", enabled: true, amount: 6_500, growth: 0.015 },
+    { id: "long-term-care", enabled: true, amount: 80_000, growth: 0.01, startAge: 85, years: 2 },
+    { id: "unplanned", enabled: true, amount: 0.05, growth: 0 },
+  ];
+}
+
+export const DEFAULT_FEES = 0.0025;
 
 export interface Plan {
   version: 2;
@@ -95,7 +166,19 @@ export interface Plan {
   assumptions: Assumptions;
   legacy: { mode: LegacyMode; target: number };
   goals: Goal[];
+  /** Built-in costs beyond the goals; see BASELINE_INFO. */
+  baseline: BaselineCost[];
   income: IncomeStream[];
+}
+
+/** Fills fields added after a plan file was first saved. */
+export function normalizePlan(p: Plan): Plan {
+  const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
+  return {
+    ...p,
+    assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES },
+    baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
+  };
 }
 
 export const PRIORITIES: Priority[] = ["need", "want", "wish"];
@@ -128,7 +211,7 @@ export interface AssumptionPreset {
   id: "cautious" | "middle" | "optimistic";
   label: string;
   summary: string;
-  values: Omit<Assumptions, "withdrawalTax">;
+  values: Omit<Assumptions, "withdrawalTax" | "fees">;
 }
 
 /**
@@ -156,7 +239,7 @@ export const ASSUMPTION_PRESETS: AssumptionPreset[] = [
   },
 ];
 
-export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15 };
+export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, fees: DEFAULT_FEES };
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
@@ -171,8 +254,6 @@ export interface GoalTemplate {
 export const GOAL_TEMPLATES: GoalTemplate[] = [
   { label: "Everyday living", goal: { name: "Everyday living", category: "living", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need" } },
   { label: "Home upkeep", goal: { name: "Home: tax, insurance, upkeep", category: "home", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need" } },
-  { label: "Health cover until Medicare", goal: { name: "Health insurance until Medicare", category: "health", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 }, priority: "need" } },
-  { label: "Long-term care reserve", goal: { name: "Long-term care reserve", category: "health", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "age", person: 0, age: 85 }, end: { type: "end" }, priority: "need" } },
   { label: "Second home purchase", goal: { name: "Second home purchase", category: "property", amount: 0, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
   { label: "Second home upkeep", goal: { name: "Second home: tax, insurance, upkeep", category: "property", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
   { label: "Big trips", goal: { name: "Big trips", category: "travel", amount: 0, count: 2, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "want" } },
@@ -202,13 +283,13 @@ export function samplePlan(): Plan {
     goals: [
       goal({ id: "g-living", name: "Everyday living, as today", category: "living", amount: 90_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need", votes: ["need", "need"] }),
       goal({ id: "g-tampa", name: "Tampa residence: tax, insurance, upkeep", category: "home", amount: 24_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need", votes: ["need", "need"] }),
-      goal({ id: "g-health", name: "Health insurance until Medicare", category: "health", amount: 26_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 }, priority: "need", votes: ["need", "need"] }),
       goal({ id: "g-nc-buy", name: "NC mountain retreat purchase", category: "property", amount: 650_000, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"], note: "The family gathering place." }),
       goal({ id: "g-nc-run", name: "NC retreat: tax, insurance, upkeep", category: "property", amount: 16_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"] }),
       goal({ id: "g-big", name: "Big trips", category: "travel", amount: 12_500, count: 2, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "want", votes: ["need", "want"] }),
       goal({ id: "g-small", name: "Small trips", category: "travel", amount: 2_000, count: 5, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "wish", votes: ["want", "wish"] }),
       goal({ id: "g-car", name: "Replace a car", category: "other", amount: 45_000, count: 1, frequency: "recurring", everyYears: 8, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "need", votes: ["need", "want"] }),
     ],
+    baseline: defaultBaseline(),
     income: [
       { id: "i-ss-a", kind: "social-security", name: "Alex: Social Security", person: 0, amount: 36_000, claimAge: 67 },
       { id: "i-ss-j", kind: "social-security", name: "Jordan: Social Security", person: 1, amount: 29_000, claimAge: 67 },
@@ -227,6 +308,7 @@ export function blankPlan(): Plan {
     ],
     savings: { balance: 0, monthlyContribution: 0 },
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],
+    baseline: defaultBaseline(),
     income: [],
   };
 }

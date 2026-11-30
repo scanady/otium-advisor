@@ -3,7 +3,7 @@ import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
 import { MAX_RUNS, project } from "../engine";
 import { money, moneyShort, percent, points, signed } from "../format";
-import { ASSUMPTION_PRESETS, type Assumptions, type LegacyMode, type Plan } from "../plan";
+import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, type Plan } from "../plan";
 import type { PageProps } from "./types";
 import "./AssumptionsPage.css";
 
@@ -13,6 +13,9 @@ type Key = keyof Assumptions;
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+/** Fees need two decimals: 0.25%. */
+const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
 
 function matchingPreset(a: Assumptions) {
   return ASSUMPTION_PRESETS.find((p) => (Object.keys(p.values) as (keyof typeof p.values)[]).every((k) => same(p.values[k], a[k])));
@@ -34,6 +37,7 @@ const FIELDS: FieldSpec[] = [
   { key: "volatilityAfter", label: "Swings in freedom", worse: 0.01, min: 0, max: 0.5 },
   { key: "inflation", label: "Inflation", worse: null, min: 0, max: 0.15 },
   { key: "withdrawalTax", label: "Tax on withdrawals", worse: 0.01, min: 0, max: 0.6 },
+  { key: "fees", label: "Investment and advice fees", worse: 0.0075, min: 0, max: 0.05 },
 ];
 
 function explanation(key: Key, a: Assumptions): string {
@@ -50,6 +54,8 @@ function explanation(key: Key, a: Assumptions): string {
       return "Only converts between today's dollars and future dollars. Every figure in the plan is in today's dollars, so changing it doesn't change what you can afford.";
     case "withdrawalTax":
       return "The share of each withdrawal from savings that goes to tax. Income such as Social Security is treated as already after tax. One flat rate is a stand-in; a tax advisor can replace it with a real withdrawal order.";
+    case "fees":
+      return `Fund expense ratios plus any advisor fee charged as a percentage of your assets. A 1% advisory fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${pct2(a.fees)} a year from your balance.`;
   }
 }
 
@@ -86,34 +92,34 @@ function sensitivities(plan: Plan): Partial<Record<Key, Sensitivity>> {
   return out;
 }
 
-function SensItem({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="as-sens__item">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
 function Sens({ field, s, stale }: { field: FieldSpec; s: Sensitivity | undefined; stale: boolean }) {
   if (field.worse === null) {
     return <p className="note">Changing this moves none of the results above. It only changes the future-dollar figures on Year by year.</p>;
   }
   const dir = field.worse > 0 ? "higher" : "lower";
-  const unit = `${Math.round(Math.abs(field.worse) * 100)} point ${dir}`;
+  const size = Math.round(Math.abs(field.worse) * 10000) / 100;
+  const unit = `${size} ${size === 1 ? "point" : "points"} ${dir}`;
+  const eg = field.key === "fees" ? " (e.g. a 1% advisor)" : "";
   if (!s) return <p className="note">Working out what a {unit} number would change…</p>;
-  const none = <span className="grey">no change</span>;
+  const parts: ReactNode[] = [];
+  if (Math.abs(s.funded) >= 0.5) parts.push(<><Delta value={s.funded} format={points} better="up" /> funded</>);
+  if (Math.abs(s.lasts) >= 0.5) parts.push(<><Delta value={s.lasts} format={points} better="up" /> chance</>);
+  if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) parts.push(<Delta value={s.monthly} format={(n) => `${signed(n)}/mo`} better="down" />);
   return (
-    <div className={`as-sens${stale ? " is-stale" : ""}`}>
-      <p className="as-sens__title">If this is {unit}</p>
-      <dl>
-        <SensItem label="Funded">{Math.abs(s.funded) < 0.5 ? none : <Delta value={s.funded} format={points} better="up" />}</SensItem>
-        <SensItem label="Chance money lasts">{Math.abs(s.lasts) < 0.5 ? none : <Delta value={s.lasts} format={points} better="up" />}</SensItem>
-        <SensItem label="Saving needed">
-          {s.monthly === null || Math.abs(s.monthly) < 0.5 ? none : <Delta value={s.monthly} format={(n) => `${signed(n)}/mo`} better="down" />}
-        </SensItem>
-      </dl>
-    </div>
+    <p className={`as-sens${stale ? " is-stale" : ""}`}>
+      <span className="as-sens__title">
+        If this is {unit}
+        {eg}:
+      </span>{" "}
+      {parts.length === 0
+        ? "no change to any result"
+        : parts.map((x, i) => (
+            <span key={i}>
+              {i > 0 && ", "}
+              {x}
+            </span>
+          ))}
+    </p>
   );
 }
 
@@ -139,6 +145,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   const a = plan.assumptions;
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
+  const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
 
   const deferred = useDeferredValue(plan);
   const sens = useMemo(() => sensitivities(deferred), [deferred]);
@@ -202,7 +209,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
               role="radio"
               aria-checked={preset?.id === pr.id}
               className="as-choice as-choice--preset"
-              onClick={() => update((p) => ({ ...p, assumptions: { ...pr.values, withdrawalTax: p.assumptions.withdrawalTax } }))}
+              onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
             >
               <span className="as-dot" aria-hidden />
               <span className="as-choice__main">
@@ -220,25 +227,26 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
               <span className="as-dot" aria-hidden />
               <span className="as-choice__main">
                 <b>Custom</b>
-                <span className="as-choice__text">Your own numbers, set below. Choosing a preset replaces them (tax on withdrawals stays as it is).</span>
+                <span className="as-choice__text">Your own numbers, set below. Choosing a preset replaces them (fees and tax on withdrawals stay as they are).</span>
               </span>
               {rowOf(a)}
             </button>
           )}
         </div>
-        <p className="note as-note">Swings are shown as while saving / in freedom. Returns are after inflation; tax on withdrawals is set separately below.</p>
+        <p className="note as-note">Swings are shown as while saving / in freedom. Returns are after inflation and before fees; fees and tax on withdrawals are set separately below.</p>
       </section>
 
       <section className="sec" aria-labelledby="as-fields">
         <div className="sec__head">
           <h2 className="sec__title" id="as-fields">
-            The six numbers <small>and what each one is worth</small>
+            The seven numbers <small>and what each one is worth</small>
           </h2>
-          <span className="sec__aside">Sensitivity is measured on your plan as it stands, 300 market histories each</span>
+          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, 300 market histories each</span>
         </div>
         <div className="as-rows">
           {FIELDS.map((f) => {
-            const dflt = f.key === "withdrawalTax" ? null : middle[f.key as keyof typeof middle];
+            const dflt = f.key === "withdrawalTax" ? null : f.key === "fees" ? DEFAULT_FEES : middle[f.key as keyof typeof middle];
+            const fmt = f.key === "fees" ? pct2 : pct;
             return (
               <div className="as-row" key={f.key}>
                 <div className="as-row__what">
@@ -254,16 +262,21 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                   <NumberField kind="percent" label={`${f.label}, percent`} value={a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
                   {dflt !== null && !same(dflt, a[f.key]) ? (
                     <button type="button" className="link as-row__reset" onClick={() => setAssumption(f.key, dflt)}>
-                      Use Middle’s {pct(dflt)}
+                      {f.key === "fees" ? `Use the default ${fmt(dflt)}` : `Use Middle’s ${fmt(dflt)}`}
                     </button>
                   ) : dflt !== null ? (
-                    <span className="note">Same as Middle</span>
+                    <span className="note">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
                   ) : (
                     <span className="note">Not in any preset</span>
                   )}
                 </div>
                 <div className="as-row__sens">
                   <Sens field={f} s={sens[f.key]} stale={stale} />
+                  {f.key === "fees" && feeCost !== undefined && (
+                    <p className="as-fees-cost">
+                      At {pct2(a.fees)}, fees cost you about <b className="num">{money(Math.abs(feeCost))}</b> a year on average in freedom.
+                    </p>
+                  )}
                 </div>
               </div>
             );
@@ -330,49 +343,46 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </p>
       </section>
 
-      <section className="sec" aria-labelledby="as-how">
-        <div className="sec__head">
-          <h2 className="sec__title" id="as-how">
-            How the plan works
-          </h2>
-        </div>
+      <details className="as-how-wrap">
+        <summary>How the plan works</summary>
         <dl className="as-how">
           <div>
             <dt>The steady projection</dt>
             <dd>
-              Month by month, your savings grow at the average return, you add your monthly saving until freedom, and pay for each goal when it falls due. Everything is in today's dollars, so a figure for 2050
-              means what it would buy today. This path gives the funded percentage, the nest egg needed and the saving needed.
+              Month by month, your savings grow at the average return less fees, you add your monthly saving until freedom, and pay for each goal and built-in cost when it falls due. Everything is in today's dollars,
+              so a figure for 2050 means what it would buy today. This path gives the funded percentage, the nest egg needed and the saving needed.
             </dd>
           </div>
           <div>
             <dt>Market histories</dt>
             <dd>
-              Real markets don't move in a straight line. The chance the money lasts comes from replaying your plan through {MAX_RUNS.toLocaleString("en-US")} made-up market histories: each month's return is drawn at random
-              around your average, with the swings you chose. Every plan, and every what-if, is run through the same histories, so a difference between two plans comes from the plans and not from luck.
+              Real markets don't move in a straight line. The chance the money lasts comes from replaying your plan through {MAX_RUNS.toLocaleString("en-US")} made-up market histories: each month's return is drawn at
+              random around your average, with the swings you chose. Every plan, and every what-if, is run through the same histories, so a difference between two plans comes from the plans and not from luck.
             </dd>
           </div>
           <div>
-            <dt>Needs, wants and wishes</dt>
+            <dt>Built-in costs, needs, wants and wishes</dt>
             <dd>
-              The nest egg is built in layers: needs first, then wants, then wishes. "Funded" asks how many layers today's path pays for, and the odds are checked for needs alone as well as for everything.
+              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers today's path pays for, and the odds are checked for needs alone as
+              well as for everything.
             </dd>
           </div>
           <div>
             <dt>Money out and money in</dt>
             <dd>
-              Income such as Social Security is treated as already after tax and reduces what you draw. What you do draw from savings is taxed at the flat rate above. If income exceeds spending in a month, the surplus is
-              reinvested untaxed.
+              Income such as Social Security is treated as already after tax and reduces what you draw. What you do draw from savings is taxed at the flat rate above. If income exceeds spending in a month, the surplus
+              is reinvested untaxed.
             </dd>
           </div>
           <div>
             <dt>What isn't modelled</dt>
             <dd>
-              Separate accounts and required withdrawals, tax law changes, tax on Social Security, healthcare costs rising faster than inflation, a surviving partner's reduced benefits, selling or downsizing a home,
-              investment fees, and years of unusually high or low inflation. A fee-only planner can test the ones that matter for you.
+              Separate accounts and required withdrawals, tax law changes, tax on Social Security, a surviving partner's reduced benefits, selling or downsizing a home, and years of unusually high or low inflation. A
+              fee-only planner can test the ones that matter for you.
             </dd>
           </div>
         </dl>
-      </section>
+      </details>
     </div>
   );
 }

@@ -1,93 +1,68 @@
-/* Overview: answer first, then what it pays for, the odds, the picture, the moves. */
+/* Overview: answer and action above the fold, cost of freedom next, the chart after. */
 
-.ov-top {
-  align-items: end;
-  row-gap: 24px;
+.ov {
+  gap: 56px;
 }
 
-.ov-top__answer {
-  grid-column: 1 / span 8;
-}
-
-.ov-facts {
-  grid-column: 9 / span 4;
-  border-top: 1px solid var(--ink);
-}
-
-.ov-facts .stmt__value {
-  white-space: normal;
-}
-
-.sec__head .link {
-  font-size: 13px;
-}
-
-.ov-tiers__comment {
-  margin-top: 14px;
-}
-
-/* ---------------------------------------------------------------- odds */
-
-.ov-odds {
-  row-gap: 24px;
+.ov-hero {
   align-items: start;
+  row-gap: 32px;
 }
 
-.ov-odds__lead {
+.ov-hero__status {
   grid-column: 1 / span 7;
   display: grid;
-  gap: 10px;
+  gap: 18px;
 }
 
-.ov-odds__big {
-  font-size: 30px;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+.ov-hero__answer {
+  font-size: 34px;
 }
 
-.ov-odds__n {
-  font-weight: 600;
+.ov-hero__ages {
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--grey);
 }
 
-.ov-odds__word {
+.ov-hero__odds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
   font-size: 15px;
+}
+
+.ov-hero__odds b {
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+/* The action panel: the one grouped surface on the page. */
+.ov-act {
+  grid-column: 8 / span 5;
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px 20px;
+  background: var(--wash);
+  border-top: 2px solid var(--ink);
+}
+
+.ov-act__title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.ov-act__lede {
+  font-size: 14px;
   color: var(--text);
 }
 
-.ov-odds__rows {
-  grid-column: 9 / span 4;
-  border-top: 1px solid var(--rule);
-}
-
-/* ---------------------------------------------------------------- chart + figures */
-
-.ov-money {
-  align-items: start;
-  row-gap: 40px;
-}
-
-.ov-money__chart {
-  grid-column: 1 / span 7;
-  min-width: 0;
-}
-
-.ov-money__figures {
-  grid-column: 9 / span 4;
-}
-
-.ov-money__legend {
-  margin: 10px 0 8px;
-}
-
-.ov-money__figures .stmt__row:first-child {
-  padding-top: 4px;
-}
-
-/* ---------------------------------------------------------------- moves */
-
-.ov-moves,
-.ov-steps {
+.ov-moves {
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -95,137 +70,289 @@
 
 .ov-move {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) auto;
-  align-items: center;
-  gap: 12px 28px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--rule);
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: baseline;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 120ms ease-out;
 }
 
-.ov-move:first-child {
-  padding-top: 4px;
+.ov-move:hover {
+  border-color: var(--ink);
 }
 
-.ov-move__what {
-  display: grid;
-  gap: 2px;
+.ov-move.is-on {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
 }
 
-.ov-move__what b {
-  font-size: 15px;
+.ov-move input {
+  margin: 0;
+  accent-color: var(--green);
+  transform: translateY(2px);
+}
+
+.ov-move__label {
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .ov-move__impact {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.ov-move__impact dt {
+  grid-column: 2;
   font-size: 12.5px;
   color: var(--grey);
 }
 
-.ov-move__impact dd {
-  margin: 0;
-  font-size: 15px;
+.ov-move__impact.is-good {
+  color: var(--green);
   font-weight: 600;
-  white-space: nowrap;
 }
 
-.ov-impact__none {
-  font-weight: 400;
-  color: var(--grey);
-}
-
-.ov-move__try {
-  white-space: nowrap;
-}
-
-/* ---------------------------------------------------------------- next steps */
-
-.ov-steps__row {
+.ov-act__result {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 10px;
+  justify-items: start;
+  min-height: 3em;
+  font-size: 14px;
+}
+
+.ov-act__more {
+  font-size: 13px;
+}
+
+.ov-act__step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
   align-items: baseline;
-  gap: 4px 16px;
-  padding: 11px 0 10px;
-  border-bottom: 1px solid var(--rule);
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
 }
 
-.ov-steps__row:first-child {
-  padding-top: 4px;
-}
-
-.ov-steps__row .tag {
+.ov-act__step .link {
+  grid-column: 2;
   justify-self: start;
+  font-size: 13px;
 }
 
-.ov-steps__title {
-  justify-self: start;
-  text-align: left;
+/* Cost of freedom */
+.ov-cost__answer {
+  font-size: 22px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  max-width: 60ch;
+  margin-bottom: 18px;
+}
+
+.ov-cost__bar {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+}
+
+.ov-cost__seg {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.ov-cost__seg--base,
+.ov-cost__key--base {
+  background: #0a2e1d;
+}
+
+.ov-cost__seg--need,
+.ov-cost__key--need {
+  background: var(--green);
+}
+
+.ov-cost__seg--want,
+.ov-cost__key--want {
+  background: var(--green-mid);
+}
+
+.ov-cost__seg--wish,
+.ov-cost__key--wish {
+  background: #8fb39f;
+}
+
+.ov-cost__seg--tax,
+.ov-cost__key--tax {
+  background: var(--hatch), #fff;
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+
+/* A flowing legend: thin segments (wishes, tax) would collide in proportional columns. */
+.ov-cost__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.ov-cost__keys > span {
+  flex: 0 0 auto !important;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ov-cost__keys b {
   font-size: 15px;
 }
 
-.ov-steps__who {
-  font-size: 13px;
-  color: var(--grey);
-  text-align: right;
+.ov-cost__key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
 }
 
-/* ---------------------------------------------------------------- limits */
+.ov-cost__income {
+  position: relative;
+  margin-top: 14px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
 
-.ov-blind {
-  margin: 0;
-  padding-left: 1.1em;
+.ov-cost__income-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border: 1px dashed var(--ink);
+  background: repeating-linear-gradient(90deg, transparent 0 6px, rgb(17 17 17 / 0.05) 6px 7px);
+}
+
+.ov-cost__income-label {
+  position: relative;
+  padding-left: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ov-cost__detail {
+  margin-top: 32px;
+  row-gap: 28px;
+}
+
+.ov-cost__base {
+  grid-column: 1 / span 6;
+}
+
+.ov-cost__other {
+  grid-column: 8 / span 5;
+}
+
+.ov-h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+.ov-lines {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-lines li {
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.ov-lines small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.ov-lines b {
+  font-size: 16px;
+}
+
+.ov-lines li.is-off {
+  color: var(--grey);
+}
+
+.ov-cost__base .link,
+.ov-cost__other .link {
+  font-size: 13px;
+}
+
+/* Details */
+.ov-more {
+  border-top: 1px solid var(--ink);
+  padding-top: 12px;
+  font-size: 14px;
+}
+
+.ov-more summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ov-more ul {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  max-width: 80ch;
+  color: var(--text);
 }
 
 @media (max-width: 1100px) {
-  .ov-move {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .ov-hero__status {
+    grid-column: 1 / -1;
   }
 
-  .ov-move__impact {
+  .ov-act {
     grid-column: 1 / -1;
-    grid-row: 2;
+  }
+
+  .ov-cost__base {
+    grid-column: 1 / span 6;
+  }
+
+  .ov-cost__other {
+    grid-column: 7 / span 6;
   }
 }
 
 @media (max-width: 760px) {
-  .ov-top__answer,
-  .ov-facts,
-  .ov-odds__lead,
-  .ov-odds__rows,
-  .ov-money__chart,
-  .ov-money__figures {
-    grid-column: 1 / -1;
+  .ov-hero__answer {
+    font-size: 26px;
   }
 
-  .ov-odds__big {
-    font-size: 24px;
+  .ov-cost__answer {
+    font-size: 18px;
   }
 
-  .ov-move {
-    grid-template-columns: minmax(0, 1fr);
+  .ov-cost__keys {
+    flex-wrap: wrap;
+    gap: 8px 16px;
   }
 
-  .ov-move__impact {
-    grid-row: auto;
+  .ov-cost__keys > span {
+    flex: 0 0 auto;
   }
 
-  .ov-move__try {
-    justify-self: start;
+  .ov-cost__keys b {
+    width: auto;
   }
 
-  .ov-steps__row {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-  }
-
-  .ov-steps__who {
-    grid-column: 2;
-    text-align: left;
+  .ov-act {
+    padding: 18px 16px;
   }
 }

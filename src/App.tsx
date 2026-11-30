@@ -3,7 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { OutcomeBar } from "./components/answer";
 import { project } from "./engine";
 import { advise } from "./guidance";
-import { blankPlan, samplePlan, type Plan } from "./plan";
+import { blankPlan, normalizePlan, samplePlan, type Plan } from "./plan";
 import { AssumptionsPage } from "./pages/AssumptionsPage";
 import { GoalsPage } from "./pages/GoalsPage";
 import { MoneyPage } from "./pages/MoneyPage";
@@ -45,7 +45,7 @@ export function App() {
         if (!res.ok) throw new Error(`Could not read data/plan.json (${res.status}).`);
         const p = (await res.json()) as Plan;
         if (p.version !== 2) throw new Error("data/plan.json was saved by an older version of Haus Advisor. Move it aside to start fresh.");
-        return p;
+        return normalizePlan(p);
       })
       .then((p) => {
         setPlan(p);
@@ -85,6 +85,14 @@ export function App() {
     location.hash = `#/${id}`;
   }, []);
 
+  const openWhatIf = useCallback(
+    (draft: Plan) => {
+      setScenario(draft);
+      go("whatif");
+    },
+    [go],
+  );
+
   // Typing stays responsive: projections run on the deferred plan.
   const deferred = useDeferredValue(plan);
   const result = useMemo(() => (deferred ? project(deferred) : null), [deferred]);
@@ -105,7 +113,7 @@ export function App() {
     );
   }
 
-  const props: PageProps = { plan, result, update, levers, recs, go };
+  const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf };
   const showBar = page !== "overview" && page !== "whatif";
 
   return (

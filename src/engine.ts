@@ -1,4 +1,4 @@
-import type { Goal, IncomeStream, Person, Plan, Priority, Until, When } from "./plan";
+import { BASELINE_INFO, type BaselineCost, type Goal, type IncomeStream, type Person, type Plan, type Priority, type Until, type When } from "./plan";
 
 /**
  * Monthly projection in today's (real) dollars.
@@ -109,9 +109,23 @@ function incomeFlows(i: IncomeStream, t: Timeline, people: Person[]): Float64Arr
   return flows;
 }
 
+/** needs/wants/wishes, plus "base": built-in costs the plan always carries. */
+export type Tier = "base" | Priority;
+export const TIERS: Tier[] = ["base", "need", "want", "wish"];
+export const TIER_LABEL: Record<Tier, string> = { base: "Built-in costs", need: "Needs", want: "Wants", wish: "Wishes" };
+
+/** One stream of costs: a goal or a built-in cost. */
+interface Item {
+  id: string;
+  name: string;
+  tier: Tier;
+  source: "goal" | "baseline";
+  flows: Float64Array;
+}
+
 interface Flows {
   t: Timeline;
-  goals: Float64Array[];
+  items: Item[];
   income: Float64Array[];
   goalTotal: Float64Array;
   incomeTotal: Float64Array;
@@ -123,17 +137,62 @@ function sum(arrays: Float64Array[], n: number): Float64Array {
   return total;
 }
 
-function buildFlows(plan: Plan, t: Timeline): Flows {
+/** Real returns after investment and advice fees. */
+const returnBefore = (plan: Plan) => plan.assumptions.returnBefore - (plan.assumptions.fees ?? 0);
+const returnAfter = (plan: Plan) => plan.assumptions.returnAfter - (plan.assumptions.fees ?? 0);
+
+/** Flows for one built-in cost, summed across both people. */
+function baselineFlows(b: BaselineCost, t: Timeline, people: Person[], recurringGoals: Float64Array): Float64Array {
   const n = Math.max(0, t.end - t.start);
-  const goals = plan.goals.map((g) => goalFlows(g, t, plan.people));
-  const income = plan.income.map((i) => incomeFlows(i, t, plan.people));
-  return { t, goals, income, goalTotal: sum(goals, n), incomeTotal: sum(income, n) };
+  const flows = new Float64Array(n);
+  if (!b.enabled) return flows;
+  if (b.id === "unplanned") {
+    for (let k = 0; k < n; k++) flows[k] = recurringGoals[k] * b.amount;
+    return flows;
+  }
+  const grow = (m: Month) => Math.pow(1 + b.growth, (m - t.start) / 12);
+  for (const p of people) {
+    const lifeEnd = Math.min(monthAtAge(p, p.lifeExpectancy + 1), t.end);
+    let s: Month;
+    let e: Month;
+    if (b.id === "health-before-medicare") {
+      s = t.freedom;
+      e = monthAtAge(p, 65);
+    } else if (b.id === "health-medicare") {
+      s = Math.max(monthAtAge(p, 65), t.freedom);
+      e = lifeEnd;
+    } else {
+      s = monthAtAge(p, b.startAge ?? 85);
+      e = s + Math.round((b.years ?? 2) * 12);
+    }
+    for (let m = Math.max(s, t.start); m < Math.min(e, lifeEnd); m++) flows[m - t.start] += (b.amount / 12) * grow(m);
+  }
+  return flows;
 }
 
-/** Same flows, keeping only goals whose priority passes `keep`. */
-function filterFlows(plan: Plan, f: Flows, keep: (p: Priority) => boolean): Flows {
-  const goals = f.goals.filter((_, gi) => keep(plan.goals[gi].priority));
-  return { ...f, goals, goalTotal: sum(goals, f.goalTotal.length) };
+function buildFlows(plan: Plan, t: Timeline): Flows {
+  const n = Math.max(0, t.end - t.start);
+  const goalItems: Item[] = plan.goals.map((g) => ({ id: g.id, name: g.name, tier: g.priority, source: "goal", flows: goalFlows(g, t, plan.people) }));
+  const recurring = sum(
+    goalItems.filter((_, gi) => plan.goals[gi].frequency === "recurring").map((i) => i.flows),
+    n,
+  );
+  const baseItems: Item[] = (plan.baseline ?? []).map((b) => ({
+    id: b.id,
+    name: BASELINE_INFO[b.id].label,
+    tier: "base",
+    source: "baseline",
+    flows: baselineFlows(b, t, plan.people, recurring),
+  }));
+  const items = [...baseItems, ...goalItems];
+  const income = plan.income.map((i) => incomeFlows(i, t, plan.people));
+  return { t, items, income, goalTotal: sum(items.map((i) => i.flows), n), incomeTotal: sum(income, n) };
+}
+
+/** Same flows, keeping only items whose tier passes `keep`. */
+function filterFlows(f: Flows, keep: (tier: Tier) => boolean): Flows {
+  const items = f.items.filter((i) => keep(i.tier));
+  return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length) };
 }
 
 /** Portfolio withdrawal needed to cover `net` after tax. Surpluses are reinvested untaxed. */
@@ -150,7 +209,7 @@ export interface Requirement {
 
 function requirement(plan: Plan, f: Flows): Requirement {
   const { t } = f;
-  const r = monthlyRate(plan.assumptions.returnAfter);
+  const r = monthlyRate(returnAfter(plan));
   const tax = plan.assumptions.withdrawalTax;
   let pv = 0;
   let disc = 1;
@@ -173,7 +232,7 @@ function requirement(plan: Plan, f: Flows): Requirement {
 /** Balance on the freedom date given a monthly contribution, plus its sensitivity to that contribution. */
 function accumulate(plan: Plan, f: Flows, contribution: number) {
   const { t } = f;
-  const r = monthlyRate(plan.assumptions.returnBefore);
+  const r = monthlyRate(returnBefore(plan));
   let balance = plan.savings.balance;
   let perDollar = 0; // balance at freedom per $1/month of contribution
   for (let m = t.start; m < t.freedom && m < t.end; m++) {
@@ -245,8 +304,8 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
   const { t } = f;
   const a = plan.assumptions;
   const tax = a.withdrawalTax;
-  const muPre = Math.log(1 + a.returnBefore) / 12;
-  const muPost = Math.log(1 + a.returnAfter) / 12;
+  const muPre = Math.log(1 + returnBefore(plan)) / 12;
+  const muPost = Math.log(1 + returnAfter(plan)) / 12;
   const sdPre = a.volatilityBefore / Math.sqrt(12);
   const sdPost = a.volatilityAfter / Math.sqrt(12);
   const n = t.end - t.start;
@@ -288,7 +347,7 @@ function percentile(sorted: Float64Array, q: number): number {
 function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean): Odds {
   const contribution = plan.savings.monthlyContribution;
   const all = simulate(plan, f, contribution, runs, recordYears);
-  const needs = simulate(plan, filterFlows(plan, f, (p) => p === "need"), contribution, runs, false);
+  const needs = simulate(plan, filterFlows(f, (tier) => tier === "base" || tier === "need"), contribution, runs, false);
   const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? plan.legacy.target : 0;
   const p10: number[] = [];
   const p50: number[] = [];
@@ -354,13 +413,29 @@ export interface GoalImpact {
 }
 
 export interface TierCoverage {
-  priority: Priority;
+  tier: Tier;
   /** Nest egg needed to fund this tier and every tier above it. */
   cumulativeNestEgg: number;
   /** This tier's own slice of the nest egg. */
   slice: number;
   /** 0–1: how much of this tier's slice the projected balance covers. */
   covered: number;
+}
+
+export interface CostLine {
+  id: string;
+  label: string;
+  /** base: built-in cost; need/want/wish: a goal; tax, fees, income: what the plan adds or subtracts. */
+  group: Tier | "tax" | "fees" | "income";
+  /** Average per year across the freedom period, today's dollars. Negative for income. */
+  averageAnnual: number;
+  /** In the first 12 months of freedom. */
+  firstYear: number;
+  /**
+   * Share of the nest egg. Goals, built-in costs, tax and income add up to the nest egg (plus a
+   * legacy target). Fees are already inside the returns, so their share is shown, not added.
+   */
+  nestEggShare: number;
 }
 
 export interface Result {
@@ -381,6 +456,10 @@ export interface Result {
   goals: GoalImpact[];
   incomePV: number;
   tiers: TierCoverage[];
+  /** Everything freedom costs, line by line; see CostLine. */
+  costs: CostLine[];
+  /** Average yearly cost of freedom: goals, built-in costs and tax, before income. */
+  averageAnnualCost: number;
   odds: Odds;
   events: PlanEvent[];
   years: YearRow[];
@@ -459,65 +538,74 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const f = buildFlows(plan, t);
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
-  const { returnBefore, returnAfter, inflation, withdrawalTax: tax } = plan.assumptions;
+  const { inflation, withdrawalTax: tax } = plan.assumptions;
+  const fees = plan.assumptions.fees ?? 0;
 
   const gap = req.nestEgg - acc.balance;
   const requiredMonthly = acc.perDollar > 0 ? Math.max(0, plan.savings.monthlyContribution + gap / acc.perDollar) : null;
 
-  // First 12 months of freedom.
+  const freedomYears = Math.max(1 / 12, (t.end - t.freedom) / 12);
   const firstYear = (flows: Float64Array) => {
     let s = 0;
     for (let m = t.freedom; m < Math.min(t.freedom + 12, t.end); m++) s += flows[m - t.start];
     return s;
   };
+  const freedomAverage = (flows: Float64Array) => {
+    let s = 0;
+    for (let m = t.freedom; m < t.end; m++) s += flows[m - t.start];
+    return s / freedomYears;
+  };
   const incomeAtFreedom = firstYear(f.incomeTotal);
+  const goalItems = f.items.filter((i) => i.source === "goal");
   const recurringAtFreedom = plan.goals.map((g, gi) => {
     if (g.frequency === "once") return 0;
     const every = Math.max(1, Math.round(g.everyYears));
-    return every === 1 ? firstYear(f.goals[gi]) : (g.amount * g.count) / every;
+    return every === 1 ? firstYear(goalItems[gi].flows) : (g.amount * g.count) / every;
   });
-  const spendingAtFreedom = recurringAtFreedom.reduce((a, b) => a + b, 0);
+  const spendingAtFreedom =
+    recurringAtFreedom.reduce((a, b) => a + b, 0) + f.items.filter((i) => i.source === "baseline").reduce((a, i) => a + firstYear(i.flows), 0);
 
-  // Attribute the nest egg to goals by present value at freedom (tax grossed up).
-  const rPost = monthlyRate(returnAfter);
-  const pvOf = (flows: Float64Array) => {
+  // Attribute the nest egg by present value at freedom.
+  const rPost = monthlyRate(returnAfter(plan));
+  const pvNet = (flows: Float64Array) => {
     let pv = 0;
     let disc = 1;
     for (let m = t.freedom; m < t.end; m++) {
       pv += flows[m - t.start] * disc;
       disc /= 1 + rPost;
     }
-    return pv / (1 - tax);
+    return pv;
   };
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
-  const incomePV = f.income.map(pvOf).reduce((a, b) => a + b, 0) * scale;
+  const grossUp = 1 / (1 - tax);
+  const incomePVNet = f.income.map(pvNet).reduce((a, b) => a + b, 0);
+  const incomePV = incomePVNet * grossUp * scale;
   const goals: GoalImpact[] = plan.goals.map((g, gi) => {
     let before = 0;
-    for (let m = t.start; m < t.freedom && m < t.end; m++) before += f.goals[gi][m - t.start];
+    for (let m = t.start; m < t.freedom && m < t.end; m++) before += goalItems[gi].flows[m - t.start];
     return {
       id: g.id,
       name: g.name,
       priority: g.priority,
       annualAtFreedom: recurringAtFreedom[gi],
       beforeFreedom: before,
-      nestEggShare: pvOf(f.goals[gi]) * scale,
+      nestEggShare: pvNet(goalItems[gi].flows) * grossUp * scale,
     };
   });
 
-  // Needs → wants → wishes: which layers the projected balance pays for.
+  // Built-in costs → needs → wants → wishes: which layers the projected balance pays for.
   const tiers: TierCoverage[] = [];
   let prev = 0;
-  for (const [i, priority] of (["need", "want", "wish"] as const).entries()) {
-    const keep = (p: Priority) => ["need", "want", "wish"].indexOf(p) <= i;
-    const cumulativeNestEgg = requirement(plan, filterFlows(plan, f, keep)).nestEgg;
+  for (const [i, tier] of TIERS.entries()) {
+    const cumulativeNestEgg = requirement(plan, filterFlows(f, (x) => TIERS.indexOf(x) <= i)).nestEgg;
     const slice = Math.max(0, cumulativeNestEgg - prev);
     const covered = slice > 0 ? Math.min(1, Math.max(0, (acc.balance - prev) / slice)) : 1;
-    tiers.push({ priority, cumulativeNestEgg, slice, covered });
+    tiers.push({ tier, cumulativeNestEgg, slice, covered });
     prev = Math.max(prev, cumulativeNestEgg);
   }
 
   // Year-by-year steady path.
-  const rPre = monthlyRate(returnBefore);
+  const rPre = monthlyRate(returnBefore(plan));
   const years: YearRow[] = [];
   let balance = plan.savings.balance;
   let depletion: Month | null = null;
@@ -559,6 +647,66 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   }
   if (row) years.push(row);
 
+  // The cost of freedom, line by line.
+  const goalsPVNet = f.items.reduce((a, i) => a + pvNet(i.flows), 0);
+  const netTax = (flows: Float64Array) => {
+    let s = 0;
+    for (let m = t.freedom; m < t.end; m++) {
+      const net = flows[m - t.start];
+      if (net > 0) s += (net * tax) / (1 - tax);
+    }
+    return s / freedomYears;
+  };
+  const netFlows = new Float64Array(f.goalTotal.length);
+  for (let k = 0; k < netFlows.length; k++) netFlows[k] = f.goalTotal[k] - f.incomeTotal[k];
+  // Fees on the funded path: what a fully funded nest egg pays each year in freedom.
+  let feeTotal = 0;
+  {
+    let b = req.nestEgg;
+    for (let m = t.freedom; m < t.end; m++) {
+      b = (b - gross(f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
+      if (b > 0) feeTotal += (b * fees) / 12;
+    }
+  }
+  const noFees = requirement({ ...plan, assumptions: { ...plan.assumptions, fees: 0 } }, f).nestEgg;
+  const costs: CostLine[] = [
+    ...f.items.map((i) => ({
+      id: i.id,
+      label: i.name,
+      group: i.tier,
+      averageAnnual: freedomAverage(i.flows),
+      firstYear: firstYear(i.flows),
+      nestEggShare: pvNet(i.flows) * scale,
+    })),
+    {
+      id: "tax",
+      label: `Tax on withdrawals (${Math.round(tax * 100)}%)`,
+      group: "tax",
+      averageAnnual: netTax(netFlows),
+      firstYear: Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
+      nestEggShare: (goalsPVNet - incomePVNet) * (grossUp - 1) * scale,
+    },
+    {
+      id: "fees",
+      label: `Investment fees (${(fees * 100).toFixed(2).replace(/\.?0+$/, "")}% a year)`,
+      group: "fees",
+      averageAnnual: feeTotal / freedomYears,
+      firstYear: Math.max(0, req.nestEgg) * fees,
+      nestEggShare: Math.max(0, req.nestEgg - noFees),
+    },
+  ];
+  if (f.income.length) {
+    costs.push({
+      id: "income",
+      label: "Social Security and other income",
+      group: "income",
+      averageAnnual: -freedomAverage(f.incomeTotal),
+      firstYear: -incomeAtFreedom,
+      nestEggShare: -incomePVNet * scale,
+    });
+  }
+  const averageAnnualCost = freedomAverage(f.goalTotal) + costs.find((c) => c.id === "tax")!.averageAnnual;
+
   const events = planEvents(plan, t, depletion);
   for (const e of events) years.find((y) => y.year === yearOfMonth(e.month))?.events.push(e);
 
@@ -581,6 +729,8 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     goals,
     incomePV,
     tiers,
+    costs,
+    averageAnnualCost,
     odds: o,
     events,
     years,
@@ -711,6 +861,15 @@ export function availableLevers(plan: Plan): Lever[] {
       detail: "Each year of waiting past 67 raises the benefit by 8%, for life.",
       advisor: "planner",
       apply: (p) => ({ ...p, income: p.income.map((i) => (i.kind === "social-security" ? { ...i, claimAge: 70 } : i)) }),
+    });
+  }
+  if ((plan.assumptions.fees ?? 0) > 0.003) {
+    levers.push({
+      id: "lower-fees",
+      label: "Cut investment and advice fees to 0.25%",
+      detail: `From ${((plan.assumptions.fees ?? 0) * 100).toFixed(2)}% of your balance a year, e.g. low-cost index funds and a flat-fee planner.`,
+      advisor: "planner",
+      apply: (p) => ({ ...p, assumptions: { ...p.assumptions, fees: 0.0025 } }),
     });
   }
   if (plan.assumptions.withdrawalTax >= 0.05) {

@@ -921,6 +921,10 @@ textarea:focus,
   transition: width 400ms var(--ease);
 }
 
+.tiers__seg--base .tiers__fill {
+  background: #0a2e1d;
+}
+
 .tiers__seg--want .tiers__fill {
   background: var(--green-mid);
 }
@@ -941,20 +945,43 @@ textarea:focus,
 
 .tiers__labels {
   display: flex;
-  gap: 3px;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .tiers__label {
-  flex-basis: 0;
-  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
+  align-items: baseline;
+  gap: 6px;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.tiers__key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  align-self: center;
+  border: 1px solid var(--ink);
+  background: var(--green);
+}
+
+.tiers__key--base {
+  background: #0a2e1d;
+}
+
+.tiers__key--want {
+  background: var(--green-mid);
+}
+
+.tiers__key--wish {
+  background: #8fb39f;
 }
 
 .tiers__state {
-  width: 100%;
   font-size: 12.5px;
   color: var(--grey);
 }

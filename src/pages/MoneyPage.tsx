@@ -16,7 +16,7 @@ function demoteWhen<T extends When | Until>(w: T): T {
   return w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
 }
 
-export function MoneyPage({ plan, result, update }: PageProps) {
+export function MoneyPage({ plan, result, update, go }: PageProps) {
   const { people } = plan;
   const couple = people.length > 1;
 
@@ -68,6 +68,7 @@ export function MoneyPage({ plan, result, update }: PageProps) {
   const freedomMonth = monthAtAge(freedomPerson, plan.freedom.age);
   const spending = result.spendingAtFreedom;
   const share = spending > 0 ? result.incomeAtFreedom / spending : null;
+  const builtIn = result.costs.filter((c) => c.group === "base").reduce((sum, c) => sum + c.averageAnnual, 0);
 
   return (
     <div className="money">
@@ -329,7 +330,19 @@ export function MoneyPage({ plan, result, update }: PageProps) {
                 </span>
                 <span className="stmt__value">{money(result.incomePV)}</span>
               </div>
+              <div className="stmt__row">
+                <span className="stmt__label">
+                  Built-in costs, average a year
+                  <small>Health, long-term care and the cushion for the unplanned, counted on top of your goals.</small>
+                </span>
+                <span className="stmt__value">{money(builtIn)}</span>
+              </div>
             </div>
+            <p className="money__aside-link">
+              <button type="button" className="btn btn--line btn--sm" onClick={() => go("goals")}>
+                See or adjust
+              </button>
+            </p>
             <p className="comment money__aside-note">
               {share === null
                 ? "Add goals to see how much of your spending income covers."

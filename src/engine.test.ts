@@ -52,13 +52,32 @@ describe("project", () => {
     expect(r.incomeAtFreedom).toBeCloseTo(50_000, 6);
   });
 
-  it("tiers cover needs before wants before wishes", () => {
+  it("tiers cover built-in costs before needs before wants before wishes", () => {
     const r = run(samplePlan());
-    const [need, want, wish] = r.tiers;
+    const [base, need, want, wish] = r.tiers;
+    expect(base.tier).toBe("base");
+    expect(base.cumulativeNestEgg).toBeLessThan(need.cumulativeNestEgg);
     expect(need.cumulativeNestEgg).toBeLessThan(want.cumulativeNestEgg);
     expect(want.cumulativeNestEgg).toBeLessThanOrEqual(wish.cumulativeNestEgg);
     expect(wish.cumulativeNestEgg).toBeCloseTo(r.requirement.nestEgg, 0);
-    expect(need.covered).toBeGreaterThanOrEqual(want.covered);
+    expect(base.covered).toBeGreaterThanOrEqual(need.covered);
+  });
+
+  it("cost lines (excluding fees) add up to the nest egg", () => {
+    for (const mode of ["spend", "preserve"] as const) {
+      const r = run({ ...samplePlan(), legacy: { mode, target: 0 } });
+      const total = r.costs.filter((c) => c.group !== "fees").reduce((a, c) => a + c.nestEggShare, 0);
+      expect(total / r.requirement.nestEgg).toBeCloseTo(1, 3);
+    }
+  });
+
+  it("built-in costs and fees raise the nest egg, and switching them off lowers it", () => {
+    const base = samplePlan();
+    const bare: Plan = { ...base, baseline: base.baseline.map((b) => ({ ...b, enabled: false })), assumptions: { ...base.assumptions, fees: 0 } };
+    expect(run(bare).requirement.nestEgg).toBeLessThan(run(base).requirement.nestEgg);
+    const medicare = run(base).costs.find((c) => c.id === "health-medicare")!;
+    expect(medicare.averageAnnual).toBeGreaterThan(0);
+    expect(medicare.firstYear).toBe(0); // nobody is 65 in the first year of freedom
   });
 
   it("every-N-years goals cost the same per year on average as spread goals", () => {

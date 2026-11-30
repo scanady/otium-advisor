@@ -93,9 +93,46 @@
 
 /* ------------------------------------------------------------ controls */
 
+/* Collapsible groups: the summary line carries the current value so the list scans fast. */
+.wi-controls {
+  gap: 0;
+}
+
+.wi-group {
+  border-top: 1px solid var(--rule);
+}
+
+.wi-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 16px 0;
+  cursor: pointer;
+}
+
+.wi-group__now {
+  font-size: 14px;
+  color: var(--grey);
+}
+
+.wi-group[open] > summary {
+  padding-bottom: 12px;
+}
+
+.wi-group:last-of-type {
+  border-bottom: 1px solid var(--rule);
+}
+
+.wi-controls > .sec {
+  margin-top: 36px;
+}
+
 .wi-section {
   display: grid;
   gap: 18px;
+  padding-bottom: 24px;
 }
 
 .wi-control {
@@ -235,7 +272,7 @@
   }
 
   .wi-controls {
-    gap: 32px;
+    gap: 0;
   }
 
   .wi-side__inner {

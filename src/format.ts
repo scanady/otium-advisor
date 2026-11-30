@@ -10,6 +10,8 @@ const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDi
 export const money = (n: number) => usd.format(Math.round(n));
 /** $90,000 below 100k, $300K below 1M, $1.43M above. */
 export const moneyShort = (n: number) => (Math.abs(n) < 100_000 ? usd.format(Math.round(n)) : Math.abs(n) < 999_500 ? usdK.format(n) : usdM.format(n));
+/** Rounded for sentences: $8,050 below $10K, then $51K, $1.43M. */
+export const moneyRound = (n: number) => (Math.abs(n) < 9_995 ? usd.format(Math.round(n)) : Math.abs(n) < 999_500 ? usdK.format(n) : usdM.format(n));
 export const percent = (n: number) => pct.format(n);
 export const monthLabel = (m: Month) => monthYear.format(monthDate(m));
 export const monthLabelLong = (m: Month) => monthYearLong.format(monthDate(m));

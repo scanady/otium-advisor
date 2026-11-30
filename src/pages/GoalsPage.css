@@ -1,4 +1,4 @@
-/* Goals: needs, wants, wishes as statement rows. */
+/* Goals: built-in costs, then needs, wants and wishes. */
 
 .ge-visions {
   display: grid;
@@ -69,19 +69,42 @@
 
 .ge-tiers {
   display: grid;
-  gap: 40px;
+  gap: 52px;
 }
 
-.ge-tier__sum {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 4px;
+.ge-tierhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 24px;
+  margin-bottom: 8px;
+}
+
+.ge-tierhead__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 13.5px;
+  color: var(--grey);
+}
+
+.ge-tierhead__sum b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ge-tierhead__state {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .ge-cover {
   position: relative;
-  height: 10px;
-  max-width: 28rem;
+  display: inline-block;
+  width: 6rem;
+  height: 8px;
   border: 1px solid var(--ink);
   background: var(--hatch);
   overflow: hidden;
@@ -269,28 +292,33 @@
 
 /* ------------------------------------------------------------ you see this differently */
 
+.ge-goal__flag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--grey);
+}
+
+.ge-goal__flag b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .ge-split {
   display: grid;
-  gap: 6px;
-  margin: 0 0 12px;
-  padding: 12px 14px;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
   background: var(--wash);
   border-radius: 2px;
 }
 
-.ge-split__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-  font-size: 14px;
-}
-
-.ge-split__tag {
-  color: var(--ink);
-}
-
 .ge-split__stake {
+  font-size: 13.5px;
   color: var(--grey);
 }
 
@@ -303,19 +331,197 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 13px;
   font-weight: 600;
 }
 
-.ge-split--soft {
-  grid-auto-flow: column;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 14px;
+/* ------------------------------------------------------------ built-in costs */
+
+.ge-base {
+  scroll-margin-top: 16px;
+}
+
+.ge-base__total {
+  margin: 18px 0 6px;
+  font-size: 15px;
+  color: var(--grey);
+}
+
+.ge-base__total b {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.ge-base__total span b {
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.ge-base__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ge-bl {
+  border-bottom: 1px solid var(--rule);
+}
+
+.ge-bl__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem auto;
+  grid-template-areas: "name fig adjust";
+  align-items: start;
+  gap: 8px 24px;
+  padding: 16px 0;
+}
+
+.ge-bl__name {
+  grid-area: name;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ge-bl__words {
+  padding-left: 44px;
   font-size: 13.5px;
-  color: var(--text);
+  line-height: 1.45;
+  color: var(--grey);
+}
+
+.ge-bl__fig {
+  grid-area: fig;
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ge-bl__fig b {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.ge-bl__fig small {
+  font-size: 12px;
+  color: var(--grey);
+}
+
+.ge-bl__off {
+  padding-top: 5px;
+  font-size: 13px;
+  color: var(--grey);
+  white-space: normal;
+}
+
+.ge-bl__adjust {
+  grid-area: adjust;
+}
+
+.ge-bl.is-off .ge-switch__label,
+.ge-bl.is-off .ge-bl__words {
+  color: var(--grey);
+}
+
+.ge-bl.is-off .ge-switch__label {
+  font-weight: 400;
+}
+
+.ge-bl__editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px 40px;
+  margin: 0 0 16px;
+  padding: 18px 20px;
+  background: var(--wash);
+  border-radius: 2px;
+}
+
+.ge-bl__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 16px 24px;
+  align-content: start;
+}
+
+.ge-bl__editor .field__label span:first-child {
+  color: var(--ink);
+}
+
+.ge-bl__why {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.ge-bl__why h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ge-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+}
+
+.ge-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.ge-switch__track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  background: #fff;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.ge-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+  transition: transform 160ms var(--ease), background-color 120ms ease-out;
+}
+
+.ge-switch input:checked + .ge-switch__track {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.ge-switch input:checked + .ge-switch__track::after {
+  background: #fff;
+  transform: translateX(14px);
+}
+
+.ge-switch input:focus-visible + .ge-switch__track {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------ inline editor */
@@ -425,10 +631,26 @@
     flex-wrap: wrap;
   }
 
-  .ge-split--soft {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
+  .ge-bl__main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name adjust"
+      "fig fig";
+  }
+
+  .ge-bl__fig {
     justify-items: start;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .ge-bl__words {
+    padding-left: 0;
+  }
+
+  .ge-bl__editor {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 12px;
   }
 
   .ge-editor {

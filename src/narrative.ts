@@ -54,15 +54,18 @@ export function headline(plan: Plan, r: Result): Segment[] {
 
 /** What the projected balance pays for, layer by layer. */
 export function tierSentence(r: Result): string {
-  const [need, want, wish] = r.tiers;
+  const by = (tier: string) => r.tiers.find((t) => t.tier === tier)!;
+  const [base, need, want, wish] = [by("base"), by("need"), by("want"), by("wish")];
   const part = (covered: number, name: string) =>
     covered >= 0.995 ? `all your ${name}` : covered <= 0.005 ? `none of your ${name}` : `${percent(covered)} of your ${name}`;
-  if (need.covered < 0.995) return `Today's path pays for ${part(need.covered, "needs")}. Wants and wishes aren't funded yet.`;
-  const parts = [`all your needs`];
+  if (base.slice > 0 && base.covered < 0.995)
+    return `Today's path covers ${percent(base.covered)} of the built-in costs (health care, long-term care, a cushion), before any of your goals.`;
+  if (need.covered < 0.995) return `Today's path covers the built-in costs and ${part(need.covered, "needs")}. Wants and wishes aren't funded yet.`;
+  const parts = ["the built-in costs", "all your needs"];
   if (want.slice > 0) parts.push(part(want.covered, "wants"));
   if (wish.slice > 0) parts.push(part(wish.covered, "wishes"));
   const last = parts.pop()!;
-  return `Today's path pays for ${parts.length ? `${parts.join(", ")} and ${last}` : last}.`;
+  return `Today's path covers ${parts.join(", ")} and ${last}.`;
 }
 
 /** Plain words for a probability. */

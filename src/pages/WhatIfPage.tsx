@@ -6,13 +6,37 @@ import { ageAt, monthAtAge, project, socialSecurityFactor, yearOfMonth, type Lev
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { headline } from "../narrative";
-import { ASSUMPTION_PRESETS, PRIORITIES, PRIORITY_LABEL, type Assumptions, type Goal, type IncomeStream, type LegacyMode, type Plan, type Priority, type Until, type When } from "../plan";
+import {
+  ASSUMPTION_PRESETS,
+  BASELINE_INFO,
+  PRIORITIES,
+  PRIORITY_LABEL,
+  type Assumptions,
+  type BaselineCost,
+  type BaselineId,
+  type Goal,
+  type IncomeStream,
+  type LegacyMode,
+  type Plan,
+  type Priority,
+  type Until,
+  type When,
+} from "../plan";
 import type { WhatIfProps } from "./types";
 import "./WhatIfPage.css";
 
 /* ------------------------------------------------------------ helpers */
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
+/** Fees need two decimals: 0.25%. */
+const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
+
+const HEALTH: BaselineId[] = ["health-before-medicare", "health-medicare"];
+const FEE_CHOICES = [0.0025, 0.005, 0.01, 0.015];
+
+function baselineAmount(b: BaselineCost): string {
+  return BASELINE_INFO[b.id].unit === "share" ? `${pct(b.amount)} of spending` : `${moneyShort(b.amount)} a person`;
+}
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 const leadOf = (p: Plan) => p.people[p.freedom.person] ?? p.people[0];
@@ -136,6 +160,27 @@ function describeChanges(plan: Plan, s: Plan): string[] {
   if (!same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
     out.push(`Tax on withdrawals ${pct(s.assumptions.withdrawalTax)} instead of ${pct(plan.assumptions.withdrawalTax)}.`);
   }
+  if (!same(s.assumptions.fees, plan.assumptions.fees)) {
+    out.push(`Fees ${pct2(s.assumptions.fees)} a year instead of ${pct2(plan.assumptions.fees)}.`);
+  }
+
+  const health: { now: BaselineCost; was: BaselineCost }[] = [];
+  for (const was of plan.baseline) {
+    const now = s.baseline.find((b) => b.id === was.id);
+    if (!now || !differs(now, was)) continue;
+    const label = BASELINE_INFO[was.id].label;
+    if (now.enabled !== was.enabled) out.push(`${label} ${now.enabled ? "switched back on" : "switched off"}.`);
+    if (now.amount !== was.amount) {
+      if (HEALTH.includes(was.id)) health.push({ now, was });
+      else out.push(`${label}: ${baselineAmount(now)} instead of ${baselineAmount(was)}.`);
+    } else if (now.enabled === was.enabled) out.push(`${label} changes.`);
+  }
+  const healthRatios = health.map(({ now, was }) => now.amount / (was.amount || 1));
+  if (health.length >= 2 && healthRatios.every((r) => Math.abs(r - healthRatios[0]) < 0.01)) {
+    out.push(`Health costs at ${Math.round(healthRatios[0] * 100)}% of what you planned.`);
+  } else {
+    for (const { now, was } of health) out.push(`${BASELINE_INFO[now.id].label}: ${baselineAmount(now)} instead of ${baselineAmount(was)}.`);
+  }
   if (s.savings.balance !== plan.savings.balance) out.push(`Savings today ${money(s.savings.balance)} instead of ${money(plan.savings.balance)}.`);
 
   return out;
@@ -155,7 +200,9 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan) => Plan; piece: 
   { label: "when you claim Social Security", take: (p, s) => ({ ...p, income: s.income }), piece: (p) => p.income },
   { label: "what you leave behind", take: (p, s) => ({ ...p, legacy: s.legacy }), piece: (p) => p.legacy },
   { label: "the lifestyle you've kept in", take: (p, s) => ({ ...p, goals: s.goals }), piece: (p) => p.goals },
-  { label: "the market assumptions", take: (p, s) => ({ ...p, assumptions: s.assumptions }), piece: (p) => p.assumptions },
+  { label: "the market assumptions", take: (p, s) => ({ ...p, assumptions: { ...s.assumptions, fees: p.assumptions.fees } }), piece: (p) => ({ ...p.assumptions, fees: 0 }) },
+  { label: "the investment fees", take: (p, s) => ({ ...p, assumptions: { ...p.assumptions, fees: s.assumptions.fees } }), piece: (p) => p.assumptions.fees },
+  { label: "the built-in costs", take: (p, s) => ({ ...p, baseline: s.baseline }), piece: (p) => p.baseline },
 ];
 
 /** Applies each changed decision alone to the plan to see which one does the work. Steady path only, so it's quick. */
@@ -222,17 +269,21 @@ function Control({ label, hint, children }: { label: string; hint?: ReactNode; c
   );
 }
 
-function Section({ id, title, aside, children }: { id: string; title: string; aside?: string; children: ReactNode }) {
+/** A collapsible group of controls; the summary line shows the current value so the list scans fast. */
+function Group({ id, title, summary, note, open, children }: { id: string; title: string; summary: string; note?: string; open?: boolean; children: ReactNode }) {
   return (
-    <section className="sec" aria-labelledby={id}>
-      <div className="sec__head">
+    <details className="wi-group" open={open}>
+      <summary>
         <h2 className="sec__title" id={id}>
           {title}
         </h2>
-        {aside && <span className="sec__aside">{aside}</span>}
+        <span className="wi-group__now">{summary}</span>
+      </summary>
+      <div className="wi-section">
+        {note && <p className="note">{note}</p>}
+        {children}
       </div>
-      <div className="wi-section">{children}</div>
-    </section>
+    </details>
   );
 }
 
@@ -332,6 +383,36 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
   const annualOf = (r: Result, p: Priority) => r.goals.filter((g) => g.priority === p).reduce((n, g) => n + g.annualAtFreedom, 0);
   const onceOf = (p: Plan, pr: Priority) => p.goals.filter((g) => g.priority === pr && g.frequency === "once").reduce((n, g) => n + g.amount * g.count, 0);
 
+  /* Built-in costs and fees. */
+  const fee = draft.assumptions.fees;
+  const feeChoices = FEE_CHOICES.some((f) => same(f, fee)) ? FEE_CHOICES.map((f) => (same(f, fee) ? fee : f)) : [...FEE_CHOICES, fee].sort((a, b) => a - b);
+  const costOf = (ids: string[]) => out.costs.filter((c) => ids.includes(c.id)).reduce((n, c) => n + c.averageAnnual, 0);
+  const feeCost = costOf(["fees"]);
+  const healthCost = costOf(HEALTH);
+  const healthAt = plan.baseline.find((b) => HEALTH.includes(b.id) && b.amount > 0) ?? null;
+  const healthNow = healthAt && draft.baseline.find((b) => b.id === healthAt.id);
+  const healthScale = healthAt && healthNow ? Math.round((healthNow.amount / healthAt.amount) * 100) : 100;
+  const setHealth = (scale: number) =>
+    edit((d) => ({
+      ...d,
+      baseline: d.baseline.map((b) => {
+        const was = plan.baseline.find((x) => x.id === b.id);
+        return HEALTH.includes(b.id) && was ? { ...b, amount: Math.round(was.amount * scale) } : b;
+      }),
+    }));
+  const toggleBaseline = (id: BaselineId, enabled: boolean) => edit((d) => ({ ...d, baseline: d.baseline.map((b) => (b.id === id ? { ...b, enabled } : b)) }));
+  const baselineOff = draft.baseline.filter((b) => !b.enabled).length;
+  const costsSummary = [`Fees ${pct2(fee)}`, healthAt && healthScale !== 100 ? `health ${healthScale}%` : null, baselineOff > 0 ? `${baselineOff} switched off` : "all costs on"].filter(Boolean).join(", ");
+
+  const lifestyleParts = (["want", "wish"] as const).flatMap((p) => {
+    if (!plan.goals.some((g) => g.priority === p)) return [];
+    return [draft.goals.some((g) => g.priority === p && planGoal(g.id)) ? `${PRIORITY_LABEL[p]}s ${Math.round(groupScale(p) * 100)}%` : `no ${p}s`];
+  });
+  const leftOut = plan.goals.filter((g) => !draft.goals.some((x) => x.id === g.id)).length;
+  if (leftOut > 0) lifestyleParts.push(`${leftOut} left out`);
+  const lifestyleSummary = lifestyleParts.length > 0 ? lifestyleParts.join(", ") : "Needs only";
+  const legacySummary = legacyText(draft.legacy).replace(/^./, (c) => c.toUpperCase());
+
   /* Chart: your plan against this scenario. */
   const years = out.years.map((y) => y.year);
   const series = useMemo<ChartSeries[]>(() => {
@@ -424,7 +505,13 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
         </aside>
 
         <div className="wi-controls">
-          <Section id="wi-when" title="Freedom and saving" aside="The green tick on a slider is your plan">
+          <Group
+            id="wi-when"
+            title="When and how much you save"
+            summary={`Freedom at ${ageLabel(draft.freedom.age)}, saving ${money(draft.savings.monthlyContribution)} a month`}
+            note="The green tick on a slider is your plan."
+            open
+          >
             <Control
               label={`When ${lead.name} stops working`}
               hint={`Freedom starts ${monthLabel(freedomMonth)}, when ${draft.people.map((p) => `${p.name} is ${ageLabel(ageAt(p, freedomMonth))}`).join(" and ")}.`}
@@ -452,57 +539,9 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                 onChange={(monthlyContribution) => edit((d) => ({ ...d, savings: { ...d.savings, monthlyContribution } }))}
               />
             </Control>
-          </Section>
+          </Group>
 
-          {ssStreams.length > 0 && (
-            <Section id="wi-ss" title="Social Security" aside="Each year of waiting past 67 adds about 8%">
-              {ssStreams.map((s) => {
-                const was = plan.income.find((i): i is SocialSecurity => i.id === s.id && isSocialSecurity(i));
-                const factor = socialSecurityFactor(s.claimAge);
-                const who = draft.people[s.person]?.name ?? s.name;
-                return (
-                  <Control
-                    key={s.id}
-                    label={`${who} claims at`}
-                    hint={`${money(s.amount * factor)} a year (${money((s.amount * factor) / 12)} a month), ${percent(factor)} of the ${money(s.amount)} paid at 67, for life, in today's dollars.`}
-                  >
-                    <Slider
-                      label={`${who}'s Social Security claim age`}
-                      value={s.claimAge}
-                      min={62}
-                      max={70}
-                      step={1}
-                      mark={was?.claimAge}
-                      format={(n) => `age ${n}`}
-                      onChange={(claimAge) => edit((d) => ({ ...d, income: d.income.map((i) => (i.id === s.id && isSocialSecurity(i) ? { ...i, claimAge } : i)) }))}
-                    />
-                  </Control>
-                );
-              })}
-            </Section>
-          )}
-
-          <Section id="wi-legacy" title="What you leave">
-            <Control label="At the end of the plan" hint={legacyHint}>
-              <Segmented label="What to leave behind" size="sm" value={draft.legacy.mode} options={LEGACY_OPTIONS} onChange={(mode) => edit((d) => ({ ...d, legacy: { ...d.legacy, mode } }))} />
-            </Control>
-            {draft.legacy.mode === "target" && (
-              <Control label="Amount to leave" hint="In today's dollars; your heirs would receive more in future dollars.">
-                <Slider
-                  label="Amount to leave"
-                  value={draft.legacy.target}
-                  min={0}
-                  max={Math.max(5_000_000, Math.ceil(Math.max(plan.legacy.target, draft.legacy.target) / 50_000) * 50_000)}
-                  step={50_000}
-                  mark={plan.legacy.mode === "target" ? plan.legacy.target : undefined}
-                  format={moneyShort}
-                  onChange={(target) => edit((d) => ({ ...d, legacy: { ...d.legacy, target } }))}
-                />
-              </Control>
-            )}
-          </Section>
-
-          <Section id="wi-life" title="Lifestyle" aside="Needs are protected first, so test wants and wishes">
+          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." open>
             {(["want", "wish"] as const).map((p) => {
               const inPlan = plan.goals.filter((g) => g.priority === p);
               if (inPlan.length === 0) return null;
@@ -563,15 +602,117 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
               })}
               <p className="note">Leaving a goal out only affects this what-if. It is removed from your plan only if you make this the plan.</p>
             </fieldset>
-          </Section>
+          </Group>
 
-          <Section id="wi-markets" title="Markets" aside="Stress-test the plan">
+          {ssStreams.length > 0 && (
+            <Group
+              id="wi-ss"
+              title="Social Security"
+              summary={ssStreams.map((s) => `${draft.people[s.person]?.name ?? s.name} claims at ${s.claimAge}`).join(", ")}
+              note="Each year of waiting past 67 adds about 8%."
+            >
+              {ssStreams.map((s) => {
+                const was = plan.income.find((i): i is SocialSecurity => i.id === s.id && isSocialSecurity(i));
+                const factor = socialSecurityFactor(s.claimAge);
+                const who = draft.people[s.person]?.name ?? s.name;
+                return (
+                  <Control
+                    key={s.id}
+                    label={`${who} claims at`}
+                    hint={`${money(s.amount * factor)} a year (${money((s.amount * factor) / 12)} a month), ${percent(factor)} of the ${money(s.amount)} paid at 67, for life, in today's dollars.`}
+                  >
+                    <Slider
+                      label={`${who}'s Social Security claim age`}
+                      value={s.claimAge}
+                      min={62}
+                      max={70}
+                      step={1}
+                      mark={was?.claimAge}
+                      format={(n) => `age ${n}`}
+                      onChange={(claimAge) => edit((d) => ({ ...d, income: d.income.map((i) => (i.id === s.id && isSocialSecurity(i) ? { ...i, claimAge } : i)) }))}
+                    />
+                  </Control>
+                );
+              })}
+            </Group>
+          )}
+
+          <Group id="wi-costs" title="Built-in costs and fees" summary={costsSummary} note="Costs nearly everyone has in freedom beyond their goals, and what investing costs.">
+            <Control
+              label="Investment and advice fees"
+              hint={`${feeCost > 0 ? `About ${money(feeCost)} a year on average in freedom. ` : ""}Returns are before fees; the plan subtracts them. A 1% advisor is common; index funds alone can be under 0.1%.`}
+            >
+              <Segmented
+                label="Investment and advice fees"
+                size="sm"
+                value={String(fee)}
+                options={feeChoices.map((f) => ({ value: String(f), label: pct2(f) }))}
+                onChange={(v) => edit((d) => ({ ...d, assumptions: { ...d.assumptions, fees: Number(v) } }))}
+              />
+            </Control>
+            {healthAt !== null && (
+              <Control label="Health costs" hint={`Health insurance and care come to ${money(healthCost)} a year on average in freedom. Your plan's figures are the 100% tick.`}>
+                <Slider
+                  label="Health costs, share of planned amounts"
+                  value={healthScale}
+                  min={50}
+                  max={150}
+                  step={5}
+                  mark={100}
+                  format={(n) => `${n}%`}
+                  onChange={(n) => setHealth(n / 100)}
+                />
+              </Control>
+            )}
+            <fieldset className="wi-goals">
+              <legend className="wi-control__label">Switch a built-in cost off to see what it weighs</legend>
+              <div className="wi-goals__group">
+                <ul>
+                  {plan.baseline.map((b) => {
+                    const now = draft.baseline.find((x) => x.id === b.id) ?? b;
+                    return (
+                      <li key={b.id}>
+                        <label className="wi-check">
+                          <input type="checkbox" checked={now.enabled} onChange={(e) => toggleBaseline(b.id, e.target.checked)} />
+                          <span className="wi-check__name">{BASELINE_INFO[b.id].label}</span>
+                          <span className="num wi-check__amount">{baselineAmount(now)}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              <p className="note">Switching one off only affects this what-if. Most households have every one of these, so treat it as a test, not a plan.</p>
+            </fieldset>
+          </Group>
+
+          <Group id="wi-legacy" title="What you leave" summary={legacySummary}>
+            <Control label="At the end of the plan" hint={legacyHint}>
+              <Segmented label="What to leave behind" size="sm" value={draft.legacy.mode} options={LEGACY_OPTIONS} onChange={(mode) => edit((d) => ({ ...d, legacy: { ...d.legacy, mode } }))} />
+            </Control>
+            {draft.legacy.mode === "target" && (
+              <Control label="Amount to leave" hint="In today's dollars; your heirs would receive more in future dollars.">
+                <Slider
+                  label="Amount to leave"
+                  value={draft.legacy.target}
+                  min={0}
+                  max={Math.max(5_000_000, Math.ceil(Math.max(plan.legacy.target, draft.legacy.target) / 50_000) * 50_000)}
+                  step={50_000}
+                  mark={plan.legacy.mode === "target" ? plan.legacy.target : undefined}
+                  format={moneyShort}
+                  onChange={(target) => edit((d) => ({ ...d, legacy: { ...d.legacy, target } }))}
+                />
+              </Control>
+            )}
+          </Group>
+
+          <Group id="wi-markets" title="Markets" summary={preset ? `${preset.label} returns` : "Your own numbers"}>
             <Control
               label="If returns turn out"
               hint={
                 preset
                   ? `${preset.summary} ${pct(preset.values.returnBefore)} while saving, ${pct(preset.values.returnAfter)} in freedom, after inflation.`
-                  : "You're using your own numbers. Choosing a preset replaces them; tax on withdrawals stays as it is."
+                  : "You're using your own numbers. Choosing a preset replaces them; fees and tax on withdrawals stay as they are."
               }
             >
               <Segmented
@@ -581,11 +722,11 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                 options={ASSUMPTION_PRESETS.map((pr) => ({ value: pr.id, label: pr.label }))}
                 onChange={(id) => {
                   const pr = ASSUMPTION_PRESETS.find((x) => x.id === id)!;
-                  edit((d) => ({ ...d, assumptions: { ...pr.values, withdrawalTax: d.assumptions.withdrawalTax } }));
+                  edit((d) => ({ ...d, assumptions: { ...d.assumptions, ...pr.values } }));
                 }}
               />
             </Control>
-          </Section>
+          </Group>
 
           <section className="sec" aria-labelledby="wi-moves">
             <div className="sec__head">

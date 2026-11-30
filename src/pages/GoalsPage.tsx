@@ -1,24 +1,29 @@
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { GoalImpact } from "../engine";
+import type { CostLine, GoalImpact, Result } from "../engine";
 import { ageLabel, money, moneyShort, percent } from "../format";
 import { Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import {
+  BASELINE_INFO,
+  BASELINE_ORDER,
   CATEGORY_LABEL,
   GOAL_TEMPLATES,
   PRIORITIES,
   PRIORITY_HINT,
   PRIORITY_LABEL,
   newId,
+  type BaselineCost,
+  type BaselineId,
   type Goal,
   type GoalCategory,
   type GoalTemplate,
   type Person,
+  type Plan,
   type Priority,
   type Vote,
   type When,
 } from "../plan";
-import type { PageProps } from "./types";
+import type { PageProps, UpdatePlan } from "./types";
 import "./GoalsPage.css";
 
 type Mode = "together" | "each";
@@ -80,6 +85,20 @@ function prompt(a: Vote, b: Vote, names: [string, string]): string {
   }
   const [higher, lower] = a === "want" ? [x, y] : [y, x];
   return `${higher} would pay for this before ${lower} would. What would make it worth moving up, or down?`;
+}
+
+/** "1.5%": one decimal where it matters. */
+const pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
+
+/** A built-in cost in one line of plain words, e.g. "$14,000 a year each, from freedom until 65, rising 1.5% a year faster than inflation". */
+function baselineWords(b: BaselineCost, people: number): string {
+  if (b.id === "unplanned") return `${pct1(b.amount)} on top of your recurring goals`;
+  const rate = `${money(b.amount)} a year${people > 1 ? " each" : ""}`;
+  const rise = b.growth > 0 ? `, rising ${pct1(b.growth)} a year faster than inflation` : "";
+  if (b.id === "health-before-medicare") return `${rate}, from freedom until 65${rise}`;
+  if (b.id === "health-medicare") return `${rate}, from 65${rise}`;
+  const years = b.years ?? 2;
+  return `${rate} for ${years} ${plural(years, "year", "years")} from ${b.startAge ?? 85}${rise}`;
 }
 
 export function GoalsPage({ plan, result, update }: PageProps) {
@@ -273,40 +292,43 @@ export function GoalsPage({ plan, result, update }: PageProps) {
       </section>
 
       <div className="ge-tiers">
+        <BuiltInCosts plan={plan} result={result} update={update} />
+
         {PRIORITIES.map((priority) => {
           const all = plan.goals.filter((g) => g.priority === priority);
           const shown = all.filter(visible);
           if (filtering && shown.length === 0) return null;
-          const tier = result.tiers.find((t) => t.priority === priority);
+          const tier = result.tiers.find((t) => t.tier === priority);
           const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
           const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
           const covered = tier?.covered ?? 0;
           return (
             <section className="sec" key={priority} aria-labelledby={`ge-tier-${priority}`}>
-              <div className="sec__head">
+              <div className="ge-tierhead">
                 <h2 className="sec__title" id={`ge-tier-${priority}`}>
                   {TIER_TITLE[priority]} <small>{PRIORITY_HINT[priority]}</small>
                 </h2>
-                <span className="sec__aside num">
-                  {all.length} {plural(all.length, "goal", "goals")}
-                </span>
-              </div>
-
-              {all.length > 0 && (
-                <div className="ge-tier__sum">
-                  <div
-                    className={`ge-cover ge-cover--${priority}`}
-                    role="img"
-                    aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} paid for by today's path`}
-                  >
-                    <i style={{ width: `${covered * 100}%` }} />
-                  </div>
-                  <p className="comment">
-                    <b className="num">{money(yearly)}</b> a year at freedom, and <b className="num">{moneyShort(share)}</b> of the nest egg
-                    {totalShare > 0 && <> ({percent(share / totalShare)} of what your goals cost)</>}. {coverWords(covered)}
+                {all.length > 0 ? (
+                  <p className="ge-tierhead__sum">
+                    <span
+                      className={`ge-cover ge-cover--${priority}`}
+                      role="img"
+                      aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} paid for by today's path`}
+                    >
+                      <i style={{ width: `${covered * 100}%` }} />
+                    </span>
+                    <span>
+                      <b className="num">{money(yearly)}</b> a year
+                    </span>
+                    <span>
+                      <b className="num">{moneyShort(share)}</b> of the nest egg
+                    </span>
+                    <span className="ge-tierhead__state">{coverWords(covered)}</span>
                   </p>
-                </div>
-              )}
+                ) : (
+                  <span className="sec__aside">No goals</span>
+                )}
+              </div>
 
               {shown.length === 0 ? (
                 <p className="note ge-empty">
@@ -350,9 +372,9 @@ export function GoalsPage({ plan, result, update }: PageProps) {
 }
 
 function coverWords(covered: number): string {
-  if (covered >= 0.995) return "Today's path pays for all of it.";
-  if (covered <= 0.005) return "Today's path doesn't reach this yet.";
-  return `Today's path pays for ${percent(covered)} of it.`;
+  if (covered >= 0.995) return "Paid for";
+  if (covered <= 0.005) return "Not reached yet";
+  return `${percent(covered)} paid for`;
 }
 
 interface RowProps {
@@ -381,6 +403,12 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
   const a = votes[0];
   const b = votes[1];
   const bothSame = paired && a !== null && a === b && a !== "skip" && a !== g.priority ? (a as Priority) : null;
+  const [talk, setTalk] = useState(false);
+  const talkId = useId();
+  const settle = (p: Priority) => {
+    setTalk(false);
+    onAgree(p);
+  };
 
   return (
     <li className={`ge-goal${open ? " is-open" : ""}`} data-goal={g.id}>
@@ -412,6 +440,33 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
             )}
           </p>
           {g.note.trim() && <p className="ge-goal__note">{g.note}</p>}
+          {state === "differ" && a !== null && b !== null && (
+            <p className="ge-goal__flag">
+              <span>
+                {names[0]}: <b>{PRIORITY_LABEL[a]}</b> · {names[1]}: <b>{PRIORITY_LABEL[b]}</b>
+              </span>
+              <button
+                type="button"
+                className="link"
+                aria-expanded={talk}
+                aria-controls={talkId}
+                aria-label={talk ? `Hide the talk about ${label}` : `Talk it through for ${label}`}
+                onClick={() => setTalk((t) => !t)}
+              >
+                {talk ? "Hide" : "Talk it through"}
+              </button>
+            </p>
+          )}
+          {state !== "differ" && bothSame && (
+            <p className="ge-goal__flag">
+              <span>
+                You both said <b>{PRIORITY_LABEL[bothSame]}</b>; the plan has <b>{PRIORITY_LABEL[g.priority]}</b>.
+              </span>
+              <button type="button" className="link" aria-label={`Use ${PRIORITY_LABEL[bothSame]} for ${label}`} onClick={() => onAgree(bothSame)}>
+                Use {PRIORITY_LABEL[bothSame]}
+              </button>
+            </p>
+          )}
         </div>
 
         <div className="ge-goal__share">
@@ -462,44 +517,27 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
         </button>
       </div>
 
-      {state === "differ" && a !== null && b !== null && (
-        <div className="ge-split" role="group" aria-label={`You see ${label} differently`}>
-          <p className="ge-split__head">
-            <span className="tag ge-split__tag">You see this differently</span>
-            <span>
-              {names[0]}: <b>{PRIORITY_LABEL[a]}</b> · {names[1]}: <b>{PRIORITY_LABEL[b]}</b>
-            </span>
-            <span className="ge-split__stake">
-              {impact && g.amount > 0 ? (
-                <>
-                  <b className="num">{moneyShort(impact.nestEggShare)}</b> of the nest egg is at stake.
-                </>
-              ) : (
-                "Enter an amount to see what is at stake."
-              )}
-            </span>
-          </p>
+      {talk && state === "differ" && a !== null && b !== null && (
+        <div className="ge-split" id={talkId} role="group" aria-label={`Talking through ${label}`}>
           <p className="comment">{prompt(a, b, names)}</p>
+          <p className="ge-split__stake">
+            {impact && g.amount > 0 ? (
+              <>
+                <b className="num">{moneyShort(impact.nestEggShare)}</b> of the nest egg is at stake.
+              </>
+            ) : (
+              "Enter an amount to see what is at stake."
+            )}
+          </p>
           <div className="ge-split__actions">
             <span>Agree on</span>
             {PRIORITIES.filter((p) => p === a || p === b).map((p) => (
-              <button key={p} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${PRIORITY_LABEL[p]} for ${label}`} onClick={() => onAgree(p)}>
+              <button key={p} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${PRIORITY_LABEL[p]} for ${label}`} onClick={() => settle(p)}>
                 {PRIORITY_LABEL[p]}
               </button>
             ))}
           </div>
         </div>
-      )}
-
-      {state !== "differ" && bothSame && (
-        <p className="ge-split ge-split--soft">
-          <span>
-            You both said <b>{PRIORITY_LABEL[bothSame]}</b>; the plan has this as <b>{PRIORITY_LABEL[g.priority]}</b>.
-          </span>
-          <button type="button" className="btn btn--line btn--sm" onClick={() => onAgree(bothSame)}>
-            Use {PRIORITY_LABEL[bothSame]}
-          </button>
-        </p>
       )}
 
       {open && <GoalEditor id={editorId} goal={g} people={people} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
@@ -615,5 +653,170 @@ function GoalEditor({ id, goal: g, people, autoFocus, onPatch, onDelete, onClose
         </button>
       </div>
     </div>
+  );
+}
+
+interface BuiltInProps {
+  plan: Plan;
+  result: Result;
+  update: UpdatePlan;
+}
+
+/** Costs beyond the goals that nearly every household has; shown with what they add to the nest egg. */
+function BuiltInCosts({ plan, result, update }: BuiltInProps) {
+  const [openId, setOpenId] = useState<BaselineId | null>(null);
+  const n = plan.people.length;
+  const lines = new Map(result.costs.map((c) => [c.id, c]));
+  const base = result.costs.filter((c) => c.group === "base");
+  const yearly = base.reduce((s, c) => s + c.averageAnnual, 0);
+  const share = base.reduce((s, c) => s + c.nestEggShare, 0);
+  const nestEgg = result.requirement.nestEgg;
+  const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
+  const anyOn = items.some((b) => b.enabled);
+
+  const patch = (id: BaselineId, change: Partial<BaselineCost>) =>
+    update((p) => ({ ...p, baseline: p.baseline.map((b) => (b.id === id ? { ...b, ...change } : b)) }));
+
+  return (
+    <section className="sec ge-base" id="built-in" aria-labelledby="ge-base">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ge-base">
+          Built-in costs <small>beyond your goals</small>
+        </h2>
+        <span className="sec__aside">Today's dollars, averaged over freedom.</span>
+      </div>
+      <p className="comment">
+        These are costs nearly every household has in freedom, whether or not they are on your list. The plan includes them so the numbers aren't
+        optimistic; adjust any of them, or switch one off.
+      </p>
+      <p className="ge-base__total" aria-live="polite">
+        {anyOn ? (
+          <>
+            <b className="num">{money(yearly)}</b> a year on average
+            <span>
+              {" "}
+              · <b className="num">{moneyShort(share)}</b> of the nest egg{nestEgg > 0 && <> ({pct1(share / nestEgg)})</>}
+            </span>
+          </>
+        ) : (
+          <span>All switched off, so the plan counts none of them.</span>
+        )}
+      </p>
+      <ul className="ge-base__list">
+        {items.map((b) => (
+          <BaselineRow
+            key={b.id}
+            cost={b}
+            people={n}
+            line={lines.get(b.id)}
+            nestEgg={nestEgg}
+            open={openId === b.id}
+            onToggle={() => setOpenId((o) => (o === b.id ? null : b.id))}
+            onPatch={(change) => patch(b.id, change)}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface BaselineRowProps {
+  cost: BaselineCost;
+  people: number;
+  line: CostLine | undefined;
+  nestEgg: number;
+  open: boolean;
+  onToggle: () => void;
+  onPatch: (change: Partial<BaselineCost>) => void;
+}
+
+function BaselineRow({ cost: b, people, line, nestEgg, open, onToggle, onPatch }: BaselineRowProps) {
+  const editorId = useId();
+  const info = BASELINE_INFO[b.id];
+  const share = line?.nestEggShare ?? 0;
+  const applies = (line?.averageAnnual ?? 0) > 0;
+  return (
+    <li className={`ge-bl${b.enabled ? "" : " is-off"}${open ? " is-open" : ""}`}>
+      <div className="ge-bl__main">
+        <div className="ge-bl__name">
+          <label className="ge-switch">
+            <input type="checkbox" role="switch" checked={b.enabled} onChange={(e) => onPatch({ enabled: e.target.checked })} />
+            <span className="ge-switch__track" aria-hidden />
+            <span className="ge-switch__label">{info.label}</span>
+          </label>
+          <p className="ge-bl__words">{baselineWords(b, people)}</p>
+        </div>
+
+        <div className="ge-bl__fig">
+          {!b.enabled ? (
+            <span className="ge-bl__off">Off: not counted</span>
+          ) : applies && line ? (
+            <>
+              <b className="num">{money(line.averageAnnual)}</b>
+              <small>a year on average</small>
+              <small>
+                {moneyShort(share)} of the nest egg{nestEgg > 0 && <> ({pct1(share / nestEgg)})</>}
+              </small>
+            </>
+          ) : (
+            <span className="ge-bl__off">Doesn't fall in your plan years</span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn--line btn--sm ge-bl__adjust"
+          aria-expanded={open}
+          aria-controls={editorId}
+          aria-label={`${open ? "Done adjusting" : "Adjust"} ${info.label}`}
+          onClick={onToggle}
+        >
+          {open ? "Done" : "Adjust"}
+          <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
+        </button>
+      </div>
+
+      {open && (
+        <div className="ge-bl__editor" id={editorId} role="group" aria-label={`Adjust ${info.label}`}>
+          <div className="ge-bl__fields">
+            {info.unit === "share" ? (
+              <Field label="Share of recurring goals" hint="Added on top of what your recurring goals cost each year.">
+                <NumberField label="Share of recurring goals" kind="percent" min={0} max={1} width="6rem" value={b.amount} onChange={(amount) => onPatch({ amount })} />
+              </Field>
+            ) : (
+              <Field label={people > 1 ? "Amount per person, per year" : "Amount per year"} hint="In today's dollars.">
+                <NumberField
+                  label={people > 1 ? "Amount per person, per year" : "Amount per year"}
+                  kind="money"
+                  min={0}
+                  value={b.amount}
+                  onChange={(amount) => onPatch({ amount })}
+                />
+              </Field>
+            )}
+            {info.unit === "per-person" && (
+              <Field label="Growth above inflation, per year" hint="Health care has risen faster than prices in general. 0% keeps pace with inflation.">
+                <NumberField label="Growth above inflation" kind="percent" min={0} max={0.2} width="6rem" value={b.growth} onChange={(growth) => onPatch({ growth })} />
+              </Field>
+            )}
+            {b.id === "long-term-care" && (
+              <>
+                <Field label="Care starts at age" hint={people > 1 ? "Each of you, at your own age." : undefined}>
+                  <NumberField label="Care starts at age" min={50} max={110} width="5rem" value={b.startAge ?? 85} onChange={(startAge) => onPatch({ startAge })} />
+                </Field>
+                <Field label="Years of care">
+                  <NumberField label="Years of care" min={0} max={20} width="5rem" value={b.years ?? 2} onChange={(years) => onPatch({ years })} />
+                </Field>
+              </>
+            )}
+          </div>
+          <div className="ge-bl__why">
+            <h3>Why this amount</h3>
+            <p>{info.explain}</p>
+            <p className="note">{info.basis}</p>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

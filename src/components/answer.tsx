@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { ageAt, type Result } from "../engine";
+import { ageAt, TIER_LABEL, type Result } from "../engine";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { oddsWord, type Segment } from "../narrative";
-import { PRIORITY_LABEL, type Plan } from "../plan";
+import type { Plan } from "../plan";
 
 /** Renders narrative segments with their emphasis. */
 export function Sentence({ segments, as: Tag = "p", className }: { segments: Segment[]; as?: "p" | "h1" | "h2"; className?: string }) {
@@ -29,7 +29,7 @@ export function Delta({ value, format, better }: { value: number; format: (n: nu
 }
 
 /**
- * Needs → wants → wishes as one bar at the scale of the full nest egg.
+ * Built-in costs → needs → wants → wishes as one bar at the scale of the full nest egg.
  * Solid = paid for by today's path; hatched = not yet.
  */
 export function TierBar({ result, compact }: { result: Result; compact?: boolean }) {
@@ -38,28 +38,30 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
   const marker = Math.min(1, projected / total);
   return (
     <figure className={`tiers${compact ? " tiers--compact" : ""}`}>
-      <div className="tiers__bar" role="img" aria-label={result.tiers.map((t) => `${PRIORITY_LABEL[t.priority]}s ${percent(t.covered)} funded`).join(", ")}>
+      <div className="tiers__bar" role="img" aria-label={result.tiers.map((t) => `${TIER_LABEL[t.tier]} ${percent(t.covered)} funded`).join(", ")}>
         {result.tiers.map((t) =>
           t.slice > 0 ? (
-            <span key={t.priority} className={`tiers__seg tiers__seg--${t.priority}`} style={{ flexGrow: t.slice }}>
+            <span key={t.tier} className={`tiers__seg tiers__seg--${t.tier}`} style={{ flexGrow: t.slice }}>
               <span className="tiers__fill" style={{ width: `${t.covered * 100}%` }} />
             </span>
           ) : null,
         )}
         <i className="tiers__marker" style={{ left: `${marker * 100}%` }} />
       </div>
-      <div className="tiers__labels">
+      {/* A flowing legend, not proportional columns: thin layers would otherwise collide. */}
+      <ul className="tiers__labels">
         {result.tiers.map((t) =>
           t.slice > 0 ? (
-            <span key={t.priority} style={{ flexGrow: t.slice }} className="tiers__label">
-              <b>{PRIORITY_LABEL[t.priority]}s</b> <span className="num">{moneyShort(t.slice)}</span>
+            <li key={t.tier} className="tiers__label">
+              <i className={`tiers__key tiers__key--${t.tier}`} aria-hidden />
+              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{moneyShort(t.slice)}</span>
               <span className={`tiers__state${t.covered >= 0.995 ? " is-funded" : ""}`}>
-                {t.covered >= 0.995 ? "Funded" : t.covered <= 0.005 ? "Not funded" : `${percent(t.covered)} funded`}
+                {t.covered >= 0.995 ? "funded" : t.covered <= 0.005 ? "not funded" : `${percent(t.covered)} funded`}
               </span>
-            </span>
+            </li>
           ) : null,
         )}
-      </div>
+      </ul>
       {!compact && (
         <figcaption className="tiers__caption">
           Projected at freedom <b className="num">{moneyShort(projected)}</b> of <span className="num">{moneyShort(total)}</span> needed. Solid is paid for by today's path;

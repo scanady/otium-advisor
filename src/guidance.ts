@@ -61,7 +61,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
   const recs: Recommendation[] = [];
   const t = r.timeline;
   const lead = plan.people[plan.freedom.person] ?? plan.people[0];
-  const [needs] = r.tiers;
+  const needs = r.tiers.find((x) => x.tier === "need");
   const couple = plan.people.length > 1;
   const best = levers[0];
 
@@ -71,7 +71,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "you",
       urgency: "now",
       title: "Your needs aren't fully funded yet",
-      why: `Needs alone take ${moneyShort(needs.cumulativeNestEgg)} at freedom; today's path reaches ${moneyShort(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      why: `Built-in costs and needs alone take ${moneyShort(needs.cumulativeNestEgg)} at freedom; today's path reaches ${moneyShort(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
       questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
       leverId: "work-longer",
     });
@@ -133,7 +133,9 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
   // Health cover before Medicare.
   const beforeMedicare = plan.people.filter((p) => ageAt(p, t.freedom) < 65);
   if (beforeMedicare.length) {
-    const hasHealth = plan.goals.some((g) => g.category === "health" && g.frequency === "recurring");
+    const hasHealth =
+      plan.baseline.some((b) => b.id === "health-before-medicare" && b.enabled && b.amount > 0) ||
+      plan.goals.some((g) => g.category === "health" && g.frequency === "recurring");
     recs.push({
       id: "health-bridge",
       advisor: "insurance",
@@ -271,14 +273,16 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
 
   // Long-term care.
   const plansLong = plan.people.some((p) => p.lifeExpectancy >= 85);
-  const hasLtc = plan.goals.some((g) => /long[- ]term care|ltc/i.test(g.name));
-  if (plansLong && !hasLtc) {
+  const ltc = plan.baseline.find((b) => b.id === "long-term-care" && b.enabled && b.amount > 0);
+  if (plansLong) {
     recs.push({
       id: "ltc",
       advisor: "insurance",
-      urgency: "later",
+      urgency: ltc ? "later" : "soon",
       title: "Decide how you'd pay for long-term care",
-      why: "The plan runs into your 90s but has no long-term care cost. Either set aside a reserve as a goal, or price insurance for it.",
+      why: ltc
+        ? `The plan sets aside ${money(ltc.amount)} a year for ${ltc.years ?? 2} years of care for each of you from ${ltc.startAge ?? 85}. You can self-fund that from savings, or insure some of it.`
+        : "The plan runs into your 90s but long-term care is switched off. Either turn the built-in cost back on, or price insurance for it.",
       questions: ["Self-fund, traditional long-term care policy, or a hybrid life policy: what fits us?"],
     });
   }
@@ -292,6 +296,19 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       title: "Test the plan on cautious returns",
       why: "Your return assumptions are at the optimistic end. Check that your needs still hold on cautious ones before relying on them.",
       questions: ["What return should we plan on for our actual mix?"],
+    });
+  }
+
+  const feeLine = r.costs.find((c) => c.id === "fees");
+  if (feeLine && plan.assumptions.fees >= 0.005) {
+    recs.push({
+      id: "fees",
+      advisor: "planner",
+      urgency: "soon",
+      title: "Check what you pay for investing and advice",
+      why: `At ${(plan.assumptions.fees * 100).toFixed(2)}% a year, fees take about ${moneyShort(feeLine.averageAnnual)} a year in freedom and add ${moneyShort(feeLine.nestEggShare)} to the nest egg you need. A flat-fee planner plus low-cost funds often costs far less than a percentage of assets.`,
+      questions: ["What do we pay in total, in dollars, for funds and advice each year?", "Would a flat or hourly fee cover what we actually need?"],
+      leverId: "lower-fees",
     });
   }
 
