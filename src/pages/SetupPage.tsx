@@ -26,6 +26,7 @@ import {
 import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
 import { SavingsEditor } from "../components/SavingsEditor";
+import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
@@ -1001,6 +1002,12 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
 
 function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const couple = plan.people.length > 1;
+  // Nothing entered yet: start on the recommended level of detail.
+  useEffect(() => {
+    if (plan.savings.detail === "total" && plan.savings.balance === 0 && plan.savings.monthlyContribution === 0) {
+      update((p) => setSavings(p, (x) => switchDetail(x, "accounts")));
+    }
+  }, []);
   return (
     <>
       <p className="comment">

@@ -29,7 +29,7 @@ describe("accounts", () => {
     const s = withAccounts();
     const groups = switchDetail(s, "groups");
     expect(groups.balance).toBe(s.balance);
-    const total = { ...emptySavings(), balance: 750_000, monthlyContribution: 4_000 };
+    const total: Savings = { ...emptySavings(), detail: "total", balance: 750_000, monthlyContribution: 4_000 };
     const accounts = switchDetail(switchDetail(total, "groups"), "accounts");
     expect(accounts.balance).toBe(750_000);
     expect(accounts.monthlyContribution).toBe(4_000);

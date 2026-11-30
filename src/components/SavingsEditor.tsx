@@ -14,9 +14,9 @@ const KIND_GROUPS: { label: string; kinds: AccountKind[] }[] = [
 ];
 
 const DETAIL_OPTIONS: { value: SavingsDetail; label: string }[] = [
-  { value: "total", label: "One total" },
-  { value: "groups", label: "Three groups" },
   { value: "accounts", label: "Each account" },
+  { value: "groups", label: "Three groups" },
+  { value: "total", label: "One total" },
 ];
 
 interface Props {
@@ -48,10 +48,10 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
           <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
           <span className="sav__mode-hint">
             {s.detail === "total"
-              ? "Quickest. Add accounts later to see your tax mix."
+              ? "Quickest now, harder to keep up. Each account is recommended."
               : s.detail === "groups"
-                ? "Three rough groups: enough for a first tax picture."
-                : "Easiest to keep up: update each statement as it arrives."}
+                ? "Three rough groups: a first tax picture. Each account is recommended."
+                : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed."}
           </span>
         </div>
       )}
@@ -110,6 +110,7 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
               <span />
             </div>
           )}
+          {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start; names fill in for you.</p>}
           <ul className="sav__list">
             {s.accounts.map((a) => {
               const bucket = ACCOUNT_KINDS[a.kind].bucket;

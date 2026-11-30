@@ -248,7 +248,7 @@ export interface Savings {
   accounts: Account[];
 }
 
-export const emptySavings = (): Savings => ({ balance: 0, monthlyContribution: 0, detail: "total", groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] });
+export const emptySavings = (): Savings => ({ balance: 0, monthlyContribution: 0, detail: "accounts", groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] });
 
 export interface Plan {
   version: 2;
@@ -417,7 +417,7 @@ export function samplePlan(): Plan {
       { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
     freedom: { person: 0, age: 59.5 },
-    savings: { ...emptySavings(), balance: 1_400_000, monthlyContribution: 7_500 },
+    savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },
     assumptions: { ...DEFAULT_ASSUMPTIONS },
     legacy: { mode: "preserve", target: 2_000_000 },
     goals: [

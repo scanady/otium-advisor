@@ -326,3 +326,11 @@
   color: var(--ink);
   opacity: 1;
 }
+
+.sav__empty {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--wash);
+  font-size: 13.5px;
+  color: var(--text);
+}
