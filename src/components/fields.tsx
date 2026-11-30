@@ -92,10 +92,11 @@ interface WhenPickerProps<T extends When | Until> {
   label: string;
 }
 
-/** "At freedom" / "In year …" / "At {person}'s age …" (/ "For life"). */
+/** "At freedom" / "When {person} stops working" / "Once you've both stopped" / "In year …" / "At {person}'s age …" (/ "For life"). */
 export function WhenPicker<T extends When | Until>({ value, onChange, people, allowEnd, label }: WhenPickerProps<T>) {
-  const key = value.type === "age" ? `age-${value.person}` : value.type;
+  const key = value.type === "age" ? `age-${value.person}` : value.type === "retire" ? `retire-${value.person}` : value.type;
   const thisYear = new Date().getFullYear();
+  const couple = people.length > 1;
   return (
     <span className="when">
       <select
@@ -103,15 +104,23 @@ export function WhenPicker<T extends When | Until>({ value, onChange, people, al
         value={key}
         onChange={(e) => {
           const v = e.target.value;
-          if (v === "freedom" || v === "end") onChange({ type: v } as T);
+          if (v === "freedom" || v === "end" || v === "all-retired") onChange({ type: v } as T);
           else if (v === "year") onChange({ type: "year", year: value.type === "year" ? value.year : thisYear + 5 } as T);
+          else if (v.startsWith("retire-")) onChange({ type: "retire", person: Number(v.slice(7)) as PersonIndex } as T);
           else {
             const person = Number(v.slice(4)) as PersonIndex;
             onChange({ type: "age", person, age: value.type === "age" ? value.age : 65 } as T);
           }
         }}
       >
-        <option value="freedom">At freedom</option>
+        <option value="freedom">{couple ? "When the first of you stops working" : "At freedom"}</option>
+        {couple &&
+          people.map((p, i) => (
+            <option key={`r${i}`} value={`retire-${i}`}>
+              When {p.name} stops working
+            </option>
+          ))}
+        {couple && <option value="all-retired">Once you've both stopped working</option>}
         {allowEnd && <option value="end">For life</option>}
         <option value="year">In year</option>
         {people.map((p, i) => (

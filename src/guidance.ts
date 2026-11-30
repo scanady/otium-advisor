@@ -1,4 +1,4 @@
-import { ageAt, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
+import { ageAt, firstRetiree, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
 import { bucketTotals, reachableEarly } from "./accounts";
 import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
 import { ASSUMPTION_PRESETS, type Plan } from "./plan";
@@ -61,7 +61,7 @@ const URGENCY_RANK: Record<Recommendation["urgency"], number> = { now: 0, soon: 
 export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recommendation[] {
   const recs: Recommendation[] = [];
   const t = r.timeline;
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  const lead = plan.people[firstRetiree(plan.people)];
   const needs = r.tiers.find((x) => x.tier === "need");
   const couple = plan.people.length > 1;
   const best = levers[0];
@@ -132,7 +132,8 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
   }
 
   // Health cover before Medicare.
-  const beforeMedicare = plan.people.filter((p) => ageAt(p, t.freedom) < 65);
+  // Each person needs their own cover from the day they stop working until 65.
+  const beforeMedicare = plan.people.filter((p) => p.retireAge < 65);
   if (beforeMedicare.length) {
     const hasHealth =
       plan.baseline.some((b) => b.id === "health-before-medicare" && b.enabled && b.amount > 0) ||
@@ -142,7 +143,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "insurance",
       urgency: hasHealth ? "soon" : "now",
       title: hasHealth ? "Price health cover until Medicare" : "Add health cover until Medicare to the plan",
-      why: `${beforeMedicare.map((p) => `${p.name} will be ${ageLabel(ageAt(p, t.freedom))}`).join(" and ")} at freedom, and Medicare starts at 65. ${hasHealth ? "Check the amount in the plan against real quotes." : "The plan has no health cost for those years."} Marketplace premium help depends on reported income, so how you draw money affects the price.`,
+      why: `${beforeMedicare.map((p) => `${p.name} stops working at ${ageLabel(p.retireAge)}`).join(" and ")}, and Medicare starts at 65. ${hasHealth ? "Check the amount in the plan against real quotes." : "The plan has no health cost for those years."} Marketplace premium help depends on reported income, so how you draw money affects the price.`,
       questions: [
         "What would marketplace or private cover cost for us at our expected income?",
         "How much can we lower premiums by managing taxable income in those years?",

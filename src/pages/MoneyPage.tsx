@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from "lucide-react";
-import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
+import { socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { ImportExport } from "../components/ImportExport";
+import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
-import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, AutoName, Field, NumberField, Slider, WhenPicker } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
 import "./MoneyPage.css";
@@ -17,6 +18,7 @@ const REFERENCE_AGES = [62, 67, 70];
 
 /** Points a removed partner's index (1) at the first person instead. */
 function demoteWhen<T extends When | Until>(w: T): T {
+  if (w.type === "retire" || w.type === "all-retired") return { type: "freedom" } as T;
   return w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
 }
 
@@ -58,7 +60,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
   const addPartner = () =>
     update((p) => ({
       ...p,
-      people: [...p.people, { name: "Partner", birthYear: p.people[0].birthYear, birthMonth: p.people[0].birthMonth, lifeExpectancy: p.people[0].lifeExpectancy, vision: "" }],
+      people: [...p.people, { name: "Partner", birthYear: p.people[0].birthYear, birthMonth: p.people[0].birthMonth, lifeExpectancy: p.people[0].lifeExpectancy, retireAge: p.people[0].retireAge, workIncome: 0, vision: "" }],
       goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
     }));
 
@@ -68,7 +70,6 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
       return {
         ...p,
         people: p.people.slice(0, 1),
-        freedom: { ...p.freedom, person: 0 },
         goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demoteWhen(g.start), end: demoteWhen(g.end) })),
         income: p.income.filter((s) => !(s.kind === "social-security" && s.person === 1)).map(demote),
       };
@@ -92,8 +93,6 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
 
   const others = plan.income.filter((s): s is OtherIncome => s.kind === "other");
 
-  const freedomPerson = people[plan.freedom.person] ?? people[0];
-  const freedomMonth = monthAtAge(freedomPerson, plan.freedom.age);
   const spending = result.spendingAtFreedom;
   const share = spending > 0 ? result.incomeAtFreedom / spending : null;
   const builtIn = result.costs.filter((c) => c.group === "base").reduce((sum, c) => sum + c.averageAnnual, 0);
@@ -117,7 +116,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
                 <b className="num">{money(plan.savings.monthlyContribution)}</b> added each month
               </li>
               <li>
-                Freedom starts <b>{monthLabelLong(freedomMonth)}</b>
+                Freedom starts <b>{monthLabelLong(result.timeline.freedom)}</b>
               </li>
             </ul>
           </div>
@@ -250,47 +249,10 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
         <section className="sec mn-span-12" aria-labelledby="m-freedom">
           <div className="sec__head">
             <h2 className="sec__title" id="m-freedom">
-              When freedom starts
+              {people.length > 1 ? "When each of you stops working" : "When you stop working"}
             </h2>
           </div>
-          <div className="mn-freedom">
-            <div className="mn-row">
-              {couple && (
-                <Field label="Whose age sets the date">
-                  <Segmented
-                    label="Whose age sets the date"
-                    value={String(plan.freedom.person)}
-                    options={people.map((p, i) => ({ value: String(i), label: p.name }))}
-                    onChange={(v) => update((p) => ({ ...p, freedom: { ...p.freedom, person: Number(v) as PersonIndex } }))}
-                  />
-                </Field>
-              )}
-              <Field label="At age" hint="Quarter years are fine: 59.5 is 59½. Money in most retirement accounts opens without a penalty at 59½.">
-                <NumberField
-                  label="Freedom age"
-                  value={plan.freedom.age}
-                  min={30}
-                  max={90}
-                  width="5rem"
-                  onChange={(age) => update((p) => ({ ...p, freedom: { ...p.freedom, age: Math.round(age * 4) / 4 } }))}
-                />
-              </Field>
-            </div>
-            <div className="mn-when">
-              <span className="mn-when__label">That is</span>
-              <b className="mn-when__date">{monthLabelLong(freedomMonth)}</b>
-              <ul className="mn-when__ages">
-                {people.map((p, i) => (
-                  <li key={i}>
-                    <span className={`mn-avatar mn-avatar--sm mn-avatar--${i}`} aria-hidden>
-                      {initial(p.name, i)}
-                    </span>
-                    {p.name} will be <b>{ageLabel(ageAt(p, freedomMonth))}</b>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          <RetirementDates plan={plan} update={update} />
         </section>
 
         <section className="sec mn-span-12" aria-labelledby="m-savings">

@@ -336,59 +336,7 @@
   color: var(--grey);
 }
 
-/* ------------------------------------------------------------ freedom date + savings */
-
-.mn-freedom {
-  display: grid;
-  gap: 16px;
-}
-
-.mn-when {
-  display: grid;
-  gap: 6px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--primary-soft);
-}
-
-.mn-when__label {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--primary-ink);
-}
-
-.mn-when__date {
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  color: var(--primary-ink);
-}
-
-.mn-when__ages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mn-when__ages li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 12px 4px 5px;
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 13px;
-  color: var(--text);
-}
-
-.mn-when__ages b {
-  color: var(--ink);
-  font-weight: 700;
-}
+/* ------------------------------------------------------------ savings */
 
 .mn-savings {
   display: grid;
@@ -624,9 +572,5 @@
 
   .mn-bar__value {
     font-size: 12px;
-  }
-
-  .mn-when__date {
-    font-size: 26px;
   }
 }

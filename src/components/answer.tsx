@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ageAt, TIER_LABEL, type Result } from "../engine";
+import { ageAt, firstRetiree, TIER_LABEL, type Result } from "../engine";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { oddsWord, type Segment } from "../narrative";
 import type { Plan } from "../plan";
@@ -83,7 +83,7 @@ interface OutcomeProps {
 
 /** The four answers in one row; used as the sticky bar and in What if. */
 export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", children }: OutcomeProps) {
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  const lead = plan.people[firstRetiree(plan.people)];
   const e = result.earliestFreedom;
   const be = baseline?.earliestFreedom ?? null;
   return (

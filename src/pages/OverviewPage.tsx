@@ -72,7 +72,7 @@ function PlanIt({
   plan,
   base,
   levers,
-  age,
+  ages,
   setAge,
   saving,
   setSaving,
@@ -88,8 +88,8 @@ function PlanIt({
   plan: Plan;
   base: Result;
   levers: LeverImpact[];
-  age: number;
-  setAge: (n: number) => void;
+  ages: number[];
+  setAge: (person: number, age: number) => void;
   saving: number;
   setSaving: (n: number) => void;
   picked: string[];
@@ -101,9 +101,7 @@ function PlanIt({
   onReset: () => void;
   openWhatIf: (p: Plan) => void;
 }) {
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
   const moves = levers.filter((l) => SLIDER_LEVERS[l.lever.id] !== true).slice(0, 3);
-  const freedomAt = monthAtAge(lead, age);
   return (
     <section className="sec ov-plan" aria-labelledby="ov-plan-title">
       <div className="sec__head">
@@ -117,13 +115,24 @@ function PlanIt({
         )}
       </div>
 
-      <div className="ov-plan__control">
-        <div className="ov-plan__label">
-          <span>When {lead.name} stops working</span>
-          <b>{monthLabel(freedomAt)}</b>
+      {plan.people.map((person, i) => (
+        <div key={i} className="ov-plan__control">
+          <div className="ov-plan__label">
+            <span>When {person.name} stops working</span>
+            <b>{monthLabel(monthAtAge(person, ages[i]))}</b>
+          </div>
+          <Slider
+            label={`${person.name}'s age when they stop working`}
+            value={ages[i]}
+            min={Math.min(50, Math.floor(person.retireAge))}
+            max={Math.max(75, Math.ceil(person.retireAge))}
+            step={0.25}
+            mark={person.retireAge}
+            onChange={(n) => setAge(i, n)}
+            format={(n) => `age ${ageLabel(n)}`}
+          />
         </div>
-        <Slider label="Freedom age" value={age} min={50} max={70} step={0.25} mark={plan.freedom.age} onChange={setAge} format={(n) => `age ${ageLabel(n)}`} />
-      </div>
+      ))}
       <div className="ov-plan__control">
         <div className="ov-plan__label">
           <span>Saved each month</span>
@@ -185,8 +194,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   const t = r.timeline;
   const span = Math.max(1, t.end - t.start);
   const at = (m: Month) => `${Math.min(100, Math.max(0, ((m - t.start) / span) * 100))}%`;
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
-  type Kind = "today" | "freedom" | "purchase" | "income" | "health" | "end" | "out";
+  type Kind = "today" | "freedom" | "retire" | "purchase" | "income" | "health" | "end" | "out";
   type Stop = { month: Month; label: string; detail: string; kind: Kind };
   const agesAt = (m: Month) => `${yearOfMonth(m)} · ${plan.people.map((p) => Math.floor(ageAt(p, m))).join("/")}`;
   const stops: Stop[] = [{ month: t.start, label: "Today", detail: agesAt(t.start), kind: "today" }];
@@ -194,6 +202,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   stops.push({ month: t.freedom, label: "Freedom", detail: purchasesAtFreedom.length ? `${agesAt(t.freedom)} · ${purchasesAtFreedom.join(", ")}` : agesAt(t.freedom), kind: "freedom" });
   for (const e of r.events) {
     if (e.kind === "purchase" && e.month !== t.freedom) stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "purchase" });
+    else if (e.kind === "retire") stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "retire" });
     else if (e.kind === "depletion") stops.push({ month: e.month, label: "Money runs out", detail: agesAt(e.month), kind: "out" });
   }
   // People-level milestones collapse into one stop each, so a couple's dates don't stack up.
@@ -225,7 +234,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
           The road from here
         </h2>
         <span className="sec__aside">
-          {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {lead.name} {ageLabel(ageAt(lead, t.start))} to {lead.lifeExpectancy}
+          {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {plan.people.map((p) => `${p.name} ${ageLabel(ageAt(p, t.start))} to ${p.lifeExpectancy}`).join(", ")}
         </span>
       </div>
       <div className="ov-road__track">
@@ -376,22 +385,29 @@ export function OverviewPage(props: PageProps) {
   const { plan, result, update, levers, recs, go, openWhatIf } = props;
 
   // A local draft driven by the sliders and quick moves.
-  const [age, setAge] = useState(plan.freedom.age);
+  const planAges = plan.people.map((p) => p.retireAge);
+  const planAgesKey = planAges.join();
+  const [ages, setAges] = useState(planAges);
   const [saving, setSaving] = useState(plan.savings.monthlyContribution);
   const [picked, setPicked] = useState<string[]>([]);
-  useEffect(() => setAge(plan.freedom.age), [plan.freedom.age]);
+  useEffect(() => setAges(planAges), [planAgesKey]);
   useEffect(() => setSaving(plan.savings.monthlyContribution), [plan.savings.monthlyContribution]);
-  const dirty = age !== plan.freedom.age || saving !== plan.savings.monthlyContribution || picked.length > 0;
+  const setAge = (person: number, age: number) => setAges((a) => a.map((x, i) => (i === person ? age : x)));
+  const dirty = ages.join() !== planAgesKey || saving !== plan.savings.monthlyContribution || picked.length > 0;
   const draft = useMemo(() => {
-    let p: Plan = { ...plan, freedom: { ...plan.freedom, age }, savings: { ...plan.savings, monthlyContribution: saving } };
+    let p: Plan = {
+      ...plan,
+      people: plan.people.map((q, i) => ({ ...q, retireAge: ages[i] ?? q.retireAge })),
+      savings: { ...plan.savings, monthlyContribution: saving },
+    };
     for (const l of levers) if (picked.includes(l.lever.id)) p = l.lever.apply(p);
     return p;
-  }, [plan, age, saving, picked, levers]);
+  }, [plan, ages, saving, picked, levers]);
   const deferredDraft = useDeferredValue(draft);
   const draftResult = useMemo(() => (dirty ? project(deferredDraft, { runs: 500 }) : result), [dirty, deferredDraft, result]);
   const r = draftResult;
   const reset = () => {
-    setAge(plan.freedom.age);
+    setAges(planAges);
     setSaving(plan.savings.monthlyContribution);
     setPicked([]);
   };
@@ -436,7 +452,7 @@ export function OverviewPage(props: PageProps) {
           plan={plan}
           base={result}
           levers={levers}
-          age={age}
+          ages={ages}
           setAge={setAge}
           saving={saving}
           setSaving={setSaving}

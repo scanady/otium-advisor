@@ -1,4 +1,4 @@
-import { BASELINE_INFO, incomeLabel, type BaselineCost, type Goal, type IncomeStream, type Person, type Plan, type Priority, type Until, type When } from "./plan";
+import { BASELINE_INFO, incomeLabel, type BaselineCost, type Goal, type IncomeStream, type Person, type PersonIndex, type Plan, type Priority, type Until, type When } from "./plan";
 
 /**
  * Monthly projection in today's (real) dollars.
@@ -53,6 +53,10 @@ export function resolveWhen(w: When, people: Person[], freedom: Month): Month {
   switch (w.type) {
     case "freedom":
       return freedom;
+    case "retire":
+      return retireMonth(people[w.person] ?? people[0]);
+    case "all-retired":
+      return lastRetirement(people);
     case "year":
       return monthOf(w.year, 1);
     case "age":
@@ -68,8 +72,40 @@ export function planEnd(people: Person[]): Month {
   return Math.max(...people.map((p) => monthAtAge(p, p.lifeExpectancy + 1)));
 }
 
+/** When this person stops working. */
+export const retireMonth = (p: Person): Month => monthAtAge(p, p.retireAge);
+
+/** When the last of you has stopped working. */
+export const lastRetirement = (people: Person[]): Month => Math.max(...people.map(retireMonth));
+
+/** Index of the person who stops working first (the earlier-born on a tie). */
+export function firstRetiree(people: Person[]): PersonIndex {
+  let best = 0;
+  people.forEach((p, i) => {
+    if (retireMonth(p) < retireMonth(people[best])) best = i;
+  });
+  return best as PersonIndex;
+}
+
+/** The household's freedom date: when the first of you stops working. */
 export function freedomMonth(plan: Plan): Month {
-  return monthAtAge(plan.people[plan.freedom.person] ?? plan.people[0], plan.freedom.age);
+  return Math.min(...plan.people.map(retireMonth));
+}
+
+/** Everyone's retirement moved by the same number of months. */
+export function shiftRetirement(plan: Plan, months: number): Plan {
+  return { ...plan, people: plan.people.map((p) => ({ ...p, retireAge: p.retireAge + months / 12 })) };
+}
+
+/**
+ * Monthly saving that belongs to one person: their own accounts plus an even share of
+ * joint ones; with a single total, an even share. It stops when they stop working.
+ */
+export function personContribution(plan: Plan, i: number): number {
+  const s = plan.savings;
+  const n = Math.max(1, plan.people.length);
+  if (s.detail !== "accounts") return s.monthlyContribution / n;
+  return s.accounts.reduce((a, x) => a + (x.owner === i ? x.monthlyContribution + x.employerMatch : x.owner === "joint" ? (x.monthlyContribution + x.employerMatch) / n : 0), 0);
 }
 
 /** First month an income stream pays, and its annual amount once paying. */
@@ -128,7 +164,13 @@ interface Flows {
   items: Item[];
   income: Float64Array[];
   goalTotal: Float64Array;
+  /** Income, including pay and saving from whoever still works after freedom begins. */
   incomeTotal: Float64Array;
+  /**
+   * Share of the monthly contribution still being saved each month after freedom begins
+   * (0–1). `incomeTotal` already counts it at the plan's own contribution.
+   */
+  carry: Float64Array;
 }
 
 function sum(arrays: Float64Array[], n: number): Float64Array {
@@ -156,7 +198,7 @@ function baselineFlows(b: BaselineCost, t: Timeline, people: Person[], recurring
     let s: Month;
     let e: Month;
     if (b.id === "health-before-medicare") {
-      s = t.freedom;
+      s = Math.max(retireMonth(p), t.freedom);
       e = monthAtAge(p, 65);
     } else if (b.id === "health-medicare") {
       s = Math.max(monthAtAge(p, 65), t.freedom);
@@ -185,8 +227,35 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
     flows: baselineFlows(b, t, plan.people, recurring),
   }));
   const items = [...baseItems, ...goalItems];
-  const income = plan.income.map((i) => incomeFlows(i, t, plan.people));
-  return { t, items, income, goalTotal: sum(items.map((i) => i.flows), n), incomeTotal: sum(income, n) };
+  const working = stillWorkingFlows(plan, t);
+  const income = [...plan.income.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
+  return { t, items, income, goalTotal: sum(items.map((i) => i.flows), n), incomeTotal: sum(income, n), carry: working.carry };
+}
+
+/**
+ * After the first of you stops working, whoever is still working brings in their take-home
+ * pay and keeps adding their share of the monthly saving, until they stop too.
+ */
+function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; carry: Float64Array } {
+  const n = Math.max(0, t.end - t.start);
+  const carry = new Float64Array(n);
+  const shares = plan.people.map((_, i) => personContribution(plan, i));
+  const totalShare = shares.reduce((a, b) => a + b, 0);
+  const income: Float64Array[] = [];
+  plan.people.forEach((p, i) => {
+    const e = Math.min(retireMonth(p), t.end);
+    const from = Math.max(t.freedom, t.start);
+    if (e <= from) return;
+    const share = totalShare > 0 ? shares[i] / totalShare : 1 / plan.people.length;
+    const monthly = p.workIncome / 12 + share * plan.savings.monthlyContribution;
+    const flows = new Float64Array(n);
+    for (let m = from; m < e; m++) {
+      flows[m - t.start] = monthly;
+      carry[m - t.start] += share;
+    }
+    income.push(flows);
+  });
+  return { income, carry };
 }
 
 /** Same flows, keeping only items whose tier passes `keep`. */
@@ -207,7 +276,8 @@ export interface Requirement {
   legacyPV: number;
 }
 
-function requirement(plan: Plan, f: Flows): Requirement {
+/** `extra`: monthly contribution above the plan's own, for whoever still saves after freedom. */
+function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
   const tax = plan.assumptions.withdrawalTax;
@@ -215,7 +285,7 @@ function requirement(plan: Plan, f: Flows): Requirement {
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
     const k = m - t.start;
-    pv += gross(f.goalTotal[k] - f.incomeTotal[k], tax) * disc;
+    pv += gross(f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) * disc;
     disc /= 1 + r;
   }
   // `disc` is now the discount factor over the whole freedom period.
@@ -377,7 +447,7 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
 
 /* --------------------------------------------------------------- result */
 
-export type EventKind = "freedom" | "purchase" | "goal-start" | "goal-end" | "income" | "milestone" | "depletion" | "today";
+export type EventKind = "freedom" | "retire" | "purchase" | "goal-start" | "goal-end" | "income" | "milestone" | "depletion" | "today";
 
 export interface PlanEvent {
   month: Month;
@@ -485,12 +555,15 @@ const SEARCH_LIMIT_AGE = 80;
  * (more saving years, fewer spending years), so a binary search finds the crossover.
  */
 function findEarliestFreedom(plan: Plan, today: Date): Month | null {
-  const p = plan.people[plan.freedom.person] ?? plan.people[0];
+  // Everyone's retirement moves together, keeping the gap between you.
+  const first = freedomMonth(plan);
+  const lead = plan.people[firstRetiree(plan.people)];
   let lo = monthOf(today.getFullYear(), today.getMonth() + 1);
-  let hi = Math.min(monthAtAge(p, SEARCH_LIMIT_AGE), planEnd(plan.people) - 1);
+  let hi = Math.min(monthAtAge(lead, SEARCH_LIMIT_AGE), planEnd(plan.people) - 1);
   const funded = (m: Month) => {
-    const f = buildFlows(plan, timelineFor(plan, today, m));
-    return accumulate(plan, f, plan.savings.monthlyContribution).balance >= requirement(plan, f).nestEgg;
+    const shifted = shiftRetirement(plan, m - first);
+    const f = buildFlows(shifted, timelineFor(shifted, today, m));
+    return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
   };
   if (hi < lo || !funded(hi)) return null;
   while (lo < hi) {
@@ -505,7 +578,12 @@ function findEarliestFreedom(plan: Plan, today: Date): Month | null {
 function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent[] {
   const ev: PlanEvent[] = [];
   const within = (m: Month) => m >= t.start && m < t.end;
-  ev.push({ month: t.freedom, kind: "freedom", label: "Freedom begins" });
+  const firstIdx = firstRetiree(plan.people);
+  ev.push({ month: t.freedom, kind: "freedom", label: plan.people.length > 1 ? `Freedom begins: ${plan.people[firstIdx].name} stops working` : "Freedom begins" });
+  plan.people.forEach((p, i) => {
+    const m = retireMonth(p);
+    if (i !== firstIdx && within(m) && m > t.freedom) ev.push({ month: m, kind: "retire", label: `${p.name} stops working` });
+  });
   for (const g of plan.goals) {
     const s = resolveWhen(g.start, plan.people, t.freedom);
     if (g.frequency === "once") {
@@ -531,6 +609,29 @@ function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent
   return ev.sort((a, b) => a.month - b.month);
 }
 
+/**
+ * Monthly contribution whose balance at freedom equals the nest egg. Whoever keeps working
+ * after freedom keeps saving their share, which shrinks the nest egg too, so the crossing is
+ * found by secant steps; the gap is piecewise linear in the contribution.
+ */
+function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perDollar: number }): number | null {
+  if (acc.perDollar <= 0) return null;
+  const c0 = plan.savings.monthlyContribution;
+  const gapAt = (c: number) => requirement(plan, f, c - c0).nestEgg - (acc.balance + (c - c0) * acc.perDollar);
+  let a = c0;
+  let ga = gapAt(a);
+  let b = c0 + ga / acc.perDollar;
+  let gb = gapAt(b);
+  for (let i = 0; i < 40 && Math.abs(gb) > 0.005 && gb !== ga; i++) {
+    const next = b - (gb * (b - a)) / (gb - ga);
+    a = b;
+    ga = gb;
+    b = next;
+    gb = gapAt(b);
+  }
+  return Math.max(0, b);
+}
+
 export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const today = options.today ?? new Date();
   const runs = options.runs ?? 1000;
@@ -542,7 +643,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const fees = plan.assumptions.fees ?? 0;
 
   const gap = req.nestEgg - acc.balance;
-  const requiredMonthly = acc.perDollar > 0 ? Math.max(0, plan.savings.monthlyContribution + gap / acc.perDollar) : null;
+  const requiredMonthly = solveRequiredMonthly(plan, f, acc);
 
   const freedomYears = Math.max(1 / 12, (t.end - t.freedom) / 12);
   const firstYear = (flows: Float64Array) => {
@@ -696,9 +797,10 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     },
   ];
   if (f.income.length) {
+    const working = plan.people.some((p) => retireMonth(p) > t.freedom);
     costs.push({
       id: "income",
-      label: "Social Security and other income",
+      label: working ? "Pay, Social Security and other income" : "Social Security and other income",
       group: "income",
       averageAnnual: -freedomAverage(f.incomeTotal),
       firstYear: -incomeAtFreedom,
@@ -793,18 +895,17 @@ export function measure(plan: Plan, today?: Date): Metrics {
 /** Decisions that are open to this household right now, ready to evaluate. */
 export function availableLevers(plan: Plan): Lever[] {
   const levers: Lever[] = [];
-  const freedomName = plan.people[plan.freedom.person]?.name ?? "you";
   levers.push({
     id: "work-longer",
-    label: "Work one more year",
-    detail: `Freedom at ${freedomName}'s age ${plan.freedom.age + 1} instead of ${plan.freedom.age}.`,
+    label: plan.people.length > 1 ? "Both work one more year" : "Work one more year",
+    detail: plan.people.map((p) => `${p.name} stops at ${p.retireAge + 1}`).join(", ") + ".",
     advisor: "you",
-    apply: (p) => ({ ...p, freedom: { ...p.freedom, age: p.freedom.age + 1 } }),
+    apply: (p) => shiftRetirement(p, 12),
   });
   levers.push({
     id: "save-more",
     label: "Save $1,000 more a month",
-    detail: "Until the freedom date, in today's dollars.",
+    detail: plan.people.length > 1 ? "Until each of you stops working, in today's dollars." : "Until the freedom date, in today's dollars.",
     advisor: "you",
     apply: (p) => withContribution(p, p.savings.monthlyContribution + 1000),
   });
@@ -830,12 +931,22 @@ export function availableLevers(plan: Plan): Lever[] {
     .filter((g) => g.frequency === "once" && g.amount * g.count > 0)
     .sort((a, b) => b.amount * b.count - a.amount * a.count)[0];
   if (purchase) {
-    const delay = (w: When): When =>
-      w.type === "freedom"
-        ? { type: "age", person: plan.freedom.person, age: plan.freedom.age + 5 }
-        : w.type === "year"
-          ? { ...w, year: w.year + 5 }
-          : { ...w, age: w.age + 5 };
+    const lead = firstRetiree(plan.people);
+    const last = plan.people.reduce<number>((b, p, i) => (retireMonth(p) > retireMonth(plan.people[b]) ? i : b), 0) as PersonIndex;
+    const delay = (w: When): When => {
+      switch (w.type) {
+        case "freedom":
+          return { type: "age", person: lead, age: plan.people[lead].retireAge + 5 };
+        case "retire":
+          return { type: "age", person: w.person, age: (plan.people[w.person]?.retireAge ?? 60) + 5 };
+        case "all-retired":
+          return { type: "age", person: last, age: plan.people[last].retireAge + 5 };
+        case "year":
+          return { ...w, year: w.year + 5 };
+        case "age":
+          return { ...w, age: w.age + 5 };
+      }
+    };
     levers.push({
       id: "delay-purchase",
       label: `Buy "${purchase.name}" five years later`,

@@ -26,12 +26,13 @@ import {
 import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
 import { ImportExport } from "../components/ImportExport";
+import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
-import { ageAt, monthAtAge, monthOf, project, socialSecurityFactor, type Result } from "../engine";
+import { ageAt, freedomMonth, monthAtAge, project, socialSecurityFactor, type Result } from "../engine";
 import { ageLabel, duration, money, moneyShort, monthLabel, monthLabelLong, percent, points } from "../format";
 import { oddsSentence } from "../narrative";
 import {
@@ -83,7 +84,6 @@ const FUND_FEES = 0.0015;
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const initial = (name: string, i: number) => (name.trim()[0] ?? String(i + 1)).toUpperCase();
 const nameOf = (p: Person, i: number) => p.name.trim() || `Person ${i + 1}`;
-const leadOf = (p: Plan) => p.people[p.freedom.person] ?? p.people[0];
 /** "1.5%", "0.25%": up to two decimals. */
 const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
 
@@ -102,7 +102,6 @@ function blankFor(n: 1 | 2): Plan {
     ...b,
     people,
     goals: b.goals.map((g) => ({ ...g, votes: people.map(() => null) })),
-    freedom: { person: 0, age: 59.5 },
     legacy: { mode: "target", target: 250_000 },
   };
 }
@@ -112,19 +111,20 @@ function withPartner(p: Plan): Plan {
   const first = p.people[0];
   return {
     ...p,
-    people: [...p.people, { name: "", birthYear: first.birthYear, birthMonth: first.birthMonth, lifeExpectancy: first.lifeExpectancy, vision: "" }],
+    people: [...p.people, { name: "", birthYear: first.birthYear, birthMonth: first.birthMonth, lifeExpectancy: first.lifeExpectancy, retireAge: first.retireAge, workIncome: 0, vision: "" }],
     goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
   };
 }
 
-const demote = <T extends When | Until>(w: T): T => (w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w);
+/** Dates tied to the second person, or to both of you, point at the one who's left. */
+const demote = <T extends When | Until>(w: T): T =>
+  w.type === "retire" || w.type === "all-retired" ? ({ type: "freedom" } as T) : w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
 
 function withoutPartner(p: Plan): Plan {
   if (p.people.length < 2) return p;
   return {
     ...p,
     people: p.people.slice(0, 1),
-    freedom: { ...p.freedom, person: 0 },
     goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demote(g.start), end: demote(g.end) })),
     income: p.income
       .filter((s) => !(isSocialSecurity(s) && s.person === 1))
@@ -143,7 +143,7 @@ function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): string[] 
   }
   const lines = [p.people.length === 1 ? "1 person" : "2 people"];
   lines.push(`${p.goals.length} ${plural(p.goals.length, "goal", "goals")}`);
-  lines.push(`Freedom at ${ageLabel(p.freedom.age)}`);
+  lines.push(p.people.length === 1 ? `Stop working at ${ageLabel(p.people[0].retireAge)}` : p.people.map((q, i) => `${nameOf(q, i)} stops at ${ageLabel(q.retireAge)}`).join(", "));
   lines.push(`${moneyShort(p.savings.balance)} invested`);
   lines.push(`Saving ${money(p.savings.monthlyContribution)} a month`);
   const ss = p.income.filter((s) => isSocialSecurity(s) && s.amount > 0).length;
@@ -209,7 +209,6 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
 
   const people = plan.people;
   const couple = people.length > 1;
-  const lead = leadOf(plan);
 
   const yearOk = (i: number) => {
     const t = yearText[i] ?? "";
@@ -260,7 +259,7 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
   const steps: WizardStep[] = [
     { id: "welcome", title: "Welcome", summary: couple ? "The two of you" : "Just you" },
     { id: "about", title: "About you", summary: people.map((p, i) => nameOf(p, i)).join(" & ") },
-    { id: "freedom", title: "Your freedom", summary: `${ageLabel(plan.freedom.age)} · ${monthLabel(monthAtAge(lead, plan.freedom.age))}` },
+    { id: "freedom", title: "Your freedom", summary: `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}` },
     { id: "goals", title: "What freedom holds", summary: `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}` },
     { id: "money", title: "What you have", summary: `${moneyShort(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
     {
@@ -533,11 +532,6 @@ function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const refs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const { people } = plan;
   const couple = people.length > 1;
-  const lead = leadOf(plan);
-  const month = monthAtAge(lead, plan.freedom.age);
-  const now = new Date();
-  const away = month - monthOf(now.getFullYear(), now.getMonth() + 1);
-
   const setVision = (i: number, vision: string) => update((p) => ({ ...p, people: p.people.map((q, k) => (k === i ? { ...q, vision } : q)) }));
   const insert = (i: number, phrase: string) => {
     const base = people[i].vision.trimEnd();
@@ -550,15 +544,6 @@ function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
       el.setSelectionRange(next.length, next.length);
     });
   };
-
-  /** Switching whose age counts keeps the same calendar date. */
-  const setLead = (person: PersonIndex) =>
-    update((p) => {
-      const date = monthAtAge(leadOf(p), p.freedom.age);
-      const age = Math.round(ageAt(p.people[person], date) * 4) / 4;
-      return { ...p, freedom: { person, age: Math.min(70, Math.max(50, age)) } };
-    });
-  const setAge = (age: number) => update((p) => ({ ...p, freedom: { ...p.freedom, age } }));
 
   return (
     <>
@@ -592,39 +577,8 @@ function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
       {couple && <p className="note">Write these separately, then read them to each other. The differences are the useful part.</p>}
 
       <div className="su-group su-when">
-        <h3 className="su-h3">When does freedom start?</h3>
-        {couple && (
-          <Q label="Count by whose age">
-            <Segmented
-              label="Count by whose age"
-              value={String(plan.freedom.person)}
-              options={people.map((p, i) => ({ value: String(i), label: nameOf(p, i) }))}
-              onChange={(v) => setLead(Number(v) as PersonIndex)}
-            />
-          </Q>
-        )}
-        <Slider label={`${nameOf(lead, plan.freedom.person)}'s age at freedom`} value={plan.freedom.age} min={50} max={70} step={0.25} onChange={setAge} format={(n) => `age ${ageLabel(n)}`} />
-        <div className="su-when__out" aria-live="polite">
-          <div>
-            <b className="su-when__date">{monthLabelLong(month)}</b>
-            <span className="su-when__away">{away > 0 ? `${duration(away)} from now` : "already here"}</span>
-          </div>
-          <ul className="su-ages">
-            {people.map((p, i) => (
-              <li key={i}>
-                <Avatar i={i} name={p.name} size="sm" />
-                {nameOf(p, i)} <b>{ageLabel(ageAt(p, month))}</b>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="note">
-          {plan.freedom.age < 59.5
-            ? "Before 59½, most retirement accounts charge a 10% penalty on withdrawals, so early years usually run on money outside them. Health insurance until Medicare at 65 is also yours to pay."
-            : plan.freedom.age < 65
-              ? "From 59½ you can use most retirement accounts without the 10% early-withdrawal penalty. Until Medicare starts at 65, health insurance is still yours to pay."
-              : "Medicare covers health care from 65, and Social Security can already be claimed. The earlier steps' penalties and gaps don't apply."}
-        </p>
+        <h3 className="su-h3">{couple ? "When does each of you stop working?" : "When do you stop working?"}</h3>
+        <RetirementDates plan={plan} update={update} />
       </div>
     </>
   );
@@ -662,6 +616,8 @@ function agreedPriority(votes: (Vote | null)[], current: Priority): Priority {
 function whenWords(w: Goal["start"], people: Person[]): string {
   if (w.type === "freedom") return "freedom";
   if (w.type === "year") return String(w.year);
+  if (w.type === "all-retired") return "you've both stopped working";
+  if (w.type === "retire") return `${people[w.person]?.name || "they"} stops working`;
   return `${people[w.person]?.name || "someone"} is ${ageLabel(w.age)}`;
 }
 

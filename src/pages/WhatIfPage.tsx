@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta, OutcomeBar, Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { Segmented, Slider } from "../components/fields";
-import { ageAt, monthAtAge, project, socialSecurityFactor, yearOfMonth, type LeverImpact, type Result } from "../engine";
+import { ageAt, freedomMonth, project, retireMonth, socialSecurityFactor, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { headline } from "../narrative";
@@ -39,7 +39,6 @@ function baselineAmount(b: BaselineCost): string {
 }
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-const leadOf = (p: Plan) => p.people[p.freedom.person] ?? p.people[0];
 
 const ADVISOR_INITIALS: Record<LeverImpact["lever"]["advisor"], string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
@@ -80,7 +79,11 @@ interface Driver {
 }
 
 const DIMENSIONS: { label: string; take: (from: Plan, to: Plan) => Plan; piece: (p: Plan) => unknown }[] = [
-  { label: "the freedom date", take: (p, s) => ({ ...p, freedom: s.freedom }), piece: (p) => p.freedom },
+  {
+    label: "when you stop working",
+    take: (p, s) => ({ ...p, people: p.people.map((q, i) => ({ ...q, retireAge: s.people[i]?.retireAge ?? q.retireAge, workIncome: s.people[i]?.workIncome ?? q.workIncome })) }),
+    piece: (p) => p.people.map((q) => [q.retireAge, q.workIncome]),
+  },
   { label: "the monthly saving", take: (p, s) => ({ ...p, savings: { ...p.savings, monthlyContribution: s.savings.monthlyContribution } }), piece: (p) => p.savings.monthlyContribution },
   { label: "when you claim Social Security", take: (p, s) => ({ ...p, income: s.income }), piece: (p) => p.income },
   { label: "what you leave behind", take: (p, s) => ({ ...p, legacy: s.legacy }), piece: (p) => p.legacy },
@@ -241,8 +244,8 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
   const list = useMemo(() => (active ? drivers(plan, deferredDraft, result) : []), [active, plan, deferredDraft, result]);
   const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
 
-  const lead = leadOf(draft);
-  const freedomMonth = monthAtAge(lead, draft.freedom.age);
+  const freedomAt = freedomMonth(draft);
+  const setRetireAge = (i: number, retireAge: number) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === i ? { ...q, retireAge } : q)) }));
   const ssStreams = draft.income.filter(isSocialSecurity);
   const preset = matchingPreset(draft.assumptions);
   const legacyHint = LEGACY_OPTIONS.find((o) => o.value === draft.legacy.mode)?.hint;
@@ -421,26 +424,36 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
           <Group
             id="wi-when"
             title="When and how much you save"
-            summary={`Freedom at ${ageLabel(draft.freedom.age)}, saving ${money(draft.savings.monthlyContribution)} a month`}
+            summary={`Freedom from ${monthLabel(freedomAt)}, saving ${money(draft.savings.monthlyContribution)} a month`}
             note="The amber mark on a slider is your plan."
             open
           >
-            <Control
-              label={`When ${lead.name} stops working`}
-              hint={`Freedom starts ${monthLabel(freedomMonth)}, when ${draft.people.map((p) => `${p.name} is ${ageLabel(ageAt(p, freedomMonth))}`).join(" and ")}.`}
-            >
-              <Slider
-                label={`${lead.name}'s age at freedom`}
-                value={draft.freedom.age}
-                min={Math.min(50, Math.floor(plan.freedom.age), Math.floor(draft.freedom.age))}
-                max={Math.max(70, Math.ceil(plan.freedom.age), Math.ceil(draft.freedom.age))}
-                step={0.25}
-                mark={plan.freedom.age}
-                format={ageLabel}
-                onChange={(age) => edit((d) => ({ ...d, freedom: { ...d.freedom, age } }))}
-              />
-            </Control>
-            <Control label="Saving each month" hint="Until freedom, in today's dollars. A later date means more months of saving and fewer years to pay for.">
+            {draft.people.map((person, i) => {
+              const was = plan.people[i]?.retireAge ?? person.retireAge;
+              return (
+                <Control
+                  key={i}
+                  label={`When ${person.name} stops working`}
+                  hint={
+                    retireMonth(person) === freedomAt
+                      ? `${monthLabel(retireMonth(person))}. Freedom starts then${draft.people.length > 1 ? `, when ${draft.people.map((p) => `${p.name} is ${ageLabel(ageAt(p, freedomAt))}`).join(" and ")}` : ""}.`
+                      : `${monthLabel(retireMonth(person))}, ${duration(retireMonth(person) - freedomAt)} after freedom starts. Until then their pay and saving carry on.`
+                  }
+                >
+                  <Slider
+                    label={`${person.name}'s age when they stop working`}
+                    value={person.retireAge}
+                    min={Math.min(50, Math.floor(was), Math.floor(person.retireAge))}
+                    max={Math.max(75, Math.ceil(was), Math.ceil(person.retireAge))}
+                    step={0.25}
+                    mark={was}
+                    format={ageLabel}
+                    onChange={(age) => setRetireAge(i, age)}
+                  />
+                </Control>
+              );
+            })}
+            <Control label="Saving each month" hint={draft.people.length > 1 ? "In today's dollars, until each of you stops working: each keeps saving their own share. A later date means more months of saving and fewer years to pay for." : "Until freedom, in today's dollars. A later date means more months of saving and fewer years to pay for."}>
               <Slider
                 label="Monthly saving"
                 value={draft.savings.monthlyContribution}

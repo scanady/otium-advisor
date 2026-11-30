@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { evaluateLevers, project, socialSecurityFactor, withContribution } from "./engine";
-import { samplePlan, type Plan } from "./plan";
+import { evaluateLevers, freedomMonth, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution } from "./engine";
+import { normalizePlan, samplePlan, type Plan } from "./plan";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
+
+/** The sample with both people stopping work in the same month as Alex, and no pay after. */
+function together(plan: Plan): Plan {
+  const first = retireMonth(plan.people[0]);
+  return {
+    ...plan,
+    people: plan.people.map((p) => {
+      const months = first - monthAtAge(p, 0);
+      return { ...p, retireAge: months / 12, workIncome: 0 };
+    }),
+  };
+}
 
 /** Start and final real balance when the freedom period starts with exactly the required nest egg. */
 function endBalanceWhenFunded(plan: Plan): { start: number; end: number } {
@@ -14,8 +26,8 @@ function endBalanceWhenFunded(plan: Plan): { start: number; end: number } {
 describe("project", () => {
   it("saving the required monthly amount lands exactly on the nest egg", () => {
     const plan = samplePlan();
-    const r = run(plan);
-    expect(run(withContribution(plan, r.requiredMonthly!)).projectedAtFreedom).toBeCloseTo(r.requirement.nestEgg, 0);
+    const funded = run(withContribution(plan, run(plan).requiredMonthly!));
+    expect(funded.projectedAtFreedom).toBeCloseTo(funded.requirement.nestEgg, 0);
   });
 
   it("spend-down mode ends near zero", () => {
@@ -44,7 +56,7 @@ describe("project", () => {
 
   it("income only counts from the freedom date", () => {
     const withEarlyIncome: Plan = {
-      ...samplePlan(),
+      ...together(samplePlan()),
       income: [{ id: "x", kind: "other", name: "Rental", source: "rental", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
     };
     const r = run(withEarlyIncome);
@@ -86,6 +98,43 @@ describe("project", () => {
     const a = run(base).requirement.nestEgg;
     const b = run(spread).requirement.nestEgg;
     expect(Math.abs(a - b) / b).toBeLessThan(0.02);
+  });
+});
+
+describe("retiring at different times", () => {
+  it("freedom starts when the first person stops working", () => {
+    const plan = samplePlan();
+    expect(freedomMonth(plan)).toBe(Math.min(...plan.people.map(retireMonth)));
+    const later = { ...plan, people: plan.people.map((p, i) => (i === 0 ? { ...p, retireAge: 70 } : p)) };
+    expect(freedomMonth(later)).toBe(retireMonth(later.people[1]));
+  });
+
+  it("a partner who keeps working, earning and saving shrinks the nest egg", () => {
+    const both = run(together(samplePlan()));
+    const staggered = run(samplePlan());
+    expect(staggered.timeline.freedom).toBe(both.timeline.freedom);
+    expect(staggered.requirement.nestEgg).toBeLessThan(both.requirement.nestEgg);
+    expect(staggered.incomeAtFreedom).toBeGreaterThan(both.incomeAtFreedom);
+  });
+
+  it("pay stops when the later person stops working", () => {
+    const plan = samplePlan();
+    const r = run({ ...plan, income: [] });
+    const jordanStops = retireMonth(plan.people[1]);
+    const after = r.years.filter((y) => y.year > Math.floor(jordanStops / 12));
+    expect(after.every((y) => y.income === 0)).toBe(true);
+    expect(r.years.some((y) => y.income > 0)).toBe(true);
+  });
+
+  it("plans with one shared freedom date keep everyone stopping in that month", () => {
+    const { people, ...rest } = samplePlan();
+    const old = { ...rest, people: people.map(({ retireAge: _r, workIncome: _w, ...p }) => p), freedom: { person: 0, age: 59.5 } } as unknown as Plan;
+    const migrated = normalizePlan(old);
+    const months = migrated.people.map(retireMonth);
+    expect(months[0]).toBe(monthAtAge(people[0], 59.5));
+    expect(Math.abs(months[1] - months[0])).toBeLessThanOrEqual(1);
+    expect(migrated.people.every((p) => p.workIncome === 0)).toBe(true);
+    expect("freedom" in migrated).toBe(false);
   });
 });
 

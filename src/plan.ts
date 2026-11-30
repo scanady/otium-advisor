@@ -3,7 +3,12 @@
 export type PersonIndex = 0 | 1;
 
 export type When =
+  /** When the first of you stops working: the household's freedom date. */
   | { type: "freedom" }
+  /** When this person stops working. */
+  | { type: "retire"; person: PersonIndex }
+  /** When the last of you has stopped working. */
+  | { type: "all-retired" }
   | { type: "year"; year: number }
   | { type: "age"; person: PersonIndex; age: number };
 
@@ -18,6 +23,13 @@ export interface Person {
   lifeExpectancy: number;
   /** In their own words: what freedom looks like. */
   vision: string;
+  /** The age this person stops working; quarter years allowed. */
+  retireAge: number;
+  /**
+   * Take-home pay a year, today's dollars, while this person still works after the other
+   * has stopped. Only matters for a couple who retire at different times.
+   */
+  workIncome: number;
 }
 
 /** need: must happen. want: important, can flex. wish: only if the money is there. */
@@ -140,7 +152,7 @@ export interface BaselineInfo {
 export const BASELINE_INFO: Record<BaselineId, BaselineInfo> = {
   "health-before-medicare": {
     label: "Health insurance before Medicare",
-    explain: "Cover and out-of-pocket costs for each of you from freedom until 65, when Medicare starts. Only applies if you stop working before 65.",
+    explain: "Cover and out-of-pocket costs for each of you from the day you stop working until 65, when Medicare starts. Only applies to someone who stops working before 65.",
     basis: "Unsubsidized marketplace cover for someone in their early 60s often runs $1,000 a month or more. Premium help can lower it, depending on the income you report.",
     unit: "per-person",
   },
@@ -255,7 +267,6 @@ export interface Plan {
   /** True while the plan still holds the made-up sample household. */
   synthetic: boolean;
   people: Person[];
-  freedom: { person: PersonIndex; age: number };
   savings: Savings;
   assumptions: Assumptions;
   legacy: { mode: LegacyMode; target: number };
@@ -304,7 +315,25 @@ export interface Reviews {
 }
 
 /** Fills fields added after a plan file was first saved. */
-export function normalizePlan(p: Plan): Plan {
+/** Plans saved before per-person retirement had one shared freedom date. */
+type LegacyPlan = Plan & { freedom?: { person: PersonIndex; age: number } };
+
+function migrateRetirement(p: LegacyPlan): Person[] {
+  const f = p.freedom;
+  return p.people.map((person, i) => {
+    if (person.retireAge !== undefined) return { ...person, workIncome: person.workIncome ?? 0 };
+    if (!f) return { ...person, retireAge: 60, workIncome: 0 };
+    const lead = p.people[f.person] ?? p.people[0];
+    // Everyone stopped together under the old model: their age at the lead's date, to the quarter.
+    const months = (lead.birthYear - person.birthYear) * 12 + (lead.birthMonth - person.birthMonth);
+    const age = i === f.person ? f.age : Math.round(((f.age * 12 + months) / 12) * 4) / 4;
+    return { ...person, retireAge: age, workIncome: 0 };
+  });
+}
+
+export function normalizePlan(input: Plan): Plan {
+  const legacy = input as LegacyPlan;
+  const { freedom: _old, ...p } = { ...legacy, people: migrateRetirement(legacy) };
   const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
   return {
     ...p,
@@ -413,10 +442,9 @@ export function samplePlan(): Plan {
     version: 2,
     synthetic: true,
     people: [
-      { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
-      { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
+      { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 0, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
+      { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, retireAge: 60, workIncome: 85_000, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
-    freedom: { person: 0, age: 59.5 },
     savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },
     assumptions: { ...DEFAULT_ASSUMPTIONS },
     legacy: { mode: "preserve", target: 2_000_000 },
@@ -445,8 +473,8 @@ export function blankPlan(): Plan {
     ...samplePlan(),
     synthetic: false,
     people: [
-      { name: "Person 1", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, vision: "" },
-      { name: "Person 2", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, vision: "" },
+      { name: "Person 1", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
+      { name: "Person 2", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
     ],
     savings: emptySavings(),
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],

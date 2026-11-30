@@ -31,7 +31,6 @@ function baselineAmount(b: BaselineCost): string {
 }
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-const leadOf = (p: Plan) => p.people[p.freedom.person] ?? p.people[0];
 
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
@@ -58,6 +57,10 @@ function whenText(w: When | Until, p: Plan): string {
       return "for life";
     case "freedom":
       return "at freedom";
+    case "retire":
+      return `when ${p.people[w.person]?.name ?? "they"} stops working`;
+    case "all-retired":
+      return "once you've both stopped working";
     case "year":
       return `in ${w.year}`;
     case "age":
@@ -74,10 +77,11 @@ function legacyText(l: Plan["legacy"]): string {
 export function describeChanges(plan: Plan, s: Plan): string[] {
   const out: string[] = [];
 
-  if (s.freedom.age !== plan.freedom.age || s.freedom.person !== plan.freedom.person) {
-    const lead = leadOf(s);
-    out.push(`Freedom at ${ageLabel(s.freedom.age)} instead of ${ageLabel(plan.freedom.age)} (${monthLabel(monthAtAge(lead, s.freedom.age))}, ${lead.name}'s age).`);
-  }
+  s.people.forEach((p, i) => {
+    const was = plan.people[i];
+    if (was && p.retireAge !== was.retireAge) out.push(`${p.name} stops working at ${ageLabel(p.retireAge)} instead of ${ageLabel(was.retireAge)} (${monthLabel(monthAtAge(p, p.retireAge))}).`);
+    if (was && p.workIncome !== was.workIncome) out.push(`${p.name}'s take-home pay while still working: ${money(p.workIncome)} a year instead of ${money(was.workIncome)}.`);
+  });
   if (s.savings.monthlyContribution !== plan.savings.monthlyContribution) {
     out.push(`Saving ${money(s.savings.monthlyContribution)} a month instead of ${money(plan.savings.monthlyContribution)}.`);
   }

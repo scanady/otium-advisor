@@ -1,4 +1,4 @@
-import { ageAt, type Result, type YearRow } from "./engine";
+import { ageAt, firstRetiree, type Result, type YearRow } from "./engine";
 import { ageLabel, money, moneyShort, monthLabelLong, percent } from "./format";
 import type { Plan } from "./plan";
 
@@ -11,7 +11,7 @@ export interface Segment {
 /** The one-sentence answer at the top of the plan. */
 export function headline(plan: Plan, r: Result): Segment[] {
   const when = monthLabelLong(r.timeline.freedom);
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  const lead = plan.people[firstRetiree(plan.people)];
   if (r.gap <= 0) {
     const segs: Segment[] = [
       { text: "You're on track. Freedom in " },

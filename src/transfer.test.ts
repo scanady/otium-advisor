@@ -13,7 +13,14 @@ const planWithAccounts = (): Plan => {
       newAccount("brokerage", "joint", 90_000),
     ],
   }));
-  return { ...withAcc, income: [...withAcc.income, { ...newIncome("pension"), amount: 24_000, end: { type: "age", person: 0, age: 90 } }] };
+  return {
+    ...withAcc,
+    income: [
+      ...withAcc.income,
+      { ...newIncome("pension"), amount: 24_000, start: { type: "retire", person: 1 }, end: { type: "age", person: 0, age: 90 } },
+      { ...newIncome("work"), amount: 18_000, start: { type: "retire", person: 0 }, end: { type: "all-retired" } },
+    ],
+  };
 };
 
 describe("export and import", () => {

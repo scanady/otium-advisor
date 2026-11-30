@@ -8,7 +8,7 @@ import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fiel
 import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
-import { monthAtAge, project, type Advisor, type Result } from "../engine";
+import { project, retireMonth, type Advisor, type Result } from "../engine";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { ADVISORS } from "../guidance";
 import {
@@ -592,7 +592,6 @@ function Windfall({ update }: { update: UpdatePlan }) {
 
 function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
   const { plan, before, update, go, goStep } = ctx;
-  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
   switch (id) {
     case "income":
       return (
@@ -668,21 +667,25 @@ function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
       );
     case "date":
       return (
-        <div className="ci-more__row ci-more__row--slider">
-          <span className="ci-more__label">
-            When {lead.name} stops working <b>{monthLabel(monthAtAge(lead, plan.freedom.age))}</b>
-          </span>
-          <Slider
-            label="Freedom age"
-            value={plan.freedom.age}
-            min={Math.min(50, plan.freedom.age)}
-            max={Math.max(70, plan.freedom.age)}
-            step={0.25}
-            mark={before.freedom.age}
-            onChange={(age) => update((p) => ({ ...p, freedom: { ...p.freedom, age } }))}
-            format={(n) => `age ${ageLabel(n)}`}
-          />
-        </div>
+        <>
+          {plan.people.map((person, i) => (
+            <div key={i} className="ci-more__row ci-more__row--slider">
+              <span className="ci-more__label">
+                When {person.name} stops working <b>{monthLabel(retireMonth(person))}</b>
+              </span>
+              <Slider
+                label={`${person.name}'s age when they stop working`}
+                value={person.retireAge}
+                min={Math.min(50, Math.floor(person.retireAge))}
+                max={Math.max(75, Math.ceil(person.retireAge))}
+                step={0.25}
+                mark={before.people[i]?.retireAge}
+                onChange={(retireAge) => update((p) => ({ ...p, people: p.people.map((q, k) => (k === i ? { ...q, retireAge } : q)) }))}
+                format={(n) => `age ${ageLabel(n)}`}
+              />
+            </div>
+          ))}
+        </>
       );
     case "dream":
       return (

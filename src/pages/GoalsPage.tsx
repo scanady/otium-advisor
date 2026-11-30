@@ -46,6 +46,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 function whenWords(w: When, people: Person[]): string {
   if (w.type === "freedom") return "freedom";
   if (w.type === "year") return String(w.year);
+  if (w.type === "all-retired") return "you've both stopped working";
+  if (w.type === "retire") return `${people[w.person]?.name || "they"} stops working`;
   return `${people[w.person]?.name ?? "someone"} is ${ageLabel(w.age)}`;
 }
 
