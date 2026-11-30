@@ -134,6 +134,8 @@
 
 .wiz__panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 14px;
   padding: 26px 28px 22px;
   border-radius: 22px;
@@ -163,6 +165,7 @@
 
 .wiz__content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 6px;
 }

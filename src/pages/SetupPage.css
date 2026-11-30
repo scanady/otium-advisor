@@ -428,27 +428,32 @@ label.su-h3 {
 
 .su-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr));
+  gap: 6px;
 }
 
 .su-pick {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 58px;
-  padding: 10px 14px 10px 10px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 8px 5px 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--wash);
   box-shadow: inset 0 0 0 2px transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition: background-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.su-pick > svg {
+  flex: none;
+  color: var(--primary);
 }
 
 .su-pick:hover {
@@ -460,15 +465,17 @@ label.su-h3 {
   box-shadow: inset 0 0 0 2px var(--primary);
 }
 
-.su-pick__icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: var(--surface);
-  color: var(--primary);
+.su-pick .su-dot {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+.su-pick[aria-checked="true"] .su-dot::after {
+  top: 1px;
+  left: 4px;
+  width: 4px;
+  height: 7px;
 }
 
 .su-pick--add {
@@ -481,37 +488,14 @@ label.su-h3 {
   background: var(--primary-soft);
 }
 
-.su-pick--add .su-pick__icon {
-  background: var(--primary-soft);
-}
-
 .su-pick__label {
   flex: 1;
   min-width: 0;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
-.su-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--wash);
-  cursor: pointer;
-}
+/* switch (used by the built-in costs step) */
 
-.su-toggle > span:last-child {
-  display: grid;
-  gap: 2px;
-}
-
-.su-toggle small {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--grey);
-  max-width: 62ch;
-}
 
 .su-switch {
   position: relative;
@@ -566,9 +550,31 @@ label.su-h3 {
   box-shadow: 0 0 0 3px rgb(36 82 241 / 0.3);
 }
 
+.su-listhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: -6px;
+}
+
+.su-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--wash-2);
+  color: var(--grey);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+}
+
 .su-goals {
   display: grid;
-  gap: 12px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -578,10 +584,7 @@ label.su-h3 {
   --tier: var(--tier-need);
   --tier-soft: var(--primary-soft);
   position: relative;
-  display: grid;
-  gap: 12px;
-  padding: 16px 18px 16px 22px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--wash);
   overflow: hidden;
   transition: background-color 200ms ease-out;
@@ -591,7 +594,7 @@ label.su-h3 {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 6px;
+  width: 4px;
   background: var(--tier);
   transition: background-color 200ms ease-out;
 }
@@ -606,23 +609,25 @@ label.su-h3 {
   --tier-soft: #efe7fd;
 }
 
-.su-goal.is-differ {
-  background: var(--amber-soft);
+.su-goal.is-open {
+  box-shadow: inset 0 0 0 2px var(--primary-soft);
 }
 
-.su-goal__head {
+.su-goal__line {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 6px 6px 14px;
 }
 
 .su-goal__icon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: var(--tier-soft);
   color: var(--tier);
 }
@@ -631,76 +636,170 @@ label.su-h3 {
   color: #8a5a00;
 }
 
-.su-goal__name {
+.su-goal__text {
+  display: grid;
   flex: 1;
   min-width: 0;
-  font-size: 15.5px;
+  line-height: 1.3;
 }
 
-.su-goal__name-input {
-  flex: 1;
-  min-width: 0;
+.su-goal__name {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.su-goal__text small {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--grey);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.su-goal__text small.is-empty {
+  color: var(--amber);
+}
+
+.su-goal__line .seg {
+  flex: none;
   background: var(--surface);
+}
+
+.su-goal__edit {
+  flex: none;
+}
+
+.su-goal__remove {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.su-goal__editor {
+  display: grid;
+  gap: 12px;
+  padding: 4px 16px 16px 18px;
 }
 
 .su-goal__fields {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 12px 22px;
+  gap: 12px 20px;
 }
 
 .su-goal__says {
-  font-size: 13.5px;
-  color: var(--text);
-}
-
-.su-goal__hint {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--grey);
 }
 
-.su-votes {
+.su-rate {
   display: grid;
   gap: 8px;
+  padding: 12px 14px 8px;
+  border-radius: 14px;
+  background: var(--wash);
 }
 
-.su-vote {
+.su-rate__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 14px;
+  gap: 6px 12px;
+  font-size: 14px;
 }
 
-.su-vote__who {
+.su-rate__same {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.su-rate table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.su-rate th,
+.su-rate td {
+  padding: 5px 6px 5px 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.su-rate thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grey);
+}
+
+.su-rate tbody th {
+  max-width: 8rem;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.su-rate__who {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
+  gap: 6px;
   color: var(--ink);
 }
 
-.su-talk {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 10px;
+.su-rate .seg {
   background: var(--surface);
+}
+
+.su-rate tr.is-differ th,
+.su-rate tr.is-differ td {
+  background: var(--amber-soft);
+}
+
+.su-rate tr.is-differ th {
+  padding-left: 8px;
+  border-radius: 8px 0 0 0;
+}
+
+.su-rate__talk td {
+  padding: 0 8px 8px;
+  border-radius: 0 0 8px 8px;
+  background: var(--amber-soft);
   color: var(--amber);
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
-.su-talk svg {
-  flex: none;
-  margin-top: 2px;
+.su-rate__talk svg {
+  display: inline;
+  margin: -2px 6px 0 0;
+  vertical-align: middle;
 }
 
-.su-talk--mild {
-  color: var(--grey);
+.su-chip--amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.su-chip--amber:hover,
+.su-chip--amber[aria-pressed="true"] {
+  background: var(--amber);
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .su-goal__line {
+    flex-wrap: wrap;
+  }
+
+  .su-goal__text {
+    flex-basis: calc(100% - 100px);
+  }
 }
 
 /* ---------------------------------------------------------------- money, income */

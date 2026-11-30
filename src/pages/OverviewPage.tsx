@@ -2,11 +2,12 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { Slider } from "../components/fields";
-import { Donut, Gauge, Ring } from "../components/viz";
+import { Donut, Ring } from "../components/viz";
+import { Futures, PlanFlow } from "../components/PlanFlow";
 import { ageAt, monthAtAge, project, TIER_LABEL, withContribution, yearOfMonth, type Advisor, type LeverImpact, type Month, type Result, type Tier } from "../engine";
 import { ageLabel, duration, money, moneyRound, moneyShort, monthLabel, monthLabelLong, percent, points } from "../format";
 import { ADVISORS } from "../guidance";
-import { oddsWord, tierSentence, type Segment } from "../narrative";
+import { tierSentence, type Segment } from "../narrative";
 import type { Plan } from "../plan";
 import { reviewState } from "../review";
 import type { PageProps } from "./types";
@@ -453,15 +454,10 @@ export function OverviewPage(props: PageProps) {
       <div className="grid ov-stats">
         <section className="sec ov-stat" aria-labelledby="ov-odds">
           <h2 className="sec__title" id="ov-odds">
-            Chance the money lasts
+            Chance the money lasts: {percent(o.lasts)}
           </h2>
-          <div className="ov-stat__gauge">
-            <Gauge value={o.lasts} label={`${percent(o.lasts)} of market histories`} />
-            <p className="ov-stat__big">{percent(o.lasts)}</p>
-          </div>
-          <p className="ov-stat__sub">
-            <b>{oddsWord(o.lasts)}</b> across 1,000 market histories. Built-in costs and needs alone: <b>{percent(o.needsLast)}</b>.
-          </p>
+          <Futures lasts={o.lasts} needsLast={o.needsLast} />
+          <p className="ov-stat__sub">Each dot is one way markets could go, out of 100.</p>
         </section>
         <section className="sec ov-stat" aria-labelledby="ov-save">
           <h2 className="sec__title" id="ov-save">
@@ -492,6 +488,16 @@ export function OverviewPage(props: PageProps) {
           <p className="ov-stat__sub">{tierSentence(r)}</p>
         </section>
       </div>
+
+      <section className="sec" aria-labelledby="ov-flow">
+        <div className="sec__head">
+          <h2 className="sec__title" id="ov-flow">
+            How it all comes together
+          </h2>
+          <span className="sec__aside">Where the money comes from, and what it pays for</span>
+        </div>
+        <PlanFlow plan={deferredDraft} result={r} />
+      </section>
 
       <Road plan={plan} r={r} />
 

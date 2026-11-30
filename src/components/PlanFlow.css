@@ -1,0 +1,274 @@
+.pflow {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  contain: inline-size;
+  overflow-x: auto;
+}
+
+.pflow svg {
+  display: block;
+  font-family: var(--sans);
+}
+
+.pflow__story {
+  margin-bottom: 6px;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.pflow__link {
+  opacity: 0.38;
+  transition: opacity 200ms ease-out, d 500ms var(--ease);
+  cursor: pointer;
+}
+
+.pflow__link:hover {
+  opacity: 0.7;
+}
+
+.pflow__link.is-dim {
+  opacity: 0.08;
+}
+
+.pflow__link--income {
+  fill: var(--green);
+}
+
+.pflow__link--saved {
+  fill: var(--tier-base);
+}
+
+.pflow__link--future {
+  fill: var(--primary);
+}
+
+.pflow__link--growth {
+  fill: #5aa5ff;
+}
+
+.pflow__link--shortfall {
+  opacity: 0.9;
+}
+
+.pflow__link--base {
+  fill: var(--tier-base);
+}
+
+.pflow__link--need {
+  fill: var(--tier-need);
+}
+
+.pflow__link--want {
+  fill: var(--tier-want);
+}
+
+.pflow__link--wish {
+  fill: var(--tier-wish);
+}
+
+.pflow__node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 200ms ease-out;
+}
+
+.pflow__node.is-dim {
+  opacity: 0.35;
+}
+
+.pflow__node:focus-visible .pflow__bar {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.pflow__bar {
+  transition: y 500ms var(--ease), height 500ms var(--ease);
+}
+
+.pflow__node--income .pflow__bar {
+  fill: var(--green);
+}
+
+.pflow__node--saved .pflow__bar {
+  fill: var(--tier-base);
+}
+
+.pflow__node--future .pflow__bar {
+  fill: var(--primary);
+}
+
+.pflow__node--growth .pflow__bar {
+  fill: #5aa5ff;
+}
+
+.pflow__node--shortfall .pflow__bar {
+  fill: var(--red);
+}
+
+.pflow__node--base .pflow__bar {
+  fill: var(--tier-base);
+}
+
+.pflow__node--need .pflow__bar {
+  fill: var(--tier-need);
+}
+
+.pflow__node--want .pflow__bar {
+  fill: var(--tier-want);
+}
+
+.pflow__node--wish .pflow__bar {
+  fill: var(--tier-wish);
+}
+
+.pflow__node--legacy .pflow__bar {
+  fill: #0e7490;
+}
+
+.pflow__node--cushion .pflow__bar {
+  fill: var(--green-mid);
+}
+
+.pflow__label {
+  font-size: 12.5px;
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.pflow__label--tier {
+  font-size: 13.5px;
+}
+
+.pflow__label--tier .pflow__name {
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.pflow__value {
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.pflow__node--shortfall .pflow__name,
+.pflow__node--shortfall .pflow__value {
+  fill: var(--red);
+}
+
+.pflow__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.pflow__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.pflow__key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pflow__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.pflow__swatch--income {
+  background: var(--green);
+}
+
+.pflow__swatch--saved {
+  background: linear-gradient(90deg, var(--tier-base) 50%, var(--primary) 50%);
+}
+
+.pflow__swatch--growth {
+  background: #5aa5ff;
+}
+
+.pflow__swatch--shortfall {
+  background: repeating-linear-gradient(135deg, #fde3e4 0 3px, #e5787c 3px 5px);
+}
+
+.pflow__focus {
+  font-size: 13px;
+  color: var(--grey);
+}
+
+/* ---- Futures unit chart */
+.futures {
+  display: grid;
+  gap: 12px;
+}
+
+.futures__grid {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 4px;
+}
+
+.futures__dot {
+  display: inline-block;
+  aspect-ratio: 1;
+  width: 100%;
+  min-width: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  transition: background-color 400ms ease-out;
+}
+
+.futures__dot.is-lasts {
+  background: var(--green);
+}
+
+.futures__dot.is-needs {
+  background: var(--tier-want);
+}
+
+.futures__dot.is-short {
+  background: #f1a5a8;
+}
+
+.futures__key {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.futures__key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.futures__key .futures__dot {
+  width: 10px;
+  min-width: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .futures__dot {
+    transition: none;
+  }
+}
