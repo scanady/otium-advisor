@@ -1,4 +1,4 @@
-# Haus Advisor
+# Freedom Advisor
 
 A private, goal-first retirement ("freedom") planner that runs only on your computer.
 

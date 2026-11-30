@@ -66,7 +66,7 @@ export function App() {
         if (res.status === 404) return samplePlan();
         if (!res.ok) throw new Error(`Could not read data/plan.json (${res.status}).`);
         const p = (await res.json()) as Plan;
-        if (p.version !== 2) throw new Error("data/plan.json was saved by an older version of Haus Advisor. Move it aside to start fresh.");
+        if (p.version !== 2) throw new Error("data/plan.json was saved by an older version of Freedom Advisor. Move it aside to start fresh.");
         return normalizePlan(p);
       })
       .then((p) => {
@@ -173,7 +173,7 @@ export function App() {
               <circle cx="14.6" cy="4.6" r="1.8" fill="currentColor" />
             </svg>
           </span>
-          Haus Advisor
+          Freedom Advisor
         </a>
         <nav aria-label="Sections" className="nav-groups">
           {NAV_GROUPS.map((g) => (

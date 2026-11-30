@@ -27,7 +27,7 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "haus-advisor-accounts-and-income.csv";
+    a.download = "freedom-advisor-accounts-and-income.csv";
     a.click();
     URL.revokeObjectURL(url);
   };

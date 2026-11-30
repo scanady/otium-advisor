@@ -1,6 +1,6 @@
 # Design
 
-<!-- Visual authority for Haus Advisor. Product truth lives in PRODUCT.md. -->
+<!-- Visual authority for Freedom Advisor. Product truth lives in PRODUCT.md. -->
 
 ## World: Summit
 
