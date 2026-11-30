@@ -120,28 +120,6 @@
   font-weight: 750;
 }
 
-.ring {
-  position: relative;
-  flex: none;
-}
-
-.ring__center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-
-.ring__track {
-  stroke: var(--wash-2);
-}
-
-.ring__value {
-  stroke: var(--primary);
-  transition: stroke-dasharray 600ms var(--ease);
-}
-
 .ov-hero__ring .ring__track {
   stroke: rgb(255 255 255 / 0.22);
 }
@@ -340,35 +318,6 @@
   bottom: -2px;
   font-size: 28px;
   text-align: center;
-}
-
-.gauge {
-  display: block;
-  width: 200px;
-  height: 112px;
-}
-
-.gauge__track {
-  stroke: var(--wash-2);
-}
-
-.gauge__value {
-  stroke: var(--red);
-  transition: d 500ms var(--ease);
-}
-
-.gauge--mid .gauge__value {
-  stroke: var(--tier-want);
-}
-
-.gauge--good .gauge__value {
-  stroke: var(--green);
-}
-
-.gauge__knob {
-  fill: #fff;
-  stroke: var(--ink);
-  stroke-width: 3;
 }
 
 .ov-meter {
@@ -591,64 +540,6 @@
   align-items: center;
 }
 
-.donut {
-  position: relative;
-  flex: none;
-}
-
-.donut__center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-
-.donut__center b {
-  font-size: 24px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-}
-
-.donut__center span {
-  font-size: 12.5px;
-  color: var(--grey);
-}
-
-.donut__slice {
-  transition: stroke-dasharray 500ms var(--ease);
-}
-
-.donut__slice--base,
-.ov-key--base {
-  stroke: var(--tier-base);
-  background: var(--tier-base);
-}
-
-.donut__slice--need,
-.ov-key--need {
-  stroke: var(--tier-need);
-  background: var(--tier-need);
-}
-
-.donut__slice--want,
-.ov-key--want {
-  stroke: var(--tier-want);
-  background: var(--tier-want);
-}
-
-.donut__slice--wish,
-.ov-key--wish {
-  stroke: var(--tier-wish);
-  background: var(--tier-wish);
-}
-
-.donut__slice--tax,
-.ov-key--tax {
-  stroke: var(--tier-tax);
-  background: var(--tier-tax);
-}
-
 .ov-key--income {
   background: var(--green);
 }
@@ -833,3 +724,59 @@
     font-size: 11px;
   }
 }
+
+/* ---- Facilitated session prompt */
+.ov-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border-left: 0;
+}
+
+.ov-session h2 {
+  font-size: 17px;
+}
+
+.ov-session p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--grey);
+  max-width: 78ch;
+}
+
+.ov-session--setup,
+.ov-session--due {
+  background: linear-gradient(90deg, var(--primary-soft), #fff 70%);
+  box-shadow: var(--shadow), inset 0 0 0 1px rgb(36 82 241 / 0.18);
+}
+
+.ov-session .btn {
+  text-decoration: none;
+}
+
+.ov-key--base {
+  background: var(--tier-base);
+}
+
+.ov-key--need {
+  background: var(--tier-need);
+}
+
+.ov-key--want {
+  background: var(--tier-want);
+}
+
+.ov-key--wish {
+  background: var(--tier-wish);
+}
+
+.ov-key--tax {
+  background: var(--tier-tax);
+}
+

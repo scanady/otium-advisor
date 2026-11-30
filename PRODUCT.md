@@ -24,7 +24,8 @@ The app helps them:
 2. **Set assumptions** from sensible defaults (cautious / middle / optimistic), with each assumption's sensitivity shown.
 3. **Decide**: try decisions (date, saving, Social Security timing, lifestyle, legacy) on a draft and see the impact live before adopting it; the biggest moves are ranked.
 4. **Optimize with help**: rule-based next steps grouped by who can help (the two of them, a fee-only planner, tax advisor, estate attorney, insurance broker), with questions to bring.
-5. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
+5. **Get started and keep it current**: a guided setup session and periodic check-ins (every 3, 6 or 12 months), like an advisor's onboarding and reviews, with a saved history of what changed.
+6. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
 
 Success: the couple can change a goal or a decision and immediately see what it does to the freedom date, the required saving and the chance the money lasts, and they leave knowing what to do next and whom to ask.
 

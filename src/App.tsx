@@ -1,9 +1,9 @@
-import { CalendarRange, Compass, Gauge, ListChecks, Lock, Mountain, SlidersHorizontal, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarRange, Compass, Gauge, ListChecks, Lock, Mountain, SlidersHorizontal, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { OutcomeBar } from "./components/answer";
 import { project } from "./engine";
 import { advise } from "./guidance";
-import { blankPlan, normalizePlan, samplePlan, type Plan } from "./plan";
+import { normalizePlan, samplePlan, type Plan } from "./plan";
 import { AssumptionsPage } from "./pages/AssumptionsPage";
 import { GoalsPage } from "./pages/GoalsPage";
 import { MoneyPage } from "./pages/MoneyPage";
@@ -13,6 +13,9 @@ import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/typ
 import { WhatIfPage } from "./pages/WhatIfPage";
 import { YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
+import { reviewState } from "./review";
+import { SetupPage } from "./pages/SetupPage";
+import { CheckInPage } from "./pages/CheckInPage";
 
 const NAV_ICON: Record<PageId, LucideIcon> = {
   overview: Compass,
@@ -22,11 +25,13 @@ const NAV_ICON: Record<PageId, LucideIcon> = {
   next: ListChecks,
   years: CalendarRange,
   assumptions: Gauge,
+  checkin: CalendarCheck,
+  setup: Sparkles,
 };
 
 const NAV_GROUPS: { label: string; pages: PageId[] }[] = [
   { label: "Your plan", pages: ["overview", "goals", "money"] },
-  { label: "Decide", pages: ["whatif", "next"] },
+  { label: "Decide", pages: ["whatif", "next", "checkin"] },
   { label: "Detail", pages: ["years", "assumptions"] },
 ];
 
@@ -130,7 +135,8 @@ export function App() {
   }
 
   const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf };
-  const showBar = page !== "overview" && page !== "whatif";
+  const showBar = page !== "overview" && page !== "whatif" && page !== "setup";
+  const review = reviewState(plan);
 
   const nowCount = recs.filter((r) => r.urgency === "now").length;
   const navLink = (id: PageId) => {
@@ -141,6 +147,11 @@ export function App() {
         <a href={`#/${id}`} aria-current={page === id ? "page" : undefined}>
           <Icon size={18} strokeWidth={1.9} aria-hidden />
           {meta.label}
+          {id === "checkin" && review.state === "due" && (
+            <span className="nav__step" aria-label="Check-in due">
+              Due
+            </span>
+          )}
           {id === "next" && nowCount > 0 && (
             <span className="nav__step" aria-label={`${nowCount} to do now`}>
               {nowCount}
@@ -171,6 +182,36 @@ export function App() {
             </div>
           ))}
         </nav>
+        <div className={`review-card review-card--${review.state}`}>
+          {review.state === "setup" ? (
+            <>
+              <b>Make it yours</b>
+              <span>A guided session, about 20 minutes, to put in your own life and numbers.</span>
+              <a className="btn btn--sm" href="#/setup">
+                Set up your plan
+              </a>
+            </>
+          ) : review.state === "due" ? (
+            <>
+              <b>Check-in due</b>
+              <span>{review.last ? `Last one ${new Date(review.last.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}.` : "Your first check-in."} Update balances, spending and goals.</span>
+              <a className="btn btn--sm" href="#/checkin">
+                Start check-in
+              </a>
+            </>
+          ) : (
+            <>
+              <b>Next check-in</b>
+              <span>
+                {review.due.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                {review.state === "soon" ? ", coming up" : ""}
+              </span>
+              <a className="link" href="#/checkin">
+                Check in early
+              </a>
+            </>
+          )}
+        </div>
         <div className="sidebar__foot">
           <b>
             <Lock size={13} strokeWidth={2.2} aria-hidden /> Private by design
@@ -199,11 +240,11 @@ export function App() {
                 <b>Sample household.</b> Every figure is made up. Replace them with yours; nothing leaves this computer.
               </p>
               <span className="sample__actions">
-                <button type="button" className="btn btn--line btn--sm" onClick={() => update(() => blankPlan())}>
-                  Start from blank
-                </button>
-                <button type="button" className="btn btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
-                  Edit this one
+                <a className="btn btn--sm" href="#/setup">
+                  Set up your plan
+                </a>
+                <button type="button" className="btn btn--line btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
+                  Edit the sample instead
                 </button>
               </span>
             </div>
@@ -218,6 +259,8 @@ export function App() {
         {page === "assumptions" && <AssumptionsPage {...props} />}
         {page === "years" && <YearsPage {...props} />}
         {page === "next" && <NextStepsPage {...props} />}
+        {page === "setup" && <SetupPage {...props} />}
+        {page === "checkin" && <CheckInPage {...props} />}
       </main>
 
         <footer className="foot">

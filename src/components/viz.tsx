@@ -1,3 +1,4 @@
+import "./viz.css";
 import type { ReactNode } from "react";
 
 /** Progress ring; `value` 0–1. Colours come from CSS so it works on light and on the hero. */

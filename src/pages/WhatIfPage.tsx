@@ -19,12 +19,11 @@ import {
   type LegacyMode,
   type Plan,
   type Priority,
-  type Until,
-  type When,
 } from "../plan";
 import type { WhatIfProps } from "./types";
 import { Ring } from "../components/viz";
 import "./WhatIfPage.css";
+import { describeChanges } from "../changes";
 
 /* ------------------------------------------------------------ helpers */
 
@@ -59,26 +58,7 @@ const LEGACY_OPTIONS: { value: LegacyMode; label: string; hint: string }[] = [
   { value: "spend", label: "Spend it all", hint: "Plan to end at zero at the last age in the plan. The smallest nest egg, and no cushion." },
 ];
 
-const FIELD_LABEL: Record<(typeof PRESET_KEYS)[number], string> = {
-  returnBefore: "Return while saving",
-  returnAfter: "Return in freedom",
-  volatilityBefore: "Swings while saving",
-  volatilityAfter: "Swings in freedom",
-  inflation: "Inflation",
-};
 
-function whenText(w: When | Until, p: Plan): string {
-  switch (w.type) {
-    case "end":
-      return "for life";
-    case "freedom":
-      return "at freedom";
-    case "year":
-      return `in ${w.year}`;
-    case "age":
-      return `at ${p.people[w.person]?.name ?? "their"}'s ${ageLabel(w.age)}`;
-  }
-}
 
 function legacyText(l: Plan["legacy"]): string {
   return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${moneyShort(l.target)}` : "spending it all";
@@ -90,104 +70,6 @@ function goalAmount(g: Goal): string {
   return `${total} ${g.everyYears > 1 ? `every ${g.everyYears} years` : "a year"}`;
 }
 
-/** Plain sentences for everything that differs between the plan and the draft. */
-function describeChanges(plan: Plan, s: Plan): string[] {
-  const out: string[] = [];
-
-  if (s.freedom.age !== plan.freedom.age || s.freedom.person !== plan.freedom.person) {
-    const lead = leadOf(s);
-    out.push(`Freedom at ${ageLabel(s.freedom.age)} instead of ${ageLabel(plan.freedom.age)} (${monthLabel(monthAtAge(lead, s.freedom.age))}, ${lead.name}'s age).`);
-  }
-  if (s.savings.monthlyContribution !== plan.savings.monthlyContribution) {
-    out.push(`Saving ${money(s.savings.monthlyContribution)} a month instead of ${money(plan.savings.monthlyContribution)}.`);
-  }
-
-  for (const inc of s.income) {
-    const was = plan.income.find((i) => i.id === inc.id);
-    if (!was) {
-      out.push(`${inc.name} added.`);
-    } else if (isSocialSecurity(inc) && isSocialSecurity(was)) {
-      if (inc.claimAge !== was.claimAge) {
-        const who = s.people[inc.person]?.name ?? "Someone";
-        out.push(
-          `${who} claims Social Security at ${inc.claimAge} instead of ${was.claimAge}: ${money(inc.amount * socialSecurityFactor(inc.claimAge))} a year instead of ${money(was.amount * socialSecurityFactor(was.claimAge))}.`,
-        );
-      }
-    } else if (differs(inc, was)) {
-      out.push(`${inc.name} changes.`);
-    }
-  }
-  for (const inc of plan.income) if (!s.income.some((i) => i.id === inc.id)) out.push(`${inc.name} left out.`);
-
-  const legacyChanged = s.legacy.mode !== plan.legacy.mode || (s.legacy.mode === "target" && s.legacy.target !== plan.legacy.target);
-  if (legacyChanged) out.push(`Legacy: ${legacyText(s.legacy)} instead of ${legacyText(plan.legacy)}.`);
-
-  const amountOnly: Record<Priority, { goal: Goal; was: Goal }[]> = { need: [], want: [], wish: [] };
-  for (const was of plan.goals) {
-    const g = s.goals.find((x) => x.id === was.id);
-    if (!g) {
-      out.push(`${was.name} left out.`);
-      continue;
-    }
-    if (!differs(g, was)) continue;
-    const { amount: a, ...rest } = g;
-    const { amount: b, ...restWas } = was;
-    if (a !== b && !differs(rest, restWas)) {
-      amountOnly[g.priority].push({ goal: g, was });
-      continue;
-    }
-    if (a !== b) out.push(`${g.name}: ${money(a)} instead of ${money(b)}.`);
-    if (differs(g.start, was.start)) out.push(`${g.name} starts ${whenText(g.start, s)} instead of ${whenText(was.start, plan)}.`);
-    if (differs(g.end, was.end)) out.push(`${g.name} runs ${whenText(g.end, s)} instead of ${whenText(was.end, plan)}.`);
-    if (g.priority !== was.priority) out.push(`${g.name} becomes a ${g.priority} instead of a ${was.priority}.`);
-    if (g.count !== was.count) out.push(`${g.name}: ${g.count} instead of ${was.count}.`);
-  }
-  for (const g of s.goals) if (!plan.goals.some((x) => x.id === g.id)) out.push(`${g.name} added.`);
-  for (const p of PRIORITIES) {
-    const list = amountOnly[p];
-    const ratios = list.map(({ goal, was }) => goal.amount / (was.amount || 1));
-    if (list.length >= 2 && ratios.every((r) => Math.abs(r - ratios[0]) < 1e-6)) {
-      out.push(`${PRIORITY_LABEL[p]}s cost ${Math.round(ratios[0] * 100)}% of what you planned.`);
-    } else {
-      for (const { goal, was } of list) out.push(`${goal.name}: ${money(goal.amount)} instead of ${money(was.amount)}.`);
-    }
-  }
-
-  const marketKeys = PRESET_KEYS.filter((k) => !same(s.assumptions[k], plan.assumptions[k]));
-  if (marketKeys.length) {
-    const now = matchingPreset(s.assumptions);
-    const was = matchingPreset(plan.assumptions);
-    if (now && was) out.push(`${now.label} market assumptions instead of ${was.label}.`);
-    else for (const k of marketKeys) out.push(`${FIELD_LABEL[k]} ${pct(s.assumptions[k])} instead of ${pct(plan.assumptions[k])}.`);
-  }
-  if (!same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
-    out.push(`Tax on withdrawals ${pct(s.assumptions.withdrawalTax)} instead of ${pct(plan.assumptions.withdrawalTax)}.`);
-  }
-  if (!same(s.assumptions.fees, plan.assumptions.fees)) {
-    out.push(`Fees ${pct2(s.assumptions.fees)} a year instead of ${pct2(plan.assumptions.fees)}.`);
-  }
-
-  const health: { now: BaselineCost; was: BaselineCost }[] = [];
-  for (const was of plan.baseline) {
-    const now = s.baseline.find((b) => b.id === was.id);
-    if (!now || !differs(now, was)) continue;
-    const label = BASELINE_INFO[was.id].label;
-    if (now.enabled !== was.enabled) out.push(`${label} ${now.enabled ? "switched back on" : "switched off"}.`);
-    if (now.amount !== was.amount) {
-      if (HEALTH.includes(was.id)) health.push({ now, was });
-      else out.push(`${label}: ${baselineAmount(now)} instead of ${baselineAmount(was)}.`);
-    } else if (now.enabled === was.enabled) out.push(`${label} changes.`);
-  }
-  const healthRatios = health.map(({ now, was }) => now.amount / (was.amount || 1));
-  if (health.length >= 2 && healthRatios.every((r) => Math.abs(r - healthRatios[0]) < 0.01)) {
-    out.push(`Health costs at ${Math.round(healthRatios[0] * 100)}% of what you planned.`);
-  } else {
-    for (const { now, was } of health) out.push(`${BASELINE_INFO[now.id].label}: ${baselineAmount(now)} instead of ${baselineAmount(was)}.`);
-  }
-  if (s.savings.balance !== plan.savings.balance) out.push(`Savings today ${money(s.savings.balance)} instead of ${money(plan.savings.balance)}.`);
-
-  return out;
-}
 
 /* ------------------------------------------------------------ what moved the most */
 

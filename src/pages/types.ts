@@ -12,6 +12,8 @@ export const PAGES = [
   { id: "next", label: "Next steps" },
   { id: "years", label: "Year by year" },
   { id: "assumptions", label: "Assumptions" },
+  { id: "checkin", label: "Check-in" },
+  { id: "setup", label: "Set up" },
 ] as const;
 
 export type PageId = (typeof PAGES)[number]["id"];

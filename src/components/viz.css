@@ -1,0 +1,101 @@
+/* Ring, gauge and donut: shared by Overview, What if, Goals, Setup and Check-in. */
+
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.ring__track {
+  stroke: var(--wash-2);
+}
+
+.ring__value {
+  stroke: var(--primary);
+  transition: stroke-dasharray 600ms var(--ease);
+}
+
+.gauge {
+  display: block;
+  width: 200px;
+  height: 112px;
+}
+
+.gauge__track {
+  stroke: var(--wash-2);
+}
+
+.gauge__value {
+  stroke: var(--red);
+  transition: d 500ms var(--ease);
+}
+
+.gauge--mid .gauge__value {
+  stroke: var(--tier-want);
+}
+
+.gauge--good .gauge__value {
+  stroke: var(--green);
+}
+
+.gauge__knob {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.donut {
+  position: relative;
+  flex: none;
+}
+
+.donut__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.donut__center b {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.donut__center span {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.donut__slice {
+  transition: stroke-dasharray 500ms var(--ease);
+}
+
+.donut__slice--base {
+  stroke: var(--tier-base);
+}
+
+.donut__slice--need {
+  stroke: var(--tier-need);
+}
+
+.donut__slice--want {
+  stroke: var(--tier-want);
+}
+
+.donut__slice--wish {
+  stroke: var(--tier-wish);
+}
+
+.donut__slice--tax {
+  stroke: var(--tier-tax);
+}
+

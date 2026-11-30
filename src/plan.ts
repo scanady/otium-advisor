@@ -169,6 +169,44 @@ export interface Plan {
   /** Built-in costs beyond the goals; see BASELINE_INFO. */
   baseline: BaselineCost[];
   income: IncomeStream[];
+  /** Guided setup: false until the household finishes it once. */
+  setupDone: boolean;
+  reviews: Reviews;
+}
+
+/** Key figures at the moment a setup or check-in was completed. */
+export interface Snapshot {
+  balance: number;
+  monthlyContribution: number;
+  /** Real annual return while saving, after fees, that the plan assumed then. */
+  returnBefore: number;
+  fundedRatio: number;
+  /** Chance the money lasts, 0–1. */
+  lasts: number;
+  nestEgg: number;
+  projectedAtFreedom: number;
+  requiredMonthly: number | null;
+  /** Freedom date, months since year 0. */
+  freedomMonth: number;
+  averageAnnualCost: number;
+}
+
+export interface ReviewRecord {
+  id: string;
+  /** ISO date the review was completed. */
+  date: string;
+  kind: "setup" | "check-in";
+  /** What changed, in plain sentences. */
+  changes: string[];
+  notes: string;
+  snapshot: Snapshot;
+}
+
+export interface Reviews {
+  /** How often to check in, in months. */
+  cadenceMonths: 3 | 6 | 12;
+  /** Oldest first. */
+  history: ReviewRecord[];
 }
 
 /** Fills fields added after a plan file was first saved. */
@@ -178,6 +216,8 @@ export function normalizePlan(p: Plan): Plan {
     ...p,
     assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES },
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
+    setupDone: p.setupDone ?? false,
+    reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
   };
 }
 
@@ -290,6 +330,8 @@ export function samplePlan(): Plan {
       goal({ id: "g-car", name: "Replace a car", category: "other", amount: 45_000, count: 1, frequency: "recurring", everyYears: 8, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "need", votes: ["need", "want"] }),
     ],
     baseline: defaultBaseline(),
+    setupDone: false,
+    reviews: { cadenceMonths: 6, history: [] },
     income: [
       { id: "i-ss-a", kind: "social-security", name: "Alex: Social Security", person: 0, amount: 36_000, claimAge: 67 },
       { id: "i-ss-j", kind: "social-security", name: "Jordan: Social Security", person: 1, amount: 29_000, claimAge: 67 },
@@ -309,6 +351,7 @@ export function blankPlan(): Plan {
     savings: { balance: 0, monthlyContribution: 0 },
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],
     baseline: defaultBaseline(),
+    setupDone: false,
     income: [],
   };
 }

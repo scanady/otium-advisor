@@ -8,6 +8,7 @@ import { ageLabel, duration, money, moneyRound, moneyShort, monthLabel, monthLab
 import { ADVISORS } from "../guidance";
 import { oddsWord, tierSentence, type Segment } from "../narrative";
 import type { Plan } from "../plan";
+import { reviewState } from "../review";
 import type { PageProps } from "./types";
 import "./OverviewPage.css";
 
@@ -346,6 +347,30 @@ function Steps({ recs, go }: Pick<PageProps, "recs" | "go">) {
   );
 }
 
+/** The next facilitated session: setup if never done, otherwise the periodic check-in. */
+function SessionPrompt({ plan }: { plan: Plan }) {
+  const s = reviewState(plan);
+  if (s.state === "ok") return null;
+  const month = (d: Date) => d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const copy =
+    s.state === "setup"
+      ? { title: "Make this plan yours", body: "A guided session walks the two of you through your picture of freedom, your goals, your money and the costs most people forget. About 20 minutes; you can stop and pick up later.", cta: "Set up your plan", href: "#/setup" }
+      : s.state === "due"
+        ? { title: s.last ? "Time for your check-in" : "Do your first check-in", body: `${s.last ? `Your last review was ${month(new Date(s.last.date))}. ` : ""}Update your balances, check spending against reality, revisit goals and see what moved. About 15 minutes.`, cta: "Start check-in", href: "#/checkin" }
+        : { title: `Check-in coming up in ${month(s.due)}`, body: "Gather your latest balances and a rough total of the last year's spending before you sit down together.", cta: "Check in now", href: "#/checkin" };
+  return (
+    <section className={`ov-session ov-session--${s.state}`} aria-labelledby="ov-session-title">
+      <div>
+        <h2 id="ov-session-title">{copy.title}</h2>
+        <p>{copy.body}</p>
+      </div>
+      <a className="btn" href={copy.href}>
+        {copy.cta}
+      </a>
+    </section>
+  );
+}
+
 export function OverviewPage(props: PageProps) {
   const { plan, result, update, levers, recs, go, openWhatIf } = props;
 
@@ -403,6 +428,7 @@ export function OverviewPage(props: PageProps) {
 
   return (
     <div className="stack ov">
+      <SessionPrompt plan={plan} />
       <div className="grid ov-top">
         <Destination plan={plan} r={r} dirty={dirty} />
         <PlanIt

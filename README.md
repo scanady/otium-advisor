@@ -16,6 +16,9 @@ npm start          # opens http://127.0.0.1:5317
 
 ## Pages
 
+- **Set up** (guided): a nine-step session for one or two people, about 20 minutes, that can be paused and resumed: who you are, your picture of freedom in each of your words, goals with each partner's priorities, savings, Social Security and other income, built-in costs, how cautious to be, then your plan and how often to check in.
+- **Check-in** (guided): the periodic review an advisor would run, every 3, 6 or 12 months: what was decided last time and how the figures moved, today's balances against what the plan expected, life changes, a spending check, goals and priorities, assumptions and costs, and a wrap-up that records what changed. Past check-ins are kept as a history.
+
 - **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next steps.
 - **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
 - **What if**: try decisions on a draft (date, saving, Social Security age, lifestyle, legacy, market outlook) and watch the outcome change; adopt it when you agree.
