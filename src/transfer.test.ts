@@ -19,6 +19,7 @@ const planWithAccounts = (): Plan => {
       ...withAcc.income,
       { ...newIncome("pension"), amount: 24_000, start: { type: "retire", person: 1 }, end: { type: "age", person: 0, age: 90 } },
       { ...newIncome("work"), amount: 18_000, start: { type: "retire", person: 0 }, end: { type: "all-retired" } },
+      { ...newIncome("annuity"), payout: "once", amount: 250_000, start: { type: "year", year: 2033 }, end: { type: "end" } },
     ],
   };
 };

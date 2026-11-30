@@ -2,6 +2,7 @@ import { setSavings, switchDetail } from "./accounts";
 import {
   ACCOUNT_KINDS,
   INCOME_SOURCES,
+  LUMP_SUM_SOURCES,
   newId,
   type Account,
   type AccountKind,
@@ -32,6 +33,7 @@ export const COLUMNS = [
   "Claim age",
   "Starts",
   "Ends",
+  "Lump sum",
 ] as const;
 
 type Row = Record<(typeof COLUMNS)[number], string>;
@@ -98,9 +100,9 @@ export function exportRows(plan: Plan): Row[] {
       What: "Income",
       Type: INCOME_SOURCES[i.source].label,
       "Name (optional)": i.name,
-      "Amount per month": num(i.amount / 12),
-      Starts: whenText(i.start, plan.people),
-      Ends: whenText(i.end, plan.people),
+      ...(i.payout === "once"
+        ? { "Lump sum": num(i.amount), Starts: whenText(i.start, plan.people) }
+        : { "Amount per month": num(i.amount / 12), Starts: whenText(i.start, plan.people), Ends: whenText(i.end, plan.people) }),
     });
   }
   return rows;
@@ -270,13 +272,23 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       out.socialSecurity.push({ id: newId(), kind: "social-security", name: "", person: who, amount: Math.round(monthly * 12), claimAge: claim });
     } else if (what === "income") {
       const source = SOURCE_ALIASES[norm(get(r, "Type"))] ?? "other";
+      if (get(r, "Lump sum") !== "") {
+        const lump = money(get(r, "Lump sum"));
+        if (lump === null) return problem("Lump sum needs to be a number, like 250000.");
+        if (!LUMP_SUM_SOURCES.includes(source)) return problem(`${INCOME_SOURCES[source].label} can't be a lump sum; give an amount per month instead.`);
+        const paid = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
+        if (!paid || paid.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
+        out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: Math.round(lump), start: paid, end: { type: "end" } });
+        out.read++;
+        return;
+      }
       const monthly = money(get(r, "Amount per month"));
       if (monthly === null) return problem("Amount per month needs to be a number.");
       const start = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
       const end = when(get(r, "Ends"), people, INCOME_SOURCES[source].end);
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
-      out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, amount: Math.round(monthly * 12), start, end });
+      out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: Math.round(monthly * 12), start, end });
     } else {
       return problem(`"What" should be Account, Social Security or Income, not "${get(r, "What")}".`);
     }

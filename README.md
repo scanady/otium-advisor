@@ -33,6 +33,8 @@ Monthly, in today's dollars. Before freedom the balance earns the "while saving"
 
 Each person has their own age for stopping work. Freedom starts when the first of you stops; until the other stops too, their take-home pay counts as income and their share of the monthly saving keeps going (their own accounts plus half of joint ones, or half of a single total). Health cover before Medicare starts for each person when they stop working. Goals and income can start or end when a particular person stops working or once you both have.
 
+A pension, annuity or other income can be paid as yearly payments or as one lump sum. A lump sum joins your savings in the month it's paid, before or after freedom, and is taxed as you draw on it like the rest of your savings.
+
 The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
 
 Built-in costs are added on top of your goals, because nearly every household has them whether or not they're listed: health insurance before Medicare and health care on Medicare (per person, rising faster than inflation), long-term care late in life, and an unplanned-cost cushion (a share of recurring spending). Each has a sourced default and can be adjusted or switched off on Goals. Investment and advice fees are subtracted from returns, and Overview shows what tax and fees cost in dollars.

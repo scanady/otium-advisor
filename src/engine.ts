@@ -4,8 +4,8 @@ import { BASELINE_INFO, incomeLabel, type BaselineCost, type Goal, type IncomeSt
  * Monthly projection in today's (real) dollars.
  *
  * Steady path:
- * - Before freedom: balance grows at `returnBefore`, receives the monthly contribution,
- *   and pays any goal costs that fall before freedom.
+ * - Before freedom: balance grows at `returnBefore`, receives the monthly contribution and
+ *   any lump sums paid before freedom, and pays any goal costs that fall before freedom.
  * - From freedom: each month's goal costs minus income are withdrawn at the start of the
  *   month, grossed up for withdrawal tax; the rest grows at `returnAfter`.
  * - The plan runs until the last person reaches their life expectancy.
@@ -136,10 +136,17 @@ function goalFlows(g: Goal, t: Timeline, people: Person[]): Float64Array {
   return flows;
 }
 
-/** Monthly income of one stream; counted from the freedom date only. */
+export const isLumpSum = (i: IncomeStream) => i.kind === "other" && i.payout === "once";
+
+/** Monthly income of one stream; payments count from the freedom date only, a lump sum whenever it arrives. */
 function incomeFlows(i: IncomeStream, t: Timeline, people: Person[]): Float64Array {
   const flows = new Float64Array(Math.max(0, t.end - t.start));
   const { start, annual } = incomeStart(i, people, t.freedom);
+  if (isLumpSum(i)) {
+    // Arrives in one month, before freedom too; one already paid is in today's savings.
+    if (start >= t.start && start < t.end) flows[start - t.start] = i.amount;
+    return flows;
+  }
   const e = Math.min(i.kind === "other" ? resolveUntil(i.end, people, t.freedom) : Infinity, t.end);
   for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = annual / 12;
   return flows;
@@ -166,6 +173,8 @@ interface Flows {
   goalTotal: Float64Array;
   /** Income, including pay and saving from whoever still works after freedom begins. */
   incomeTotal: Float64Array;
+  /** Lump sums, added straight to savings in the month they arrive (taxed later as withdrawn). */
+  lumpTotal: Float64Array;
   /**
    * Share of the monthly contribution still being saved each month after freedom begins
    * (0–1). `incomeTotal` already counts it at the plan's own contribution.
@@ -228,8 +237,18 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
   }));
   const items = [...baseItems, ...goalItems];
   const working = stillWorkingFlows(plan, t);
-  const income = [...plan.income.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
-  return { t, items, income, goalTotal: sum(items.map((i) => i.flows), n), incomeTotal: sum(income, n), carry: working.carry };
+  const steady = plan.income.filter((i) => !isLumpSum(i));
+  const lumps = plan.income.filter(isLumpSum).map((i) => incomeFlows(i, t, plan.people));
+  const income = [...steady.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
+  return {
+    t,
+    items,
+    income,
+    goalTotal: sum(items.map((i) => i.flows), n),
+    incomeTotal: sum(income, n),
+    lumpTotal: sum(lumps, n),
+    carry: working.carry,
+  };
 }
 
 /**
@@ -285,7 +304,7 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
     const k = m - t.start;
-    pv += gross(f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) * disc;
+    pv += (gross(f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) - f.lumpTotal[k]) * disc;
     disc /= 1 + r;
   }
   // `disc` is now the discount factor over the whole freedom period.
@@ -306,7 +325,7 @@ function accumulate(plan: Plan, f: Flows, contribution: number) {
   let balance = plan.savings.balance;
   let perDollar = 0; // balance at freedom per $1/month of contribution
   for (let m = t.start; m < t.freedom && m < t.end; m++) {
-    balance = balance * (1 + r) + contribution - f.goalTotal[m - t.start];
+    balance = balance * (1 + r) + contribution - f.goalTotal[m - t.start] + f.lumpTotal[m - t.start];
     perDollar = perDollar * (1 + r) + 1;
   }
   return { balance, perDollar };
@@ -392,9 +411,9 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
       const k = m - t.start;
       const shock = z[row + Math.min(k, MAX_MONTHS - 1)];
       if (m < t.freedom) {
-        balance = balance * Math.exp(muPre + sdPre * shock) + contribution - f.goalTotal[k];
+        balance = balance * Math.exp(muPre + sdPre * shock) + contribution - f.goalTotal[k] + f.lumpTotal[k];
       } else {
-        balance -= gross(f.goalTotal[k] - f.incomeTotal[k], tax);
+        balance += f.lumpTotal[k] - gross(f.goalTotal[k] - f.incomeTotal[k], tax);
         if (balance < 0) {
           lasted = false;
           balance = 0;
@@ -596,6 +615,10 @@ function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent
   }
   for (const i of plan.income) {
     const { start, annual } = incomeStart(i, plan.people, t.freedom);
+    if (isLumpSum(i)) {
+      if (within(start)) ev.push({ month: start, kind: "income", label: `${incomeLabel(i, plan.people)} paid as a lump sum, ${moneyText(i.amount)}` });
+      continue;
+    }
     const s = Math.max(start, t.freedom);
     if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
   }
@@ -631,6 +654,8 @@ function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perD
   }
   return Math.max(0, b);
 }
+
+const moneyText = (n: number) => Math.round(n).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const today = options.today ?? new Date();
@@ -680,7 +705,9 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
   const grossUp = 1 / (1 - tax);
   const incomePVNet = f.income.map(pvNet).reduce((a, b) => a + b, 0);
-  const incomePV = incomePVNet * grossUp * scale;
+  // Lump sums land in savings untaxed and are taxed as withdrawn, so they offset the nest egg one for one.
+  const lumpPV = pvNet(f.lumpTotal);
+  const incomePV = (incomePVNet * grossUp + lumpPV) * scale;
   const goals: GoalImpact[] = plan.goals.map((g, gi) => {
     let before = 0;
     for (let m = t.start; m < t.freedom && m < t.end; m++) before += goalItems[gi].flows[m - t.start];
@@ -731,15 +758,16 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
       };
     }
     if (m < t.freedom) {
-      balance = balance * (1 + rPre) + plan.savings.monthlyContribution - f.goalTotal[k];
+      balance = balance * (1 + rPre) + plan.savings.monthlyContribution - f.goalTotal[k] + f.lumpTotal[k];
       row.contributions += plan.savings.monthlyContribution;
+      row.income += f.lumpTotal[k];
       row.goalSpending += f.goalTotal[k];
     } else {
       if (row.phase === "saving") row.phase = "transition";
-      const w = gross(f.goalTotal[k] - f.incomeTotal[k], tax);
+      const w = gross(f.goalTotal[k] - f.incomeTotal[k], tax) - f.lumpTotal[k];
       balance = (balance - w) * (1 + rPost);
       row.goalSpending += f.goalTotal[k];
-      row.income += f.incomeTotal[k];
+      row.income += f.incomeTotal[k] + f.lumpTotal[k];
       row.withdrawals += w;
     }
     if (balance < 0 && depletion === null && m >= t.freedom) depletion = m;
@@ -765,7 +793,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   {
     let b = req.nestEgg;
     for (let m = t.freedom; m < t.end; m++) {
-      b = (b - gross(f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
+      b = (b + f.lumpTotal[m - t.start] - gross(f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
       if (b > 0) feeTotal += (b * fees) / 12;
     }
   }
@@ -796,15 +824,15 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
       nestEggShare: Math.max(0, req.nestEgg - noFees),
     },
   ];
-  if (f.income.length) {
+  if (f.income.length || lumpPV > 0) {
     const working = plan.people.some((p) => retireMonth(p) > t.freedom);
     costs.push({
       id: "income",
       label: working ? "Pay, Social Security and other income" : "Social Security and other income",
       group: "income",
-      averageAnnual: -freedomAverage(f.incomeTotal),
+      averageAnnual: -freedomAverage(f.incomeTotal) - freedomAverage(f.lumpTotal),
       firstYear: -incomeAtFreedom,
-      nestEggShare: -incomePVNet * scale,
+      nestEggShare: -(incomePVNet + lumpPV) * scale,
     });
   }
   const averageAnnualCost = freedomAverage(f.goalTotal) + costs.find((c) => c.id === "tax")!.averageAnnual;

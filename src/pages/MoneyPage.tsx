@@ -2,9 +2,10 @@ import { Plus, Trash2 } from "lucide-react";
 import { socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { ImportExport } from "../components/ImportExport";
+import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
-import { AnnualAmount, AutoName, Field, NumberField, Slider, WhenPicker } from "../components/fields";
+import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
 import "./MoneyPage.css";
@@ -354,24 +355,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
                   <span className="income-name">
                     <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setIncome(s.id, { name })} />
                   </span>
-                  <Field label="Kind">
-                    <select value={s.source} onChange={(e) => setIncome(s.id, { source: e.target.value as IncomeSource })}>
-                      {(Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => (
-                        <option key={k} value={k}>
-                          {INCOME_SOURCES[k].label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Amount, today's dollars">
-                    <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
-                  </Field>
-                  <Field label="Starts">
-                    <WhenPicker label={`${incomeLabel(s, people)} start`} value={s.start} people={people} onChange={(start) => setIncome(s.id, { start })} />
-                  </Field>
-                  <Field label="Ends">
-                    <WhenPicker label={`${incomeLabel(s, people)} end`} value={s.end} people={people} allowEnd onChange={(end) => setIncome(s.id, { end })} />
-                  </Field>
+                  <OtherIncomeFields income={s} people={people} onChange={(patch) => setIncome(s.id, patch)} />
                   <button type="button" className="icon-btn mn-remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
                     <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                   </button>

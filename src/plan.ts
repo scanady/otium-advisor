@@ -77,11 +77,19 @@ export type IncomeStream =
       /** Your own name; empty means named from `source`. */
       name: string;
       source: IncomeSource;
-      /** Per year. */
+      /** Paid every year from `start` to `end`, or once as a lump sum at `start`. */
+      payout: Payout;
+      /** Per year; the whole sum when paid once. */
       amount: number;
       start: When;
+      /** Ignored when paid once. */
       end: Until;
     };
+
+export type Payout = "yearly" | "once";
+
+/** Kinds of income that can come as one lump sum instead of payments. */
+export const LUMP_SUM_SOURCES: readonly IncomeSource[] = ["pension", "annuity", "other"];
 
 export type IncomeSource = "pension" | "rental" | "work" | "annuity" | "other";
 
@@ -338,7 +346,7 @@ export function normalizePlan(input: Plan): Plan {
   return {
     ...p,
     assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto ?? true },
-    income: p.income.map((i) => (i.kind === "other" ? { ...i, source: i.source ?? "other" } : i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i)),
+    income: p.income.map((i) => (i.kind === "other" ? { ...i, source: i.source ?? "other", payout: i.payout ?? "yearly" } : i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i)),
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
@@ -496,5 +504,5 @@ export function incomeLabel(i: IncomeStream, people: Person[]): string {
 
 export function newIncome(source: IncomeSource): Extract<IncomeStream, { kind: "other" }> {
   const info = INCOME_SOURCES[source];
-  return { id: newId(), kind: "other", name: "", source, amount: 0, start: info.start, end: info.end };
+  return { id: newId(), kind: "other", name: "", source, payout: "yearly", amount: 0, start: info.start, end: info.end };
 }

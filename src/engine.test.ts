@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateLevers, freedomMonth, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution } from "./engine";
-import { normalizePlan, samplePlan, type Plan } from "./plan";
+import { normalizePlan, samplePlan, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
@@ -57,7 +57,7 @@ describe("project", () => {
   it("income only counts from the freedom date", () => {
     const withEarlyIncome: Plan = {
       ...together(samplePlan()),
-      income: [{ id: "x", kind: "other", name: "Rental", source: "rental", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
+      income: [{ id: "x", kind: "other", name: "Rental", source: "rental", payout: "yearly", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
     };
     const r = run(withEarlyIncome);
     expect(r.years.filter((y) => y.phase === "saving").every((y) => y.income === 0)).toBe(true);
@@ -98,6 +98,36 @@ describe("project", () => {
     const a = run(base).requirement.nestEgg;
     const b = run(spread).requirement.nestEgg;
     expect(Math.abs(a - b) / b).toBeLessThan(0.02);
+  });
+});
+
+describe("lump sums", () => {
+  const pension = (start: When): Plan["income"][number] => ({
+    id: "lump",
+    kind: "other",
+    name: "",
+    source: "pension",
+    payout: "once",
+    amount: 300_000,
+    start,
+    end: { type: "end" },
+  });
+
+  it("a lump sum at freedom cuts the nest egg by the amount and isn't counted as yearly income", () => {
+    const spend: Plan = { ...samplePlan(), legacy: { mode: "spend", target: 0 } };
+    const base = run(spend);
+    const withLump = run({ ...spend, income: [...spend.income, pension({ type: "freedom" })] });
+    expect(base.requirement.nestEgg - withLump.requirement.nestEgg).toBeCloseTo(300_000, 0);
+    expect(withLump.incomeAtFreedom).toBeCloseTo(base.incomeAtFreedom, 6);
+    const total = withLump.costs.filter((c) => c.group !== "fees").reduce((sum, c) => sum + c.nestEggShare, 0);
+    expect(total / withLump.requirement.nestEgg).toBeCloseTo(1, 3);
+  });
+
+  it("a lump sum before freedom is added to savings and grows", () => {
+    const base = run(samplePlan());
+    const early = run({ ...samplePlan(), income: [...samplePlan().income, pension({ type: "year", year: 2028 })] });
+    expect(early.projectedAtFreedom - base.projectedAtFreedom).toBeGreaterThan(300_000);
+    expect(early.requirement.nestEgg).toBeCloseTo(base.requirement.nestEgg, 0);
   });
 });
 

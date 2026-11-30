@@ -201,6 +201,9 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     if (was && isSocialSecurity(inc) && isSocialSecurity(was) && inc.amount !== was.amount) {
       out.push(`${s.people[inc.person]?.name ?? "Someone"}'s Social Security at 67: ${money(inc.amount)} a year instead of ${money(was.amount)}.`);
     }
+    if (was && inc.kind === "other" && was.kind === "other" && inc.payout !== was.payout) {
+      out.push(`${incomeLabel(inc, s.people)} paid ${inc.payout === "once" ? `as a lump sum of ${money(inc.amount)}` : `as payments of ${money(inc.amount)} a year`} instead of ${was.payout === "once" ? "a lump sum" : "payments"}.`);
+    }
   }
 
   return out;

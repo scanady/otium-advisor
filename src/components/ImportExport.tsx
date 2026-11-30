@@ -130,8 +130,8 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
                   {[...preview.socialSecurity, ...preview.income].map((i) => (
                     <li key={i.id}>
                       <span>{incomeLabel(i, plan.people)}</span>
-                      <span className="muted">{i.kind === "social-security" ? `claims at ${i.claimAge}` : "income"}</span>
-                      <b className="num">{money(i.amount / 12)}/mo</b>
+                      <span className="muted">{i.kind === "social-security" ? `claims at ${i.claimAge}` : i.payout === "once" ? "lump sum" : "income"}</span>
+                      <b className="num">{i.kind === "other" && i.payout === "once" ? money(i.amount) : `${money(i.amount / 12)}/mo`}</b>
                       <span />
                     </li>
                   ))}

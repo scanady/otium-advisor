@@ -26,6 +26,7 @@ import {
 import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
 import { ImportExport } from "../components/ImportExport";
+import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { setSavings, switchDetail } from "../accounts";
@@ -252,7 +253,8 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
     go("overview");
   };
 
-  const income = plan.income.reduce((sum, s) => sum + (isSocialSecurity(s) ? s.amount * socialSecurityFactor(s.claimAge) : s.amount), 0);
+  const income = plan.income.reduce((sum, s) => sum + (isSocialSecurity(s) ? s.amount * socialSecurityFactor(s.claimAge) : s.payout === "once" ? 0 : s.amount), 0);
+  const lumpSums = plan.income.reduce((sum, s) => sum + (isOther(s) && s.payout === "once" ? s.amount : 0), 0);
   const costsOn = plan.baseline.filter((b) => b.enabled).length;
   const preset = matchingPreset(plan.assumptions);
 
@@ -265,7 +267,10 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
     {
       id: "income",
       title: "What comes in",
-      summary: income > 0 ? `${moneyShort(income)} a year` : "None counted yet",
+      summary:
+        income > 0 || lumpSums > 0
+          ? [income > 0 && `${moneyShort(income)} a year`, lumpSums > 0 && `${moneyShort(lumpSums)} lump sum`].filter(Boolean).join(" + ")
+          : "None counted yet",
     },
     { id: "costs", title: "Costs you might not list", summary: `${costsOn} of ${plan.baseline.length} included` },
     { id: "caution", title: "How cautious to be", summary: `${preset?.label ?? "Custom"} · ${pct2(plan.assumptions.withdrawalTax)} tax` },
@@ -1082,24 +1087,7 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
                 <span className="income-name">
                   <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setOther(s.id, { name })} />
                 </span>
-                <Field label="Kind">
-                  <select value={s.source} onChange={(e) => setOther(s.id, { source: e.target.value as IncomeSource })}>
-                    {(Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => (
-                      <option key={k} value={k}>
-                        {INCOME_SOURCES[k].label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Amount">
-                  <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
-                </Field>
-                <Q label="Starts">
-                  <WhenPicker label={`${incomeLabel(s, people)} starts`} value={s.start} people={people} onChange={(start) => setOther(s.id, { start })} />
-                </Q>
-                <Q label="Ends">
-                  <WhenPicker label={`${incomeLabel(s, people)} ends`} value={s.end} people={people} allowEnd onChange={(end) => setOther(s.id, { end })} />
-                </Q>
+                <OtherIncomeFields income={s} people={people} onChange={(patch) => setOther(s.id, patch)} />
                 <button type="button" className="icon-btn su-other__remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
                   <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                 </button>
