@@ -1,0 +1,227 @@
+/* Overview: answer first, then what it pays for, the odds, the picture, the moves. */
+
+.ov-top {
+  align-items: end;
+  row-gap: 24px;
+}
+
+.ov-top__answer {
+  grid-column: 1 / span 8;
+}
+
+.ov-facts {
+  grid-column: 9 / span 4;
+  border-top: 1px solid var(--ink);
+}
+
+.ov-facts .stmt__value {
+  white-space: normal;
+}
+
+.ov-tiers__comment {
+  margin-top: 14px;
+}
+
+/* ---------------------------------------------------------------- odds */
+
+.ov-odds {
+  row-gap: 24px;
+  align-items: start;
+}
+
+.ov-odds__lead {
+  grid-column: 1 / span 7;
+  display: grid;
+  gap: 10px;
+}
+
+.ov-odds__big {
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.ov-odds__n {
+  font-weight: 600;
+}
+
+.ov-odds__word {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.ov-odds__rows {
+  grid-column: 9 / span 4;
+  border-top: 1px solid var(--rule);
+}
+
+/* ---------------------------------------------------------------- chart + figures */
+
+.ov-money {
+  align-items: start;
+  row-gap: 40px;
+}
+
+.ov-money__chart {
+  grid-column: 1 / span 7;
+  min-width: 0;
+}
+
+.ov-money__figures {
+  grid-column: 9 / span 4;
+}
+
+.ov-money__legend {
+  margin: 10px 0 8px;
+}
+
+.ov-money__figures .stmt__row:first-child {
+  padding-top: 4px;
+}
+
+/* ---------------------------------------------------------------- moves */
+
+.ov-moves,
+.ov-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ov-move:first-child {
+  padding-top: 4px;
+}
+
+.ov-move__what {
+  display: grid;
+  gap: 2px;
+}
+
+.ov-move__what b {
+  font-size: 15px;
+}
+
+.ov-move__impact {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.ov-move__impact dt {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.ov-move__impact dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ov-impact__none {
+  font-weight: 400;
+  color: var(--grey);
+}
+
+.ov-move__try {
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- next steps */
+
+.ov-steps__row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 11px 0 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ov-steps__row:first-child {
+  padding-top: 4px;
+}
+
+.ov-steps__row .tag {
+  justify-self: start;
+}
+
+.ov-steps__title {
+  justify-self: start;
+  text-align: left;
+  font-size: 15px;
+}
+
+.ov-steps__who {
+  font-size: 13px;
+  color: var(--grey);
+  text-align: right;
+}
+
+/* ---------------------------------------------------------------- limits */
+
+.ov-blind {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 4px;
+}
+
+@media (max-width: 1100px) {
+  .ov-move {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ov-move__impact {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .ov-top__answer,
+  .ov-facts,
+  .ov-odds__lead,
+  .ov-odds__rows,
+  .ov-money__chart,
+  .ov-money__figures {
+    grid-column: 1 / -1;
+  }
+
+  .ov-odds__big {
+    font-size: 24px;
+  }
+
+  .ov-move {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-move__impact {
+    grid-row: auto;
+  }
+
+  .ov-move__try {
+    justify-self: start;
+  }
+
+  .ov-steps__row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .ov-steps__who {
+    grid-column: 2;
+    text-align: left;
+  }
+}

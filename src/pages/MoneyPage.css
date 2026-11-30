@@ -1,0 +1,171 @@
+.money {
+  display: grid;
+  gap: 40px;
+}
+
+.money__grid {
+  align-items: start;
+  row-gap: 40px;
+}
+
+.money__main {
+  grid-column: 1 / span 8;
+  gap: 40px;
+}
+
+.money__aside {
+  grid-column: 10 / span 3;
+  position: sticky;
+  top: 140px;
+}
+
+.money__people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 24px;
+}
+
+.money__person {
+  display: grid;
+  gap: 14px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.money__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  align-items: start;
+}
+
+.money__row--wide {
+  gap: 20px 40px;
+}
+
+.money__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.money__actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.money__freedom {
+  display: grid;
+  gap: 14px;
+}
+
+.money__when {
+  font-size: 16px;
+  max-width: 60ch;
+}
+
+.money__h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.money__ss {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 32px 24px;
+}
+
+.money__ss-item {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+
+.money__ss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.money__claimed {
+  font-size: 15px;
+}
+
+.money__compare {
+  font-size: 13.5px;
+}
+
+.money__compare th {
+  font-weight: 600;
+}
+
+.money__ss-note {
+  margin-top: 20px;
+}
+
+.money__other {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.money__other-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.money__other-item:first-child {
+  padding-top: 0;
+}
+
+.money__remove {
+  margin-top: 24px;
+  margin-left: auto;
+}
+
+.money__aside-note {
+  margin-top: 14px;
+}
+
+@media (max-width: 1100px) {
+  .money__main {
+    grid-column: 1 / span 12;
+  }
+
+  .money__aside {
+    grid-column: 1 / span 12;
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .money__aside {
+    position: static;
+  }
+
+  .money__remove {
+    margin-top: 0;
+  }
+
+  .money__people,
+  .money__ss {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .money__when {
+    font-size: 15px;
+  }
+}

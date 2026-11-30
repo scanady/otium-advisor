@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { moneyShort } from "../format";
+
+export type Tone = "ink" | "green" | "grey" | "red";
+
+export interface ChartSeries {
+  id: string;
+  label: string;
+  /** One value per entry in `years`; null = no point. */
+  values: (number | null)[];
+  kind: "area" | "line" | "dashed";
+  tone: Tone;
+}
+
+export interface ChartMarker {
+  year: number;
+  label: string;
+  tone?: Tone;
+}
+
+interface Props {
+  years: number[];
+  series: ChartSeries[];
+  /** Range of outcomes, e.g. 10th–90th percentile of simulated markets. */
+  band?: { low: number[]; high: number[]; label: string };
+  markers?: ChartMarker[];
+  /** A single target point, e.g. the nest egg needed at freedom. */
+  target?: { year: number; value: number; label: string };
+  /** Age rows under the year axis. */
+  ages?: { name: string; ages: number[] }[];
+  /** Notes shown in the hover readout, by year. */
+  notes?: Record<number, string[]>;
+  height?: number;
+  ariaLabel: string;
+}
+
+const TONE: Record<Tone, string> = {
+  ink: "var(--ink)",
+  green: "var(--green)",
+  grey: "var(--grey-mid)",
+  red: "var(--red)",
+};
+
+const M = { top: 22, right: 18, left: 64, bottom: 30 };
+const AGE_ROW = 17;
+
+function niceStep(max: number, count: number): number {
+  const raw = max / count;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const f of [1, 2, 2.5, 5, 10]) if (f * pow >= raw) return f * pow;
+  return 10 * pow;
+}
+
+/** Year-indexed balance chart with a keyboard- and pointer-driven readout. */
+export function BalanceChart({ years, series, band, markers = [], target, ages = [], notes = {}, height = 320, ariaLabel }: Props) {
+  const [width, setWidth] = useState(800);
+  const [hover, setHover] = useState<number | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(320, entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const bottom = M.bottom + ages.length * AGE_ROW;
+  const plotW = width - M.left - M.right;
+  const plotH = height - M.top - bottom;
+
+  const { yMax, ticks } = useMemo(() => {
+    let max = target?.value ?? 0;
+    for (const s of series) for (const v of s.values) if (v !== null && v > max) max = v;
+    // The band's optimistic edge can dwarf everything; let it clip past 140% of the paths.
+    const cap = max * 1.4;
+    if (band) for (const v of band.high) if (v > max) max = Math.min(v, cap);
+    max = Math.max(max, 1);
+    const step = niceStep(max, 4);
+    const top = Math.ceil(max / step) * step;
+    const t: number[] = [];
+    for (let v = 0; v <= top + 1e-6; v += step) t.push(v);
+    return { yMax: top, ticks: t };
+  }, [series, band, target]);
+
+  const n = years.length;
+  const x = (i: number) => M.left + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
+  const y = (v: number) => M.top + plotH - (Math.min(Math.max(v, 0), yMax) / yMax) * plotH;
+  const indexOfYear = (year: number) => years.indexOf(year);
+
+  const linePath = (values: (number | null)[]) => {
+    let d = "";
+    let pen = false;
+    values.forEach((v, i) => {
+      if (v === null) {
+        pen = false;
+        return;
+      }
+      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+    });
+    return d;
+  };
+  const areaPath = (values: (number | null)[]) => {
+    const pts = values.map((v, i) => (v === null ? null : ([x(i), y(v)] as const))).filter(Boolean) as [number, number][];
+    if (!pts.length) return "";
+    return `M${pts[0][0]},${y(0)}${pts.map(([px, py]) => `L${px.toFixed(1)},${py.toFixed(1)}`).join("")}L${pts.at(-1)![0]},${y(0)}Z`;
+  };
+  const bandPath = band
+    ? `M${band.high.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("L")}L${band.low
+        .map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`)
+        .reverse()
+        .join("L")}Z`
+    : "";
+
+  const yearStep = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 64))));
+  const xTicks = years.map((yr, i) => ({ yr, i })).filter(({ i }) => i % yearStep === 0);
+
+  const onPointer = (e: PointerEvent<SVGRectElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rel = (e.clientX - rect.left) / rect.width;
+    setHover(Math.min(n - 1, Math.max(0, Math.round(rel * (n - 1)))));
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      setHover((h) => Math.min(n - 1, Math.max(0, (h ?? 0) + (e.key === "ArrowRight" ? 1 : -1))));
+    } else if (e.key === "Escape") setHover(null);
+  };
+
+  const hx = hover !== null ? x(hover) : 0;
+  const readoutLeft = hover !== null && hx > width - 260;
+
+  return (
+    <div className="bchart" ref={wrap} tabIndex={0} role="group" aria-label={`${ariaLabel} Use left and right arrow keys to read each year.`} onKeyDown={onKey} onBlur={() => setHover(null)}>
+      <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} className={v === 0 ? "bchart__base" : "bchart__grid"} />
+            <text x={M.left - 10} y={y(v)} className="bchart__tick" textAnchor="end" dominantBaseline="middle">
+              {moneyShort(v)}
+            </text>
+          </g>
+        ))}
+        {xTicks.map(({ yr, i }) => (
+          <g key={yr}>
+            <text x={x(i)} y={M.top + plotH + 18} className="bchart__tick" textAnchor="middle">
+              {yr}
+            </text>
+            {ages.map((row, r) => (
+              <text key={row.name} x={x(i)} y={M.top + plotH + 18 + (r + 1) * AGE_ROW} className="bchart__age" textAnchor="middle">
+                {row.ages[i]}
+              </text>
+            ))}
+          </g>
+        ))}
+        {ages.map((row, r) => (
+          <text key={row.name} x={M.left - 10} y={M.top + plotH + 18 + (r + 1) * AGE_ROW} className="bchart__age bchart__age--name" textAnchor="end">
+            {row.name}
+          </text>
+        ))}
+        {band && <path d={bandPath} className="bchart__band" />}
+        {series
+          .filter((s) => s.kind === "area")
+          .map((s) => (
+            <path key={`${s.id}-a`} d={areaPath(s.values)} className={`bchart__area bchart__area--${s.tone}`} />
+          ))}
+        {markers
+          .map((mk) => ({ mk, i: indexOfYear(mk.year) }))
+          .filter(({ i }) => i >= 0)
+          .sort((a, b) => a.i - b.i)
+          .map(({ mk, i }, k, all) => {
+            // Labels of markers within ~90px of the previous one drop a line so they don't collide.
+            let row = 0;
+            for (let j = k - 1; j >= 0 && x(i) - x(all[j].i) < 90; j--) row++;
+            return (
+              <g key={`${mk.year}-${mk.label}`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
+                <line x1={x(i)} x2={x(i)} y1={M.top - 4} y2={M.top + plotH} />
+                <text x={x(i) + 5} y={M.top + 6 + row * 14}>
+                  {mk.label}
+                </text>
+              </g>
+            );
+          })}
+        {series.map((s) => (
+          <path
+            key={s.id}
+            d={linePath(s.values)}
+            fill="none"
+            stroke={TONE[s.tone]}
+            strokeWidth={s.kind === "dashed" ? 1.75 : 2}
+            strokeDasharray={s.kind === "dashed" ? "6 4" : undefined}
+            strokeLinejoin="round"
+          />
+        ))}
+        {target && indexOfYear(target.year) >= 0 && (
+          <g className="bchart__target">
+            <line x1={M.left} x2={x(indexOfYear(target.year))} y1={y(target.value)} y2={y(target.value)} />
+            <circle cx={x(indexOfYear(target.year))} cy={y(target.value)} r={4.5} />
+            <text x={M.left + 6} y={y(target.value) - 7}>
+              {target.label}
+            </text>
+          </g>
+        )}
+        {hover !== null && (
+          <g className="bchart__hover" pointerEvents="none">
+            <line x1={hx} x2={hx} y1={M.top} y2={M.top + plotH} />
+            {series.map((s) => {
+              const v = s.values[hover];
+              return v === null ? null : <circle key={s.id} cx={hx} cy={y(v)} r={3.5} fill={TONE[s.tone]} />;
+            })}
+          </g>
+        )}
+        <rect
+          x={M.left}
+          y={M.top}
+          width={Math.max(0, plotW)}
+          height={Math.max(0, plotH)}
+          fill="transparent"
+          onPointerMove={onPointer}
+          onPointerDown={onPointer}
+          onPointerLeave={() => setHover(null)}
+        />
+      </svg>
+      {hover !== null && (
+        <div className="bchart__readout" style={readoutLeft ? { right: width - hx + 12 } : { left: hx + 12 }} aria-live="polite">
+          <p className="bchart__readout-year">
+            {years[hover]}
+            {ages.length > 0 && <span> · {ages.map((a) => `${a.name} ${a.ages[hover]}`).join(", ")}</span>}
+          </p>
+          <dl>
+            {series.map((s) =>
+              s.values[hover] === null ? null : (
+                <div key={s.id}>
+                  <dt>
+                    <i className={`bchart__key bchart__key--${s.kind} bchart__key--${s.tone}`} />
+                    {s.label}
+                  </dt>
+                  <dd>{moneyShort(Math.max(0, s.values[hover]!))}</dd>
+                </div>
+              ),
+            )}
+            {band && (
+              <div>
+                <dt>
+                  <i className="bchart__key bchart__key--band" />
+                  {band.label}
+                </dt>
+                <dd>
+                  {moneyShort(band.low[hover])}–{moneyShort(band.high[hover])}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {notes[years[hover]]?.length ? (
+            <ul>
+              {notes[years[hover]].map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Legend row for a chart; mirrors the series styles. */
+export function ChartLegend({ items }: { items: { label: string; kind: ChartSeries["kind"] | "band"; tone?: Tone }[] }) {
+  return (
+    <ul className="legend">
+      {items.map((it) => (
+        <li key={it.label}>
+          <i className={`bchart__key bchart__key--${it.kind} bchart__key--${it.tone ?? "ink"}`} aria-hidden />
+          {it.label}
+        </li>
+      ))}
+    </ul>
+  );
+}

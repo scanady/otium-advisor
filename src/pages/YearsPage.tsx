@@ -1,0 +1,221 @@
+import { Fragment, useMemo, useState } from "react";
+import { Segmented } from "../components/fields";
+import { ageAt, yearOfMonth, type PlanEvent, type YearRow } from "../engine";
+import { money, monthLabel, monthLabelLong } from "../format";
+import { yearCommentary } from "../narrative";
+import type { PageProps } from "./types";
+import "./YearsPage.css";
+
+type Filter = "all" | "events";
+
+const FILTER_OPTIONS: { value: Filter; label: string }[] = [
+  { value: "all", label: "Every year" },
+  { value: "events", label: "Only years when something happens" },
+];
+
+/** Negative amounts keep their sign, set with a true minus. Withdrawn goes negative when income beats spending. */
+const balance = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
+
+/** 2.5% stays 2.5%, 4% stays 4%. */
+const pct1 = (n: number) => `${(n * 100).toFixed(1).replace(/\.0$/, "")}%`;
+
+const dash = (n: number, format: (n: number) => string = money) => (Math.round(n) === 0 ? "—" : format(n));
+
+type Group = "saving" | "freedom";
+const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
+
+export function YearsPage({ plan, result }: PageProps) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const t = result.timeline;
+  const hasP10 = result.odds.p10.length === result.years.length;
+  const lastYear = yearOfMonth(t.end - 1);
+  const columns = 9 + plan.people.length;
+
+  const upcoming = useMemo(() => result.events.filter((e) => e.month >= t.start).slice(0, 5), [result.events, t.start]);
+
+  const rows = useMemo(
+    () =>
+      result.years
+        .map((row, i) => ({ row, i, prev: result.years[i - 1] }))
+        .filter(({ row }) => filter === "all" || row.events.length > 0),
+    [result.years, filter],
+  );
+
+  const agesAt = (e: PlanEvent) => plan.people.map((p) => `${p.name} ${Math.floor(ageAt(p, e.month))}`).join(", ");
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <h1>
+          Freedom begins in <span className="em--strong">{monthLabelLong(t.freedom)}</span>.{" "}
+          {result.depletion === null ? (
+            <>
+              On steady returns the money <span className="em--green">lasts through {lastYear}</span>.
+            </>
+          ) : (
+            <>
+              On steady returns the money <span className="em--red">runs out in {monthLabelLong(result.depletion)}</span>.
+            </>
+          )}
+        </h1>
+        <p>
+          One row per year, with the reason for each figure beside it. Amounts are in today's dollars unless a column says otherwise. Years in which something happens
+          are marked.
+        </p>
+      </header>
+
+      <div className="grid yr-top">
+        <section className="sec yr-up" aria-labelledby="yr-up">
+          <div className="sec__head">
+            <h2 className="sec__title" id="yr-up">
+              Coming up
+            </h2>
+            <span className="sec__aside">The next {upcoming.length} milestones</span>
+          </div>
+          {upcoming.length ? (
+            <ol className="yr-up__list">
+              {upcoming.map((e) => (
+                <li key={`${e.month}-${e.label}`} className="yr-up__row">
+                  <span className="num yr-up__date">{monthLabel(e.month)}</span>
+                  <span className={`yr-up__label${e.kind === "depletion" ? " is-red" : ""}${e.kind === "freedom" ? " is-strong" : ""}`}>{e.label}</span>
+                  <span className="yr-up__ages num">{agesAt(e)}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="comment">Nothing is scheduled in the years ahead.</p>
+          )}
+        </section>
+
+        <section className="sec yr-key" aria-labelledby="yr-key">
+          <div className="sec__head">
+            <h2 className="sec__title" id="yr-key">
+              Show
+            </h2>
+          </div>
+          <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
+          <p className="note yr-key__note">
+            <span className="yr-mark" aria-hidden /> marks a year when something happens: freedom begins, a purchase, income starting, a Medicare or required-withdrawal
+            milestone, or the money running out. A green row is the year freedom begins; red figures are money that has run out.
+          </p>
+        </section>
+      </div>
+
+      <section aria-labelledby="yr-table-title">
+        <h2 className="sr-only" id="yr-table-title">
+          Every year of the plan
+        </h2>
+        <div className="yr-scroll" role="region" aria-labelledby="yr-table-title" tabIndex={0}>
+          <table className="table yr-table">
+            <thead>
+              <tr>
+                <th scope="col" className="yr-year">
+                  Year
+                </th>
+                {plan.people.map((p) => (
+                  <th scope="col" className="num yr-age" key={p.name + p.birthYear}>
+                    {p.name}
+                    <span className="yr-sub">age</span>
+                  </th>
+                ))}
+                <th scope="col" className="num">
+                  Saved
+                  <span className="yr-sub">into savings</span>
+                </th>
+                <th scope="col" className="num">
+                  Goals
+                  <span className="yr-sub">spending</span>
+                </th>
+                <th scope="col" className="num">
+                  Income
+                  <span className="yr-sub">Social Security etc.</span>
+                </th>
+                <th scope="col" className="num">
+                  Withdrawn
+                  <span className="yr-sub">incl. tax on it</span>
+                </th>
+                <th scope="col" className="num">
+                  Balance
+                  <span className="yr-sub">steady, today's $</span>
+                </th>
+                <th scope="col" className="num" title="The balance that nine in ten simulated market histories beat">
+                  Bad markets
+                  <span className="yr-sub">1 in 10 do worse</span>
+                </th>
+                <th scope="col" className="num">
+                  Balance
+                  <span className="yr-sub">that year's $</span>
+                </th>
+                <th scope="col" className="yr-why">
+                  What's happening
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ row, i, prev }, k) => {
+                const group = groupOf(row);
+                const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
+                const red = row.events.some((e) => e.kind === "depletion");
+                const isFreedom = row.events.some((e) => e.kind === "freedom");
+                const p10 = hasP10 ? result.odds.p10[i] : null;
+                const commentary = yearCommentary(row, prev, result);
+                return (
+                  <Fragment key={row.year}>
+                    {newGroup && (
+                      <tr className="yr-band">
+                        <th scope="colgroup" colSpan={columns}>
+                          <span className="yr-band__text">{group === "saving" ? "Saving years" : `Freedom from ${monthLabelLong(t.freedom)}`}</span>
+                        </th>
+                      </tr>
+                    )}
+                    <tr className={`yr-row${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}`}>
+                      <th scope="row" className="yr-year num">
+                        {row.events.length > 0 ? <span className={`yr-mark${red ? " yr-mark--red" : ""}`} aria-hidden /> : <span className="yr-mark yr-mark--none" aria-hidden />}
+                        {row.year}
+                        {row.events.length > 0 && <span className="sr-only">, a year when something happens</span>}
+                      </th>
+                      {plan.people.map((p, pi) => (
+                        <td className="num yr-age" key={p.name + p.birthYear}>
+                          {row.ages[pi]}
+                        </td>
+                      ))}
+                      <td className="num">{dash(row.contributions)}</td>
+                      <td className="num">{dash(row.goalSpending)}</td>
+                      <td className="num">{dash(row.income)}</td>
+                      <td className="num">{dash(row.withdrawals, balance)}</td>
+                      <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{balance(row.endBalance)}</td>
+                      <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : balance(Math.max(0, p10))}</td>
+                      <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{balance(row.endBalanceNominal)}</td>
+                      <td className="yr-why">
+                        {row.events.length > 0 && (
+                          <ul className="yr-events">
+                            {row.events.map((e) => (
+                              <li key={`${e.month}-${e.label}`} className={e.kind === "depletion" ? "is-red" : undefined}>
+                                <b>{e.label}</b> <span className="yr-events__when">{monthLabel(e.month)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <span className="yr-comment">{commentary}</span>
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={columns}>Nothing happens in this plan beyond the years themselves.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="note yr-foot">
+          Steady balance uses {pct1(plan.assumptions.returnBefore)} a year after inflation while saving and {pct1(plan.assumptions.returnAfter)} in freedom. In that
+          year's dollars grows it by {pct1(plan.assumptions.inflation)} inflation a year. Withdrawn is what leaves savings to pay for goals after income, including the{" "}
+          {pct1(plan.assumptions.withdrawalTax)} tax on it.
+        </p>
+      </section>
+    </div>
+  );
+}

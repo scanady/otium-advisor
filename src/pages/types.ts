@@ -1,0 +1,35 @@
+import type { LeverImpact, Result } from "../engine";
+import type { Recommendation } from "../guidance";
+import type { Plan } from "../plan";
+
+export type UpdatePlan = (fn: (p: Plan) => Plan) => void;
+
+export const PAGES = [
+  { id: "overview", label: "Overview" },
+  { id: "goals", label: "Goals" },
+  { id: "whatif", label: "What if" },
+  { id: "money", label: "Money" },
+  { id: "assumptions", label: "Assumptions" },
+  { id: "years", label: "Year by year" },
+  { id: "next", label: "Next steps" },
+] as const;
+
+export type PageId = (typeof PAGES)[number]["id"];
+
+export interface PageProps {
+  plan: Plan;
+  /** Projection of `plan` (deferred: may lag a keystroke behind while typing). */
+  result: Result;
+  update: UpdatePlan;
+  /** Open decisions ranked by impact on funding. */
+  levers: LeverImpact[];
+  recs: Recommendation[];
+  /** Navigate to another page. */
+  go: (page: PageId) => void;
+}
+
+export interface WhatIfProps extends PageProps {
+  /** Draft copy of the plan being explored; null = not started. Survives page changes. */
+  scenario: Plan | null;
+  setScenario: (p: Plan | null) => void;
+}

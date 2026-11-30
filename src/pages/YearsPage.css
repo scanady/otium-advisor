@@ -1,0 +1,228 @@
+/* Year by year: the almanac. Dense, ruled, with a reason beside every year. */
+
+.yr-top {
+  align-items: start;
+  row-gap: 32px;
+}
+
+.yr-up {
+  grid-column: 1 / span 7;
+}
+
+.yr-key {
+  grid-column: 9 / span 4;
+}
+
+.yr-key__note {
+  margin-top: 14px;
+}
+
+.yr-up__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yr-up__row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 8px 0 7px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.yr-up__row:first-child {
+  padding-top: 2px;
+}
+
+.yr-up__label.is-strong {
+  font-weight: 650;
+}
+
+.yr-up__label.is-red {
+  color: var(--red);
+  font-weight: 650;
+}
+
+.yr-up__ages {
+  font-size: 13px;
+  color: var(--grey);
+  text-align: right;
+  white-space: normal;
+}
+
+/* ---------------------------------------------------------------- table */
+
+/* The table scrolls inside its own frame so the header can stay put in both directions. */
+.yr-scroll {
+  overflow: auto;
+  max-height: min(78vh, 920px);
+  border-bottom: 1px solid var(--ink);
+  overscroll-behavior: contain;
+}
+
+.yr-table {
+  min-width: 1260px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.yr-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
+  line-height: 1.25;
+  padding-top: 10px;
+}
+
+.yr-sub {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--grey);
+}
+
+.yr-table th.yr-year {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 5.75rem;
+  padding: 8px 14px 8px 0;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  border-right: 1px solid var(--rule);
+}
+
+.yr-table thead .yr-year {
+  z-index: 3;
+  font-weight: 400;
+}
+
+.yr-age {
+  color: var(--grey);
+  width: 4.5rem;
+}
+
+.yr-table thead .yr-age {
+  color: var(--grey);
+}
+
+.yr-why {
+  min-width: 24rem;
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.yr-table thead .yr-why {
+  font-size: 12.5px;
+}
+
+.yr-row > * {
+  background: var(--row-bg, #fff);
+}
+
+.yr-row.is-freedom {
+  --row-bg: var(--green-soft);
+}
+
+.yr-row:not(.is-freedom):hover {
+  --row-bg: var(--wash);
+}
+
+.yr-table .is-red {
+  color: var(--red);
+}
+
+/* Phase bands. */
+.yr-table .yr-band th {
+  padding: 0;
+  background: var(--wash);
+  border-top: 1px solid var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.yr-band__text {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  padding: 6px 0;
+}
+
+/* Red-letter years. */
+.yr-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  background: var(--ink);
+}
+
+.yr-mark--red {
+  background: var(--red);
+}
+
+.yr-mark--none {
+  visibility: hidden;
+}
+
+.yr-key__note .yr-mark {
+  margin: 0 2px 0 0;
+}
+
+.yr-events {
+  margin: 0 0 3px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1px;
+}
+
+.yr-events b {
+  font-weight: 700;
+}
+
+.yr-events__when {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.yr-events .is-red .yr-events__when {
+  color: var(--red);
+}
+
+.yr-comment {
+  color: var(--text);
+}
+
+.yr-foot {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .yr-up,
+  .yr-key {
+    grid-column: 1 / -1;
+  }
+
+  .yr-up__row {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .yr-up__ages {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .yr-scroll {
+    max-height: 75vh;
+  }
+}

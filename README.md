@@ -14,19 +14,25 @@ npm start          # opens http://127.0.0.1:5317
 - No accounts, cloud, analytics, third-party fonts or scripts, and no LLM calls. A Content-Security-Policy blocks outside connections.
 - Back up or move your plan by copying `data/plan.json`.
 
-## What it answers
+## Pages
 
-1. What your goals cost each year in the freedom period.
-2. The nest egg needed on the freedom date, under your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all.
-3. Where your current savings and monthly saving land by then.
-4. The monthly saving that closes the gap, and the earliest freedom date your current saving reaches.
-5. A year-by-year projection.
+- **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next steps.
+- **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
+- **What if**: try decisions on a draft (date, saving, Social Security age, lifestyle, legacy, market outlook) and watch the outcome change; adopt it when you agree.
+- **Money**: household, savings, Social Security with claiming age, other income.
+- **Assumptions**: cautious / middle / optimistic defaults, and what each assumption moves.
+- **Year by year**: the full projection with commentary and the years when things happen.
+- **Next steps**: what to decide yourselves and what to take to a fee-only planner, tax advisor, estate attorney or insurance broker, with printable questions.
 
-## Model (v1)
+## Model
 
-Monthly, deterministic, in today's dollars. Before freedom the balance earns the "while saving" real return, gets the monthly contribution and pays any goals dated before freedom. From freedom, each month's goal costs minus income are withdrawn (grossed up by the flat withdrawal tax) and the rest earns the "in freedom" real return. Income streams count only from the freedom date. Inflation is used only to show future-dollar figures.
+Monthly, in today's dollars. Before freedom the balance earns the "while saving" real return, gets the monthly contribution and pays any goals dated before freedom. From freedom, each month's goal costs minus income are withdrawn (grossed up by the flat withdrawal tax) and the rest earns the "in freedom" real return. Income counts only from the freedom date; Social Security is adjusted for claiming age (70% at 62, 100% at 67, 124% at 70). Inflation is used only to show future-dollar figures.
 
-Not modelled yet: market volatility (Monte Carlo), account-by-account taxes, Roth conversions, RMDs.
+The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
+
+Chances come from 1,000 market histories (lognormal monthly returns at your return and swing assumptions) replaying the same cash flows. The histories are fixed, so comparing two plans compares the plans, not the luck.
+
+Not modelled: account-by-account taxes, Roth conversions, required minimum distributions, Social Security survivor rules. Next steps points to who handles them.
 
 ```sh
 npm test           # engine invariants

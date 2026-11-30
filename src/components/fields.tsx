@@ -129,3 +129,69 @@ export function WhenPicker<T extends When | Until>({ value, onChange, people, al
     </span>
   );
 }
+
+interface SegmentedProps<V extends string> {
+  label: string;
+  value: V | null;
+  options: { value: V; label: string; title?: string }[];
+  onChange: (v: V) => void;
+  size?: "sm" | "md";
+}
+
+/** A row of mutually exclusive buttons (radio group semantics). */
+export function Segmented<V extends string>({ label, value, options, onChange, size = "md" }: SegmentedProps<V>) {
+  return (
+    <span className={`seg seg--${size}`} role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          title={o.title}
+          className={`seg__opt seg__opt--${o.value}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+interface SliderProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (n: number) => void;
+  /** Formats the current value shown beside the slider. */
+  format: (n: number) => string;
+  /** A reference value (e.g. the current plan) marked on the track. */
+  mark?: number;
+}
+
+/** Range input with the value printed beside it and an optional mark for the current plan. */
+export function Slider({ label, value, min, max, step, onChange, format, mark }: SliderProps) {
+  const pos = (v: number) => `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`;
+  return (
+    <span className="slider">
+      <span className="slider__track">
+        <input
+          type="range"
+          aria-label={label}
+          aria-valuetext={format(value)}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          style={{ ["--fill" as string]: pos(value) }}
+        />
+        {mark !== undefined && mark !== value && <i className="slider__mark" style={{ left: pos(mark) }} title={`Current plan: ${format(mark)}`} />}
+      </span>
+      <output className="slider__value">{format(value)}</output>
+    </span>
+  );
+}

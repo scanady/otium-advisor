@@ -1,0 +1,299 @@
+import { ageAt, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
+import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
+import { ASSUMPTION_PRESETS, type Plan } from "./plan";
+
+export interface AdvisorInfo {
+  title: string;
+  /** What they do for this household. */
+  role: string;
+  /** How to find a good one. */
+  find: string;
+}
+
+export const ADVISORS: Record<Advisor, AdvisorInfo> = {
+  you: {
+    title: "The two of you",
+    role: "Decisions only you can make: what freedom should hold, and what you'd trade for it.",
+    find: "Set aside an hour with this plan open. Change one thing at a time and watch what moves.",
+  },
+  planner: {
+    title: "Fee-only financial planner",
+    role: "Pressure-tests this plan, the investment mix, Social Security timing and the order you draw on accounts.",
+    find: "Look for a CFP® professional who is a fee-only fiduciary, paid a flat or hourly fee by you rather than commissions on products. Bring this plan; you're paying for judgment, not data entry.",
+  },
+  tax: {
+    title: "Tax advisor (CPA or enrolled agent)",
+    role: "Turns the single flat tax rate here into a real withdrawal and conversion strategy.",
+    find: "Ask for someone who does multi-year retirement tax projections, not only annual returns.",
+  },
+  estate: {
+    title: "Estate planning attorney",
+    role: "Makes sure what you leave actually reaches the people you mean it for, efficiently.",
+    find: "Use an attorney licensed in the state where you're domiciled; ask how they handle property in other states.",
+  },
+  insurance: {
+    title: "Independent insurance broker",
+    role: "Covers the risks a portfolio can't absorb: health before Medicare, long-term care, liability.",
+    find: "Prefer an independent broker who can quote several carriers, and compare against fee-only advice.",
+  },
+};
+
+export const ADVISOR_ORDER: Advisor[] = ["you", "planner", "tax", "estate", "insurance"];
+
+export interface Recommendation {
+  id: string;
+  advisor: Advisor;
+  /** now: affects whether needs are safe. soon: before the freedom date. later: worth doing, not urgent. */
+  urgency: "now" | "soon" | "later";
+  title: string;
+  /** Commentary in terms of this plan's numbers. */
+  why: string;
+  /** Questions to take to the advisor (or to ask each other). */
+  questions: string[];
+  /** A What-if lever that tries this. */
+  leverId?: string;
+}
+
+const URGENCY_RANK: Record<Recommendation["urgency"], number> = { now: 0, soon: 1, later: 2 };
+
+/** Rule-based guidance from the plan and its projection. Nothing leaves the machine. */
+export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recommendation[] {
+  const recs: Recommendation[] = [];
+  const t = r.timeline;
+  const lead = plan.people[plan.freedom.person] ?? plan.people[0];
+  const [needs] = r.tiers;
+  const couple = plan.people.length > 1;
+  const best = levers[0];
+
+  if (needs && needs.covered < 1) {
+    recs.push({
+      id: "needs-short",
+      advisor: "you",
+      urgency: "now",
+      title: "Your needs aren't fully funded yet",
+      why: `Needs alone take ${moneyShort(needs.cumulativeNestEgg)} at freedom; today's path reaches ${moneyShort(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
+      leverId: "work-longer",
+    });
+  }
+
+  if (r.gap > 0 && r.requiredMonthly !== null) {
+    const extra = r.requiredMonthly - plan.savings.monthlyContribution;
+    recs.push({
+      id: "close-gap",
+      advisor: "you",
+      urgency: needs && needs.covered < 1 ? "now" : "soon",
+      title: `Decide how to close the ${moneyShort(r.gap)} gap`,
+      why:
+        `Funding everything takes ${money(r.requiredMonthly)} a month, ${money(extra)} more than today. ` +
+        (r.earliestFreedom !== null
+          ? `At today's saving it funds in ${monthLabel(r.earliestFreedom)}, when ${lead.name} is ${ageLabel(ageAt(lead, r.earliestFreedom))}. `
+          : "At today's saving it doesn't fund before 80. ") +
+        (best ? `The single biggest move in this plan: ${best.lever.label.toLowerCase()} (${best.dFunded >= 0 ? "+" : ""}${Math.round(best.dFunded)} points funded).` : ""),
+      questions: ["Which matters more to us: the date, or every goal on the list?", "Is there a mix (a bit later, a bit less travel) we'd both accept?"],
+      leverId: best?.lever.id,
+    });
+  }
+
+  const disagreements = couple
+    ? plan.goals.filter((g) => {
+        const [a, b] = g.votes;
+        return a && b && a !== b;
+      })
+    : [];
+  if (disagreements.length) {
+    recs.push({
+      id: "align",
+      advisor: "you",
+      urgency: "soon",
+      title: `Talk through the ${disagreements.length === 1 ? "goal" : `${disagreements.length} goals`} you see differently`,
+      why: `${disagreements.map((g) => g.name).join(", ")}. Different answers aren't a problem; an unspoken one is. Agree on the priority the plan should use.`,
+      questions: [
+        "What would we each give up to keep this?",
+        "Is the difference about the goal itself, or about its size or timing?",
+      ],
+    });
+  }
+
+  if (r.odds.runs > 0 && r.odds.lasts < 0.8) {
+    recs.push({
+      id: "sequence",
+      advisor: "planner",
+      urgency: r.odds.needsLast < 0.8 ? "now" : "soon",
+      title: "Protect against bad markets early in freedom",
+      why: `In ${percent(1 - r.odds.lasts)} of simulated market histories the money runs out. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
+      questions: [
+        "Should we hold one to two years of withdrawals in cash or short bonds at the freedom date?",
+        "What spending would we cut, and by how much, after a bad year?",
+        "How should our investment mix change in the five years around freedom?",
+      ],
+    });
+  }
+
+  // Health cover before Medicare.
+  const beforeMedicare = plan.people.filter((p) => ageAt(p, t.freedom) < 65);
+  if (beforeMedicare.length) {
+    const hasHealth = plan.goals.some((g) => g.category === "health" && g.frequency === "recurring");
+    recs.push({
+      id: "health-bridge",
+      advisor: "insurance",
+      urgency: hasHealth ? "soon" : "now",
+      title: hasHealth ? "Price health cover until Medicare" : "Add health cover until Medicare to the plan",
+      why: `${beforeMedicare.map((p) => `${p.name} will be ${ageLabel(ageAt(p, t.freedom))}`).join(" and ")} at freedom, and Medicare starts at 65. ${hasHealth ? "Check the amount in the plan against real quotes." : "The plan has no health cost for those years."} Marketplace premium help depends on reported income, so how you draw money affects the price.`,
+      questions: [
+        "What would marketplace or private cover cost for us at our expected income?",
+        "How much can we lower premiums by managing taxable income in those years?",
+      ],
+    });
+    if (beforeMedicare.length && hasHealth) {
+      recs.push({
+        id: "aca-income",
+        advisor: "tax",
+        urgency: "later",
+        title: "Coordinate withdrawals with health insurance subsidies",
+        why: "Before 65, the income you report can change both your tax bill and your health premiums. Drawing from cash or after-tax accounts first can keep reported income low.",
+        questions: ["Which accounts should we draw from before 65 to keep reported income low?"],
+      });
+    }
+  }
+
+  // Penalty-free access.
+  const early = plan.people.filter((p) => ageAt(p, t.freedom) < 59.5);
+  if (early.length) {
+    recs.push({
+      id: "early-access",
+      advisor: "tax",
+      urgency: "soon",
+      title: "Plan how to reach your money before 59½",
+      why: `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom. Retirement accounts generally charge a 10% penalty before then, with exceptions.`,
+      questions: [
+        "How much should we hold in regular brokerage or cash to bridge to 59½?",
+        "Do the rule of 55 or substantially equal periodic payments apply to us?",
+      ],
+    });
+  }
+
+  // Social Security timing.
+  const ss = plan.income.filter((i) => i.kind === "social-security");
+  if (ss.some((i) => i.kind === "social-security" && i.claimAge < 70)) {
+    const ssLever = levers.find((l) => l.lever.id === "ss-70");
+    recs.push({
+      id: "ss-timing",
+      advisor: "planner",
+      urgency: "later",
+      title: "Choose when each of you claims Social Security",
+      why:
+        "Waiting from 67 to 70 raises a benefit by 24% for life. " +
+        (couple && ss.length > 1 ? "For a couple, the survivor keeps the larger of the two benefits, so delaying the higher earner's claim protects whoever lives longer. " : "") +
+        (ssLever ? `In this plan, both claiming at 70 changes funding by ${ssLever.dFunded >= 0 ? "+" : ""}${Math.round(ssLever.dFunded)} points.` : ""),
+      questions: ["Which of us should claim first, and when?", "How does our claiming order affect the survivor's income?"],
+      leverId: "ss-70",
+    });
+  }
+
+  // Roth conversion window between freedom and required withdrawals.
+  const rmdAges = plan.people.map((p) => monthAtAge(p, p.birthYear >= 1960 ? 75 : 73));
+  const windowYears = Math.max(0, (Math.min(...rmdAges) - t.freedom) / 12);
+  if (windowYears >= 2) {
+    recs.push({
+      id: "roth-window",
+      advisor: "tax",
+      urgency: "later",
+      title: `Use the ${Math.floor(windowYears)}-year low-tax window`,
+      why: "Between freedom and required withdrawals your taxable income may be unusually low. Converting some traditional savings to Roth in those years can lower lifetime taxes and leave heirs tax-free money.",
+      questions: [
+        "How much should we convert to Roth each year, and in which bracket should we stop?",
+        "What blended tax rate on withdrawals should this plan use instead of a flat guess?",
+      ],
+      leverId: "tax-3",
+    });
+  } else {
+    recs.push({
+      id: "tax-rate",
+      advisor: "tax",
+      urgency: "later",
+      title: "Replace the flat tax guess with a real estimate",
+      why: `The plan taxes every withdrawal at ${percent(plan.assumptions.withdrawalTax)}. The real rate depends on which accounts you draw from and in what order.`,
+      questions: ["What blended rate should we expect, and how can we lower it?"],
+      leverId: "tax-3",
+    });
+  }
+
+  // Estate.
+  if (plan.legacy.mode !== "spend") {
+    recs.push({
+      id: "estate-basics",
+      advisor: "estate",
+      urgency: "soon",
+      title: plan.legacy.mode === "preserve" ? "Make the multi-generational intent legal" : "Make sure the legacy reaches who you intend",
+      why: `The plan ${plan.legacy.mode === "preserve" ? `keeps ${moneyShort(r.requirement.nestEgg)} intact for the next generation` : `leaves ${moneyShort(plan.legacy.target)}`}. Without the documents, state law and old beneficiary forms decide.`,
+      questions: [
+        "Do we need a revocable living trust, or are wills enough?",
+        "Are beneficiary designations on every retirement account and policy current?",
+        "Most heirs must empty an inherited retirement account within 10 years. Which accounts are best to leave, and which to spend?",
+        "Powers of attorney and health care directives for both of us: are they done?",
+      ],
+    });
+  }
+
+  const property = plan.goals.filter((g) => g.category === "property" && g.frequency === "once");
+  if (property.length) {
+    recs.push({
+      id: "property-title",
+      advisor: "estate",
+      urgency: "later",
+      title: "Decide how to own the second property",
+      why: `${property.map((g) => g.name).join(", ")}. Real estate in another state can require a second probate there. How it's titled also decides who can use it and who inherits it.`,
+      questions: [
+        "Should the property be held in our trust, or in an LLC?",
+        "If the family will share it across generations, what rules should govern use and costs?",
+      ],
+    });
+    recs.push({
+      id: "property-liability",
+      advisor: "insurance",
+      urgency: "later",
+      title: "Review liability cover with two homes",
+      why: "A second home, guests and rentals add liability that a home policy alone may not cover.",
+      questions: ["Do we need an umbrella policy, and how large?"],
+    });
+    if (plan.goals.some((g) => g.category === "home")) {
+      recs.push({
+        id: "domicile",
+        advisor: "tax",
+        urgency: "later",
+        title: "Be deliberate about which state is home",
+        why: "Splitting time between two states can raise the question of where you're taxed. States differ a lot on income and estate tax.",
+        questions: ["What do we need to do, and document, to keep our domicile where we intend?"],
+      });
+    }
+  }
+
+  // Long-term care.
+  const plansLong = plan.people.some((p) => p.lifeExpectancy >= 85);
+  const hasLtc = plan.goals.some((g) => /long[- ]term care|ltc/i.test(g.name));
+  if (plansLong && !hasLtc) {
+    recs.push({
+      id: "ltc",
+      advisor: "insurance",
+      urgency: "later",
+      title: "Decide how you'd pay for long-term care",
+      why: "The plan runs into your 90s but has no long-term care cost. Either set aside a reserve as a goal, or price insurance for it.",
+      questions: ["Self-fund, traditional long-term care policy, or a hybrid life policy: what fits us?"],
+    });
+  }
+
+  const optimistic = ASSUMPTION_PRESETS.find((p) => p.id === "optimistic")!.values;
+  if (plan.assumptions.returnBefore >= optimistic.returnBefore || plan.assumptions.returnAfter >= optimistic.returnAfter) {
+    recs.push({
+      id: "assumptions",
+      advisor: "planner",
+      urgency: "soon",
+      title: "Test the plan on cautious returns",
+      why: "Your return assumptions are at the optimistic end. Check that your needs still hold on cautious ones before relying on them.",
+      questions: ["What return should we plan on for our actual mix?"],
+    });
+  }
+
+  return recs.sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency]);
+}
