@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
+import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { newId, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
@@ -249,7 +250,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
           </div>
         </section>
 
-        <section className="sec mn-span-6" aria-labelledby="m-freedom">
+        <section className="sec mn-span-12" aria-labelledby="m-freedom">
           <div className="sec__head">
             <h2 className="sec__title" id="m-freedom">
               When freedom starts
@@ -295,31 +296,13 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
           </div>
         </section>
 
-        <section className="sec mn-span-6" aria-labelledby="m-savings">
+        <section className="sec mn-span-12" aria-labelledby="m-savings">
           <div className="sec__head">
             <h2 className="sec__title" id="m-savings">
               Savings
             </h2>
           </div>
-          <div className="mn-savings">
-            <div className="mn-tile">
-              <Field label="Invested today" hint="Retirement accounts, brokerage and any cash you would draw on in freedom, added together. Leave out the house you live in.">
-                <NumberField label="Invested today" kind="money" min={0} value={plan.savings.balance} width="10rem" onChange={(balance) => update((p) => ({ ...p, savings: { ...p.savings, balance } }))} />
-              </Field>
-            </div>
-            <div className="mn-tile">
-              <Field label="Saved each month, together" hint="What you both add to those accounts, including any employer match. It stops when freedom starts.">
-                <NumberField
-                  label="Saved each month"
-                  kind="money"
-                  min={0}
-                  value={plan.savings.monthlyContribution}
-                  width="9rem"
-                  onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))}
-                />
-              </Field>
-            </div>
-          </div>
+          <SavingsEditor plan={plan} update={update} />
         </section>
 
         <section className="sec mn-span-12" aria-labelledby="m-ss">

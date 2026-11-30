@@ -156,13 +156,85 @@ export function defaultBaseline(): BaselineCost[] {
 
 export const DEFAULT_FEES = 0.0025;
 
+/** How savings are entered: one total, three rough groups, or each account. */
+export type SavingsDetail = "total" | "groups" | "accounts";
+
+/** How money is taxed when it comes out. */
+export type TaxBucket = "pre-tax" | "roth" | "taxable" | "cash" | "hsa";
+
+export type AccountKind =
+  | "401k"
+  | "403b"
+  | "457b"
+  | "traditional-ira"
+  | "sep-ira"
+  | "roth-401k"
+  | "roth-ira"
+  | "hsa"
+  | "brokerage"
+  | "cash"
+  | "retirement-other";
+
+export interface AccountKindInfo {
+  label: string;
+  bucket: TaxBucket;
+  /** One line on what it is. */
+  hint: string;
+}
+
+export const ACCOUNT_KINDS: Record<AccountKind, AccountKindInfo> = {
+  "401k": { label: "401(k)", bucket: "pre-tax", hint: "Employer plan, taxed when you withdraw." },
+  "403b": { label: "403(b)", bucket: "pre-tax", hint: "Employer plan for schools and non-profits, taxed when you withdraw." },
+  "457b": { label: "457(b)", bucket: "pre-tax", hint: "Government employer plan; no early-withdrawal penalty after leaving that job." },
+  "traditional-ira": { label: "Traditional IRA", bucket: "pre-tax", hint: "Taxed when you withdraw; includes rollovers." },
+  "sep-ira": { label: "SEP or SIMPLE IRA", bucket: "pre-tax", hint: "Self-employed or small-employer plan, taxed when you withdraw." },
+  "roth-401k": { label: "Roth 401(k)", bucket: "roth", hint: "Employer plan paid in after tax; withdrawals tax-free later." },
+  "roth-ira": { label: "Roth IRA", bucket: "roth", hint: "Paid in after tax; growth and withdrawals tax-free later." },
+  hsa: { label: "HSA", bucket: "hsa", hint: "Health savings account: tax-free for medical costs." },
+  brokerage: { label: "Brokerage", bucket: "taxable", hint: "Regular investment account; gains are taxed, reachable any time." },
+  cash: { label: "Cash and savings", bucket: "cash", hint: "Savings, money market, CDs: reachable any time." },
+  "retirement-other": { label: "Retirement account (type unsure)", bucket: "pre-tax", hint: "Counted as taxed on withdrawal until you set the type." },
+};
+
+export const TAX_BUCKET_LABEL: Record<TaxBucket, string> = {
+  "pre-tax": "Taxed on withdrawal",
+  roth: "Tax-free (Roth)",
+  taxable: "Taxable brokerage",
+  cash: "Cash",
+  hsa: "HSA",
+};
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  owner: PersonIndex | "joint";
+  balance: number;
+  /** What you put in each month. */
+  monthlyContribution: number;
+  /** Employer match each month. */
+  employerMatch: number;
+}
+
+export interface Savings {
+  /** Total invested today; derived from groups or accounts when those are used. */
+  balance: number;
+  /** Total saved each month (with matches); derived from accounts when those are used. */
+  monthlyContribution: number;
+  detail: SavingsDetail;
+  groups: { retirement: number; brokerage: number; cash: number };
+  accounts: Account[];
+}
+
+export const emptySavings = (): Savings => ({ balance: 0, monthlyContribution: 0, detail: "total", groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] });
+
 export interface Plan {
   version: 2;
   /** True while the plan still holds the made-up sample household. */
   synthetic: boolean;
   people: Person[];
   freedom: { person: PersonIndex; age: number };
-  savings: { balance: number; monthlyContribution: number };
+  savings: Savings;
   assumptions: Assumptions;
   legacy: { mode: LegacyMode; target: number };
   goals: Goal[];
@@ -218,6 +290,7 @@ export function normalizePlan(p: Plan): Plan {
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
+    savings: { ...emptySavings(), ...p.savings },
   };
 }
 
@@ -317,7 +390,7 @@ export function samplePlan(): Plan {
       { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
     freedom: { person: 0, age: 59.5 },
-    savings: { balance: 1_400_000, monthlyContribution: 7_500 },
+    savings: { ...emptySavings(), balance: 1_400_000, monthlyContribution: 7_500 },
     assumptions: { ...DEFAULT_ASSUMPTIONS },
     legacy: { mode: "preserve", target: 2_000_000 },
     goals: [
@@ -348,7 +421,7 @@ export function blankPlan(): Plan {
       { name: "Person 1", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, vision: "" },
       { name: "Person 2", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, vision: "" },
     ],
-    savings: { balance: 0, monthlyContribution: 0 },
+    savings: emptySavings(),
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],
     baseline: defaultBaseline(),
     setupDone: false,

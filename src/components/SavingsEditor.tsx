@@ -1,0 +1,227 @@
+import { Landmark, LineChart, PiggyBank, Plus, Trash2 } from "lucide-react";
+import { ASSUMED_ORDINARY_RATE, bucketTotals, estimatedWithdrawalTax, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
+import { money, moneyRound, percent } from "../format";
+import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
+import type { UpdatePlan } from "../pages/types";
+import { NumberField, Segmented } from "./fields";
+import "./SavingsEditor.css";
+
+const QUICK: AccountKind[] = ["401k", "roth-ira", "traditional-ira", "roth-401k", "brokerage", "cash", "hsa"];
+const KIND_GROUPS: { label: string; kinds: AccountKind[] }[] = [
+  { label: "Taxed when you withdraw", kinds: ["401k", "403b", "457b", "traditional-ira", "sep-ira", "retirement-other"] },
+  { label: "Tax-free (Roth)", kinds: ["roth-401k", "roth-ira"] },
+  { label: "Other", kinds: ["brokerage", "cash", "hsa"] },
+];
+
+const DETAIL_OPTIONS: { value: SavingsDetail; label: string }[] = [
+  { value: "total", label: "One total" },
+  { value: "groups", label: "Three groups" },
+  { value: "accounts", label: "Each account" },
+];
+
+interface Props {
+  plan: Plan;
+  update: UpdatePlan;
+  /** The plan before this session, to show "was" beside balances (check-in). */
+  before?: Plan;
+  /** Hide the detail switch (e.g. when a page only updates balances). */
+  lockDetail?: boolean;
+}
+
+/**
+ * Savings at the level of detail the household can keep up with: one total, three groups,
+ * or each account with its type, owner, balance and monthly contribution. The projection
+ * uses the totals; the types feed the tax mix, the tax estimate and the guidance.
+ */
+export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
+  const s = plan.savings;
+  const set = (f: (s: Savings) => Savings) => update((p) => setSavings(p, f));
+  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: p.name || `Person ${i + 1}` })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
+  const patchAccount = (id: string, patch: Partial<Account>) => set((x) => ({ ...x, accounts: x.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
+  const wasBalance = (id: string) => before?.savings.accounts.find((a) => a.id === id)?.balance;
+
+  return (
+    <div className="sav">
+      {!lockDetail && (
+        <div className="sav__mode">
+          <span className="sav__mode-label">How much detail?</span>
+          <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
+          <span className="sav__mode-hint">
+            {s.detail === "total"
+              ? "Quickest. Add accounts later to see your tax mix."
+              : s.detail === "groups"
+                ? "Three rough groups: enough for a first tax picture."
+                : "Easiest to keep up: update each statement as it arrives."}
+          </span>
+        </div>
+      )}
+
+      {s.detail === "total" && (
+        <div className="sav__total">
+          <label className="sav__field">
+            <span>Invested today</span>
+            <NumberField label="Invested today" kind="money" min={0} width="11rem" value={s.balance} onChange={(balance) => set((x) => ({ ...x, balance }))} />
+            <small>Retirement accounts, brokerage and cash set aside for the future. Not your home.</small>
+          </label>
+          <label className="sav__field">
+            <span>Saved each month</span>
+            <NumberField label="Saved each month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
+            <small>Together, including any employer match.</small>
+          </label>
+        </div>
+      )}
+
+      {s.detail === "groups" && (
+        <div className="sav__groups">
+          {(
+            [
+              { key: "retirement", label: "Retirement accounts", hint: "401(k), IRA, Roth, 403(b)…", Icon: Landmark },
+              { key: "brokerage", label: "Brokerage", hint: "Regular investment accounts", Icon: LineChart },
+              { key: "cash", label: "Cash and savings", hint: "Savings, money market, CDs", Icon: PiggyBank },
+            ] as const
+          ).map(({ key, label, hint, Icon }) => (
+            <label key={key} className="sav__group">
+              <span className="sav__icon" aria-hidden>
+                <Icon size={18} strokeWidth={1.9} />
+              </span>
+              <span className="sav__group-text">
+                <b>{label}</b>
+                <small>{hint}</small>
+              </span>
+              <NumberField label={label} kind="money" min={0} width="10rem" value={s.groups[key]} onChange={(v) => set((x) => ({ ...x, groups: { ...x.groups, [key]: v } }))} />
+            </label>
+          ))}
+          <label className="sav__field sav__field--inline">
+            <span>Saved each month, together</span>
+            <NumberField label="Saved each month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
+          </label>
+        </div>
+      )}
+
+      {s.detail === "accounts" && (
+        <div className="sav__accounts">
+          {s.accounts.length > 0 && (
+            <div className="sav__head" aria-hidden>
+              <span>Account</span>
+              <span>Type</span>
+              <span>Owner</span>
+              <span>Balance</span>
+              <span>You add /mo</span>
+              <span>Match /mo</span>
+              <span />
+            </div>
+          )}
+          <ul className="sav__list">
+            {s.accounts.map((a) => {
+              const bucket = ACCOUNT_KINDS[a.kind].bucket;
+              const was = wasBalance(a.id);
+              return (
+                <li key={a.id} className={`sav__acct sav__acct--${bucket}`}>
+                  <input className="text-input" aria-label="Account name" value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
+                  <select aria-label={`${a.name} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
+                    {KIND_GROUPS.map((g) => (
+                      <optgroup key={g.label} label={g.label}>
+                        {g.kinds.map((k) => (
+                          <option key={k} value={k}>
+                            {ACCOUNT_KINDS[k].label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <select aria-label={`${a.name} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+                    {owners.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="sav__bal">
+                    <NumberField label={`${a.name} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
+                    {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
+                      <small className={a.balance >= was ? "is-up" : "is-down"}>
+                        was {moneyRound(was)} ({a.balance >= was ? "+" : "−"}
+                        {moneyRound(Math.abs(a.balance - was))})
+                      </small>
+                    )}
+                  </span>
+                  <NumberField label={`${a.name}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
+                  <NumberField label={`${a.name}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                  <button type="button" className="icon-btn" aria-label={`Remove ${a.name}`} onClick={() => set((x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) }))}>
+                    <Trash2 size={16} strokeWidth={1.8} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="sav__add">
+            <span>Add an account</span>
+            {QUICK.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="sav__chip"
+                onClick={() => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, ACCOUNT_KINDS[k].bucket === "taxable" || ACCOUNT_KINDS[k].bucket === "cash" ? (plan.people.length > 1 ? "joint" : 0) : 0)] }))}
+              >
+                <Plus size={13} strokeWidth={2.4} aria-hidden /> {ACCOUNT_KINDS[k].label}
+              </button>
+            ))}
+          </div>
+          <p className="sav__totals">
+            <span>
+              Total <b>{money(s.balance)}</b>
+            </span>
+            <span>
+              Adding <b>{money(s.monthlyContribution)}</b> a month with matches
+            </span>
+          </p>
+        </div>
+      )}
+
+      {s.detail !== "total" && <TaxMix plan={plan} update={update} />}
+    </div>
+  );
+}
+
+/** How the money is taxed on the way out, and a rough blended rate from it. */
+export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+  const s = plan.savings;
+  const by = bucketTotals(s);
+  const total = TAX_BUCKETS.reduce((a, b) => a + by[b], 0);
+  if (total <= 0) return null;
+  const est = estimatedWithdrawalTax(s);
+  const current = plan.assumptions.withdrawalTax;
+  const shown = TAX_BUCKETS.filter((b) => by[b] > 0.5);
+  return (
+    <div className="taxmix">
+      <div className="taxmix__head">
+        <b>How it's taxed when it comes out</b>
+        {s.detail === "groups" && <small>Retirement accounts are counted as taxed on withdrawal; use "Each account" to split out Roth.</small>}
+      </div>
+      <div className="taxmix__bar" role="img" aria-label={shown.map((b) => `${TAX_BUCKET_LABEL[b]} ${percent(by[b] / total)}`).join(", ")}>
+        {shown.map((b: TaxBucket) => (
+          <span key={b} className={`taxmix__seg taxmix__seg--${b}`} style={{ flexGrow: by[b] }} />
+        ))}
+      </div>
+      <ul className="taxmix__keys">
+        {shown.map((b) => (
+          <li key={b}>
+            <i className={`taxmix__key taxmix__seg--${b}`} aria-hidden />
+            {TAX_BUCKET_LABEL[b]} <b>{moneyRound(by[b])}</b> <span className="muted">{percent(by[b] / total)}</span>
+          </li>
+        ))}
+      </ul>
+      {est !== null && (
+        <p className="taxmix__est">
+          With this mix, a rough blended tax on withdrawals is <b>{percent(est)}</b> (taxed accounts at about {percent(ASSUMED_ORDINARY_RATE)}, brokerage at capital-gains rates on about half
+          its value). The plan uses <b>{percent(current)}</b>.{" "}
+          {Math.abs(est - current) >= 0.01 && (
+            <button type="button" className="link" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTax: Math.round(est * 100) / 100 } }))}>
+              Use {percent(est)}
+            </button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

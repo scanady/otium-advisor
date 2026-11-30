@@ -1,6 +1,8 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Minus, Plus, Sparkles, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Delta } from "../components/answer";
+import { SavingsEditor } from "../components/SavingsEditor";
+import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
 import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
@@ -431,23 +433,36 @@ function SinceStep({ plan, result, last, today }: Ctx) {
 
 /* -------------------------------------------------------------- 2. savings */
 
-function SavingsStep({ plan, last, today, update, sameOk, setSameOk }: Ctx & { sameOk: boolean; setSameOk: (v: boolean) => void }) {
+function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: Ctx & { sameOk: boolean; setSameOk: (v: boolean) => void }) {
   const h = health(plan, last, today);
   const then = last?.snapshot;
   const needsEntry = h !== null && h.months >= 1 && h.untouched && !sameOk;
   const scale = h ? Math.max(h.expected, h.actual, 1) : 1;
   return (
     <>
-      <section className="ci-group" aria-label="Invested total">
-        <div className="ci-ask">
-          <span className="ci-ask__label">
-            Everything you have invested today
-            <small>Add up every account for {plan.people.length > 1 ? "both of you" : "you"}: retirement accounts and brokerage. Leave out your home and cash you'd spend this year.</small>
-          </span>
-          <NumberField kind="money" label="Invested total today" min={0} width="13rem" value={plan.savings.balance} onChange={(balance) => update((p) => ({ ...p, savings: { ...p.savings, balance } }))} />
-        </div>
-        <p className="note">Just use what the statements say today. The plan works in today's dollars, so there's nothing to adjust for inflation.</p>
-      </section>
+      {plan.savings.detail === "total" ? (
+        <section className="ci-group" aria-label="Invested total">
+          <div className="ci-ask">
+            <span className="ci-ask__label">
+              Everything you have invested today
+              <small>Add up every account for {plan.people.length > 1 ? "both of you" : "you"}: retirement accounts and brokerage. Leave out your home and cash you'd spend this year.</small>
+            </span>
+            <NumberField kind="money" label="Invested total today" min={0} width="13rem" value={plan.savings.balance} onChange={(balance) => update((p) => ({ ...p, savings: { ...p.savings, balance } }))} />
+          </div>
+          <p className="note">
+            Just use what the statements say today. The plan works in today's dollars, so there's nothing to adjust for inflation.{" "}
+            <button type="button" className="link" onClick={() => update((p) => setSavings(p, (x) => switchDetail(x, "accounts")))}>
+              Track each account instead
+            </button>{" "}
+            makes the next check-in a matter of copying each statement.
+          </p>
+        </section>
+      ) : (
+        <section className="ci-group" aria-label="Your accounts">
+          <h3 className="ci-group__title">{plan.savings.detail === "accounts" ? "Update each account from its latest statement" : "Update each group from your latest statements"}</h3>
+          <SavingsEditor plan={plan} update={update} before={before} lockDetail={plan.savings.detail === "accounts"} />
+        </section>
+      )}
 
       {h && (
         <section className="ci-group ci-health" aria-label="Portfolio health" aria-live="polite">
@@ -504,6 +519,7 @@ function SavingsStep({ plan, last, today, update, sameOk, setSameOk }: Ctx & { s
         </section>
       )}
 
+      {plan.savings.detail !== "accounts" && (
       <section className="ci-group" aria-label="Monthly saving">
         <div className="ci-ask">
           <span className="ci-ask__label">
@@ -520,6 +536,7 @@ function SavingsStep({ plan, last, today, update, sameOk, setSameOk }: Ctx & { s
           </span>
         </div>
       </section>
+      )}
     </>
   );
 }

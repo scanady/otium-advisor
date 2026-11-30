@@ -1,4 +1,5 @@
 import { ageAt, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
+import { bucketTotals, reachableEarly } from "./accounts";
 import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
 import { ASSUMPTION_PRESETS, type Plan } from "./plan";
 
@@ -162,16 +163,40 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
   // Penalty-free access.
   const early = plan.people.filter((p) => ageAt(p, t.freedom) < 59.5);
   if (early.length) {
+    const years = Math.max(...early.map((p) => 59.5 - ageAt(p, t.freedom)));
+    const bridge = Math.max(0, years * (r.spendingAtFreedom - r.incomeAtFreedom));
+    const reachable = reachableEarly(plan.savings);
+    const short = reachable !== null && reachable < bridge;
     recs.push({
       id: "early-access",
       advisor: "tax",
-      urgency: "soon",
-      title: "Plan how to reach your money before 59½",
-      why: `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom. Retirement accounts generally charge a 10% penalty before then, with exceptions.`,
+      urgency: short ? "now" : "soon",
+      title: short ? "Build the bridge to 59½" : "Plan how to reach your money before 59½",
+      why:
+        `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom, about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${moneyShort(bridge)}. Retirement accounts generally charge a 10% penalty before then, with exceptions.` +
+        (reachable === null
+          ? " Add your accounts on Money to see how much you can reach early."
+          : short
+            ? ` Brokerage and cash, reachable any time, come to ${moneyShort(reachable)} today.`
+            : ` Brokerage and cash, reachable any time, already come to ${moneyShort(reachable)}.`),
       questions: [
         "How much should we hold in regular brokerage or cash to bridge to 59½?",
-        "Do the rule of 55 or substantially equal periodic payments apply to us?",
+        "Do the rule of 55, a 457(b), or substantially equal periodic payments apply to us?",
       ],
+    });
+  }
+
+  // Mostly taxed-on-withdrawal savings: the conversion window matters more.
+  const mix = plan.savings.detail === "total" ? null : bucketTotals(plan.savings);
+  const mixTotal = mix ? Object.values(mix).reduce((a, b) => a + b, 0) : 0;
+  if (mix && mixTotal > 0 && mix["pre-tax"] / mixTotal >= 0.7) {
+    recs.push({
+      id: "pre-tax-heavy",
+      advisor: "tax",
+      urgency: "later",
+      title: "Most of your savings will be taxed on the way out",
+      why: `${percent(mix["pre-tax"] / mixTotal)} is in accounts taxed when you withdraw. A mix of Roth and brokerage gives you choices each year about how much taxable income to report, which helps with taxes and with health-insurance subsidies before 65.`,
+      questions: ["Should new contributions go to Roth instead of traditional?", "How much should we convert to Roth before required withdrawals start?"],
     });
   }
 

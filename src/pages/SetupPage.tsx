@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Gauge, Ring } from "../components/viz";
+import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
@@ -1033,64 +1034,16 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
 
 /* ---------------------------------------------------------------- 5. what you have */
 
-const ACCOUNT_KINDS = [
-  { label: "Retirement accounts", hint: "401(k), 403(b), IRAs" },
-  { label: "Brokerage", hint: "taxable investment accounts" },
-  { label: "Cash and savings", hint: "savings, money market, CDs" },
-];
-
 function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
-  const { balance, monthlyContribution } = plan.savings;
-  /** The quick breakdown is only a way to arrive at the total; it isn't stored. */
-  const [parts, setParts] = useState<number[] | null>(null);
-  const setSavings = (patch: Partial<Plan["savings"]>) => update((p) => ({ ...p, savings: { ...p.savings, ...patch } }));
-  const setPart = (k: number, v: number) => {
-    if (!parts) return;
-    const next = parts.map((x, j) => (j === k ? v : x));
-    setParts(next);
-    setSavings({ balance: next.reduce((a, c) => a + c, 0) });
-  };
   const couple = plan.people.length > 1;
   return (
     <>
-      <div className="su-group">
-        <h3 className="su-h3">Invested today</h3>
-        <p className="comment">
-          Everything {couple ? "the two of you" : "you"} could draw on in freedom: retirement accounts, brokerage and cash savings. Leave out the home you live in.
-        </p>
-        {parts ? (
-          <div className="su-split">
-            {ACCOUNT_KINDS.map((k, i) => (
-              <Field key={k.label} label={k.label} hint={k.hint}>
-                <NumberField label={k.label} kind="money" min={0} width="10rem" value={parts[i]} onChange={(v) => setPart(i, v)} />
-              </Field>
-            ))}
-            <div className="su-split__total">
-              <span>Adds up to</span>
-              <b className="su-big num">{money(balance)}</b>
-            </div>
-          </div>
-        ) : (
-          <Field label="Total invested">
-            <NumberField label="Total invested today" kind="money" min={0} width="11rem" value={balance} onChange={(v) => setSavings({ balance: v })} />
-          </Field>
-        )}
-        <button type="button" className="link su-link" onClick={() => setParts(parts ? null : [balance, 0, 0])}>
-          {parts ? "Enter one total instead" : "Add it up from your accounts instead"}
-        </button>
-      </div>
-
-      <div className="su-group">
-        <h3 className="su-h3">Saved each month</h3>
-        <p className="comment">
-          What goes into those accounts every month, including any employer match{couple ? " and both of your contributions" : ""}.
-        </p>
-        <Field label="Per month">
-          <NumberField label="Saved each month" kind="money" min={0} width="11rem" value={monthlyContribution} onChange={(v) => setSavings({ monthlyContribution: v })} />
-        </Field>
-        {monthlyContribution > 0 && <p className="note">That's {money(monthlyContribution * 12)} a year.</p>}
-      </div>
-      {balance === 0 && monthlyContribution === 0 && (
+      <p className="comment">
+        Everything {couple ? "the two of you" : "you"} could draw on in freedom: retirement accounts, brokerage and cash savings. Leave out the home you live in. Entering each account
+        takes a few minutes longer, but it's the easiest to keep up at each check-in, and the account types show how your withdrawals will be taxed.
+      </p>
+      <SavingsEditor plan={plan} update={update} />
+      {plan.savings.balance === 0 && plan.savings.monthlyContribution === 0 && (
         <p className="su-notice" role="note">
           Starting from nothing is fine. The plan will show what it would take to get there.
         </p>
