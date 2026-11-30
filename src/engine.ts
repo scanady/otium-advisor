@@ -1,4 +1,4 @@
-import { BASELINE_INFO, type BaselineCost, type Goal, type IncomeStream, type Person, type Plan, type Priority, type Until, type When } from "./plan";
+import { BASELINE_INFO, incomeLabel, type BaselineCost, type Goal, type IncomeStream, type Person, type Plan, type Priority, type Until, type When } from "./plan";
 
 /**
  * Monthly projection in today's (real) dollars.
@@ -519,7 +519,7 @@ function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent
   for (const i of plan.income) {
     const { start, annual } = incomeStart(i, plan.people, t.freedom);
     const s = Math.max(start, t.freedom);
-    if (within(s)) ev.push({ month: s, kind: "income", label: `${i.name} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
+    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
   }
   plan.people.forEach((p) => {
     const medicare = monthAtAge(p, 65);

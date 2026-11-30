@@ -162,7 +162,7 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                 key={k}
                 type="button"
                 className="sav__chip"
-                onClick={() => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, ACCOUNT_KINDS[k].bucket === "taxable" || ACCOUNT_KINDS[k].bucket === "cash" ? (plan.people.length > 1 ? "joint" : 0) : 0)] }))}
+                onClick={() => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, defaultOwner(k, x.accounts, plan.people.length))] }))}
               >
                 <Plus size={13} strokeWidth={2.4} aria-hidden /> {ACCOUNT_KINDS[k].label}
               </button>
@@ -182,6 +182,17 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
       {s.detail !== "total" && <TaxMix plan={plan} update={update} />}
     </div>
   );
+}
+
+/**
+ * Who a new account most likely belongs to: shared kinds default to joint for a couple;
+ * personal ones go to the first person who doesn't have that kind yet.
+ */
+function defaultOwner(kind: AccountKind, accounts: Account[], people: number): Account["owner"] {
+  const bucket = ACCOUNT_KINDS[kind].bucket;
+  if (people > 1 && (bucket === "taxable" || bucket === "cash")) return "joint";
+  for (let i = 0; i < people; i++) if (!accounts.some((a) => a.kind === kind && a.owner === i)) return i as 0 | 1;
+  return 0;
 }
 
 /** How the money is taxed on the way out, and a rough blended rate from it. */
@@ -215,11 +226,16 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
       {est !== null && (
         <p className="taxmix__est">
           With this mix, a rough blended tax on withdrawals is <b>{percent(est)}</b> (taxed accounts at about {percent(ASSUMED_ORDINARY_RATE)}, brokerage at capital-gains rates on about half
-          its value). The plan uses <b>{percent(current)}</b>.{" "}
-          {Math.abs(est - current) >= 0.01 && (
-            <button type="button" className="link" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTax: Math.round(est * 100) / 100 } }))}>
-              Use {percent(est)}
-            </button>
+          its value).{" "}
+          {plan.assumptions.withdrawalTaxAuto ? (
+            <>The plan uses it automatically and keeps it up to date as your accounts change; set your own rate on Assumptions if a tax advisor gives you a better one.</>
+          ) : (
+            <>
+              The plan uses your own rate, <b>{percent(current)}</b>.{" "}
+              <button type="button" className="link" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: true } }))}>
+                Use the automatic one
+              </button>
+            </>
           )}
         </p>
       )}

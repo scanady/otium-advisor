@@ -14,6 +14,7 @@ import { WhatIfPage } from "./pages/WhatIfPage";
 import { YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
 import { reviewState } from "./review";
+import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { CheckInPage } from "./pages/CheckInPage";
 
@@ -99,7 +100,7 @@ export function App() {
 
   const update: UpdatePlan = useCallback((fn) => {
     dirty.current = true;
-    setPlan((p) => (p ? fn(p) : p));
+    setPlan((p) => (p ? applyDerived(p, fn(p)) : p));
   }, []);
 
   const go = useCallback((id: PageId) => {

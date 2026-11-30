@@ -630,3 +630,9 @@
     font-size: 26px;
   }
 }
+
+/* Automatic names read as real names, not hints. */
+.mn-autoname::placeholder {
+  color: var(--ink);
+  opacity: 1;
+}

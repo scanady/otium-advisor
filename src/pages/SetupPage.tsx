@@ -23,7 +23,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, useEffect } from "react";
 import { Gauge, Ring } from "../components/viz";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
@@ -49,6 +49,7 @@ import {
   type BaselineId,
   type Goal,
   type GoalTemplate,
+  type IncomeSource,
   type IncomeStream,
   type LegacyMode,
   type Person,
@@ -58,6 +59,9 @@ import {
   type Until,
   type Vote,
   type When,
+  INCOME_SOURCES,
+  incomeLabel,
+  newIncome,
 } from "../plan";
 import { completeReview } from "../review";
 import type { PageProps, UpdatePlan } from "./types";
@@ -1015,7 +1019,7 @@ function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
 
 /* ---------------------------------------------------------------- 6. what comes in */
 
-const OTHER_KINDS = ["Pension", "Rental income", "Part-time work", "Something else"];
+const OTHER_SOURCES: IncomeSource[] = ["pension", "rental", "work", "annuity", "other"];
 
 function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
@@ -1039,8 +1043,7 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
     });
   const setOther = (id: string, change: Partial<OtherIncome>) => update((p) => ({ ...p, income: p.income.map((s) => (s.id === id && isOther(s) ? { ...s, ...change } : s)) }));
   const removeIncome = (id: string) => update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }));
-  const addOther = (name: string) =>
-    update((p) => ({ ...p, income: [...p.income, { id: newId(), kind: "other", name: name === "Something else" ? "" : name, amount: 0, start: { type: "freedom" }, end: { type: "end" } }] }));
+  const addOther = (source: IncomeSource) => update((p) => ({ ...p, income: [...p.income, newIncome(source)] }));
 
   return (
     <>
@@ -1112,18 +1115,18 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
             {others.map((s) => (
               <li key={s.id} className="su-other">
                 <Field label="What it is">
-                  <input className="text-input" value={s.name} placeholder="e.g. Pension" onChange={(e) => setOther(s.id, { name: e.target.value })} />
+                  <input className="text-input su-autoname" value={s.name} placeholder={incomeLabel(s, people)} title="Leave blank to name it from what it is" onChange={(e) => setOther(s.id, { name: e.target.value })} />
                 </Field>
                 <Field label="Amount">
-                  <AnnualAmount label={`${s.name || "Income"}`} value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
+                  <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setOther(s.id, { amount })} />
                 </Field>
                 <Q label="Starts">
-                  <WhenPicker label={`${s.name || "Income"} starts`} value={s.start} people={people} onChange={(start) => setOther(s.id, { start })} />
+                  <WhenPicker label={`${incomeLabel(s, people)} starts`} value={s.start} people={people} onChange={(start) => setOther(s.id, { start })} />
                 </Q>
                 <Q label="Ends">
-                  <WhenPicker label={`${s.name || "Income"} ends`} value={s.end} people={people} allowEnd onChange={(end) => setOther(s.id, { end })} />
+                  <WhenPicker label={`${incomeLabel(s, people)} ends`} value={s.end} people={people} allowEnd onChange={(end) => setOther(s.id, { end })} />
                 </Q>
-                <button type="button" className="icon-btn su-other__remove" aria-label={`Remove ${s.name || "this income"}`} onClick={() => removeIncome(s.id)}>
+                <button type="button" className="icon-btn su-other__remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
                   <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                 </button>
               </li>
@@ -1131,9 +1134,9 @@ function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
           </ul>
         )}
         <div className="su-chips">
-          {OTHER_KINDS.map((k) => (
+          {OTHER_SOURCES.map((k) => (
             <button key={k} type="button" className="su-chip" onClick={() => addOther(k)}>
-              <Plus size={13} strokeWidth={2.2} aria-hidden /> {k}
+              <Plus size={13} strokeWidth={2.2} aria-hidden /> {INCOME_SOURCES[k].label}
             </button>
           ))}
         </div>
@@ -1239,7 +1242,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
   const setAssumptions = (change: Partial<Assumptions>) => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...change } }));
   const applyPreset = (id: string) => {
     const pr = ASSUMPTION_PRESETS.find((x) => x.id === id);
-    if (pr) update((p) => ({ ...p, assumptions: { ...pr.values, withdrawalTax: p.assumptions.withdrawalTax, fees: p.assumptions.fees } }));
+    if (pr) update((p) => ({ ...p, assumptions: { ...pr.values, withdrawalTax: p.assumptions.withdrawalTax, fees: p.assumptions.fees, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto } }));
   };
   const chooseAdvisor = (v: "yes" | "no") => {
     setAdvisor(v);
@@ -1393,6 +1396,12 @@ function PlanStep({
   const topLevers = levers.slice(0, 3);
   const topRecs = recs.slice(0, 3);
   const cadence = plan.reviews.cadenceMonths;
+  // First setup: start on the recommended rhythm; the choice below still overrides it.
+  const firstSetup = plan.reviews.history.length === 0;
+  useEffect(() => {
+    if (firstSetup) update((p) => (p.reviews.cadenceMonths === recommended ? p : { ...p, reviews: { ...p.reviews, cadenceMonths: recommended } }));
+    // Once, when the reveal opens.
+  }, []);
   const nextDate = new Date();
   nextDate.setMonth(nextDate.getMonth() + cadence);
 

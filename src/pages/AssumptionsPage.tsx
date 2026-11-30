@@ -1,3 +1,4 @@
+import { estimatedWithdrawalTax } from "../accounts";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
@@ -7,7 +8,7 @@ import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, ty
 import type { PageProps } from "./types";
 import "./AssumptionsPage.css";
 
-type Key = keyof Assumptions;
+type Key = Exclude<keyof Assumptions, "withdrawalTaxAuto">;
 
 /** One decimal only when it matters: 5% and 6.5%. */
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
@@ -170,6 +171,7 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
 
 export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   const a = plan.assumptions;
+  const taxEstimate = estimatedWithdrawalTax(plan.savings);
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
@@ -290,8 +292,16 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                     </button>
                   ) : dflt !== null ? (
                     <span className="as-same">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
+                  ) : f.key === "withdrawalTax" && taxEstimate !== null ? (
+                    a.withdrawalTaxAuto ? (
+                      <span className="as-same">Automatic, from your accounts</span>
+                    ) : (
+                      <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: true } }))}>
+                        Use the automatic {pct(Math.round(taxEstimate * 100) / 100)}
+                      </button>
+                    )
                   ) : (
-                    <span className="as-same">Not in any preset</span>
+                    <span className="as-same">{f.key === "withdrawalTax" ? "Add accounts on Money to work it out" : "Not in any preset"}</span>
                   )}
                 </div>
                 <div className="as-row__sens">

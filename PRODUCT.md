@@ -57,3 +57,4 @@ None. All shipped example data is synthetic and must be labelled as such. No rea
 3. Every number explains itself: show the assumption behind each target.
 4. Honest about uncertainty: name what a deterministic plan cannot see.
 5. Two people, one plan: legible at a shared screen.
+6. Do it right by default, override anytime: anything the app can work out (names, owners, start and end dates, a tax rate from the account mix, the check-in rhythm, built-in costs) is filled in and kept up to date; typing your own value always wins, and there's a way back to automatic. Never make someone name or calculate something just to proceed.

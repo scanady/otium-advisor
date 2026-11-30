@@ -45,7 +45,7 @@ describe("project", () => {
   it("income only counts from the freedom date", () => {
     const withEarlyIncome: Plan = {
       ...samplePlan(),
-      income: [{ id: "x", kind: "other", name: "Rental", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
+      income: [{ id: "x", kind: "other", name: "Rental", source: "rental", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
     };
     const r = run(withEarlyIncome);
     expect(r.years.filter((y) => y.phase === "saving").every((y) => y.income === 0)).toBe(true);

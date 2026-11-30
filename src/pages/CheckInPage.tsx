@@ -168,7 +168,7 @@ const goalChanges = (before: Plan, plan: Plan) => {
 
 const assumptionChanges = (before: Plan, plan: Plan) => {
   let n = 0;
-  for (const k of Object.keys(plan.assumptions) as (keyof Assumptions)[]) if (!same(before.assumptions[k] ?? 0, plan.assumptions[k])) n++;
+  for (const k of Object.keys(plan.assumptions) as Exclude<keyof Assumptions, "withdrawalTaxAuto">[]) if (k !== ("withdrawalTaxAuto" as string) && !same(before.assumptions[k] ?? 0, plan.assumptions[k])) n++;
   for (const c of plan.baseline) if (before.baseline.find((x) => x.id === c.id)?.enabled !== c.enabled) n++;
   return n;
 };

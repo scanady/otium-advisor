@@ -3,7 +3,7 @@ import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
-import { newId, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
+import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
 import "./MoneyPage.css";
 
@@ -87,11 +87,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
       ],
     }));
 
-  const addOther = () =>
-    update((p) => ({
-      ...p,
-      income: [...p.income, { id: newId(), kind: "other", name: "Part-time work", amount: 0, start: { type: "freedom" }, end: { type: "end" } }],
-    }));
+  const addOther = (source: IncomeSource) => update((p) => ({ ...p, income: [...p.income, newIncome(source)] }));
 
   const others = plan.income.filter((s): s is OtherIncome => s.kind === "other");
 
@@ -392,18 +388,18 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
               {others.map((s) => (
                 <li key={s.id} className="mn-other-item">
                   <Field label="What it is">
-                    <input className="text-input" value={s.name} onChange={(e) => setIncome(s.id, { name: e.target.value })} />
+                    <input className="text-input mn-autoname" value={s.name} placeholder={incomeLabel(s, people)} title="Leave blank to name it from what it is" onChange={(e) => setIncome(s.id, { name: e.target.value })} />
                   </Field>
                   <Field label="Amount, today's dollars">
-                    <AnnualAmount label={s.name} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
+                    <AnnualAmount label={incomeLabel(s, people)} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   <Field label="Starts">
-                    <WhenPicker label={`${s.name} start`} value={s.start} people={people} onChange={(start) => setIncome(s.id, { start })} />
+                    <WhenPicker label={`${incomeLabel(s, people)} start`} value={s.start} people={people} onChange={(start) => setIncome(s.id, { start })} />
                   </Field>
                   <Field label="Ends">
-                    <WhenPicker label={`${s.name} end`} value={s.end} people={people} allowEnd onChange={(end) => setIncome(s.id, { end })} />
+                    <WhenPicker label={`${incomeLabel(s, people)} end`} value={s.end} people={people} allowEnd onChange={(end) => setIncome(s.id, { end })} />
                   </Field>
-                  <button type="button" className="icon-btn mn-remove" aria-label={`Remove ${s.name}`} onClick={() => removeIncome(s.id)}>
+                  <button type="button" className="icon-btn mn-remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
                     <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                   </button>
                 </li>
@@ -411,9 +407,11 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
             </ul>
           )}
           <div className="mn-actions">
-            <button type="button" className="mn-chip" onClick={addOther}>
-              <Plus size={14} strokeWidth={2} aria-hidden /> Add income
-            </button>
+            {(["pension", "rental", "work", "annuity", "other"] as IncomeSource[]).map((k) => (
+              <button key={k} type="button" className="mn-chip" onClick={() => addOther(k)}>
+                <Plus size={14} strokeWidth={2} aria-hidden /> {INCOME_SOURCES[k].label}
+              </button>
+            ))}
           </div>
         </section>
       </div>

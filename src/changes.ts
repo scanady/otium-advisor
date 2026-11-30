@@ -6,6 +6,7 @@ import {
   BASELINE_INFO,
   PRIORITIES,
   PRIORITY_LABEL,
+  incomeLabel,
   type Assumptions,
   type BaselineCost,
   type BaselineId,
@@ -84,7 +85,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   for (const inc of s.income) {
     const was = plan.income.find((i) => i.id === inc.id);
     if (!was) {
-      out.push(`${inc.name} added.`);
+      out.push(`${incomeLabel(inc, s.people)} added.`);
     } else if (isSocialSecurity(inc) && isSocialSecurity(was)) {
       if (inc.claimAge !== was.claimAge) {
         const who = s.people[inc.person]?.name ?? "Someone";
@@ -93,10 +94,10 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
         );
       }
     } else if (differs(inc, was)) {
-      out.push(`${inc.name} changes.`);
+      out.push(`${incomeLabel(inc, s.people)} changes.`);
     }
   }
-  for (const inc of plan.income) if (!s.income.some((i) => i.id === inc.id)) out.push(`${inc.name} left out.`);
+  for (const inc of plan.income) if (!s.income.some((i) => i.id === inc.id)) out.push(`${incomeLabel(inc, plan.people)} left out.`);
 
   const legacyChanged = s.legacy.mode !== plan.legacy.mode || (s.legacy.mode === "target" && s.legacy.target !== plan.legacy.target);
   if (legacyChanged) out.push(`Legacy: ${legacyText(s.legacy)} instead of ${legacyText(plan.legacy)}.`);

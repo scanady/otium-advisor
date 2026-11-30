@@ -62,12 +62,31 @@ export type IncomeStream =
   | {
       id: string;
       kind: "other";
+      /** Your own name; empty means named from `source`. */
       name: string;
+      source: IncomeSource;
       /** Per year. */
       amount: number;
       start: When;
       end: Until;
     };
+
+export type IncomeSource = "pension" | "rental" | "work" | "annuity" | "other";
+
+export interface IncomeSourceInfo {
+  label: string;
+  /** Sensible defaults when added. */
+  start: When;
+  end: Until;
+}
+
+export const INCOME_SOURCES: Record<IncomeSource, IncomeSourceInfo> = {
+  pension: { label: "Pension", start: { type: "freedom" }, end: { type: "end" } },
+  rental: { label: "Rental income", start: { type: "freedom" }, end: { type: "end" } },
+  work: { label: "Part-time work", start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 } },
+  annuity: { label: "Annuity", start: { type: "freedom" }, end: { type: "end" } },
+  other: { label: "Other income", start: { type: "freedom" }, end: { type: "end" } },
+};
 
 export type LegacyMode = "spend" | "target" | "preserve";
 
@@ -85,6 +104,8 @@ export interface Assumptions {
   withdrawalTax: number;
   /** Yearly investment and advice fees, as a share of the balance. */
   fees: number;
+  /** When true, `withdrawalTax` follows the account mix (see accounts.ts) whenever one is known. */
+  withdrawalTaxAuto: boolean;
 }
 
 export type BaselineId = "health-before-medicare" | "health-medicare" | "long-term-care" | "unplanned";
@@ -287,7 +308,8 @@ export function normalizePlan(p: Plan): Plan {
   const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
   return {
     ...p,
-    assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES },
+    assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto ?? true },
+    income: p.income.map((i) => (i.kind === "other" ? { ...i, source: i.source ?? "other" } : i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i)),
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
@@ -329,7 +351,7 @@ export interface AssumptionPreset {
   id: "cautious" | "middle" | "optimistic";
   label: string;
   summary: string;
-  values: Omit<Assumptions, "withdrawalTax" | "fees">;
+  values: Omit<Assumptions, "withdrawalTax" | "fees" | "withdrawalTaxAuto">;
 }
 
 /**
@@ -357,7 +379,7 @@ export const ASSUMPTION_PRESETS: AssumptionPreset[] = [
   },
 ];
 
-export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, fees: DEFAULT_FEES };
+export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, fees: DEFAULT_FEES, withdrawalTaxAuto: true };
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
@@ -380,7 +402,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
   { label: "Help with education", goal: { name: "Grandchildren's education", category: "family", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 80 }, priority: "wish" } },
   { label: "Gifts to family", goal: { name: "Gifts to family", category: "family", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "wish" } },
   { label: "Charitable giving", goal: { name: "Charitable giving", category: "giving", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "wish" } },
-  { label: "Something else", goal: { name: "", category: "other", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
+  { label: "Something else", goal: { name: "Other goal", category: "other", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
 ];
 
 const goal = (g: Omit<Goal, "note"> & { note?: string }): Goal => ({ note: "", ...g });
@@ -411,8 +433,8 @@ export function samplePlan(): Plan {
     setupDone: false,
     reviews: { cadenceMonths: 6, history: [] },
     income: [
-      { id: "i-ss-a", kind: "social-security", name: "Alex: Social Security", person: 0, amount: 36_000, claimAge: 67 },
-      { id: "i-ss-j", kind: "social-security", name: "Jordan: Social Security", person: 1, amount: 29_000, claimAge: 67 },
+      { id: "i-ss-a", kind: "social-security", name: "", person: 0, amount: 36_000, claimAge: 67 },
+      { id: "i-ss-j", kind: "social-security", name: "", person: 1, amount: 29_000, claimAge: 67 },
     ],
   };
 }
@@ -432,4 +454,19 @@ export function blankPlan(): Plan {
     setupDone: false,
     income: [],
   };
+}
+
+/** What to call an income stream: your own name, or who and what it is. */
+export function incomeLabel(i: IncomeStream, people: Person[]): string {
+  if (i.name.trim()) return i.name.trim();
+  if (i.kind === "social-security") {
+    const who = people[i.person]?.name?.trim();
+    return who ? `${who}'s Social Security` : "Social Security";
+  }
+  return INCOME_SOURCES[i.source ?? "other"].label;
+}
+
+export function newIncome(source: IncomeSource): Extract<IncomeStream, { kind: "other" }> {
+  const info = INCOME_SOURCES[source];
+  return { id: newId(), kind: "other", name: "", source, amount: 0, start: info.start, end: info.end };
 }
