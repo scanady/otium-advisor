@@ -1,5 +1,5 @@
 import { ACCOUNT_KINDS, type Plan, type TaxBucket } from "./plan";
-import { ageAt, deathMonth, monthOf, taxFlows } from "./engine";
+import { ageAt, deathMonth, monthOf, taxFlows, type Scenario } from "./engine";
 import { bracketTop, federalTax, irmaa, rmdAge, rmdDivisor, standardDeduction, type FilingStatus } from "./tax";
 import { stateAt, stateRules } from "./states";
 import { freedomMarkets } from "./investing";
@@ -164,8 +164,17 @@ interface Year {
   months: MonthFlow[];
 }
 
-function yearsOf(plan: Plan, today: Date): { years: Year[]; start: number; end: number } {
-  const f = taxFlows(plan, today);
+/** Who owns HSA money: account owners, or both of you for joint accounts and a single total. */
+function hsaOwnersOf(plan: Plan): number[] {
+  const all = plan.people.map((_, i) => i);
+  if (plan.savings.detail !== "accounts") return all;
+  const owners = plan.savings.accounts.filter((a) => a.kind === "hsa").map((a) => a.owner);
+  if (!owners.length || owners.includes("joint")) return all;
+  return [...new Set(owners as number[])];
+}
+
+function yearsOf(plan: Plan, today: Date, scenario: Scenario): { years: Year[]; start: number; end: number } {
+  const f = taxFlows(plan, today, scenario);
   const { t } = f;
   const out = new Map<number, Year>();
   for (let k = 0; k < t.end - t.start; k++) {
@@ -186,7 +195,8 @@ function yearsOf(plan: Plan, today: Date): { years: Year[]; start: number; end: 
       health: f.health[k],
       lumpPreTax: f.lumpPreTax[k],
       lumpAfterTax: f.lumpAfterTax[k],
-      contribution: plan.savings.monthlyContribution * (before ? 1 : f.carry[k]),
+      // Saving that stops at a death before freedom never goes in; it isn't a withdrawal.
+      contribution: Math.max(0, plan.savings.monthlyContribution * (before ? 1 : f.carry[k]) - f.lostSaving[k]),
     };
     const year = Math.floor(m / 12);
     const y = out.get(year) ?? { year, months: [] };
@@ -218,8 +228,8 @@ const drawTotal = (d: Draw) => d.rmd + d.hsaMedical + d.cash + d.taxable + d.pre
  * the projection's own timing and returns, so the two agree; tax is worked out for each calendar
  * year and paid through the year with the withdrawals.
  */
-export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
-  const { years, start, end } = yearsOf(plan, today);
+export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario = {}): TaxPlan {
+  const { years, start, end } = yearsOf(plan, today, scenario);
   const a = plan.assumptions;
   const fees = a.fees ?? 0;
   const rBefore = Math.pow(1 + a.returnBefore - fees, 1 / 12) - 1;
@@ -229,6 +239,7 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
   const mix = savingMix(plan);
   const b = startingBalances(plan);
   const people = plan.people;
+  const hsaOwners = hsaOwnersOf(plan);
   const { order, convertTo, taxableNow } = plan.tax;
   const rows: TaxYearRow[] = [];
   const magiHistory: number[] = [];
@@ -264,7 +275,8 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
     const spendTotal = y.months.reduce((s, f) => s + Math.max(0, f.need), 0);
     const whileUnder = (test: (m: number) => boolean) => (spendTotal > 0 ? y.months.reduce((s, f) => s + (test(f.m) ? Math.max(0, f.need) : 0), 0) / spendTotal : 0);
     const under59 = people.map((p) => whileUnder((m) => ageAt(p, m) < 59.5));
-    const under65 = whileUnder((m) => people.some((p, i) => alive[i] && ageAt(p, m) < 65));
+    // The HSA's 20% applies while its owner is under 65; a joint or unknown owner means either of you.
+    const under65 = whileUnder((m) => hsaOwners.some((i) => alive[i] && ageAt(people[i], m) < 65));
 
     const sum = (key: keyof MonthFlow) => y.months.reduce((s, f) => s + (f[key] as number), 0);
     const ss = sum("socialSecurity");
@@ -289,8 +301,10 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
       hsa: b.hsa + mix.hsa * contributions,
     };
 
-    // Before freedom, pay is unknown but fills the brackets: use this year's taxable income if given.
-    const wages = saving ? (taxableNow ?? 0) + standardDeduction(status, aged, baseYear) : pay;
+    // Pay fills the brackets: before freedom it's unknown, so this year's taxable income is used if
+    // given, for the share of the year still worked; after freedom, the pay of whoever still works.
+    const workedShare = y.months.filter((f) => f.before).length / 12;
+    const wages = workedShare * ((taxableNow ?? 0) + standardDeduction(status, aged, baseYear)) + pay;
     const baseOrdinary = ordinaryIncome + wages;
     const fedInput = { status, year: y.year, baseYear, inflation: a.inflation, aged };
     const baseTax = federalTax({ ...fedInput, ordinary: wages, socialSecurity: 0, gains: 0 });
@@ -310,14 +324,15 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
       d.hsaMedical = take(Math.min(avail.hsa, health));
       const hsaLeft = avail.hsa - d.hsaMedical;
       if (order === "proportional") {
-        const pool = avail.cash + avail.taxable + pre.reduce((s, x) => s + x, 0) + avail.roth + hsaLeft;
+        // HSA money is kept for health costs: drawn for anything else only once the rest is gone.
+        const pool = avail.cash + avail.taxable + pre.reduce((s, x) => s + x, 0) + avail.roth;
         const f = pool > 0 ? Math.min(1, left / pool) : 0;
         d.cash = avail.cash * f;
         d.taxable = avail.taxable * f;
         d.preTax = pre.map((x) => x * f);
         d.roth = avail.roth * f;
-        d.hsaOther = hsaLeft * f;
         left = Math.max(0, left - pool * f);
+        d.hsaOther = take(hsaLeft);
       } else {
         // Cash, brokerage, pre-tax (oldest first: no penalty past 59½), Roth, then HSA for anything else.
         d.cash = take(avail.cash);

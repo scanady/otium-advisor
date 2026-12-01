@@ -427,6 +427,41 @@ describe("spouse, survivor, mix and guardrail", () => {
     expect(g.socialSecurity[monthOf(2041, 4) - g.t.start] * 12).toBeCloseTo(36_000 * (1 - (0.285 * (4 + 5 / 12)) / 7), 0);
   });
 
+  it("reduces a spousal top-up by age at entitlement, even when that was before today", () => {
+    // Both born June 1960, long retired, both claimed at 62: 10,000 and 40,000 at full age.
+    const plan = samplePlan();
+    const people = plan.people.map((p) => ({ ...p, birthYear: 1960, birthMonth: 6, retireAge: 62 }));
+    const income = [
+      { id: "ss-0", kind: "social-security" as const, name: "", person: 0 as const, amount: 10_000, claimAge: 62 },
+      { id: "ss-1", kind: "social-security" as const, name: "", person: 1 as const, amount: 40_000, claimAge: 62 },
+    ];
+    const f = taxFlows({ ...plan, people, income }, today);
+    // 70% of each own benefit, plus (20,000 − 10,000) × 65% for a spouse entitled at 62.
+    expect(f.socialSecurity[0] * 12).toBeCloseTo(7_000 + 28_000 + 6_500, 0);
+  });
+
+  it("caps a survivor benefit after an early claim without reducing it twice", () => {
+    // Alex claimed 40,000 at 62 and dies at 65; Jordan, with no record, is 59 then and claims at 60.
+    const plan = samplePlan();
+    const people = plan.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 64 } : { ...p, birthYear: 1982, birthMonth: 3, retireAge: 59 }));
+    const income = [{ id: "ss-0", kind: "social-security" as const, name: "", person: 0 as const, amount: 40_000, claimAge: 62 }];
+    const f = taxFlows({ ...plan, people, income }, today);
+    // min(40,000 × 71.5%, max(28,000 paid, 82.5% × 40,000)) = 28,600 a year.
+    expect(f.socialSecurity[monthOf(2042, 4) - f.t.start] * 12).toBeCloseTo(28_600, 0);
+  });
+
+  it("pays a survivor benefit from full age even if their own claim waits until 70", () => {
+    const plan = samplePlan();
+    const people = plan.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 60 } : p));
+    const income = [
+      { id: "ss-0", kind: "social-security" as const, name: "", person: 0 as const, amount: 36_000, claimAge: 67 },
+      { id: "ss-1", kind: "social-security" as const, name: "", person: 1 as const, amount: 5_000, claimAge: 70 },
+    ];
+    const f = taxFlows({ ...plan, people, income }, today);
+    // Jordan turns 67 in August 2045.
+    expect(f.socialSecurity[monthOf(2045, 9) - f.t.start] * 12).toBeCloseTo(36_000, 0);
+  });
+
   it("a guardrail makes the money last more often and never touches needs", () => {
     const plan = { ...samplePlan(), savings: { ...samplePlan().savings, balance: 2_600_000 } };
     const without = project(plan, { today, skipEarliest: true });

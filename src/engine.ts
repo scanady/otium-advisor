@@ -363,10 +363,10 @@ function withdrawal(f: Flows, k: number, net: number, rate: number): number {
   return f.taxCost ? net + f.taxCost[k] : gross(net, rate);
 }
 
-/** The tax plan's monthly tax aligned to timeline `t`, when the tax is worked out. */
-function taxCostFor(plan: Plan, today: Date, t: Timeline, ledger?: TaxPlan): Float64Array | null {
+/** The tax plan's monthly tax aligned to timeline `t`, when the tax is worked out, for `scenario`. */
+function taxCostFor(plan: Plan, today: Date, t: Timeline, scenario: Scenario = {}, ledger?: TaxPlan): Float64Array | null {
   if (!plan.assumptions.withdrawalTaxAuto) return null;
-  const tp = ledger ?? taxPlan(plan, today);
+  const tp = ledger ?? taxPlan(plan, today, scenario);
   const out = new Float64Array(Math.max(0, t.end - t.start));
   for (let k = 0; k < out.length; k++) out[k] = tp.taxCost[k + t.start - tp.start] ?? 0;
   return out;
@@ -454,12 +454,13 @@ export function survivorFactor(age: number): number {
  * Social Security for each of you, with the spouse and survivor rules for a couple.
  * - Your own benefit from your claiming age, adjusted for it.
  * - A spousal top-up once you have both claimed (someone with no record of their own claims at
- *   67): up to half the other's full-age benefit less your own, reduced by your age when the
- *   top-up starts.
- * - After the first death: the survivor takes the larger of their own and the other's benefit as
- *   paid (or, had they not claimed, as it stood at death, delayed credits included; at least 82.5%
- *   of the other's full-age benefit if they claimed early), from the later of the death, 60 and
- *   their own claiming age, reduced if that's before full age.
+ *   67): up to half the other's full-age benefit less your own, reduced by your age at
+ *   entitlement (when the later of you claims).
+ * - After the first death: the larger of the survivor's own benefit and a survivor benefit taken
+ *   from the later of the death and the survivor's claiming age (kept between 60 and 67). That is
+ *   the deceased's benefit as paid (or as it stood at death, delayed credits included), reduced
+ *   for the survivor's age; if the deceased claimed early, it's capped at the larger of what they
+ *   were paid and 82.5% of their full-age benefit (POMS RS 00615.320).
  * Benefits are counted from freedom: claimed while still working, the earnings test withholds
  * most of them (see the claiming decision).
  */
@@ -489,9 +490,10 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
     const myAge = mine?.claimAge ?? SS_FULL_AGE;
     const excess = Math.max(0, theirs.amount / 2 - (mine?.amount ?? 0));
     if (excess <= 0) return;
-    const from = Math.max(monthAtAge(p, myAge), monthAtAge(other, theirs.claimAge), t.freedom, t.start);
-    // The reduction follows your age when the top-up actually starts, not when you claimed your own.
-    const monthly = (excess * spousalFactor(ageAt(p, from))) / 12;
+    // Reduced by your age at entitlement: once you've both claimed. Payment can't start before today or freedom.
+    const entitled = Math.max(monthAtAge(p, myAge), monthAtAge(other, theirs.claimAge));
+    const from = Math.max(entitled, t.freedom, t.start);
+    const monthly = (excess * spousalFactor(ageAt(p, entitled))) / 12;
     const to = Math.min(deathMonth(p), deathMonth(other), t.end);
     if (from >= to) return;
     const f = flowOf(i);
@@ -505,13 +507,28 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   const survivor = first === 0 ? 1 : 0;
   const theirs = ss.find((i) => i.person === first);
   if (!theirs) return flows;
-  const claimed = monthAtAge(plan.people[first], theirs.claimAge) <= died;
-  const ageAtDeath = ageAt(plan.people[first], died);
-  const factor = claimed ? Math.max(socialSecurityFactor(theirs.claimAge), theirs.claimAge < SS_FULL_AGE ? SURVIVOR_FLOOR : 0) : socialSecurityFactor(Math.max(SS_FULL_AGE, Math.min(ageAtDeath, 70)));
+  const deceased = plan.people[first];
+  const claimed = monthAtAge(deceased, theirs.claimAge) <= died;
+  const ageAtDeath = ageAt(deceased, died);
   const left = plan.people[survivor];
+  // Survivors claim separately from their own benefit and gain nothing by waiting past full age.
   const myClaim = ss.find((i) => i.person === survivor)?.claimAge ?? SURVIVOR_EARLIEST;
-  const from = Math.max(died, monthAtAge(left, Math.max(SURVIVOR_EARLIEST, myClaim)), t.freedom, t.start);
-  const monthly = (theirs.amount * factor * survivorFactor(ageAt(left, from))) / 12;
+  const entitled = Math.max(died, monthAtAge(left, Math.min(SS_FULL_AGE, Math.max(SURVIVOR_EARLIEST, myClaim))));
+  const from = Math.max(entitled, t.freedom, t.start);
+  const reduce = survivorFactor(ageAt(left, entitled));
+  let annual: number;
+  if (!claimed) {
+    // Never claimed: the benefit as it stood at death, delayed credits included, reduced for the survivor's age.
+    annual = theirs.amount * socialSecurityFactor(Math.max(SS_FULL_AGE, Math.min(ageAtDeath, 70))) * reduce;
+  } else if (theirs.claimAge >= SS_FULL_AGE) {
+    annual = theirs.amount * socialSecurityFactor(theirs.claimAge) * reduce;
+  } else {
+    // Claimed early: the full-age benefit reduced for the survivor's age, capped at the larger of
+    // what the deceased was paid and 82.5% of their full-age benefit (POMS RS 00615.320).
+    const paid = theirs.amount * socialSecurityFactor(theirs.claimAge);
+    annual = Math.min(theirs.amount * reduce, Math.max(paid, theirs.amount * SURVIVOR_FLOOR));
+  }
+  const monthly = annual / 12;
   const target = flowOf(survivor);
   for (let m = from; m < t.end; m++) target[m - t.start] = Math.max(target[m - t.start], monthly);
   return flows;
@@ -676,10 +693,11 @@ function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; c
  * Same flows, keeping only items whose tier passes `keep`. An asset bought by a goal that's
  * left out is never owned, so its income, sale and legacy go too.
  */
-function filterFlows(f: Flows, keep: (tier: Tier) => boolean): Flows {
+function filterFlows(f: Flows, keep: (tier: Tier) => boolean, taxCost: Float64Array | null): Flows {
   const items = f.items.filter((i) => keep(i.tier));
   const dropped = f.assets.filter((p) => !keep(p.tier));
-  if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length) };
+  // The tax belongs to the version of the plan it was worked out for, so the caller supplies it.
+  if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), taxCost };
   const incomeTotal = Float64Array.from(f.incomeTotal);
   const lumpTotal = Float64Array.from(f.lumpTotal);
   for (const p of dropped) {
@@ -696,6 +714,7 @@ function filterFlows(f: Flows, keep: (tier: Tier) => boolean): Flows {
     lumpTotal,
     assets: f.assets.filter((p) => keep(p.tier)),
     assetsLeft: f.assetsLeft - dropped.reduce((s, p) => s + (p.leaves ?? 0), 0),
+    taxCost,
   };
 }
 
@@ -877,7 +896,11 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
         if (flex && cutting && flex.flexible[k] > 0) {
           const saved = flex.flexible[k] * flex.cut;
           cutMonths++;
-          balance += f.lumpTotal[k] - withdrawal(f, k, f.goalTotal[k] - saved - f.incomeTotal[k], tax);
+          const full = f.goalTotal[k] - f.incomeTotal[k];
+          const net = full - saved;
+          // Less withdrawn means less tax: the month's tax shrinks in step with what's taken out.
+          const out = f.taxCost ? net + (full > 0 ? f.taxCost[k] * Math.max(0, net / full) : f.taxCost[k]) : gross(net, tax);
+          balance += f.lumpTotal[k] - out;
         } else balance += postNet[k];
         if (balance < 0) {
           lasted = false;
@@ -913,7 +936,8 @@ function percentile(sorted: Float64Array, q: number): number {
   return sorted[i];
 }
 
-function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean): Odds {
+/** `taxFor`: the tax schedule for the plan cut to the tiers that pass (null with a flat rate). */
+function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, taxFor: (keep: (t: Tier) => boolean) => Float64Array | null): Odds {
   const contribution = plan.savings.monthlyContribution;
   const rule = plan.investing?.guardrail ?? null;
   const n = Math.max(0, f.t.end - f.t.start);
@@ -922,7 +946,8 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
   const trimmable = f.items.filter((i) => i.source === "goal" && recurring.has(i.id) && (i.tier === "want" || i.tier === "wish"));
   const flex = rule ? { ...rule, flexible: sum(trimmable.map((i) => i.flows), n) } : undefined;
   const all = simulate(plan, f, contribution, runs, recordYears, flex);
-  const needs = simulate(plan, filterFlows(f, (tier) => tier === "base" || tier === "need"), contribution, runs, false);
+  const needsOnly = (tier: Tier) => tier === "base" || tier === "need";
+  const needs = simulate(plan, filterFlows(f, needsOnly, taxFor(needsOnly)), contribution, runs, false);
   const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? savingsLegacyTarget(plan, f) : 0;
   const p10: number[] = [];
   const p50: number[] = [];
@@ -1178,12 +1203,26 @@ export interface TaxFlows {
   health: Float64Array;
   /** Net rent from property, part of `ordinary`: investment income for the 3.8% tax. */
   rental: Float64Array;
+  /** Monthly saving that stops at a death before freedom (in the early-death check): it never goes in. */
+  lostSaving: Float64Array;
 }
 
-export function taxFlows(plan: Plan, today: Date = new Date()): TaxFlows {
+/**
+ * Which version of the plan the tax plan is worked out for: the whole plan by default; with
+ * `death`, the early-death check (one of you dies, costs shrink); with `keep`, only the goals
+ * whose tier passes (the needs-only odds and the tier breakdown).
+ */
+export interface Scenario {
+  death?: EarlyDeath;
+  keep?: (tier: Tier) => boolean;
+}
+
+export function taxFlows(plan: Plan, today: Date = new Date(), scenario: Scenario = {}): TaxFlows {
   const t = timelineFor(plan, today, freedomMonth(plan));
-  const f = buildFlows(plan, t);
+  const all = buildFlows(plan, t, scenario.death);
+  const f = scenario.keep ? filterFlows(all, scenario.keep, null) : all;
   const n = Math.max(0, t.end - t.start);
+  const lostSaving = sum(f.items.filter((i) => i.id.startsWith("saving-")).map((i) => i.flows), n);
   const steady = plan.income.filter((i) => i.kind !== "social-security" && !isLumpSum(i));
   const lumps = plan.income.filter(isLumpSum);
   const preTaxLump = (i: IncomeStream) => i.kind === "other" && (i.source === "pension" || i.source === "annuity");
@@ -1193,7 +1232,7 @@ export function taxFlows(plan: Plan, today: Date = new Date()): TaxFlows {
   }
   return {
     t,
-    spending: f.goalTotal,
+    spending: f.goalTotal.map((x, k) => x - lostSaving[k]),
     socialSecurity: sum(socialSecurityFlows(plan, t), n),
     ordinary: sum([...steady.map((i) => incomeFlows(i, t, plan.people)), ...f.assets.map((p) => p.income)], n),
     pay,
@@ -1205,6 +1244,7 @@ export function taxFlows(plan: Plan, today: Date = new Date()): TaxFlows {
       n,
     ),
     rental: sum(f.assets.filter((p) => p.asset.kind === "property").map((p) => p.income), n),
+    lostSaving,
   };
 }
 
@@ -1224,7 +1264,7 @@ function findEarliestFreedom(plan: Plan, today: Date, death?: EarlyDeath): Month
     const shifted = shiftRetirement(plan, m - first);
     const t = timelineFor(shifted, today, m);
     const f = buildFlows(shifted, t, death);
-    f.taxCost = taxCostFor(shifted, today, t);
+    f.taxCost = taxCostFor(shifted, today, t, { death });
     return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
   };
   if (hi < lo || !funded(hi)) return null;
@@ -1313,8 +1353,10 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   const t = timelineFor(plan, today, freedomMonth(plan));
   const f = buildFlows(plan, t, death);
   // The year-by-year tax plan: the tax charged each month (when worked out), the tax rate, and what heirs inherit.
-  const ledger = taxPlan(plan, today);
-  f.taxCost = taxCostFor(plan, today, t, ledger);
+  const ledger = taxPlan(plan, today, { death });
+  f.taxCost = taxCostFor(plan, today, t, { death }, ledger);
+  // Each cut-down version of the plan (needs only, each tier) is charged its own tax.
+  const taxFor = (keep: (x: Tier) => boolean) => taxCostFor(plan, today, t, { death, keep });
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
   const { inflation } = plan.assumptions;
@@ -1382,7 +1424,8 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   const tiers: TierCoverage[] = [];
   let prev = 0;
   for (const [i, tier] of TIERS.entries()) {
-    const cumulativeNestEgg = requirement(plan, filterFlows(f, (x) => TIERS.indexOf(x) <= i)).nestEgg;
+    const keep = (x: Tier) => TIERS.indexOf(x) <= i;
+    const cumulativeNestEgg = requirement(plan, filterFlows(f, keep, i === TIERS.length - 1 ? f.taxCost : taxFor(keep))).nestEgg;
     const slice = Math.max(0, cumulativeNestEgg - prev);
     const covered = slice > 0 ? Math.min(1, Math.max(0, (acc.balance - prev) / slice)) : 1;
     tiers.push({ tier, cumulativeNestEgg, slice, covered });
@@ -1528,7 +1571,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
 
   const o: Odds =
     runs > 0
-      ? odds(plan, f, req, runs, true)
+      ? odds(plan, f, req, runs, true, taxFor)
       : { runs: 0, lasts: NaN, needsLast: NaN, legacy: NaN, cutShare: NaN, p10: [], p50: [], p90: [] };
 
   return {

@@ -22,6 +22,13 @@ describe("the objective", () => {
 });
 
 describe("decisions", () => {
+  it("doesn't treat a late-life health goal as cover until Medicare", () => {
+    const base = samplePlan();
+    const care = { ...base.goals[0], id: "g-ltc", name: "Long-term care", category: "health" as const, frequency: "recurring" as const, everyYears: 1, start: { type: "age" as const, person: 0 as const, age: 85 } };
+    const d = decisionsFor({ ...base, goals: [...base.goals, care] }, today).find((x) => x.key === "health-bridge")!;
+    expect(d.options.map((o) => o.id)).not.toContain("own-goal");
+  });
+
   it("never recommends saving more than the household said it can", () => {
     const plan = { ...samplePlan(), objective: { needsSafe: 0.85, maxMonthlySaving: 10_000 } };
     const d = decisionsFor(plan, today).find((x) => x.key === "freedom-date")!;

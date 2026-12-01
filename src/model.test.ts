@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "./accounts";
-import { evaluateLevers, measure, project, type Lever } from "./engine";
+import { evaluateLevers, measure, project, withEarlyDeath, type Lever } from "./engine";
 import { decisionMetrics } from "./decisions";
 import { samplePlan, type Plan } from "./plan";
 import { taxPlan } from "./taxplan";
@@ -96,5 +96,50 @@ describe("one price for each option", () => {
     const died = plan.people[0].birthYear + 71;
     expect(tp.years.find((y) => y.year === died - 1)?.status).toBe("joint");
     expect(tp.years.find((y) => y.year === died + 1)?.status).toBe("single");
+  });
+});
+
+describe("each version of the plan pays its own tax", () => {
+  it("the needs-only odds aren't charged tax on wants and wishes", () => {
+    // The sample's NC retreat purchase is a want; its tax used to land on the needs-only run.
+    const all = project(sample, { today, skipEarliest: true });
+    const needsOnly: Plan = { ...sample, goals: sample.goals.filter((g) => g.priority === "need") };
+    const alone = project(needsOnly, { today, skipEarliest: true });
+    expect(Math.abs(all.odds.needsLast - alone.odds.lasts)).toBeLessThan(0.03);
+    const needsTier = all.tiers.find((x) => x.tier === "need")!;
+    expect(Math.abs(needsTier.cumulativeNestEgg - alone.requirement.nestEgg) / alone.requirement.nestEgg).toBeLessThan(0.03);
+  });
+
+  it("the early-death check's tax follows the survivor's plan, and lost saving isn't a withdrawal", () => {
+    const death = { person: 1 as const, age: 49, spending: 0.7, pay: 0 };
+    const survivor = taxPlan(withEarlyDeath(sample, death), today, { death });
+    const both = taxPlan(sample, today);
+    const need = (tp: typeof both, year: number) => tp.years.find((y) => y.year === year)!.need;
+    // Living costs shrink to the survivor's share, so less comes out of savings.
+    expect(need(survivor, 2040)).toBeLessThan(need(both, 2040));
+    for (const y of survivor.years.filter((x) => x.year < 2035)) expect(y.penalty).toBe(0);
+  });
+});
+
+describe("the freedom year", () => {
+  it("counts the months of pay before freedom when filling a conversion bracket", () => {
+    // Alex stops in September 2035: January–August pay already fills part of the 22% bracket.
+    const converted = (taxableNow: number) => {
+      const plan: Plan = { ...rich, tax: { ...rich.tax, taxableNow, convertTo: 0.22 } };
+      return taxPlan(plan, today).years.find((y) => y.year === 2035)!.converted;
+    };
+    expect(converted(0) - converted(150_000)).toBeGreaterThan(90_000);
+  });
+});
+
+describe("spending in proportion", () => {
+  it("keeps HSA money for health costs while other savings remain", () => {
+    const withHsa = (order: "proportional" | "conventional"): Plan => ({
+      ...withAccounts(sample, [newAccount("401k", 0, 1_500_000), newAccount("brokerage", "joint", 600_000), newAccount("hsa", 0, 150_000)]),
+      tax: { ...sample.tax, order },
+    });
+    const early = (p: Plan) => taxPlan(p, today).years.filter((y) => y.year >= 2035 && y.year <= 2040);
+    const hsa = (p: Plan) => early(p).reduce((s, y) => s + y.fromHsa, 0);
+    expect(hsa(withHsa("proportional"))).toBeLessThanOrEqual(hsa(withHsa("conventional")) + 1);
   });
 });

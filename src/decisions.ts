@@ -8,6 +8,7 @@ import {
   monthAtAge,
   monthOf,
   project,
+  resolveWhen,
   retireMonth,
   shiftRetirement,
   socialSecurityFactor,
@@ -586,7 +587,9 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     const on = !!health?.enabled && health.amount > 0;
     const before = plan.people.filter((p) => p.retireAge < 65);
     // A health goal of your own already pays for cover; the built-in estimate on top would count it twice.
-    const own = plan.goals.filter((g) => g.category === "health" && g.amount > 0);
+    // Only yearly health costs that start before the last of you turns 65 stand in for cover until Medicare.
+    const lastAt65 = Math.max(...plan.people.map((p) => monthAtAge(p, 65)));
+    const own = plan.goals.filter((g) => g.category === "health" && g.amount > 0 && g.frequency === "recurring" && resolveWhen(g.start, plan.people, t.freedom) < lastAt65);
     out.push({
       key: "health-bridge",
       stage: "bridge",
