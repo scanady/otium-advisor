@@ -2,6 +2,7 @@ import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
 import { money, percent, plural, rate } from "../format";
+import { nameOf } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
@@ -125,7 +126,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
   const total = plan.goals.length;
   const filtering = paired && onlyDiffer && counts.differ > 0;
   const showEach = paired && mode === "each";
-  const names: [string, string] = [people[0]?.name ?? "One of you", people[1]?.name ?? "the other"];
+  const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
 
   const visible = (g: Goal) => !filtering || alignment(g, paired) === "differ" || g.id === openId;
 
@@ -215,7 +216,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
         </div>
         <div className={`ge-visions${paired ? "" : " ge-visions--one"}`}>
           {people.map((person, i) => {
-            const name = person.name || `Person ${i + 1}`;
+            const name = nameOf(person, i);
             return (
               <div key={i} className="ge-vision">
                 <div className="ge-vision__who">
@@ -503,9 +504,9 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
             <div className="ge-votes">
               {people.slice(0, 2).map((person, i) => (
                 <div className="ge-vote" key={i}>
-                  <span className="ge-vote__who">{person.name}</span>
+                  <span className="ge-vote__who">{nameOf(person, i)}</span>
                   <span data-ctl={`vote-${i}`}>
-                    <Segmented size="sm" label={`${person.name}'s view of ${label}`} value={votes[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+                    <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${label}`} value={votes[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
                   </span>
                 </div>
               ))}
@@ -650,8 +651,8 @@ function GoalEditor({ id, goal: g, people, paired, autoFocus, onPriority, onVote
         <div className="ge-editor__priority">
           {paired &&
             people.slice(0, 2).map((person, i) => (
-              <Group key={i} label={`${person.name || `Person ${i + 1}`} says`}>
-                <Segmented size="sm" label={`${person.name}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+              <Group key={i} label={`${nameOf(person, i)} says`}>
+                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
               </Group>
             ))}
           <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>

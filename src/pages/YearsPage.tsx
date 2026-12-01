@@ -3,6 +3,7 @@ import { Segmented } from "../components/fields";
 import { ageAt, project, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
 import { money, monthLabel, monthLabelLong, rate } from "../format";
 import { yearCommentary } from "../narrative";
+import { nameOf } from "../people";
 import type { PageProps } from "./types";
 import "./YearsPage.css";
 
@@ -91,7 +92,7 @@ export function YearsPage({ plan, result, today }: PageProps) {
     [result.years, filter],
   );
 
-  const agesAt = (month: Month) => plan.people.map((p) => `${p.name} ${Math.floor(ageAt(p, month))}`).join(", ");
+  const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
   const yearsToFreedom = Math.max(0, yearOfMonth(t.freedom) - yearOfMonth(t.start));
   const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
 
@@ -185,9 +186,9 @@ export function YearsPage({ plan, result, today }: PageProps) {
                 <th scope="col" className="yr-year">
                   Year
                 </th>
-                {plan.people.map((p) => (
-                  <th scope="col" className="num yr-age" key={p.name + p.birthYear}>
-                    {p.name}
+                {plan.people.map((p, i) => (
+                  <th scope="col" className="num yr-age" key={i}>
+                    {nameOf(p, i)}
                     <span className="yr-sub">age</span>
                   </th>
                 ))}
@@ -267,8 +268,8 @@ export function YearsPage({ plan, result, today }: PageProps) {
                         </span>
                         {row.events.length > 0 && <span className="sr-only">, a year when something happens</span>}
                       </th>
-                      {plan.people.map((p, pi) => (
-                        <td className="num yr-age" key={p.name + p.birthYear}>
+                      {plan.people.map((_, pi) => (
+                        <td className="num yr-age" key={pi}>
                           {row.ages[pi]}
                         </td>
                       ))}

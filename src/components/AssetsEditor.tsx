@@ -5,6 +5,7 @@ import { project, type AssetOutlook, type Result } from "../engine";
 import { money, monthLabelLong, rate } from "../format";
 import { useToday } from "./today";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
+import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
 import { STATE_CHOICES } from "../states";
@@ -46,7 +47,7 @@ export function AssetsEditor({ plan, update, before, result }: Props) {
   const today = useToday();
   const computed = useMemo(() => (result ? null : project(plan, { today, runs: 0, skipEarliest: true })), [plan, result, today]);
   const outlook = (result ?? computed)?.assets ?? [];
-  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: p.name || `Person ${i + 1}` })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
+  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
 
   const patch = (id: string, change: Partial<Asset>) => update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === id ? { ...a, ...change } : a)) }));
   const add = (kind: AssetKind) => update((p) => ({ ...p, assets: [...p.assets, { ...newAsset(kind), owner: p.people.length > 1 ? "joint" : 0 }] }));

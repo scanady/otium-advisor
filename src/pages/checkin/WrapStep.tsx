@@ -7,7 +7,8 @@ import { type Result } from "../../engine";
 import { ADVISORS } from "../../guidance";
 import type { PageProps } from "../types";
 import { type LifeState } from "./draft";
-import { type Ctx, Stats, addMonths, dateLong, figsOf, fundedText } from "./shared";
+import { type Ctx, NoFigures, Stats, addMonths, dateLong, figsOf, fundedText } from "./shared";
+import { isBlankPlan } from "../../plan";
 import { LIFE } from "./LifeStep";
 
 export function WrapStep({
@@ -25,7 +26,7 @@ export function WrapStep({
   notes: string;
   setNotes: (s: string) => void;
 }) {
-  const { plan, before, result, update, today } = ctx;
+  const { plan, before, result, update, today, go } = ctx;
   const changes = useMemo(() => describeChanges(before, plan), [before, plan]);
   const noted = LIFE.filter((l) => life[l.id]?.on);
   const cadence = plan.reviews.cadenceMonths;
@@ -57,16 +58,20 @@ export function WrapStep({
         )}
       </section>
 
-      <section className="ci-wrapstats" aria-label="Outcome now against the start">
-        <div className="ci-wrapstats__ring">
-          <Ring value={Math.max(0, result.fundedRatio)} size={132} stroke={12}>
-            <span className="ci-ring__pct">{fundedText(result.fundedRatio)}</span>
-            <span className="ci-ring__label">funded</span>
-          </Ring>
-          <p className="note">{start ? "Now, against when this check-in began" : "Working out where you started…"}</p>
-        </div>
-        <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" />
-      </section>
+      {isBlankPlan(plan) ? (
+        <NoFigures go={go} />
+      ) : (
+        <section className="ci-wrapstats" aria-label="Outcome now against the start">
+          <div className="ci-wrapstats__ring">
+            <Ring value={Math.max(0, result.fundedRatio)} size={132} stroke={12}>
+              <span className="ci-ring__pct">{fundedText(result.fundedRatio)}</span>
+              <span className="ci-ring__label">funded</span>
+            </Ring>
+            <p className="note">{start ? "Now, against when this check-in began" : "Working out where you started…"}</p>
+          </div>
+          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" />
+        </section>
+      )}
 
       {recs.length > 0 && (
         <section className="ci-group" aria-label="Bring these to your advisors">

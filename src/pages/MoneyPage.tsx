@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
+import { nameOf } from "../people";
 import { ImportExport } from "../components/ImportExport";
 import { Avatar } from "../components/Avatar";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
@@ -99,7 +100,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
       ...p,
       income: [
         ...p.income,
-        { id: newId(), kind: "social-security", name: `${p.people[person].name}'s Social Security`, person, amount: 24000, claimAge: 67 },
+        { id: newId(), kind: "social-security", name: `${nameOf(p.people[person], person)}'s Social Security`, person, amount: 24000, claimAge: 67 },
       ],
     }));
 
@@ -140,7 +141,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               <ul className="mn-hero__chips">
                 {people.map((p, i) => (
                   <li key={i}>
-                    {p.name || `Person ${i + 1}`} stops at <b>{ageLabel(p.retireAge)}</b>, plans through <b>{p.lifeExpectancy}</b>
+                    {nameOf(p, i)} stops at <b>{ageLabel(p.retireAge)}</b>, plans through <b>{p.lifeExpectancy}</b>
                   </li>
                 ))}
               </ul>
@@ -290,7 +291,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <div className="mn-person__head">
                   <Avatar index={i} name={person.name} size={44} />
                   <div className="mn-person__who">
-                    <span className="mn-person__name">{person.name || `Person ${i + 1}`}</span>
+                    <span className="mn-person__name">{nameOf(person, i)}</span>
                     <span className="mn-person__meta">
                       Born {MONTHS[person.birthMonth - 1]} {person.birthYear} · plans through {person.lifeExpectancy}
                     </span>
@@ -310,14 +311,14 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                     </select>
                   </Field>
                   <Field label="Born, year">
-                    <NumberField label={`${person.name} birth year`} value={person.birthYear} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
+                    <NumberField label={`${nameOf(person, i)} birth year`} value={person.birthYear} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
                   </Field>
                 </div>
                 <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
-                  <NumberField label={`${person.name} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
+                  <NumberField label={`${nameOf(person, i)} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
                 <Field label="Take-home pay a year" hint="After tax and before what you save. Used if one of you stops working before the other, and to check life cover">
-                  <AnnualAmount label={`${person.name || `Person ${i + 1}`} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
+                  <AnnualAmount label={`${nameOf(person, i)} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
                 </Field>
               </fieldset>
             ))}
@@ -329,7 +330,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 .filter((p) => p.workIncome > 0)
                 .map((p, k, all) => (
                   <span key={k}>
-                    <b className="num">{money(p.workIncome)}</b> {p.name || "pay"}
+                    <b className="num">{money(p.workIncome)}</b> {nameOf(p, people.indexOf(p))}
                     {k < all.length - 1 ? " + " : ""}
                   </span>
                 ))}
@@ -422,11 +423,11 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                   <div key={i} className="mn-ss-item">
                     <div className="mn-ss-head">
                       <Avatar index={i} name={person.name} size={44} />
-                      <h3 className="mn-h3">{person.name}</h3>
+                      <h3 className="mn-h3">{nameOf(person, i)}</h3>
                     </div>
-                    <p className="comment">Not counted yet. Add it if {person.name} has worked long enough to qualify; your statement at ssa.gov shows the figure.</p>
+                    <p className="comment">Not counted yet. Add it if {nameOf(person, i)} has worked long enough to qualify; your statement at ssa.gov shows the figure.</p>
                     <button type="button" className="btn btn--line btn--sm mn-ss-add" onClick={() => addSocialSecurity(i as PersonIndex)}>
-                      <Plus size={14} strokeWidth={1.75} aria-hidden /> Add Social Security for {person.name}
+                      <Plus size={14} strokeWidth={1.75} aria-hidden /> Add Social Security for {nameOf(person, i)}
                     </button>
                   </div>
                 );
@@ -438,20 +439,20 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <div key={i} className="mn-ss-item">
                   <div className="mn-ss-head">
                     <Avatar index={i} name={person.name} size={44} />
-                    <h3 className="mn-h3">{person.name}</h3>
-                    <button type="button" className="icon-btn mn-ss-remove" aria-label={`Remove Social Security for ${person.name}`} onClick={() => removeIncome(s.id)}>
+                    <h3 className="mn-h3">{nameOf(person, i)}</h3>
+                    <button type="button" className="icon-btn mn-ss-remove" aria-label={`Remove Social Security for ${nameOf(person, i)}`} onClick={() => removeIncome(s.id)}>
                       <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                     </button>
                   </div>
                   <Field label="Benefit at 67, before tax" hint="From your Social Security statement, in today's dollars: the line for full retirement age. Tax and Medicare premiums come off it in the plan.">
-                    <AnnualAmount label={`${person.name} benefit at 67`} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
+                    <AnnualAmount label={`${nameOf(person, i)} benefit at 67`} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   <div className="field">
                     <span className="field__label">
                       <span id={`claim-${i}`}>Start claiming at</span>
                     </span>
                     <Slider
-                      label={`${person.name} claim age`}
+                      label={`${nameOf(person, i)} claim age`}
                       value={s.claimAge}
                       min={62}
                       max={70}
@@ -466,7 +467,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                     <span>a year</span>
                     <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>
                   </p>
-                  <ClaimBars amount={s.amount} claimAge={s.claimAge} name={person.name} />
+                  <ClaimBars amount={s.amount} claimAge={s.claimAge} name={nameOf(person, i)} />
                 </div>
               );
             })}

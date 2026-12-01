@@ -824,6 +824,10 @@ export function samplePlan(): Plan {
 /** The birth year a blank plan gives everyone: a stand-in until someone types a real one. */
 export const placeholderBirthYear = (today: Date) => today.getFullYear() - 45;
 
+/** Nothing entered yet: no priced goal, no savings and no assets, so any outcome figure would be made up. */
+export const isBlankPlan = (p: Plan) =>
+  p.savings.balance <= 0 && p.savings.monthlyContribution <= 0 && p.assets.length === 0 && p.goals.every((g) => !(g.amount > 0));
+
 export function blankPlan(today: Date): Plan {
   const year = placeholderBirthYear(today);
   return {

@@ -5,6 +5,7 @@ import { taxPlan } from "../taxplan";
 import { money, percent } from "../format";
 import { useToday } from "./today";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
+import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
 import "./SavingsEditor.css";
@@ -27,8 +28,6 @@ interface Props {
   update: UpdatePlan;
   /** The plan before this session, to show "was" beside balances (check-in). */
   before?: Plan;
-  /** Hide the detail switch (e.g. when a page only updates balances). */
-  lockDetail?: boolean;
 }
 
 /**
@@ -36,28 +35,26 @@ interface Props {
  * or each account with its type, owner, balance and monthly contribution. The projection
  * uses the totals; the types feed the tax mix, the tax estimate and the guidance.
  */
-export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
+export function SavingsEditor({ plan, update, before }: Props) {
   const s = plan.savings;
   const set = (f: (s: Savings) => Savings) => update((p) => setSavings(p, f));
-  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: p.name || `Person ${i + 1}` })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
+  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
   const patchAccount = (id: string, patch: Partial<Account>) => set((x) => ({ ...x, accounts: x.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
   const wasBalance = (id: string) => before?.savings.accounts.find((a) => a.id === id)?.balance;
 
   return (
     <div className="sav">
-      {!lockDetail && (
-        <div className="sav__mode">
-          <span className="sav__mode-label">How much detail?</span>
-          <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
-          <span className="sav__mode-hint">
-            {s.detail === "total"
-              ? "Quickest now, harder to keep up. Each account is recommended."
-              : s.detail === "groups"
-                ? "Three rough groups: a first tax picture. Each account is recommended."
-                : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed."}
-          </span>
-        </div>
-      )}
+      <div className="sav__mode">
+        <span className="sav__mode-label">How much detail?</span>
+        <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
+        <span className="sav__mode-hint">
+          {s.detail === "total"
+            ? "Quickest now, harder to keep up. Each account is recommended."
+            : s.detail === "groups"
+              ? "Three rough groups: a first tax picture. Each account is recommended."
+              : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
+        </span>
+      </div>
 
       {s.detail === "total" && (
         <div className="sav__total">

@@ -9,6 +9,7 @@ import { FIGURE_KIND_LABEL, figureStatus, isoDay, listFigures, MATERIAL_POINTS, 
 import { ADVISORS } from "../guidance";
 import { money, monthLabel, percent } from "../format";
 import type { DecisionMetrics, Plan, Residence, SourceKind } from "../plan";
+import { nameOf } from "../people";
 import { STATES, stateRules } from "../states";
 import { taxTable } from "../tax";
 import { taxPlan } from "../taxplan";
@@ -450,7 +451,7 @@ function DecisionCard({ view, plan, update, go, onRecorded, today }: { view: Dec
           </p>
           <p className="note">
             {dateText(record.date)}
-            {couple ? `, agreed by ${plan.people.filter((_, i) => record.agreed[i]).map((p) => p.name).join(" and ")}` : ""}. {record.reason}
+            {couple ? `, agreed by ${plan.people.flatMap((p, i) => (record.agreed[i] ? [nameOf(p, i)] : [])).join(" and ")}` : ""}. {record.reason}
           </p>
           {record.note && <p className="note">“{record.note}”</p>}
           {status.revisit.length > 0 && (
@@ -531,7 +532,7 @@ function DecisionCard({ view, plan, update, go, onRecorded, today }: { view: Dec
               {plan.people.map((p, i) => (
                 <label key={i} className="dc-agree">
                   <input type="checkbox" checked={!!agreed[i]} onChange={(e) => setAgreed((a) => plan.people.map((_, k) => (k === i ? e.target.checked : !!a[k])))} />
-                  {couple ? `${p.name} agrees` : "I've decided"}
+                  {couple ? `${nameOf(p, i)} agrees` : "I've decided"}
                 </label>
               ))}
             </div>

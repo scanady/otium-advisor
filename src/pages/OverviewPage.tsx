@@ -11,7 +11,7 @@ import { ageLabel, duration, money, monthLabel, monthLabelLong, percent, points 
 import { ADVISORS } from "../guidance";
 import { initial, nameOf } from "../people";
 import { tierSentence, type Segment } from "../narrative";
-import type { Plan } from "../plan";
+import { isBlankPlan, type Plan } from "../plan";
 import { reviewState } from "../review";
 import type { PageProps } from "./types";
 import "./OverviewPage.css";
@@ -453,7 +453,7 @@ export function OverviewPage(props: PageProps) {
 
   const savingGapPct = required ? Math.min(100, (deferredDraft.savings.monthlyContribution / required) * 100) : 100;
 
-  if (plan.goals.length === 0 && plan.savings.balance <= 0 && plan.assets.length === 0) {
+  if (isBlankPlan(plan)) {
     return (
       <div className="stack ov">
         <section className="sec ov-empty" aria-labelledby="ov-empty-title">

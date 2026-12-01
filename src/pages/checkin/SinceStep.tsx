@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { advisorView, setActionDone, standingActions } from "../../decisions";
-import { type Ctx, Stats, ago, dateLong, dateShort, figsOf } from "./shared";
+import { isBlankPlan } from "../../plan";
+import { nameOf } from "../../people";
+import { type Ctx, NoFigures, Stats, ago, dateLong, dateShort, figsOf } from "./shared";
 
 /** Open to-dos from recorded decisions, and decisions worth another look. */
 export function DecisionsSince({ plan, update, go, advisor, today }: Pick<Ctx, "plan" | "update" | "go" | "advisor" | "today">) {
@@ -53,7 +55,8 @@ export function DecisionsSince({ plan, update, go, advisor, today }: Pick<Ctx, "
 
 export function SinceStep({ plan, result, last, today, update, go, advisor }: Ctx) {
   const now = figsOf(result);
-  const names = plan.people.map((p) => p.name);
+  const names = plan.people.map((p, i) => nameOf(p, i));
+  const blank = isBlankPlan(plan);
   const when = last ? new Date(last.date) : null;
   return (
     <>
@@ -89,12 +92,18 @@ export function SinceStep({ plan, result, last, today, update, go, advisor }: Ct
 
       <section aria-label="Then and now">
         <h3 className="ci-sub">{last ? "Then and now" : "Where you stand"}</h3>
-        <Stats now={now} then={last ? last.snapshot : null} thenWord="Then" />
-        <p className="note ci-stats__note">
-          {last
-            ? "Today's figures use the plan as it stands. They'll move as you update it over the next few steps; the last step shows the final comparison."
-            : "These use the plan as it stands now."}
-        </p>
+        {blank ? (
+          <NoFigures go={go} />
+        ) : (
+          <>
+            <Stats now={now} then={last ? last.snapshot : null} thenWord="Then" />
+            <p className="note ci-stats__note">
+              {last
+                ? "Today's figures use the plan as it stands. They'll move as you update it over the next few steps; the last step shows the final comparison."
+                : "These use the plan as it stands now."}
+            </p>
+          </>
+        )}
       </section>
 
       <section className="ci-group" aria-label="Have these handy">

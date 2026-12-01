@@ -36,7 +36,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
       ) : (
         <section className="ci-group" aria-label="Your accounts">
           <h3 className="ci-group__title">{plan.savings.detail === "accounts" ? "Update each account from its latest statement" : "Update each group from your latest statements"}</h3>
-          <SavingsEditor plan={plan} update={update} before={before} lockDetail={plan.savings.detail === "accounts"} />
+          <SavingsEditor plan={plan} update={update} before={before} />
         </section>
       )}
 

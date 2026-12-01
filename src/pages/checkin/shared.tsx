@@ -177,6 +177,27 @@ export function AddedGoals({ plan, before, update }: Pick<Ctx, "plan" | "before"
   );
 }
 
+/** Stands in for the outcome figures on a plan with nothing entered: honest, and says what to enter first. */
+export function NoFigures({ go }: { go: PageProps["go"] }) {
+  return (
+    <div className="ci-group" role="note">
+      <p className="note">
+        There are no figures yet because nothing is entered: no goals priced and no savings. Add what you want freedom to hold and what you have saved, and the funding, the saving it takes and the freedom date appear here.
+      </p>
+      <p className="note">
+        <button type="button" className="link" onClick={() => go("setup")}>
+          Set up your plan
+        </button>{" "}
+        or{" "}
+        <button type="button" className="link" onClick={() => go("money")}>
+          add savings on Money
+        </button>
+        .
+      </p>
+    </div>
+  );
+}
+
 /** Figures now against a reference, each with a green or red pill. */
 export function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; thenWord: string }) {
   const cards: { id: string; label: string; big: string; was?: string; delta?: ReactNode }[] = [

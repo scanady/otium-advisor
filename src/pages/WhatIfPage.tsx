@@ -7,6 +7,7 @@ import { matchingPreset, sameNumber } from "../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, monthLabel, percent, points, rate, signed } from "../format";
+import { nameOf } from "../people";
 import { headline } from "../narrative";
 import { cancelSale, downsize, downsizeOf, upkeepOf, type Downsize } from "../assets";
 import {
@@ -286,8 +287,9 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
     () => (deferredDeath ? earlyDeathCheck(deferredDraft, { person: deferredDeath.person, age: deferredDeath.age, spending: deferredDeath.spending, pay: deferredDraft.people[deferredDeath.person].workIncome }, today) : null),
     [deferredDeath, deferredDraft, today],
   );
-  const deadName = draft.people[deathPerson].name;
-  const survivorName = draft.people[deathPerson === 0 ? 1 : 0]?.name ?? "";
+  const deadName = nameOf(draft.people[deathPerson], deathPerson);
+  const survivorIndex = deathPerson === 0 ? 1 : 0;
+  const survivorName = draft.people[survivorIndex] ? nameOf(draft.people[survivorIndex], survivorIndex) : "";
   const freedomDiffers = check ? check.survivor.timeline.freedom !== check.base.timeline.freedom : false;
   const insurancePaid = check && deferredDeath
     ? check.survivor.policies.reduce((n, p) => (p.pays !== null && Math.abs(p.pays - monthAtAge(deferredDraft.people[deferredDeath.person], deferredDeath.age)) <= 12 ? n + p.benefit : n), 0)
@@ -403,7 +405,7 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
     return m;
   }, [active, result, out]);
   const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Range of markets" } : undefined;
-  const ages = outPlan.people.map((p, i) => ({ name: p.name, ages: out.years.map((y) => y.ages[i]) }));
+  const ages = outPlan.people.map((p, i) => ({ name: nameOf(p, i), ages: out.years.map((y) => y.ages[i]) }));
 
   /**
    * Only what What if changes is copied onto the plan as it is now, so anything done elsewhere since
@@ -517,15 +519,15 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
               return (
                 <Control
                   key={i}
-                  label={`When ${person.name} stops working`}
+                  label={`When ${nameOf(person, i)} stops working`}
                   hint={
                     retireMonth(person) === freedomAt
-                      ? `${monthLabel(retireMonth(person))}. Freedom starts then${draft.people.length > 1 ? `, when ${draft.people.map((p) => `${p.name} is ${ageLabel(ageAt(p, freedomAt))}`).join(" and ")}` : ""}.`
+                      ? `${monthLabel(retireMonth(person))}. Freedom starts then${draft.people.length > 1 ? `, when ${draft.people.map((p, k) => `${nameOf(p, k)} is ${ageLabel(ageAt(p, freedomAt))}`).join(" and ")}` : ""}.`
                       : `${monthLabel(retireMonth(person))}, ${duration(retireMonth(person) - freedomAt)} after freedom starts. Until then their pay and saving carry on.`
                   }
                 >
                   <Slider
-                    label={`${person.name}'s age when they stop working`}
+                    label={`${nameOf(person, i)}'s age when they stop working`}
                     value={person.retireAge}
                     min={Math.min(50, Math.floor(was), Math.floor(person.retireAge))}
                     max={Math.max(75, Math.ceil(was), Math.ceil(person.retireAge))}
@@ -620,13 +622,13 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
             <Group
               id="wi-ss"
               title="Social Security"
-              summary={ssStreams.map((s) => `${draft.people[s.person]?.name ?? s.name} claims at ${s.claimAge}`).join(", ")}
+              summary={ssStreams.map((s) => `${draft.people[s.person] ? nameOf(draft.people[s.person], s.person) : s.name} claims at ${s.claimAge}`).join(", ")}
               note="Each year of waiting past 67 adds about 8%."
             >
               {ssStreams.map((s) => {
                 const was = plan.income.find((i): i is SocialSecurity => i.id === s.id && isSocialSecurity(i));
                 const factor = socialSecurityFactor(s.claimAge);
-                const who = draft.people[s.person]?.name ?? s.name;
+                const who = draft.people[s.person] ? nameOf(draft.people[s.person], s.person) : s.name;
                 return (
                   <Control
                     key={s.id}
@@ -717,9 +719,9 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
               </Control>
               {homeNext && (
                 <>
-                  <Control label={`When ${leadPerson.name} is`} hint="The sale and the next purchase happen together.">
+                  <Control label={`When ${nameOf(leadPerson, lead)} is`} hint="The sale and the next purchase happen together.">
                     <Slider
-                      label={`Age of ${leadPerson.name} at the move`}
+                      label={`Age of ${nameOf(leadPerson, lead)} at the move`}
                       value={homeAge}
                       min={60}
                       max={90}
@@ -825,7 +827,7 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, today, s
                   label="Who dies"
                   size="sm"
                   value={String(death.person)}
-                  options={draft.people.map((p, i) => ({ value: String(i), label: p.name }))}
+                  options={draft.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) }))}
                   onChange={(v) => setDeathState({ person: Number(v) as PersonIndex, age: null, spending: deathState.spending })}
                 />
               </Control>

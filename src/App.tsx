@@ -4,7 +4,7 @@ import { OutcomeBar } from "./components/answer";
 import { TodayProvider } from "./components/today";
 import { project } from "./engine";
 import { advise, nextSteps } from "./guidance";
-import { normalizePlan, samplePlan, type Plan } from "./plan";
+import { isBlankPlan, normalizePlan, samplePlan, type Plan } from "./plan";
 import { AssumptionsPage } from "./pages/AssumptionsPage";
 import { GoalsPage } from "./pages/GoalsPage";
 import { MoneyPage } from "./pages/MoneyPage";
@@ -271,7 +271,21 @@ export function App() {
         {showBar && (
           <div className="topbar">
             <div className="topbar__inner">
-              <OutcomeBar plan={plan} result={result} baseline={baseline?.page === page ? baseline.result : undefined} />
+              {isBlankPlan(plan) ? (
+                <p className="note" role="note">
+                  No figures yet: nothing is entered.{" "}
+                  <a className="link" href="#/setup">
+                    Set up your plan
+                  </a>{" "}
+                  or{" "}
+                  <a className="link" href="#/money">
+                    add savings on Money
+                  </a>
+                  .
+                </p>
+              ) : (
+                <OutcomeBar plan={plan} result={result} baseline={baseline?.page === page ? baseline.result : undefined} />
+              )}
             </div>
           </div>
         )}
