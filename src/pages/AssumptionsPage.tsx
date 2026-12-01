@@ -5,10 +5,11 @@ import { NumberField, Segmented } from "../components/fields";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
 import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
 import { count, money, percent, points, rate, signed } from "../format";
-import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type LegacyMode, type Plan } from "../plan";
+import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type Plan } from "../plan";
 import type { PageProps } from "./types";
 import { setSavings, switchDetail } from "../accounts";
-import { HeirsRateField, HomeStateField } from "../components/TaxBasics";
+import { HomeStateField } from "../components/TaxBasics";
+import "../components/choice-cards.css";
 import { suggestedMaxSaving } from "../derive";
 import { BASE_STOCKS, freedomMarkets } from "../investing";
 import { matchingPreset, sameNumber } from "../presets";
@@ -152,24 +153,6 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
   );
 }
 
-const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
-  {
-    mode: "preserve",
-    title: "Live off the returns",
-    text: "Spend what the money earns and leave the nest egg you retire with untouched, in today's dollars. The safest for your heirs and the most expensive for you.",
-  },
-  {
-    mode: "target",
-    title: "Leave a set amount",
-    text: "Plan to end with an amount you choose, in today's dollars. Everything above it is yours to spend.",
-  },
-  {
-    mode: "spend",
-    title: "Spend it all",
-    text: "Plan to end at zero by the last age in the plan. The smallest nest egg needed, with no cushion if you live longer or markets disappoint.",
-  },
-];
-
 export function AssumptionsPage({ plan, result, update, go, today }: PageProps) {
   const a = plan.assumptions;
   const taxEstimate = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
@@ -183,17 +166,10 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
   const sens = useMemo(() => sensitivities(deferred, today), [deferred, today]);
   const stale = deferred !== plan;
 
-  // What each legacy choice asks of the nest egg, on today's other assumptions.
-  const needed = useMemo(() => {
-    const out = {} as Record<LegacyMode, number>;
-    for (const l of LEGACY) out[l.mode] = project({ ...deferred, legacy: { ...deferred.legacy, mode: l.mode } }, { runs: 0, skipEarliest: true, today }).requirement.nestEgg;
-    return out;
-  }, [deferred, today]);
   // The biggest swing in funding, so each row's meter reads against the others.
   const scale = Math.max(1, ...Object.values(sens).map((s) => Math.abs(s.funded)));
 
   const setAssumption = (key: Key, value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
-  const lastAge = Math.max(...plan.people.map((p) => p.lifeExpectancy));
 
   const rowOf = (v: Pick<Assumptions, "returnBefore" | "returnAfter" | "volatilityBefore" | "volatilityAfter" | "inflation">) => (
     <span className="as-vals">
@@ -388,16 +364,6 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
 
           <div className="as-row as-row--setting">
             <div className="as-row__what">
-              <h3>What your heirs pay</h3>
-              <p className="comment">This decides whether Roth conversions help them, and what inherited pre-tax accounts are worth after tax.</p>
-            </div>
-            <div className="as-row__input">
-              <HeirsRateField plan={plan} update={update} />
-            </div>
-          </div>
-
-          <div className="as-row as-row--setting">
-            <div className="as-row__what">
               <h3>The most you could save a month</h3>
               <p className="comment">The advisor won't recommend saving more than this. Without your own figure it's your saving today plus a fifth of your take-home pay.</p>
             </div>
@@ -450,59 +416,6 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
         </div>
       </section>
 
-      <section className="sec" aria-labelledby="as-legacy">
-        <div className="sec__head">
-          <h2 className="sec__title" id="as-legacy">
-            What you want left at the end
-          </h2>
-          <span className="sec__aside">Plan runs to age {lastAge}, the later of your two life expectancies</span>
-        </div>
-        <RadioGroup className="as-cards" label="What to leave behind">
-          {LEGACY.map((l) => {
-            const on = plan.legacy.mode === l.mode;
-            return (
-              <RadioCard key={l.mode} className="as-card as-card--legacy" checked={on} onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}>
-                <span className="as-card__top">
-                  <b className="as-card__title">{l.title}</b>
-                  <span className="as-dot" aria-hidden />
-                </span>
-                <span className="as-card__text">{l.text}</span>
-                <span className="as-figure">
-                  <i>Nest egg needed at freedom</i>
-                  <b className="num">{money(needed[l.mode])}</b>
-                </span>
-              </RadioCard>
-            );
-          })}
-        </RadioGroup>
-        {plan.legacy.mode === "target" && (
-          <div className="as-target">
-            <label className="as-target__field">
-              <span>Amount to leave, in today's dollars</span>
-              <NumberField kind="money" label="Amount to leave" value={plan.legacy.target} min={0} onChange={(n) => update((p) => ({ ...p, legacy: { ...p.legacy, target: n } }))} width="11rem" />
-            </label>
-          </div>
-        )}
-        <p className="note as-note">The tax your heirs pay on inherited pre-tax accounts is under "Choices beside the numbers" above.</p>
-        <p className="comment as-legacy-comment">
-          {plan.legacy.mode === "spend" ? (
-            <>
-              You're planning to end at zero. Everything is funded in <b>{percent(result.odds.lasts)}</b> of the {count(MAX_RUNS)} market histories, but anything left is incidental.
-            </>
-          ) : (
-            <>
-              You'd retire with a nest egg of <b>{money(result.requirement.nestEgg)}</b>, and plan to leave{" "}
-              <b>{money(plan.legacy.mode === "target" ? plan.legacy.target : result.requirement.nestEgg)}</b> in today's dollars. In <b>{percent(result.odds.legacy)}</b> of {count(MAX_RUNS)} market
-              histories you still have that much at the end.
-            </>
-          )}{" "}
-          An estate attorney makes sure what you leave reaches the people you mean it for, in the least costly way.{" "}
-          <button type="button" className="link" onClick={() => go("next")}>
-            See next steps
-          </button>
-        </p>
-      </section>
-
       <details className="sec as-how-wrap">
         <summary>How the plan works</summary>
         <dl className="as-how">
@@ -530,15 +443,15 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
           <div>
             <dt>Money out and money in</dt>
             <dd>
-              Income such as Social Security is treated as already after tax and reduces what you draw. What you do draw from savings is taxed at the flat rate above. If income exceeds spending in a month, the surplus
-              is reinvested untaxed.
+              What you draw from savings is taxed year by year: federal brackets, tax on Social Security, required withdrawals, Medicare's income-related premiums, early-withdrawal penalties and your state's tax, account by
+              account when you give accounts. If income exceeds spending in a month, the surplus is reinvested.
             </dd>
           </div>
           <div>
             <dt>What isn't modelled</dt>
             <dd>
-              Separate accounts and required withdrawals, tax law changes, tax on Social Security, a surviving partner's reduced benefits, selling or downsizing a home, and years of unusually high or low inflation. A
-              fee-only planner can test the ones that matter for you.
+              Tax law changes after the published figures, marketplace premium help, the rule of 55, dividends taxed as they're paid, and years of unusually high or low inflation. A fee-only planner can test the ones that
+              matter for you.
             </dd>
           </div>
         </dl>

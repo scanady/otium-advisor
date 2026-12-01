@@ -1,0 +1,185 @@
+/* Selectable cards with a figure: the assumption presets (Assumptions) and what you leave (Goals). */
+
+/* ---- Selectable cards (presets and legacy) */
+.as-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.as-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 2px transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, box-shadow 160ms ease-out, transform 200ms var(--ease);
+}
+
+.as-card:hover:not([data-disabled="true"]) {
+  background: var(--wash-2);
+  transform: translateY(-1px);
+}
+
+.as-card[data-disabled="true"] {
+  cursor: default;
+}
+
+.as-card[data-checked="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.as-card--custom {
+  grid-column: 1 / -1;
+  grid-template-rows: auto auto auto;
+}
+
+.as-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.as-card__title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.as-dot {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border: 2px solid #c3cad8;
+  border-radius: 50%;
+  background: #fff;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.as-card[data-checked="true"] .as-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.as-card[data-checked="true"] .as-dot::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 9px;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(45deg);
+}
+
+.as-card__text {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+/* Small stat pairs: label over figure. */
+.as-vals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.as-card--custom .as-vals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.as-vals > span {
+  display: grid;
+  gap: 1px;
+  padding: 9px 10px 10px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.as-vals i,
+.as-figure i {
+  display: block;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--grey);
+}
+
+.as-vals b {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.as-figure {
+  display: grid;
+  gap: 1px;
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.as-figure b {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.as-note {
+  margin-top: 14px;
+}
+
+/* ---- Legacy extras */
+.as-target {
+  margin-top: 14px;
+  padding: 14px 18px 16px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+}
+
+.as-target__field {
+  display: inline-grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.as-target .num-field input {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.as-legacy-comment {
+  max-width: none;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--wash);
+  font-size: 14px;
+}
+
+
+@media (max-width: 760px) {
+  .as-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .as-card {
+    padding: 16px;
+  }
+}

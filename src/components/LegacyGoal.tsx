@@ -1,0 +1,95 @@
+import { useDeferredValue, useMemo } from "react";
+import { MAX_RUNS, project, type Result } from "../engine";
+import { count, money, percent } from "../format";
+import type { LegacyMode, Plan } from "../plan";
+import type { PageProps, UpdatePlan } from "../pages/types";
+import { NumberField } from "./fields";
+import { RadioCard, RadioGroup } from "./RadioGroup";
+import { HeirsRateField } from "./TaxBasics";
+import { useToday } from "./today";
+import "./choice-cards.css";
+
+const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
+  {
+    mode: "preserve",
+    title: "Live off the returns",
+    text: "Spend what the money earns and leave the nest egg you retire with untouched, in today's dollars. The safest for your heirs and the most expensive for you.",
+  },
+  {
+    mode: "target",
+    title: "Leave a set amount",
+    text: "Plan to end with an amount you choose, in today's dollars. Everything above it is yours to spend.",
+  },
+  {
+    mode: "spend",
+    title: "Spend it all",
+    text: "Plan to end at zero by the last age in the plan. The smallest nest egg needed, with no cushion if you live longer or markets disappoint.",
+  },
+];
+
+/**
+ * What you want left at the end: a goal like any other, priced by the nest egg each choice needs,
+ * with what heirs would actually receive on today's path, after their tax.
+ */
+export function LegacyGoal({ plan, result, update, go }: { plan: Plan; result: Result; update: UpdatePlan; go: PageProps["go"] }) {
+  const today = useToday();
+  const deferred = useDeferredValue(plan);
+  // What each choice asks of the nest egg, on today's other numbers.
+  const needed = useMemo(() => {
+    const out = {} as Record<LegacyMode, number>;
+    for (const l of LEGACY) out[l.mode] = project({ ...deferred, legacy: { ...deferred.legacy, mode: l.mode } }, { runs: 0, skipEarliest: true, today }).requirement.nestEgg;
+    return out;
+  }, [deferred, today]);
+  const lastAge = Math.max(...plan.people.map((p) => p.lifeExpectancy));
+
+  return (
+    <section className="sec" id="legacy" aria-labelledby="ge-legacy">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ge-legacy">
+          What you want left at the end
+        </h2>
+        <span className="sec__aside">The plan runs to age {lastAge}, the later of your life expectancies</span>
+      </div>
+      <RadioGroup className="as-cards" label="What to leave behind">
+        {LEGACY.map((l) => (
+          <RadioCard key={l.mode} className="as-card as-card--legacy" checked={plan.legacy.mode === l.mode} onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}>
+            <span className="as-card__top">
+              <b className="as-card__title">{l.title}</b>
+              <span className="as-dot" aria-hidden />
+            </span>
+            <span className="as-card__text">{l.text}</span>
+            <span className="as-figure">
+              <i>Nest egg needed at freedom</i>
+              <b className="num">{money(needed[l.mode])}</b>
+            </span>
+          </RadioCard>
+        ))}
+      </RadioGroup>
+      <div className="as-target">
+        {plan.legacy.mode === "target" && (
+          <label className="as-target__field">
+            <span>Amount to leave, in today's dollars</span>
+            <NumberField kind="money" label="Amount to leave" value={plan.legacy.target} min={0} onChange={(n) => update((p) => ({ ...p, legacy: { ...p.legacy, target: n } }))} />
+          </label>
+        )}
+        <HeirsRateField plan={plan} update={update} />
+      </div>
+      <p className="comment as-legacy-comment">
+        {plan.legacy.mode === "spend" ? (
+          <>
+            You're planning to end at zero. Everything is funded in <b>{percent(result.odds.lasts)}</b> of the {count(MAX_RUNS)} market histories; anything left is incidental.
+          </>
+        ) : (
+          <>
+            You'd retire with a nest egg of <b>{money(result.requirement.nestEgg)}</b> and plan to leave <b>{money(plan.legacy.mode === "target" ? plan.legacy.target : result.requirement.nestEgg)}</b> in today's dollars. In{" "}
+            <b>{percent(result.odds.legacy)}</b> of {count(MAX_RUNS)} market histories you still have that much at the end.
+          </>
+        )}{" "}
+        On today's path your heirs would receive <b>{money(Math.max(0, result.toHeirs))}</b> after their tax, home and other assets included. An estate attorney makes sure it reaches the people you mean it for.{" "}
+        <button type="button" className="link" onClick={() => go("next")}>
+          See next steps
+        </button>
+      </p>
+    </section>
+  );
+}

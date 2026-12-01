@@ -71,7 +71,7 @@ function decide(ctx: DecisionContext): Decision[] {
         const reason = next
           ? `Needs and funding come out within a point either way, and this leaves heirs ${money(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
           : `It's the only option that keeps needs and funding as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
-        const flip = `If your heirs' tax rate is far from ${heirs} (set it on Assumptions), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
+        const flip = `If your heirs' tax rate is far from ${heirs} (set it on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
         return { recommended: best.option.id, reason, flip };
       },
       urgency: windowYears >= 2 ? "later" : undefined,

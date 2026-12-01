@@ -9,6 +9,7 @@ import { Switch } from "../components/Switch";
 import { Ring } from "../components/viz";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
 import { costWords } from "../goaltext";
+import { LegacyGoal } from "../components/LegacyGoal";
 import {
   BASELINE_INFO,
   BASELINE_ORDER,
@@ -368,6 +369,8 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
           );
         })}
       </div>
+
+      <LegacyGoal plan={plan} result={result} update={update} go={go} />
     </div>
   );
 }
