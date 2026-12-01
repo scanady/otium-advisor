@@ -356,6 +356,14 @@ interface Flows {
    * taxplan.ts); null when the household set its own flat rate.
    */
   taxCost: Float64Array | null;
+  /** The part of taxCost that is tax on Roth conversions; scaled with savings in each market history. */
+  conversionTax: Float64Array | null;
+}
+
+/** A worked-out tax schedule for one version of the plan, aligned with its timeline. */
+interface Schedule {
+  cost: Float64Array;
+  conversion: Float64Array;
 }
 
 /** What savings pay in month `k` for `net` of spending: plus that month's tax, or grossed up by a flat rate. */
@@ -364,12 +372,23 @@ function withdrawal(f: Flows, k: number, net: number, rate: number): number {
 }
 
 /** The tax plan's monthly tax aligned to timeline `t`, when the tax is worked out, for `scenario`. */
-function taxCostFor(plan: Plan, today: Date, t: Timeline, scenario: Scenario = {}, ledger?: TaxPlan): Float64Array | null {
+function scheduleFor(plan: Plan, today: Date, t: Timeline, scenario: Scenario = {}, ledger?: TaxPlan): Schedule | null {
   if (!plan.assumptions.withdrawalTaxAuto) return null;
   const tp = ledger ?? taxPlan(plan, today, scenario);
-  const out = new Float64Array(Math.max(0, t.end - t.start));
-  for (let k = 0; k < out.length; k++) out[k] = tp.taxCost[k + t.start - tp.start] ?? 0;
-  return out;
+  const n = Math.max(0, t.end - t.start);
+  const cost = new Float64Array(n);
+  const conversion = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    cost[k] = tp.taxCost[k + t.start - tp.start] ?? 0;
+    conversion[k] = tp.conversionCost[k + t.start - tp.start] ?? 0;
+  }
+  return { cost, conversion };
+}
+
+function withSchedule(f: Flows, s: Schedule | null): Flows {
+  f.taxCost = s?.cost ?? null;
+  f.conversionTax = s?.conversion ?? null;
+  return f;
 }
 
 /** With a worked-out tax: the present-value share of freedom's withdrawals that goes to tax. */
@@ -620,8 +639,9 @@ function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
     insurancePaid,
     insuranceLeft: policies.reduce((s, x) => s + (x.outlook.toLegacy ? x.outlook.benefit : 0), 0),
     policies: policies.map((x) => x.outlook),
-    // Set by the caller once the timeline is known (see taxCostFor); the tax plan itself builds flows without it.
+    // Set by the caller once the timeline is known (see scheduleFor); the tax plan itself builds flows without it.
     taxCost: null,
+    conversionTax: null,
   };
 }
 
@@ -693,11 +713,12 @@ function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; c
  * Same flows, keeping only items whose tier passes `keep`. An asset bought by a goal that's
  * left out is never owned, so its income, sale and legacy go too.
  */
-function filterFlows(f: Flows, keep: (tier: Tier) => boolean, taxCost: Float64Array | null): Flows {
+function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null): Flows {
   const items = f.items.filter((i) => keep(i.tier));
   const dropped = f.assets.filter((p) => !keep(p.tier));
   // The tax belongs to the version of the plan it was worked out for, so the caller supplies it.
-  if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), taxCost };
+  const tax = { taxCost: s?.cost ?? null, conversionTax: s?.conversion ?? null };
+  if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), ...tax };
   const incomeTotal = Float64Array.from(f.incomeTotal);
   const lumpTotal = Float64Array.from(f.lumpTotal);
   for (const p of dropped) {
@@ -714,7 +735,7 @@ function filterFlows(f: Flows, keep: (tier: Tier) => boolean, taxCost: Float64Ar
     lumpTotal,
     assets: f.assets.filter((p) => keep(p.tier)),
     assetsLeft: f.assetsLeft - dropped.reduce((s, p) => s + (p.leaves ?? 0), 0),
-    taxCost,
+    ...tax,
   };
 }
 
@@ -857,9 +878,10 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
   const n = t.end - t.start;
   const firstYear = yearOfMonth(t.start);
   const yearCount = n > 0 ? yearOfMonth(t.end - 1) - firstYear + 1 : 0;
-  // The median path the guardrail measures against.
+  // The steady path: what the guardrail measures against, and what the tax plan's conversions assumed.
   const median = new Float64Array(Math.max(0, n));
-  if (flex) {
+  const conv = f.conversionTax && f.conversionTax.some((x) => x > 0) ? f.conversionTax : null;
+  if (flex || conv) {
     let b = plan.savings.balance;
     for (let m = t.start; m < t.end; m++) {
       const k = m - t.start;
@@ -892,6 +914,9 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
       if (m < t.freedom) {
         balance = balance * growPre[at] + preNet[k];
       } else {
+        // Conversions are sized from savings, so their tax follows this history's balance: half the
+        // savings of the steady path converts about half as much (capped at twice as much).
+        if (conv && conv[k] > 0) balance += conv[k] * (1 - Math.min(2, Math.max(0, balance) / Math.max(1, median[k])));
         if (flex && (m % 12 === 0 || m === t.freedom)) cutting = balance < median[k] * (1 - flex.behind);
         if (flex && cutting && flex.flexible[k] > 0) {
           const saved = flex.flexible[k] * flex.cut;
@@ -937,7 +962,7 @@ function percentile(sorted: Float64Array, q: number): number {
 }
 
 /** `taxFor`: the tax schedule for the plan cut to the tiers that pass (null with a flat rate). */
-function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, taxFor: (keep: (t: Tier) => boolean) => Float64Array | null): Odds {
+function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, taxFor: (keep: (t: Tier) => boolean) => Schedule | null): Odds {
   const contribution = plan.savings.monthlyContribution;
   const rule = plan.investing?.guardrail ?? null;
   const n = Math.max(0, f.t.end - f.t.start);
@@ -1264,7 +1289,7 @@ function findEarliestFreedom(plan: Plan, today: Date, death?: EarlyDeath): Month
     const shifted = shiftRetirement(plan, m - first);
     const t = timelineFor(shifted, today, m);
     const f = buildFlows(shifted, t, death);
-    f.taxCost = taxCostFor(shifted, today, t, { death });
+    withSchedule(f, scheduleFor(shifted, today, t, { death }));
     return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
   };
   if (hi < lo || !funded(hi)) return null;
@@ -1354,9 +1379,10 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   const f = buildFlows(plan, t, death);
   // The year-by-year tax plan: the tax charged each month (when worked out), the tax rate, and what heirs inherit.
   const ledger = taxPlan(plan, today, { death });
-  f.taxCost = taxCostFor(plan, today, t, { death }, ledger);
+  const schedule = scheduleFor(plan, today, t, { death }, ledger);
+  withSchedule(f, schedule);
   // Each cut-down version of the plan (needs only, each tier) is charged its own tax.
-  const taxFor = (keep: (x: Tier) => boolean) => taxCostFor(plan, today, t, { death, keep });
+  const taxFor = (keep: (x: Tier) => boolean) => scheduleFor(plan, today, t, { death, keep });
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
   const { inflation } = plan.assumptions;
@@ -1425,7 +1451,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   let prev = 0;
   for (const [i, tier] of TIERS.entries()) {
     const keep = (x: Tier) => TIERS.indexOf(x) <= i;
-    const cumulativeNestEgg = requirement(plan, filterFlows(f, keep, i === TIERS.length - 1 ? f.taxCost : taxFor(keep))).nestEgg;
+    const cumulativeNestEgg = requirement(plan, filterFlows(f, keep, i === TIERS.length - 1 ? schedule : taxFor(keep))).nestEgg;
     const slice = Math.max(0, cumulativeNestEgg - prev);
     const covered = slice > 0 ? Math.min(1, Math.max(0, (acc.balance - prev) / slice)) : 1;
     tiers.push({ tier, cumulativeNestEgg, slice, covered });

@@ -92,6 +92,8 @@ export interface TaxPlan {
    * and for months savings couldn't cover, the last fully paid year's rate on what was needed.
    */
   taxCost: Float64Array;
+  /** The part of taxCost that is tax on Roth conversions, by month (scales with savings in market histories). */
+  conversionCost: Float64Array;
 }
 
 const total = (b: Balances) => b.preTax.reduce((a, x) => a + x, 0) + b.roth + b.taxable + b.cash + b.hsa;
@@ -246,6 +248,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
   const rows: TaxYearRow[] = [];
   const magiHistory: number[] = [];
   const paidCost = new Float64Array(Math.max(0, end - start));
+  const conversionCost = new Float64Array(Math.max(0, end - start));
   const shortNeed = new Float64Array(Math.max(0, end - start));
   let lifetimeTax = 0;
   let needPaid = 0;
@@ -395,6 +398,9 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
     }
     const taxes = taxesOn(draw, conversion);
     cost = taxes.cost;
+    // The part of the year's tax that comes from converting: it scales with savings, so in a bad
+    // market (less to convert) it shrinks; the projection's market histories use this.
+    const conversionShare = conversion > 0 && cost > 0 ? Math.max(0, cost - taxesOn(draw, 0).cost) / cost : 0;
 
     // Year-start moves: required withdrawals out of pre-tax into a pool spent first, conversions to Roth.
     let pool = 0;
@@ -495,6 +501,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
       // Unpaid money comes off the spending first; the tax is only owed on what was withdrawn.
       const paidSpend = Math.min(spend, paid / (grossUp || 1));
       paidCost[k] = Math.max(0, paid - paidSpend);
+      conversionCost[k] = paidCost[k] * conversionShare;
       shortNeed[k] = Math.max(0, spend - paidSpend);
       yearShort += shortNeed[k];
       yearCost += paidCost[k];
@@ -566,6 +573,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
     heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * heirsRate,
     start,
     taxCost,
+    conversionCost,
   };
 }
 
