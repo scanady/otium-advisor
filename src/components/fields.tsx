@@ -295,7 +295,7 @@ interface AnnualAmountProps {
  * A recurring amount typed per month or per year, whichever is easier to think in,
  * with the other shown alongside. Switching period on one field switches them all.
  */
-export function AnnualAmount({ value, onChange, label, width = "8.5rem" }: AnnualAmountProps) {
+export function AnnualAmount({ value, onChange, label, width }: AnnualAmountProps) {
   const [period, setPeriod] = usePeriod();
   const monthly = period === "month";
   const shown = monthly ? Math.round(value / 12) : value;

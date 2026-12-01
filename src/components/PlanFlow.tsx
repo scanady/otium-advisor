@@ -150,10 +150,12 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
   const flow = useMemo(() => buildFlow(plan, result), [plan, result]);
 
   const layout = useMemo(() => {
-    const labelL = 220;
+    // Below ~900px the label gutters shrink and the middle layer's labels stack, so nothing runs under a band or another label.
+    const narrow = width < 900;
+    const labelL = narrow ? 190 : 220;
     // Room for a 24-character name and a figure with cents ($2,226,163.58).
-    const labelR = 310;
-    const xs = [labelL, Math.round(labelL + (width - labelL - labelR) * 0.42), width - labelR - BAR];
+    const labelR = narrow ? 250 : 310;
+    const xs = [labelL, Math.round(labelL + (width - labelL - labelR) * (narrow ? 0.3 : 0.42)), width - labelR - BAR];
     const cols = [0, 1, 2].map((c) => flow.nodes.filter((n) => n.col === c));
     const maxCount = Math.max(...cols.map((c) => c.length));
     const k = (H - (maxCount - 1) * GAP) / Math.max(1, flow.total);
@@ -230,6 +232,12 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
           {Object.values(layout.pos).map((n) => {
             const unfunded = n.funded !== undefined ? 1 - n.funded : 0;
             const labelLeft = n.col === 0;
+            const narrow = width < 900;
+            const stacked = narrow && n.col !== 2 && n.h >= 30;
+            const lx = labelLeft ? n.x - 10 : n.x + BAR + 8;
+            const limit = narrow ? 18 : 24;
+            const name = n.col === 2 && n.label.length > limit ? `${n.label.slice(0, limit - 2).trimEnd()}…` : n.label;
+            const showValue = !(narrow && n.col === 1 && !stacked);
             return (
               <g
                 key={n.id}
@@ -246,16 +254,20 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
                 {unfunded > 0.005 && <rect x={n.x} y={n.y + n.h * (1 - unfunded)} width={BAR} height={n.h * unfunded} rx={3} fill="url(#pflow-hatch)" />}
                 {(n.h >= 11 || focus === n.id) && (
                   <text
-                    x={labelLeft ? n.x - 10 : n.x + BAR + 8}
+                    x={lx}
                     y={n.y + n.h / 2}
                     textAnchor={labelLeft ? "end" : "start"}
                     dominantBaseline="middle"
                     className={`pflow__label${n.col === 1 ? " pflow__label--tier" : ""}`}
                   >
-                    <tspan className="pflow__name">{n.col === 2 && n.label.length > 24 ? `${n.label.slice(0, 22).trimEnd()}…` : n.label}</tspan>
-                    <tspan className="pflow__value" dx={6}>
-                      {money(n.value)}
+                    <tspan className="pflow__name" x={stacked ? lx : undefined} dy={stacked ? "-0.6em" : undefined}>
+                      {name}
                     </tspan>
+                    {showValue && (
+                      <tspan className="pflow__value" x={stacked ? lx : undefined} dx={stacked ? undefined : 6} dy={stacked ? "1.25em" : undefined}>
+                        {money(n.value)}
+                      </tspan>
+                    )}
                   </text>
                 )}
               </g>

@@ -1,4 +1,5 @@
 .sav {
+  container: sav / inline-size;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -98,13 +99,13 @@
 .sav__head,
 .sav__acct {
   display: grid;
-  grid-template-columns: minmax(5.5rem, 1fr) minmax(7.5rem, 1.3fr) minmax(5.5rem, 1fr) minmax(7rem, 1fr) minmax(6rem, 0.9fr) minmax(5.5rem, 0.8fr) 34px;
+  grid-template-columns: minmax(7.5rem, 1.2fr) minmax(12.5rem, 1.8fr) minmax(5rem, 0.8fr) minmax(7rem, 1.1fr) minmax(6rem, 1fr) minmax(5.5rem, 0.9fr) 34px;
   gap: 8px;
   align-items: start;
 }
 
 .sav__head {
-  padding: 0 12px;
+  padding: 0 10px 0 12px;
   font-size: 12px;
   font-weight: 600;
   color: var(--grey);
@@ -304,7 +305,8 @@
   max-width: 80ch;
 }
 
-@media (max-width: 1100px) {
+/* Breakpoints follow the editor's own width, so it adapts inside a wizard step as well as on a page. */
+@container sav (max-width: 54rem) {
   .sav__head {
     display: none;
   }
@@ -314,7 +316,7 @@
   }
 
   .sav__acct {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
   }
 
   .sav__name {
@@ -325,45 +327,22 @@
     grid-column: 3;
     justify-self: end;
   }
-}
 
-/* Inside a wizard the sidebar and the step list take their share, so the single row needs a wide screen. */
-@media (max-width: 1500px) {
-  .wiz .sav__head {
-    display: none;
-  }
-
-  .wiz .sav__cap {
-    display: block;
-  }
-
-  .wiz .sav__acct {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .wiz .sav__name {
-    grid-column: 1 / span 2;
-  }
-
-  .wiz .sav__acct .icon-btn {
-    grid-column: 3;
-    justify-self: end;
+  .sav__acct .num-field {
+    width: 11.5rem !important;
   }
 }
 
-@media (max-width: 520px) {
-  .sav__acct,
-  .wiz .sav__acct {
+@container sav (max-width: 38rem) {
+  .sav__acct {
     grid-template-columns: minmax(0, 1fr) 34px;
   }
 
-  .sav__name,
-  .wiz .sav__name {
+  .sav__name {
     grid-column: 1 / -2;
   }
 
-  .sav__acct .icon-btn,
-  .wiz .sav__acct .icon-btn {
+  .sav__acct .icon-btn {
     grid-column: -2;
     justify-self: auto;
   }

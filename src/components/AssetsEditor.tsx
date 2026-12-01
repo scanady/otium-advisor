@@ -216,12 +216,12 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           <>
             <Field label="Worth today" hint="Your best estimate of what it would sell for.">
               <span className="ast__val">
-                <NumberField label={`${label}: worth today`} kind="money" min={0} width="100%" value={a.value} onChange={(value) => patch({ value })} />
+                <NumberField label={`${label}: worth today`} kind="money" min={0} value={a.value} onChange={(value) => patch({ value })} />
                 {wasLine(a.value, before?.value)}
               </span>
             </Field>
             <Field label="What you paid" hint="Plus big improvements. The gain on a sale is measured from here.">
-              <NumberField label={`${label}: what you paid`} kind="money" min={0} width="100%" value={a.basis} onChange={(basis) => patch({ basis })} />
+              <NumberField label={`${label}: what you paid`} kind="money" min={0} value={a.basis} onChange={(basis) => patch({ basis })} />
             </Field>
           </>
         )}
@@ -232,7 +232,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
 
         {hasIncome && (
           <Field label={INCOME_LABEL[a.kind]} hint={INCOME_HINT[a.kind]}>
-            <NumberField label={`${label}: ${INCOME_LABEL[a.kind].toLowerCase()}`} kind="money" min={0} width="100%" value={a.income} onChange={(income) => patch({ income })} />
+            <NumberField label={`${label}: ${INCOME_LABEL[a.kind].toLowerCase()}`} kind="money" min={0} value={a.income} onChange={(income) => patch({ income })} />
           </Field>
         )}
       </div>
@@ -251,15 +251,15 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
             <div className="ast__grid ast__grid--loan">
               <Field label="Still owed">
                 <span className="ast__val">
-                  <NumberField label={`${label}: loan balance`} kind="money" min={0} width="100%" value={a.loan.balance} onChange={(balance) => setLoan({ balance })} />
+                  <NumberField label={`${label}: loan balance`} kind="money" min={0} value={a.loan.balance} onChange={(balance) => setLoan({ balance })} />
                   {wasLine(a.loan.balance, before?.loan?.balance)}
                 </span>
               </Field>
               <Field label="Interest rate">
-                <NumberField label={`${label}: loan interest rate`} kind="percent" min={0} max={0.3} width="100%" value={a.loan.rate} onChange={(rate) => setLoan({ rate })} />
+                <NumberField label={`${label}: loan interest rate`} kind="percent" min={0} max={0.3} value={a.loan.rate} onChange={(rate) => setLoan({ rate })} />
               </Field>
               <Field label="Paid each month" hint="Principal and interest. A fixed dollar amount, so inflation eases it over time.">
-                <NumberField label={`${label}: monthly loan payment`} kind="money" min={0} width="100%" value={a.loan.monthlyPayment} onChange={(monthlyPayment) => setLoan({ monthlyPayment })} />
+                <NumberField label={`${label}: monthly loan payment`} kind="money" min={0} value={a.loan.monthlyPayment} onChange={(monthlyPayment) => setLoan({ monthlyPayment })} />
               </Field>
             </div>
           )}
@@ -297,15 +297,15 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
                   />
                 </Field>
                 <Field label={a.borrow.payout === "yearly" ? "Amount a year" : "Amount"} hint="In today's dollars.">
-                  <NumberField label={`${label}: amount borrowed${a.borrow.payout === "yearly" ? " a year" : ""}`} kind="money" min={0} width="100%" value={a.borrow.amount} onChange={(amount) => setBorrow({ amount })} />
+                  <NumberField label={`${label}: amount borrowed${a.borrow.payout === "yearly" ? " a year" : ""}`} kind="money" min={0} value={a.borrow.amount} onChange={(amount) => setBorrow({ amount })} />
                 </Field>
                 {a.borrow.payout === "yearly" && (
                   <Field label="Years of draws">
-                    <NumberField label={`${label}: years of borrowing`} min={1} max={50} width="100%" value={a.borrow.years} onChange={(years) => setBorrow({ years })} />
+                    <NumberField label={`${label}: years of borrowing`} min={1} max={50} value={a.borrow.years} onChange={(years) => setBorrow({ years })} />
                   </Field>
                 )}
                 <Field label="Interest rate" hint="A year, with mortgage insurance included. Often about 6.5%.">
-                  <NumberField label={`${label}: reverse mortgage rate`} kind="percent" min={0} max={0.3} width="100%" value={a.borrow.rate} onChange={(rate) => setBorrow({ rate })} />
+                  <NumberField label={`${label}: reverse mortgage rate`} kind="percent" min={0} max={0.3} value={a.borrow.rate} onChange={(rate) => setBorrow({ rate })} />
                 </Field>
               </div>
             </>
@@ -337,7 +337,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
             {mode === "downsize" && plan_ && (
               <div className="ast__grid ast__grid--next">
                 <Field label="Price of the next home" hint="In today's dollars. Bought at the same time, from the sale.">
-                  <NumberField label={`${label}: price of the next home`} kind="money" min={0} width="100%" value={plan_.price} onChange={(price) => setDownsize({ price })} />
+                  <NumberField label={`${label}: price of the next home`} kind="money" min={0} value={plan_.price} onChange={(price) => setDownsize({ price })} />
                 </Field>
                 <Field label="Its tax, insurance and upkeep" hint="Required: a home is never free to keep. It's a need in your plan.">
                   <AnnualAmount label={`${label}: next home tax, insurance and upkeep`} value={plan_.upkeep} onChange={(next) => setDownsize({ upkeep: next })} />
@@ -355,18 +355,18 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
         <summary>Growth and selling costs</summary>
         <div className="ast__grid ast__grid--more">
           <Field label="Growth after inflation, a year" hint={`Usually about ${rate(info.growth)} for ${info.label.toLowerCase()}. Negative if it loses value.`}>
-            <NumberField label={`${label}: growth after inflation`} kind="percent" min={-0.2} max={0.2} width="100%" value={a.growth} onChange={(growth) => patch({ growth })} />
+            <NumberField label={`${label}: growth after inflation`} kind="percent" min={-0.2} max={0.2} value={a.growth} onChange={(growth) => patch({ growth })} />
           </Field>
           <Field label="Cost of selling" hint={`A share of the price: agents, closing, fees. Usually about ${rate(info.sellingCosts)}.`}>
-            <NumberField label={`${label}: cost of selling`} kind="percent" min={0} max={0.5} width="100%" value={a.sellingCosts} onChange={(sellingCosts) => patch({ sellingCosts })} />
+            <NumberField label={`${label}: cost of selling`} kind="percent" min={0} max={0.5} value={a.sellingCosts} onChange={(sellingCosts) => patch({ sellingCosts })} />
           </Field>
           {(a.kind === "property" || a.kind === "business") && (
             <>
               <Field label="Depreciation already claimed" hint="Claimed on a rental, taxed back at 25% when it sells. Your tax return or accountant has the figures.">
-                <NumberField label={`${label}: depreciation already claimed`} kind="money" min={0} width="100%" value={a.depreciated} onChange={(depreciated) => patch({ depreciated })} />
+                <NumberField label={`${label}: depreciation already claimed`} kind="money" min={0} value={a.depreciated} onChange={(depreciated) => patch({ depreciated })} />
               </Field>
               <Field label="Depreciation claimed each year" hint="What you'll claim from now while you own it. Also taxed back at 25% when it sells.">
-                <NumberField label={`${label}: depreciation claimed each year`} kind="money" min={0} width="100%" value={a.depreciation} onChange={(depreciation) => patch({ depreciation })} />
+                <NumberField label={`${label}: depreciation claimed each year`} kind="money" min={0} value={a.depreciation} onChange={(depreciation) => patch({ depreciation })} />
               </Field>
             </>
           )}

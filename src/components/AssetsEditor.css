@@ -43,6 +43,7 @@
 }
 
 .ast__summary {
+  white-space: normal;
   color: var(--ink, inherit);
   font-weight: 600;
 }
@@ -59,6 +60,7 @@
 
 .ast__name {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   min-width: 0;
 }
@@ -70,25 +72,14 @@
 
 .ast__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 17rem));
   gap: 12px 16px;
   align-items: start;
 }
 
-.ast__grid select,
-.ast__grid .num-field {
-  width: 100% !important;
+.ast__grid select {
+  width: 100%;
   min-width: 0;
-}
-
-/* A per-month/per-year amount shares its row with the period switch. */
-.ast__grid .annual__row {
-  min-width: 0;
-}
-
-.ast__grid .annual__row .num-field {
-  flex: 1 1 auto;
-  width: auto !important;
 }
 
 .ast__val {

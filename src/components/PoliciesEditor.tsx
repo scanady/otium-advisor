@@ -141,7 +141,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
         </Field>
         <Field label="Death benefit" hint="Paid when they die, in dollars of the day: it isn't raised for inflation.">
           <span className="pol__val">
-            <NumberField label={`${label}: death benefit`} kind="money" min={0} width="100%" value={p.benefit} onChange={(benefit) => patch({ benefit })} />
+            <NumberField label={`${label}: death benefit`} kind="money" min={0} value={p.benefit} onChange={(benefit) => patch({ benefit })} />
             {gone !== undefined && (
               <small className={p.benefit >= gone ? "pol__was is-up" : "pol__was is-down"}>
                 was {money(gone)} ({p.benefit >= gone ? "+" : "−"}

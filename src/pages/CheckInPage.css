@@ -483,13 +483,6 @@
   list-style: none;
 }
 
-/* A narrow panel (the preview sits beside it): amount controls drop under the name. */
-@container (max-width: 34rem) {
-  .ci-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .ci-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -498,6 +491,17 @@
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--surface);
+}
+
+/* A narrow panel (the preview sits beside it): amount controls drop under the name. */
+@container (max-width: 34rem) {
+  .ci-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ci-row__ctl {
+    flex-wrap: wrap;
+  }
 }
 
 .ci-row__what {

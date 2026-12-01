@@ -816,12 +816,22 @@ textarea:focus,
   color: #8c95a5;
 }
 
+/* Sized to what they hold (the widest money figure is $99,999,999.99), never to the column. */
 .num-field {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 0 12px;
-  width: 7rem;
+  width: 5rem;
+  max-width: 100%;
+}
+
+.num-field--money {
+  width: 11.5rem;
+}
+
+.num-field--percent {
+  width: 6.5rem;
 }
 
 .num-field input {
@@ -851,11 +861,13 @@ textarea:focus,
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   align-content: start;
 }
 
 .field__label {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 6px;
   font-size: 13px;
@@ -864,6 +876,7 @@ textarea:focus,
 }
 
 .field__control {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -882,12 +895,25 @@ textarea:focus,
 .annual {
   display: inline-grid;
   gap: 3px;
+  max-width: 100%;
 }
 
+/* The amount takes what room there is; the period switch never shrinks, and drops below when the column is narrow. */
 .annual__row {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+}
+
+.annual__row .seg {
+  flex: none;
+}
+
+.annual__row .num-field {
+  flex: none;
+  width: 9rem;
 }
 
 .annual__other {
@@ -906,6 +932,8 @@ textarea:focus,
 /** Segmented control: a pill track with a raised selection. */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   min-width: 0;
   margin: 0;

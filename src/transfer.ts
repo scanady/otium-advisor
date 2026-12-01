@@ -81,6 +81,18 @@ function whenText(w: When | Until, people: Person[]): string {
 /** Every figure in the export has two decimals: money to the cent, rates as 6.50%. */
 const num = csvNumber;
 
+/** Imported money keeps its cents. */
+const toCents = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * A yearly amount from a monthly cell. The export rounds monthly figures to the cent, so ×12 can
+ * be up to 6 cents off the yearly figure it came from; within that, take the whole dollar.
+ */
+const yearly = (monthly: number) => {
+  const y = monthly * 12;
+  return Math.abs(y - Math.round(y)) <= 0.06 ? Math.round(y) : toCents(y);
+};
+
 /** "Statement" or "Estimate", and the date, for a figure that has a source. */
 function sourceCells(plan: Plan, key: string): Pick<Row, "Source" | "As of"> {
   const s = plan.sources[key];
@@ -371,7 +383,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       const claim = get(r, "Claim age") === "" ? 67 : Number(get(r, "Claim age"));
       if (!(claim >= 62 && claim <= 70)) return problem("Claim age needs to be between 62 and 70.");
       const id = newId();
-      out.socialSecurity.push({ id, kind: "social-security", name: "", person: who, amount: Math.round(monthly * 12), claimAge: claim });
+      out.socialSecurity.push({ id, kind: "social-security", name: "", person: who, amount: yearly(monthly), claimAge: claim });
       from(`income:${id}`);
     } else if (what === "income") {
       const source = SOURCE_ALIASES[norm(get(r, "Type"))] ?? "other";
@@ -382,7 +394,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
         const paid = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
         if (!paid || paid.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
         const id = newId();
-        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: Math.round(lump), start: paid, end: { type: "end" } });
+        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: toCents(lump), start: paid, end: { type: "end" } });
         from(`income:${id}`);
         out.read++;
         return;
@@ -394,7 +406,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
       const id = newId();
-      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: Math.round(monthly * 12), start, end });
+      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: yearly(monthly), start, end });
       from(`income:${id}`);
     } else if (what === "asset") {
       const kind = ASSET_ALIASES[norm(get(r, "Type"))];
@@ -415,10 +427,10 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
         ...newAsset(kind),
         name: get(r, "Name (optional)"),
         owner: who,
-        value: Math.round(value),
-        basis: Math.round(basis),
-        income: Math.round(income * 12),
-        loan: owed > 0 ? { balance: Math.round(owed), monthlyPayment: payment, rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
+        value: toCents(value),
+        basis: toCents(basis),
+        income: yearly(income),
+        loan: owed > 0 ? { balance: toCents(owed), monthlyPayment: payment, rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
       };
       out.assets.push(asset);
       from(`asset:${asset.id}`);

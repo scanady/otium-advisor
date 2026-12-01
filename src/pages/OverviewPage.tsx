@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { AdvisorAvatar } from "../components/Avatar";
@@ -192,6 +192,15 @@ function PlanIt({
 
 /** Milestones from today to the end of the plan, positioned in time. */
 function Road({ plan, r }: { plan: Plan; r: Result }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(1000);
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setTrackWidth(Math.max(1, e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const t = r.timeline;
   const span = Math.max(1, t.end - t.start);
   const at = (m: Month) => `${Math.min(100, Math.max(0, ((m - t.start) / span) * 100))}%`;
@@ -222,21 +231,24 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   stops.sort((a, b) => a.month - b.month);
   // Lanes: just above, just below, higher above, lower below. Each label is two lines at most
   // (CSS truncates), so lanes on one side never meet vertically; a lane is free where no earlier
-  // label in it covers the new label's width. Widths are estimated from the text, as a share of
-  // a ~1,000px track; labels near the right end extend leftwards.
+  // label in it covers the new label's width. Widths are estimated from the text in pixels (capped
+  // at the CSS max-width) as a share of the measured track; labels near the right end extend leftwards.
   const pct = (m: Month) => Math.min(100, Math.max(0, ((m - t.start) / span) * 100));
-  const widthOf = (s: Stop) => Math.min(22, Math.max(s.label.length, s.detail.length) * 0.68 + 2.5);
-  const taken: [number, number][][] = [[], [], [], []];
+  const maxLabel = matchMedia("(max-width: 860px)").matches ? 92 : 220;
+  const widthOf = (s: Stop) => (Math.min(maxLabel, Math.max(s.label.length, s.detail.length) * 6.6) + 18) / trackWidth * 100;
+  // Two more lanes (higher above, lower below) when a narrow track can't fit the labels in four.
+  const taken: [number, number][][] = [[], [], [], [], [], []];
   const lanes = stops.map((s) => {
     const x = pct(s.month);
     const w = widthOf(s);
     const range: [number, number] = x > 85 ? [x - w, x] : [x, x + w];
     const free = (l: number) => taken[l].every(([a, b]) => range[1] <= a || range[0] >= b);
-    let lane = [0, 1, 2, 3].find(free);
-    if (lane === undefined) lane = [0, 1, 2, 3].reduce((best, l) => (taken[l].length < taken[best].length ? l : best), 0);
+    let lane = [0, 1, 2, 3, 4, 5].find(free);
+    if (lane === undefined) lane = [0, 1, 2, 3, 4, 5].reduce((best, l) => (taken[l].length < taken[best].length ? l : best), 0);
     taken[lane].push(range);
     return lane;
   });
+  const deepest = Math.max(...lanes);
   const freedomPct = ((t.freedom - t.start) / span) * 100;
 
   return (
@@ -249,7 +261,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
           {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.start))} to ${p.lifeExpectancy}`).join(", ")}
         </span>
       </div>
-      <div className="ov-road__track">
+      <div className="ov-road__track" ref={track} style={deepest > 3 ? { height: 290 } : undefined}>
         <span className="ov-road__line" />
         <span className="ov-road__saving" style={{ width: `${freedomPct}%` }} />
         {r.depletion !== null && <span className="ov-road__short" style={{ left: at(r.depletion), right: 0 }} />}

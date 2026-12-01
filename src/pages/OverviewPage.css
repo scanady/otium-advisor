@@ -373,6 +373,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-x: clip;
+  overflow-clip-margin: 14px;
 }
 
 .ov-stop {
@@ -438,15 +440,25 @@
   top: 58px;
 }
 
-/* Lanes 2 and 3 reach the road with a longer leader. */
+.ov-stop--lane4 .ov-stop__text {
+  bottom: 98px;
+}
+
+.ov-stop--lane5 .ov-stop__text {
+  top: 98px;
+}
+
+/* Lanes 2 to 5 reach the road with a longer leader. */
 .ov-stop--lane2 .ov-stop__text,
-.ov-stop--lane3 .ov-stop__text {
+.ov-stop--lane3 .ov-stop__text,
+.ov-stop--lane4 .ov-stop__text,
+.ov-stop--lane5 .ov-stop__text {
   border-left-style: dashed;
 }
 
 .ov-stop.is-right .ov-stop__text {
   left: auto;
-  right: -6px;
+  right: 0;
   text-align: right;
   padding-left: 0;
   padding-right: 8px;
@@ -657,6 +669,14 @@
 
   .ov-cost,
   .ov-steps {
+    grid-column: 1 / -1;
+  }
+
+  .ov-stat {
+    grid-column: span 6;
+  }
+
+  .ov-stat:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 }
