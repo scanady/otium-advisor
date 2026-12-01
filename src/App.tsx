@@ -36,25 +36,32 @@ const NAV_GROUPS: { label: string; pages: PageId[] }[] = [
   { label: "Detail", pages: ["years", "assumptions"] },
 ];
 
-const pageFromHash = (): PageId => {
-  const id = location.hash.replace(/^#\/?/, "");
-  return PAGES.find((p) => p.id === id)?.id ?? "overview";
+/** `#/money/have` → page "money", section "have". */
+const routeFromHash = (): { page: PageId; section: string | null } => {
+  const [id, section] = location.hash.replace(/^#\/?/, "").split("/");
+  const page = PAGES.find((p) => p.id === id)?.id;
+  return page ? { page, section: section || null } : { page: "overview", section: null };
 };
 
 type SaveState = "loading" | "saved" | "saving" | "error";
 
 export function App() {
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [page, setPage] = useState<PageId>(pageFromHash);
+  const [route, setRoute] = useState(routeFromHash);
+  const { page, section } = route;
   const [save, setSave] = useState<SaveState>("loading");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<Plan | null>(null);
   const dirty = useRef(false);
+  const routeFromHashPage = useRef(route.page);
 
   useEffect(() => {
     const onHash = () => {
-      setPage(pageFromHash());
-      window.scrollTo({ top: 0 });
+      const next = routeFromHash();
+      // Switching sections within a page keeps the scroll near the tabs; a new page starts at the top.
+      if (next.page !== routeFromHashPage.current) window.scrollTo({ top: 0 });
+      routeFromHashPage.current = next.page;
+      setRoute(next);
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
@@ -103,8 +110,8 @@ export function App() {
     setPlan((p) => (p ? applyDerived(p, fn(p)) : p));
   }, []);
 
-  const go = useCallback((id: PageId) => {
-    location.hash = `#/${id}`;
+  const go = useCallback((id: PageId, sub?: string) => {
+    location.hash = sub ? `#/${id}/${sub}` : `#/${id}`;
   }, []);
 
   const openWhatIf = useCallback(
@@ -135,7 +142,7 @@ export function App() {
     );
   }
 
-  const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf };
+  const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf, section };
   const showBar = page !== "overview" && page !== "whatif" && page !== "setup";
   const review = reviewState(plan);
 

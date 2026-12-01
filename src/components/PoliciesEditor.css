@@ -29,9 +29,23 @@
 
 .pol__top {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  grid-template-columns: 34px minmax(0, 1fr) 34px 34px;
   gap: 10px;
   align-items: center;
+}
+
+.pol__toggle svg {
+  transition: transform 0.25s var(--ease, ease);
+}
+
+.pol__toggle svg.is-open {
+  transform: rotate(180deg);
+}
+
+.pol__summary {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .pol__icon {

@@ -1,5 +1,5 @@
-import { Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "../engine";
 import { money, moneyRound, monthLabelLong } from "../format";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
@@ -91,6 +91,9 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   };
 
   const gone = was && Math.abs(was.benefit - p.benefit) > 0.5 ? was.benefit : undefined;
+  // New, empty policies open for entry; filled-in ones start as a one-line summary.
+  const [open, setOpen] = useState(() => p.benefit === 0);
+  const summary = [moneyRound(p.benefit), p.premium ? `${moneyRound(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ");
 
   return (
     <div className="pol__card">
@@ -100,12 +103,17 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
         </span>
         <span className="pol__name">
           <AutoName thing="Policy" value={p.name} auto={policyLabel({ ...p, name: "" }, plan.people)} onChange={(name) => patch({ name })} />
+          {!open && <small className="pol__summary num">{summary}</small>}
         </span>
+        <button type="button" className="icon-btn pol__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
+          <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
+        </button>
         <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={remove}>
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>
 
+      {open && (
       <div className="pol__grid">
         <Field label="Insured">
           <select aria-label={`${label}: who is insured`} value={insuredValue} onChange={(e) => setInsured(e.target.value)}>
@@ -163,6 +171,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
           </Field>
         )}
       </div>
+      )}
 
       <Outlook policy={p} outlook={outlook} />
     </div>

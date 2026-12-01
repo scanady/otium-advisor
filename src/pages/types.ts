@@ -26,10 +26,12 @@ export interface PageProps {
   /** Open decisions ranked by impact on funding. */
   levers: LeverImpact[];
   recs: Recommendation[];
-  /** Navigate to another page. */
-  go: (page: PageId) => void;
+  /** Navigate to another page, optionally to one of its sections (e.g. a Money tab). */
+  go: (page: PageId, section?: string) => void;
   /** Open What if with this draft already applied (e.g. moves picked on Overview). */
   openWhatIf: (draft: Plan) => void;
+  /** The section of the page in the address (`#/money/have`), if any. */
+  section: string | null;
 }
 
 export interface WhatIfProps extends PageProps {

@@ -619,7 +619,7 @@ function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
           </div>
           <p className="note">
             Pay or Social Security changed?{" "}
-            <button type="button" className="link" onClick={() => go("money")}>
+            <button type="button" className="link" onClick={() => go("money", "income")}>
               Update income on the Money page
             </button>
             . Your place here is saved.

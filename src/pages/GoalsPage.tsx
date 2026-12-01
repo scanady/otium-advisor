@@ -411,7 +411,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
                       open={openId === g.id}
                       autoFocus={focusNew === g.id}
                       tie={tieNote(plan, g)}
-                      onMoney={() => go("money")}
+                      onMoney={() => go("money", "have")}
                       onToggle={() => {
                         setFocusNew(null);
                         setOpenId((o) => (o === g.id ? null : g.id));

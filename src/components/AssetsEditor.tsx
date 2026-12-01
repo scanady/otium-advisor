@@ -1,5 +1,5 @@
-import { Building2, Home, Landmark, Package, Plus, Trash2, type LucideIcon } from "lucide-react";
-import { useMemo } from "react";
+import { Building2, ChevronDown, Home, Landmark, Package, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { project, type AssetOutlook, type Result } from "../engine";
 import { money, moneyRound, monthLabelLong } from "../format";
@@ -144,6 +144,15 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
   const setLoan = (change: Partial<Loan>) => a.loan && patch({ loan: { ...a.loan, ...change } });
   const setBorrow = (change: Partial<Borrowing>) => a.borrow && patch({ borrow: { ...a.borrow, ...change } });
   const hasIncome = a.kind !== "home";
+  // New, empty assets open for entry; filled-in ones start as a one-line summary.
+  const [open, setOpen] = useState(() => !later && a.value === 0);
+  const summary = [
+    later ? (purchase ? `bought for ${moneyRound(purchase.amount * purchase.count)}` : "bought later") : moneyRound(a.value),
+    a.loan && a.loan.balance > 0 ? `owes ${moneyRound(a.loan.balance)}` : null,
+    mode === "keep" ? "keep" : mode === "sell" ? "sell" : "downsize",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className={`ast__card ast__card--${a.kind}`}>
@@ -156,13 +165,18 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           <small>
             {info.label}
             {replaces ? ` · bought when you sell ${assetLabel(replaces, plan)}` : ""}
+            {!open && <span className="ast__summary num"> · {summary}</span>}
           </small>
         </span>
+        <button type="button" className="icon-btn ast__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
+          <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
+        </button>
         <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => removeAsset(p, a.id))}>
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>
-
+      {open && (
+      <>
       <div className="ast__grid">
         <Field label="Owner">
           <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patch({ owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
@@ -342,6 +356,8 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           )}
         </div>
       </details>
+      </>
+      )}
     </div>
   );
 }

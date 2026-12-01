@@ -24,7 +24,7 @@ npm run sample     # made-up household on http://127.0.0.1:5318, saved to .sampl
 - **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next steps.
 - **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
 - **What if**: try decisions on a draft (date, saving, Social Security age, lifestyle, downsizing, legacy, market outlook) and watch the outcome change; adopt it when you agree.
-- **Money**: household, savings, your home and other assets (property, a business, anything you could sell), Social Security with claiming age, other income.
+- **Money**, in four tabs: **People** (who you are, pay, when each of you stops working), **What you have** (savings, your home and other assets: property, a business, anything you could sell), **What comes in** (Social Security with claiming age, other income) and **Protection** (life insurance). Each tab has its own address, e.g. `#/money/have`.
 - **Assumptions**: cautious / middle / optimistic defaults, and what each assumption moves.
 - **Year by year**: the full projection with commentary and the years when things happen.
 - **Next steps**: what to decide yourselves and what to take to a fee-only planner, tax advisor, estate attorney or insurance broker, with printable questions.
