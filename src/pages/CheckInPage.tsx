@@ -4,6 +4,7 @@ import { Delta } from "../components/answer";
 import { ImportExport } from "../components/ImportExport";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AssetsEditor } from "../components/AssetsEditor";
+import { PoliciesEditor } from "../components/PoliciesEditor";
 import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
@@ -471,6 +472,12 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
         <h3 className="ci-group__title">Your home and anything else you own</h3>
         <p className="note">Update what each is worth today, what you still owe, and any plans to sell.</p>
         <AssetsEditor plan={plan} update={update} before={before} />
+      </section>
+
+      <section className="ci-group" aria-label="Life insurance">
+        <h3 className="ci-group__title">Life insurance</h3>
+        <p className="note">Update each policy's death benefit and premium, and add or remove any that changed.</p>
+        <PoliciesEditor plan={plan} update={update} before={before} />
       </section>
 
       {h && (

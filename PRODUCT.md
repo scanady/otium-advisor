@@ -43,7 +43,8 @@ Used occasionally and deliberately, often by two people at one screen, revisitin
 - Built-in costs beyond the goals (health before and on Medicare, long-term care, unplanned-cost cushion) are included by default, sourced, visible and adjustable; investment fees reduce returns and are shown in dollars.
 - Steady projection in today's (real) dollars; inflation used only to show future-dollar equivalents. Odds from 1,000 seeded market histories (lognormal returns) replaying the same cash flows.
 - Legacy intent is modelled: spend down, leave a target amount (assets count at their end value less selling costs and loans, by default), or preserve principal (live off returns).
-- Out of scope: account-level tax optimization, Roth conversion modelling, RMDs, Social Security survivor rules, account aggregation. Guidance points to the professionals who handle these.
+- Life insurance and an early-death check (survivor's Social Security, lost pay and saving, survivor spending, cover needed); reverse mortgages on the home; depreciation recapture on rentals.
+- Out of scope: account-level tax optimization, Roth conversion modelling, RMDs, spousal Social Security benefits, home-equity lines, account aggregation. Guidance points to the professionals who handle these.
 - No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics.
 
 ## Evidence on Hand

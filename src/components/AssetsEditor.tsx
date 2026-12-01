@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { project, type AssetOutlook, type Result } from "../engine";
 import { money, moneyRound, monthLabelLong } from "../format";
-import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Loan, type Plan, type When } from "../plan";
+import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
 import "./AssetsEditor.css";
@@ -142,6 +142,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
   });
 
   const setLoan = (change: Partial<Loan>) => a.loan && patch({ loan: { ...a.loan, ...change } });
+  const setBorrow = (change: Partial<Borrowing>) => a.borrow && patch({ borrow: { ...a.borrow, ...change } });
   const hasIncome = a.kind !== "home";
 
   return (
@@ -235,6 +236,53 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
         </div>
       )}
 
+      {a.kind === "home" && !later && (
+        <div className="ast__loan ast__borrow">
+          <label className="ast__check">
+            <input
+              type="checkbox"
+              checked={a.borrow !== null}
+              onChange={(e) => patch({ borrow: e.target.checked ? { when: { type: "freedom" }, amount: 0, payout: "yearly", years: 10, rate: 0.065 } : null })}
+            />
+            <span>Borrow against it</span>
+          </label>
+          {a.borrow && (
+            <>
+              <p className="ast__note">
+                A reverse mortgage: nothing to repay while you live there. The interest builds on what you borrow, and it's repaid from the sale or from what the home leaves, never more than it's worth.
+              </p>
+              <div className="ast__grid ast__grid--loan">
+                <Field label="Starting" hint="Most reverse mortgages need you to be 62 or older.">
+                  <WhenPicker label={`${label}: when to start borrowing`} value={a.borrow.when} people={plan.people} onChange={(when) => setBorrow({ when })} />
+                </Field>
+                <Field label="Paid out">
+                  <Segmented
+                    label={`${label}: borrowed as a lump sum or yearly`}
+                    value={a.borrow.payout}
+                    options={[
+                      { value: "once", label: "Lump sum" },
+                      { value: "yearly", label: "Yearly" },
+                    ]}
+                    onChange={(payout) => setBorrow({ payout })}
+                  />
+                </Field>
+                <Field label={a.borrow.payout === "yearly" ? "Amount a year" : "Amount"} hint="In today's dollars.">
+                  <NumberField label={`${label}: amount borrowed${a.borrow.payout === "yearly" ? " a year" : ""}`} kind="money" min={0} width="100%" value={a.borrow.amount} onChange={(amount) => setBorrow({ amount })} />
+                </Field>
+                {a.borrow.payout === "yearly" && (
+                  <Field label="Years of draws">
+                    <NumberField label={`${label}: years of borrowing`} min={1} max={50} width="100%" value={a.borrow.years} onChange={(years) => setBorrow({ years })} />
+                  </Field>
+                )}
+                <Field label="Interest rate" hint="A year, with mortgage insurance included. Often about 6.5%.">
+                  <NumberField label={`${label}: reverse mortgage rate`} kind="percent" min={0} max={0.3} width="100%" value={a.borrow.rate} onChange={(rate) => setBorrow({ rate })} />
+                </Field>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="ast__plan">
         <div className="ast__plan-head">
           <span className="ast__plan-label">Your plan for it</span>
@@ -282,6 +330,16 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           <Field label="Cost of selling" hint={`A share of the price: agents, closing, fees. Usually about ${(info.sellingCosts * 100).toFixed(0)}%.`}>
             <NumberField label={`${label}: cost of selling`} kind="percent" min={0} max={0.5} width="100%" value={a.sellingCosts} onChange={(sellingCosts) => patch({ sellingCosts })} />
           </Field>
+          {(a.kind === "property" || a.kind === "business") && (
+            <>
+              <Field label="Depreciation already claimed" hint="Claimed on a rental, taxed back at 25% when it sells. Your tax return or accountant has the figures.">
+                <NumberField label={`${label}: depreciation already claimed`} kind="money" min={0} width="100%" value={a.depreciated} onChange={(depreciated) => patch({ depreciated })} />
+              </Field>
+              <Field label="Depreciation claimed each year" hint="What you'll claim from now while you own it. Also taxed back at 25% when it sells.">
+                <NumberField label={`${label}: depreciation claimed each year`} kind="money" min={0} width="100%" value={a.depreciation} onChange={(depreciation) => patch({ depreciation })} />
+              </Field>
+            </>
+          )}
         </div>
       </details>
     </div>

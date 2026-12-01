@@ -1,8 +1,8 @@
-import { useDeferredValue, useMemo, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { Delta, OutcomeBar, Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
-import { Segmented, Slider } from "../components/fields";
-import { ageAt, firstRetiree, freedomMonth, project, retireMonth, socialSecurityFactor, yearOfMonth, type LeverImpact, type Result } from "../engine";
+import { NumberField, Segmented, Slider } from "../components/fields";
+import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { headline } from "../narrative";
@@ -15,6 +15,8 @@ import {
   type Assumptions,
   type BaselineCost,
   type BaselineId,
+  newPolicy,
+  type PersonIndex,
   type Goal,
   type IncomeStream,
   type LegacyMode,
@@ -254,6 +256,40 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
   const list = useMemo(() => (active ? drivers(plan, deferredDraft, result) : []), [active, plan, deferredDraft, result]);
   const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
 
+
+  /* Early-death check: a stress test of the draft, not a decision. */
+  const couple = draft.people.length > 1;
+  const [deathState, setDeathState] = useState<{ person: PersonIndex; age: number | null; spending: number }>({ person: 0, age: null, spending: SURVIVOR_SPENDING });
+  const deathPerson: PersonIndex = couple && deathState.person < draft.people.length ? deathState.person : 0;
+  const today = useMemo(() => new Date(), []);
+  const death = useMemo(() => {
+    if (!couple) return null;
+    const p = draft.people[deathPerson];
+    const nowAge = ageAt(p, monthOf(today.getFullYear(), today.getMonth() + 1));
+    const min = Math.floor(nowAge) + 1;
+    const max = Math.max(90, min);
+    const fallback = p.retireAge > nowAge ? Math.round((nowAge + p.retireAge) / 2) : 70;
+    const age = Math.min(max, Math.max(min, deathState.age ?? fallback));
+    return { person: deathPerson, age, spending: deathState.spending, min, max };
+  }, [couple, draft.people, deathPerson, deathState.age, deathState.spending, today]);
+  const deathRange = { min: death?.min ?? 0, max: death?.max ?? 0 };
+  const deferredDeath = useDeferredValue(death);
+  const check = useMemo(
+    () => (deferredDeath ? earlyDeathCheck(deferredDraft, { person: deferredDeath.person, age: deferredDeath.age, spending: deferredDeath.spending, pay: deferredDraft.people[deferredDeath.person].workIncome }, today) : null),
+    [deferredDeath, deferredDraft, today],
+  );
+  const deadName = draft.people[deathPerson].name;
+  const survivorName = draft.people[deathPerson === 0 ? 1 : 0]?.name ?? "";
+  const freedomDiffers = check ? check.survivor.timeline.freedom !== check.base.timeline.freedom : false;
+  const insurancePaid = check && deferredDeath
+    ? check.survivor.policies.reduce((n, p) => (p.pays !== null && Math.abs(p.pays - monthAtAge(deferredDraft.people[deferredDeath.person], deferredDeath.age)) <= 12 ? n + p.benefit : n), 0)
+    : 0;
+  const tryCover = () => {
+    if (!check || !death) return;
+    const person = death.person;
+    const age = Math.max(65, draft.people[person].retireAge);
+    edit((d) => ({ ...d, policies: [...(d.policies ?? []), { ...newPolicy(person), kind: "term", benefit: check.coverNeeded, premium: 0, ends: { type: "age", person, age } }] }));
+  };
   const freedomAt = freedomMonth(draft);
   const setRetireAge = (i: number, retireAge: number) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === i ? { ...q, retireAge } : q)) }));
   const ssStreams = draft.income.filter(isSocialSecurity);
@@ -764,6 +800,53 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
               />
             </Control>
           </Group>
+
+          {couple && death && check && (
+            <Group
+              id="wi-early"
+              title="If one of you dies early"
+              summary={`${deadName} at ${death.age}: ${percent(Math.max(0, check.survivor.fundedRatio))} funded`}
+              note="A stress test of the plan above, not a decision. Nothing here changes your plan unless you add the cover."
+            >
+              <Control label="Who">
+                <Segmented
+                  label="Who dies"
+                  size="sm"
+                  value={String(death.person)}
+                  options={draft.people.map((p, i) => ({ value: String(i), label: p.name }))}
+                  onChange={(v) => setDeathState({ person: Number(v) as PersonIndex, age: null, spending: deathState.spending })}
+                />
+              </Control>
+              <Control label="At age">
+                <Slider label={`${deadName}'s age at death`} value={death.age} min={deathRange.min} max={deathRange.max} step={1} format={ageLabel} onChange={(age) => setDeathState({ ...deathState, person: death.person, age })} />
+              </Control>
+              <Control label={`${survivorName}'s living costs after`} hint="Share of living and travel costs that carries on.">
+                <Slider label="Survivor's living costs" value={Math.round(death.spending * 100)} min={50} max={100} step={5} mark={Math.round(SURVIVOR_SPENDING * 100)} format={(n) => `${n}%`} onChange={(n) => setDeathState({ ...deathState, person: death.person, spending: n / 100 })} />
+              </Control>
+              <Control label={`${deadName}'s take-home pay a year`} hint="Lost if they die before they'd have stopped working. Saved on their profile.">
+                <NumberField label={`${deadName}'s take-home pay a year`} kind="money" min={0} value={draft.people[death.person].workIncome} onChange={(workIncome) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === death.person ? { ...q, workIncome } : q)) }))} />
+              </Control>
+              <p className="wi-death__result" aria-live="polite">
+                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{percent(Math.max(0, check.survivor.fundedRatio))}</b> funded, against {percent(Math.max(0, check.base.fundedRatio))} as it stands.
+                {freedomDiffers && <> {survivorName}'s freedom would start {monthLabel(check.survivor.timeline.freedom)} instead of {monthLabel(check.base.timeline.freedom)}.</>}
+                {insurancePaid > 0 && <> Life insurance would pay out {money(insurancePaid)}.</>}
+              </p>
+              {check.coverNeeded > 0 ? (
+                <p className="wi-death__result">
+                  About <b>{money(check.coverNeeded)}</b> more life cover on {deadName} would keep {survivorName} as funded as the plan is now.{" "}
+                  <button type="button" className="btn btn--line btn--sm" onClick={tryCover}>
+                    Try {moneyShort(check.coverNeeded)} of term cover
+                  </button>
+                  <span className="note"> It's added with no premium; add the premium once you have a quote.</span>
+                </p>
+              ) : (
+                <p className="wi-death__result">The plan holds up for {survivorName}.</p>
+              )}
+              <p className="note">
+                Assumes their pay and saving stop, {survivorName} gets the larger Social Security benefit, living and travel costs drop to the share chosen, and their built-in health costs end.
+              </p>
+            </Group>
+          )}
 
           <section className="sec wi-movesw" aria-labelledby="wi-moves">
             <div className="sec__head">

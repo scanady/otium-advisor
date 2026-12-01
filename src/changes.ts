@@ -9,6 +9,7 @@ import {
   PRIORITY_LABEL,
   assetLabel,
   incomeLabel,
+  policyLabel,
   type Asset,
   type Assumptions,
   type BaselineCost,
@@ -112,7 +113,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     out.push(s.legacy.countAssets ? "Your home and other assets count toward the legacy." : "Only savings count toward the legacy, not your home and other assets.");
   }
 
-  out.push(...assetChanges(plan, s));
+  out.push(...assetChanges(plan, s), ...policyChanges(plan, s));
   /** Goals that buy or keep up a downsize's next home: the downsize sentence covers them. */
   const replacement = new Set([...plan.assets, ...s.assets].filter((a) => a.replaces).map((a) => a.id));
   const covered = (g: Goal) => !!g.asset && replacement.has(g.asset);
@@ -252,11 +253,30 @@ function assetChanges(plan: Plan, s: Plan): string[] {
     } else if (!now && differs(a.sale, was.sale)) {
       out.push(a.sale ? `Sell ${label} ${whenText(a.sale.when, s)}${was.sale ? ` instead of ${whenText(was.sale.when, plan)}` : ""}.` : `Keep ${label} instead of selling.`);
     }
-    const detail = (x: Asset) => [x.kind, x.owner, x.basis, x.growth, x.sellingCosts];
+    if (differs(a.borrow, was.borrow)) {
+      const b = a.borrow;
+      if (!b) out.push(`${label}: no reverse mortgage.`);
+      else out.push(`${label}: reverse mortgage of ${money(b.amount)}${b.payout === "yearly" ? ` a year for ${b.years} years` : ""}, starting ${whenText(b.when, s)}.`);
+    }
+    const detail = (x: Asset) => [x.kind, x.owner, x.basis, x.growth, x.sellingCosts, x.depreciated, x.depreciation];
     if (differs(detail(a), detail(was))) out.push(`${label}: details updated.`);
   }
   for (const a of plan.assets) {
     if (!s.assets.some((x) => x.id === a.id) && !a.purchaseGoal) out.push(`${assetLabel(a, plan)} removed.`);
   }
+  return out;
+}
+
+/** Life insurance added, removed or changed. */
+function policyChanges(plan: Plan, s: Plan): string[] {
+  const out: string[] = [];
+  for (const p of s.policies) {
+    const label = policyLabel(p, s.people);
+    const was = plan.policies.find((x) => x.id === p.id);
+    if (!was) out.push(`${label} added: ${money(p.benefit)}${p.premium ? ` for ${money(p.premium)} a year` : ""}.`);
+    else if (p.benefit !== was.benefit) out.push(`${label}: ${money(p.benefit)} of cover instead of ${money(was.benefit)}.`);
+    else if (differs(p, was)) out.push(`${label} changes.`);
+  }
+  for (const p of plan.policies) if (!s.policies.some((x) => x.id === p.id)) out.push(`${policyLabel(p, plan.people)} dropped.`);
   return out;
 }

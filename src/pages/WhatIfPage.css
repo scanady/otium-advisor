@@ -718,3 +718,6 @@
     padding: 14px;
   }
 }
+
+.wi-death__result { margin: 0; line-height: 1.5; }
+.wi-death__result .btn { margin-inline: 0.25rem; }

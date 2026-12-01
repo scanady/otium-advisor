@@ -1,8 +1,8 @@
-import { ageAt, firstRetiree, monthOf, retireMonth, personContribution, type Month } from "../engine";
-import { ageLabel, duration, money, monthLabel, monthLabelLong } from "../format";
+import { ageAt, firstRetiree, monthOf, retireMonth, type Month } from "../engine";
+import { ageLabel, duration, monthLabel, monthLabelLong } from "../format";
 import type { Person, Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
-import { AnnualAmount, Field, Slider } from "./fields";
+import { Slider } from "./fields";
 import "./RetirementDates.css";
 
 const MIN_AGE = 50;
@@ -109,20 +109,6 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
               : `when ${nameOf(people[first], first)} stops working. ${nameOf(people[later!], later!)} keeps working ${duration(gap)} more, until ${monthLabelLong(months[later!])}.`}
         </span>
       </div>
-
-      {later !== null && gap > 0 && (
-        <Field
-          label={`${nameOf(people[later], later)}'s take-home pay in those ${duration(gap)}`}
-          hint={
-            <>
-              After tax, in today's dollars. It pays for freedom's costs before your savings do. {nameOf(people[later], later)} keeps saving their share of the monthly
-              saving too ({money(personContribution(plan, later))} a month) until they stop. Leave it at $0 to count only that saving.
-            </>
-          }
-        >
-          <AnnualAmount label={`${nameOf(people[later], later)}'s take-home pay`} value={people[later].workIncome} onChange={(workIncome) => setPerson(later, { workIncome })} />
-        </Field>
-      )}
 
       <p className="note">
         {youngest < 59.5

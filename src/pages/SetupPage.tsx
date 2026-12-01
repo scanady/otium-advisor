@@ -29,6 +29,7 @@ import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AssetsEditor } from "../components/AssetsEditor";
+import { PoliciesEditor } from "../components/PoliciesEditor";
 import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
@@ -131,6 +132,7 @@ function withoutPartner(p: Plan): Plan {
     income: p.income
       .filter((s) => !(isSocialSecurity(s) && s.person === 1))
       .map((s) => (isOther(s) ? { ...s, start: demote(s.start), end: demote(s.end) } : s)),
+    policies: p.policies.filter((x) => x.insured !== 1).map((x) => (x.insured === "both" ? { ...x, insured: 0 as const, ends: x.ends && demote(x.ends) } : x)),
   };
 }
 
@@ -514,6 +516,11 @@ function AboutStep({
             >
               <NumberField label={`${nameOf(person, i)} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
             </Field>
+            {couple && (
+              <Field label="Take-home pay a year" hint="Used if one of you stops working before the other, and to check life cover.">
+                <NumberField kind="money" label={`${nameOf(person, i)} take-home pay a year`} value={person.workIncome} min={0} width="8.5rem" onChange={(workIncome) => setPerson(i, { workIncome })} />
+              </Field>
+            )}
           </fieldset>
         ))}
       </div>
@@ -989,6 +996,9 @@ function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
         A home, property, a business or anything else you could sell. Add what each is worth today and any loan on it, and the plan will count what it leaves you.
       </p>
       <AssetsEditor plan={plan} update={update} />
+      <h3 className="su-h3">Life insurance</h3>
+      <p className="comment">Any policy on you or your partner. Premiums count as a cost from freedom, and a payout joins your savings or goes to your heirs.</p>
+      <PoliciesEditor plan={plan} update={update} />
       {plan.savings.balance === 0 && plan.savings.monthlyContribution === 0 && (
         <p className="su-notice" role="note">
           Starting from nothing is fine. The plan will show what it would take to get there.

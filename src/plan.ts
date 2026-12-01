@@ -330,6 +330,48 @@ export interface Asset {
   sale: { when: When } | null;
   /** The asset this one replaces, when it was bought with what a downsize freed up. */
   replaces: string | null;
+  /** Rentals: depreciation already claimed, dollars of the day; taxed back at a sale. */
+  depreciated: number;
+  /** Rentals: depreciation claimed each year from now while you own it. */
+  depreciation: number;
+  /** The home you live in: money drawn against it with no payments (a reverse mortgage). */
+  borrow: Borrowing | null;
+}
+
+/**
+ * A reverse mortgage: draws arrive tax-free with nothing to repay while you live there; interest
+ * builds on the balance, which is repaid from the sale or from what the home leaves behind, never more.
+ */
+export interface Borrowing {
+  when: When;
+  /** Today's dollars: the whole sum when "once", or a year's draws when "yearly". */
+  amount: number;
+  payout: "once" | "yearly";
+  /** Years of yearly draws. */
+  years: number;
+  /** Yearly interest rate, insurance included. */
+  rate: number;
+}
+
+/** Share of depreciation claimed on a rental that's taxed back when it sells (federal maximum). */
+export const DEPRECIATION_RECAPTURE = 0.25;
+
+/**
+ * Life insurance. Term pays only if the insured dies before it ends; permanent pays whenever.
+ * "both" is a second-to-die policy: it pays when the second of you dies.
+ */
+export interface Policy {
+  id: string;
+  /** Your own name; empty means named from who and what (see policyLabel). */
+  name: string;
+  insured: PersonIndex | "both";
+  kind: "term" | "permanent";
+  /** Paid at death, fixed in dollars of the day. */
+  benefit: number;
+  /** A year, fixed in dollars of the day; counted from freedom like other costs (pay covers it before). */
+  premium: number;
+  /** Term only: when the cover stops. */
+  ends: When | null;
 }
 
 export interface Plan {
@@ -340,6 +382,8 @@ export interface Plan {
   savings: Savings;
   /** Homes, property, businesses: see Asset. */
   assets: Asset[];
+  /** Life insurance; see Policy. */
+  policies: Policy[];
   assumptions: Assumptions;
   /** countAssets: what you own at the end, net of selling costs and loans, counts toward a legacy target. */
   legacy: { mode: LegacyMode; target: number; countAssets: boolean };
@@ -441,7 +485,8 @@ export function normalizePlan(input: Plan): Plan {
   const { assets, goals } = migrateAssets(p, income);
   return {
     ...p,
-    assets,
+    assets: assets.map((a) => ({ ...a, depreciated: a.depreciated ?? 0, depreciation: a.depreciation ?? 0, borrow: a.borrow ?? null })),
+    policies: p.policies ?? [],
     goals,
     legacy: { ...p.legacy, countAssets: p.legacy.countAssets ?? true },
     assumptions: {
@@ -581,6 +626,9 @@ export function samplePlan(): Plan {
       { ...newAsset("home"), id: "a-tampa", name: "Tampa residence", owner: "joint", value: 780_000, basis: 410_000, loan: { balance: 240_000, rate: 0.0325, monthlyPayment: 2_150 } },
       { ...newAsset("property"), id: "a-nc", name: "NC mountain retreat", owner: "joint", purchaseGoal: "g-nc-buy" },
     ],
+    policies: [
+      { id: "p-alex", name: "", insured: 0, kind: "term", benefit: 1_000_000, premium: 1_800, ends: { type: "age", person: 0, age: 60 } },
+    ],
     assumptions: { ...DEFAULT_ASSUMPTIONS },
     legacy: { mode: "preserve", target: 2_000_000, countAssets: true },
     goals: [
@@ -613,6 +661,7 @@ export function blankPlan(): Plan {
     ],
     savings: emptySavings(),
     assets: [],
+    policies: [],
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],
     baseline: defaultBaseline(),
     setupDone: false,
@@ -652,6 +701,9 @@ export function newAsset(kind: AssetKind): Asset {
     purchaseGoal: null,
     sale: null,
     replaces: null,
+    depreciated: 0,
+    depreciation: 0,
+    borrow: null,
   };
 }
 
@@ -663,4 +715,17 @@ export function assetLabel(a: Asset, plan: Pick<Plan, "goals" | "people">): stri
   const kind = ASSET_KINDS[a.kind].label;
   const owner = a.owner === "joint" ? undefined : plan.people[a.owner]?.name?.trim();
   return owner && plan.people.length > 1 ? `${owner}'s ${kind.toLowerCase()}` : kind;
+}
+
+/** What to call a policy: your own name, or whose and what it is. */
+export function policyLabel(p: Policy, people: Person[]): string {
+  if (p.name.trim()) return p.name.trim();
+  const kind = p.kind === "term" ? "term life" : "permanent life";
+  if (p.insured === "both") return "Second-to-die life insurance";
+  const who = people[p.insured]?.name?.trim();
+  return who ? `${who}'s ${kind} insurance` : `${kind[0].toUpperCase()}${kind.slice(1)} insurance`;
+}
+
+export function newPolicy(insured: Policy["insured"] = 0): Policy {
+  return { id: newId(), name: "", insured, kind: "term", benefit: 0, premium: 0, ends: insured === "both" ? null : { type: "age", person: insured, age: 65 } };
 }

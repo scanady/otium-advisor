@@ -1,7 +1,7 @@
-import { ageAt, firstRetiree, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
+import { ageAt, earlyDeathCheck, firstRetiree, monthAtAge, retireMonth, SURVIVOR_SPENDING, type Advisor, type LeverImpact, type Result } from "./engine";
 import { bucketTotals, reachableEarly } from "./accounts";
 import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
-import { assetLabel, ASSUMPTION_PRESETS, type Plan } from "./plan";
+import { assetLabel, ASSUMPTION_PRESETS, type PersonIndex, type Plan } from "./plan";
 
 export interface AdvisorInfo {
   title: string;
@@ -351,6 +351,67 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
         "Would we rather keep the home for the family, or spend what's in it?",
       ],
       leverId: downsizing ? undefined : "downsize",
+    });
+  }
+
+  // Life cover: what happens to the other if one of you dies while still working.
+  if (plan.people.length > 1) {
+    plan.people.forEach((p, i) => {
+      if (retireMonth(p) <= t.start) return;
+      const other = plan.people[i === 0 ? 1 : 0];
+      const covered = plan.policies.filter((x) => x.insured === i);
+      if (p.workIncome <= 0) {
+        recs.push({
+          id: `life-cover-${i}`,
+          advisor: "insurance",
+          urgency: "later",
+          title: `Check life cover on ${p.name}`,
+          why: `${p.name} still works, but the plan doesn't know their take-home pay, so it can't tell what ${other.name} would lose. Add it on Money, then try the early-death check on What if.`,
+          questions: ["How much cover do we have through work, and does it end when we leave?"],
+        });
+        return;
+      }
+      const age = Math.floor(ageAt(p, t.start)) + 1;
+      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome });
+      if (check.coverNeeded > 0) {
+        recs.push({
+          id: `life-cover-${i}`,
+          advisor: "insurance",
+          urgency: "soon",
+          title: `Price term life cover on ${p.name}`,
+          why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${percent(Math.min(check.survivor.fundedRatio, 9.99))} funded instead of ${percent(Math.min(check.base.fundedRatio, 9.99))}. About ${moneyShort(check.coverNeeded)} more cover until ${p.name} would stop working closes that gap.`,
+          questions: [
+            "How long should the term run: until we stop working, or until the plan is fully funded?",
+            "Would two smaller policies with different end dates (a ladder) cost less?",
+            "How much do we already have through work, and is it portable?",
+          ],
+        });
+      } else if (covered.some((x) => x.kind === "term" && x.premium > 0)) {
+        recs.push({
+          id: `life-cover-${i}`,
+          advisor: "insurance",
+          urgency: "later",
+          title: `Check whether ${p.name}'s term cover is still needed`,
+          why: `The early-death check finds ${other.name} would be as well funded without more cover. Keep what you have while it protects something; drop or shrink it when it doesn't.`,
+          questions: ["What does the cover we have actually protect, and until when?"],
+        });
+      }
+    });
+  }
+
+  const borrowing = plan.assets.filter((a) => a.borrow && a.borrow.amount > 0);
+  if (borrowing.length) {
+    recs.push({
+      id: "reverse-mortgage",
+      advisor: "planner",
+      urgency: "later",
+      title: "Get independent advice before a reverse mortgage",
+      why: `The plan draws on ${borrowing.map((a) => assetLabel(a, plan)).join(", ")}. Fees and interest are high, the balance grows every year, and it comes out of what the home leaves your heirs.`,
+      questions: [
+        "Is a reverse mortgage cheaper than downsizing or a home-equity line for what we need?",
+        "What are the upfront fees and the rate, insurance included?",
+        "What happens if one of us moves into care, or the other dies?",
+      ],
     });
   }
 

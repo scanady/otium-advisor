@@ -5,6 +5,7 @@ import { ImportExport } from "../components/ImportExport";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { AssetsEditor } from "../components/AssetsEditor";
+import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
@@ -74,6 +75,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
         people: p.people.slice(0, 1),
         goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demoteWhen(g.start), end: demoteWhen(g.end) })),
         income: p.income.filter((s) => !(s.kind === "social-security" && s.person === 1)).map(demote),
+        policies: p.policies.filter((x) => x.insured !== 1).map((x) => (x.insured === "both" ? { ...x, insured: 0 as const, ends: x.ends && demoteWhen(x.ends) } : x)),
       };
     });
 
@@ -231,6 +233,9 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
                 <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
                   <NumberField label={`${person.name} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
+                <Field label="Take-home pay a year" hint="Used if one of you stops working before the other, and to check life cover">
+                  <AnnualAmount label={`${person.name || `Person ${i + 1}`} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
+                </Field>
               </fieldset>
             ))}
           </div>
@@ -275,6 +280,21 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
           </div>
           <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward your legacy.</p>
           <AssetsEditor plan={plan} update={update} result={result} />
+        </section>
+
+        <section className="sec mn-span-12" aria-labelledby="m-insurance">
+          <div className="sec__head">
+            <h2 className="sec__title" id="m-insurance">
+              Life insurance
+            </h2>
+            <button type="button" className="btn btn--line btn--sm" onClick={() => go("whatif")}>
+              Check an early death in What if
+            </button>
+          </div>
+          <p className="comment mn-note">
+            Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward a legacy target.
+          </p>
+          <PoliciesEditor plan={plan} update={update} result={result} />
         </section>
 
         <section className="sec mn-span-12" aria-labelledby="m-ss">

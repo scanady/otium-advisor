@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
-import { evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution, type Result } from "./engine";
-import { newAsset, normalizePlan, samplePlan, type Asset, type Plan, type When } from "./plan";
+import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution, type Result } from "./engine";
+import { newAsset, newPolicy, normalizePlan, samplePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
@@ -308,5 +308,76 @@ describe("levers", () => {
     const byId = Object.fromEntries(impacts.map((i) => [i.lever.id, i]));
     expect(byId["work-longer"].dFunded).toBeGreaterThan(0);
     expect(byId["save-more"].dFunded).toBeGreaterThan(0);
+  });
+});
+
+describe("borrowing against the home and rentals", () => {
+  const home = (a: Partial<Asset>): Plan => ({
+    ...samplePlan(),
+    legacy: { mode: "spend", target: 0, countAssets: true },
+    policies: [],
+    assets: [{ ...newAsset("home"), id: "h", value: 600_000, basis: 600_000, growth: 0, ...a }],
+    goals: samplePlan().goals.filter((g) => !g.asset),
+  });
+
+  it("a reverse mortgage pays out without payments, and its balance comes off what the home leaves", () => {
+    const kept = run(home({}));
+    const borrow = { when: { type: "age", person: 0, age: 70 } as When, amount: 20_000, payout: "yearly" as const, years: 10, rate: 0.06 };
+    const r = run(home({ borrow }));
+    expect(r.requirement.nestEgg).toBeLessThan(kept.requirement.nestEgg);
+    expect(r.assetsLeft).toBeLessThan(kept.assetsLeft);
+    expect(r.costs.some((c) => c.id.startsWith("loan-"))).toBe(false);
+  });
+
+  it("a reverse mortgage never takes more than the home is worth", () => {
+    const borrow = { when: { type: "freedom" } as When, amount: 60_000, payout: "yearly" as const, years: 30, rate: 0.08 };
+    expect(run(home({ borrow, value: 200_000 })).assetsLeft).toBeCloseTo(0, 6);
+  });
+
+  it("depreciation claimed on a rental is taxed back at 25% when it sells", () => {
+    const noInflation = { ...samplePlan().assumptions, inflation: 0 };
+    const sell = (depreciated: number) =>
+      run({ ...home({ kind: "property", basis: 400_000, sellingCosts: 0, depreciated, sale: { when: { type: "year", year: 2028 } } }), assumptions: noInflation }).assets[0].sale!.tax;
+    // 200k gain at 15%; with 100k depreciation the basis drops to 300k: 100k at 25% plus 200k at 15%.
+    expect(sell(0)).toBeCloseTo(30_000, 6);
+    expect(sell(100_000)).toBeCloseTo(55_000, 6);
+  });
+});
+
+describe("one of you dying early", () => {
+  const plan = (): Plan => ({ ...samplePlan(), policies: [] });
+  const death = { person: 0 as const, age: 55, spending: 0.7, pay: 160_000 };
+
+  it("the survivor gets the larger Social Security benefit, and the other's stops", () => {
+    const r = project(plan(), { today, runs: 0, earlyDeath: death });
+    const income = (res: Result, year: number) => res.years.find((y) => y.year === year)!.income;
+    // Both alive at 2070: both benefits. After Alex dies, Alex's $36,000 replaces Jordan's own $29,000 rather than adding to it.
+    expect(income(run(plan()), 2070)).toBeCloseTo(65_000, -2);
+    expect(income(r, 2070)).toBeCloseTo(36_000, -2);
+    // After Alex dies at 96 in the plan as it stands (March 2072), Jordan's last years run on the larger benefit alone.
+    expect(income(run(plan()), 2073)).toBeCloseTo(36_000, -2);
+  });
+
+  it("losing pay before freedom costs the plan, and life cover closes the gap", () => {
+    const payless = project(plan(), { today, runs: 0, earlyDeath: { ...death, pay: 0 } });
+    const withPay = project(plan(), { today, runs: 0, earlyDeath: death });
+    expect(withPay.fundedRatio).toBeLessThan(payless.fundedRatio);
+    const hard = { person: 0 as const, age: 52, spending: 1, pay: 300_000 };
+    const check = earlyDeathCheck(plan(), hard, today);
+    expect(check.survivor.fundedRatio).toBeLessThan(check.base.fundedRatio);
+    expect(check.coverNeeded).toBeGreaterThan(0);
+    const insured: Plan = { ...plan(), policies: [{ ...newPolicy(0), kind: "term", benefit: check.coverNeeded, ends: { type: "age", person: 0, age: 65 } }] };
+    expect(project(insured, { today, runs: 0, earlyDeath: hard }).fundedRatio).toBeGreaterThanOrEqual(Math.min(1, check.base.fundedRatio) - 1e-6);
+  });
+
+  it("term cover that ends first pays nothing; a second-to-die policy counts toward the legacy", () => {
+    const term = { ...newPolicy(0), benefit: 500_000, premium: 1_000, ends: { type: "age", person: 0, age: 60 } as When };
+    const r = run({ ...plan(), policies: [term] });
+    expect(r.policies[0].pays).toBeNull();
+    const both = { ...newPolicy("both"), kind: "permanent" as const, benefit: 1_000_000, premium: 5_000 };
+    const target: Plan = { ...plan(), legacy: { mode: "target", target: 2_000_000, countAssets: false }, policies: [both] };
+    const t = run(target);
+    expect(t.insuranceLeft).toBeGreaterThan(0);
+    expect(t.savingsLegacyTarget).toBeCloseTo(2_000_000 - t.insuranceLeft, 0);
   });
 });

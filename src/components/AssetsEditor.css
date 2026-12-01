@@ -165,6 +165,13 @@
   color: var(--red);
 }
 
+.ast__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--grey);
+}
+
 .ast__outlook {
   margin: 0;
   font-size: 14px;

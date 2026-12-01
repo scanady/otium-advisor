@@ -1,4 +1,21 @@
-import { assetLabel, BASELINE_INFO, incomeLabel, type Asset, type BaselineCost, type Goal, type IncomeStream, type Person, type PersonIndex, type Plan, type Priority, type Until, type When } from "./plan";
+import {
+  assetLabel,
+  BASELINE_INFO,
+  DEPRECIATION_RECAPTURE,
+  incomeLabel,
+  policyLabel,
+  type Asset,
+  type BaselineCost,
+  type Goal,
+  type IncomeStream,
+  type Person,
+  type PersonIndex,
+  type Plan,
+  type Policy,
+  type Priority,
+  type Until,
+  type When,
+} from "./plan";
 import { downsize, tiedGoals } from "./assets";
 
 /** The downsize lever: at this age, to a home costing this share of the current one's value then. */
@@ -74,27 +91,37 @@ export function resolveUntil(u: Until, people: Person[], freedom: Month): Month 
 }
 
 export function planEnd(people: Person[]): Month {
-  return Math.max(...people.map((p) => monthAtAge(p, p.lifeExpectancy + 1)));
+  return Math.max(...people.map(deathMonth));
 }
 
-/** When this person stops working. */
-export const retireMonth = (p: Person): Month => monthAtAge(p, p.retireAge);
+/** The month this person's plan ends: the month they reach their plan-through age plus one. */
+export const deathMonth = (p: Person): Month => monthAtAge(p, p.lifeExpectancy + 1);
+
+/** When this person stops working, or dies first. */
+export const retireMonth = (p: Person): Month => Math.min(monthAtAge(p, p.retireAge), deathMonth(p));
+
+/** People who live to stop working; anyone who dies working never starts freedom. */
+const retirees = (people: Person[]): Person[] => {
+  const alive = people.filter((p) => monthAtAge(p, p.retireAge) < deathMonth(p));
+  return alive.length ? alive : people;
+};
 
 /** When the last of you has stopped working. */
 export const lastRetirement = (people: Person[]): Month => Math.max(...people.map(retireMonth));
 
-/** Index of the person who stops working first (the earlier-born on a tie). */
+/** Index of the person who stops working first (the earlier-born on a tie), among those who live to. */
 export function firstRetiree(people: Person[]): PersonIndex {
-  let best = 0;
+  const living = retirees(people);
+  let best = people.indexOf(living[0]);
   people.forEach((p, i) => {
-    if (retireMonth(p) < retireMonth(people[best])) best = i;
+    if (living.includes(p) && retireMonth(p) < retireMonth(people[best])) best = i;
   });
   return best as PersonIndex;
 }
 
 /** The household's freedom date: when the first of you stops working. */
 export function freedomMonth(plan: Plan): Month {
-  return Math.min(...plan.people.map(retireMonth));
+  return Math.min(...retirees(plan.people).map(retireMonth));
 }
 
 /** Everyone's retirement moved by the same number of months. */
@@ -217,16 +244,26 @@ function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
   const loan = a.purchaseGoal === null ? a.loan : null;
   let owed = loan ? loan.balance : 0; // nominal
   const rate = loan ? loan.rate / 12 : 0;
+  // A reverse mortgage on the home you own today: draws with nothing to repay until it's sold.
+  const borrow = a.kind === "home" && a.purchaseGoal === null ? a.borrow : null;
+  const drawFrom = borrow ? resolveWhen(borrow.when, plan.people, t.freedom) : Number.POSITIVE_INFINITY;
+  const drawTo = borrow ? (borrow.payout === "once" ? drawFrom + 1 : drawFrom + Math.round(borrow.years * 12)) : drawFrom;
+  let reverse = 0; // nominal
+  /** The reverse mortgage is repaid from what the home is worth, never more. */
+  const repayable = (m: Month) => Math.min(reverse, Math.max(0, value(m) * (1 - a.sellingCosts) * infl(m) - owed));
   let sale: SaleFigures | null = null;
   for (let m = t.start; m < t.end; m++) {
     const k = m - t.start;
     if (m === to) {
       const p = value(m);
       const costs = p * a.sellingCosts;
-      const loanReal = owed / infl(m);
+      const loanReal = (owed + repayable(m)) / infl(m);
       const exclusion = a.kind === "home" ? HOME_EXCLUSION * Math.min(2, plan.people.length) : 0;
-      const gain = (p - costs) * infl(m) - basis;
-      const tax = (plan.assumptions.gainsTax * Math.max(0, gain - exclusion)) / infl(m);
+      const depreciation = a.depreciated + (a.depreciation * (m - Math.max(from, t.start))) / 12;
+      const gain = (p - costs) * infl(m) - (basis - depreciation);
+      const recaptured = Math.min(Math.max(0, gain), depreciation);
+      const taxNominal = DEPRECIATION_RECAPTURE * recaptured + plan.assumptions.gainsTax * Math.max(0, gain - recaptured - exclusion);
+      const tax = taxNominal / infl(m);
       sale = { month: m, price: p, costs, loan: loanReal, tax, net: p - costs - loanReal - tax };
       lump[k] = sale.net;
       break;
@@ -237,10 +274,21 @@ function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
       owed = owed * (1 + rate) - pay;
       if (m >= t.freedom) payments[k] = pay / infl(m);
     }
-    if (m >= t.freedom) income[k] = a.income / 12;
-    equity[k] = value(m) - owed / infl(m);
+    if (borrow) {
+      reverse *= 1 + borrow.rate / 12;
+      if (borrow.payout === "once" && m === drawFrom) {
+        reverse += borrow.amount * infl(m);
+        lump[k] += borrow.amount;
+      } else if (borrow.payout === "yearly" && m >= Math.max(drawFrom, t.freedom) && m < drawTo) {
+        // Draws count from freedom like other income; pay covers the years before.
+        reverse += (borrow.amount / 12) * infl(m);
+        income[k] += borrow.amount / 12;
+      }
+    }
+    if (m >= t.freedom) income[k] += a.income / 12;
+    equity[k] = value(m) - (owed + repayable(m)) / infl(m);
   }
-  const leaves = sale ? null : value(t.end) * (1 - a.sellingCosts) - owed / infl(t.end);
+  const leaves = sale ? null : value(t.end) * (1 - a.sellingCosts) - (owed + repayable(t.end)) / infl(t.end);
   return { asset: a, tier, own: { from, to }, payments, income, lump, equity, sale, leaves };
 }
 
@@ -265,12 +313,12 @@ export type Tier = "base" | Priority;
 export const TIERS: Tier[] = ["base", "need", "want", "wish"];
 export const TIER_LABEL: Record<Tier, string> = { base: "Built-in costs", need: "Needs", want: "Wants", wish: "Wishes" };
 
-/** One stream of costs: a goal, a built-in cost, or loan payments on an asset. */
+/** One stream of costs: a goal, a built-in cost, loan payments on an asset, or insurance premiums. */
 interface Item {
   id: string;
   name: string;
   tier: Tier;
-  source: "goal" | "baseline" | "asset";
+  source: "goal" | "baseline" | "asset" | "policy";
   flows: Float64Array;
 }
 
@@ -294,6 +342,11 @@ interface Flows {
   equity: Float64Array;
   /** What the assets still owned at the end leave behind, net of selling costs and loans. */
   assetsLeft: number;
+  /** Life insurance paid out before the end of the plan, by month (also in lumpTotal). */
+  insurancePaid: Float64Array;
+  /** Life insurance that pays at the last death: part of what you leave. */
+  insuranceLeft: number;
+  policies: PolicyOutlook[];
 }
 
 function sum(arrays: Float64Array[], n: number): Float64Array {
@@ -335,7 +388,71 @@ function baselineFlows(b: BaselineCost, t: Timeline, people: Person[], recurring
   return flows;
 }
 
-function buildFlows(plan: Plan, t: Timeline): Flows {
+/** Categories of goal that shrink to the survivor's share after one of you dies. */
+const SURVIVOR_CATEGORIES = new Set<Goal["category"]>(["living", "travel"]);
+
+/**
+ * Social Security after the first of you dies: the one who died stops being paid, and the
+ * survivor gets the larger of their own benefit and what the other was paid (or would have
+ * been paid at 67 if they hadn't claimed yet), from the death on.
+ */
+function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
+  const n = Math.max(0, t.end - t.start);
+  const ss = plan.income.filter((i): i is Extract<IncomeStream, { kind: "social-security" }> => i.kind === "social-security");
+  const flows = ss.map((i) => incomeFlows(i, t, plan.people));
+  ss.forEach((i, k) => {
+    const end = deathMonth(plan.people[i.person] ?? plan.people[0]);
+    for (let m = Math.max(end, t.start); m < t.end; m++) flows[k][m - t.start] = 0;
+  });
+  if (plan.people.length < 2) return flows;
+  const first = plan.people.reduce<number>((b, p, i) => (deathMonth(p) < deathMonth(plan.people[b]) ? i : b), 0);
+  const died = deathMonth(plan.people[first]);
+  if (died >= t.end) return flows;
+  const survivor = first === 0 ? 1 : 0;
+  const theirs = ss.find((i) => i.person === first);
+  if (!theirs) return flows;
+  const claimed = monthAtAge(plan.people[first], theirs.claimAge) <= died;
+  const monthly = (theirs.amount * (claimed ? socialSecurityFactor(theirs.claimAge) : 1)) / 12;
+  const own = ss.findIndex((i) => i.person === survivor);
+  const target = own >= 0 ? flows[own] : new Float64Array(n);
+  if (own < 0) flows.push(target);
+  for (let m = Math.max(died, t.freedom, t.start); m < t.end; m++) target[m - t.start] = Math.max(target[m - t.start], monthly);
+  return flows;
+}
+
+/** One policy's course: premiums, when and whether it pays. */
+export interface PolicyOutlook {
+  id: string;
+  label: string;
+  /** Month it pays, or null if the cover ends first. */
+  pays: Month | null;
+  /** In today's dollars at the time it pays. */
+  benefit: number;
+  /** True when it pays at the last death, as part of what you leave. */
+  toLegacy: boolean;
+}
+
+function policyFlows(p: Policy, plan: Plan, t: Timeline) {
+  const n = Math.max(0, t.end - t.start);
+  const infl = (m: Month) => Math.pow(1 + plan.assumptions.inflation, (m - t.start) / 12);
+  const insured = p.insured === "both" ? planEnd(plan.people) : deathMonth(plan.people[p.insured] ?? plan.people[0]);
+  const ends = p.kind === "term" && p.ends ? resolveWhen(p.ends, plan.people, t.freedom) : Number.POSITIVE_INFINITY;
+  const inForce = insured < ends && insured >= t.start;
+  const premiums = new Float64Array(n);
+  for (let m = Math.max(t.start, t.freedom); m < Math.min(insured, ends, t.end); m++) premiums[m - t.start] = p.premium / 12 / infl(m);
+  const paid = new Float64Array(n);
+  const benefit = inForce ? p.benefit / infl(insured) : 0;
+  if (inForce && insured < t.end) paid[insured - t.start] = benefit;
+  const outlook: PolicyOutlook = { id: p.id, label: policyLabel(p, plan.people), pays: inForce ? insured : null, benefit, toLegacy: inForce && insured >= t.end };
+  return { premiums, paid, outlook };
+}
+
+/**
+ * `death`: in the early-death check, living and travel costs shrink to the survivor's share
+ * once the first of you dies, and pay lost before freedom comes out of savings.
+ */
+function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
+  const spending = death?.spending ?? 1;
   const n = Math.max(0, t.end - t.start);
   const assets = (plan.assets ?? []).flatMap((a) => assetPath(a, plan, t) ?? []);
   const known = new Set((plan.assets ?? []).map((a) => a.id));
@@ -343,7 +460,14 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
   /** A goal tied to an asset that's never owned runs for no months. */
   const windowOf = (g: Goal): Ownership | undefined =>
     g.asset && known.has(g.asset) ? (owned.get(g.asset) ?? { from: Number.POSITIVE_INFINITY, to: Number.POSITIVE_INFINITY }) : undefined;
-  const goalItems: Item[] = plan.goals.map((g) => ({ id: g.id, name: g.name, tier: g.priority, source: "goal", flows: goalFlows(g, t, plan.people, windowOf(g)) }));
+  const firstDeath = plan.people.length > 1 ? Math.min(...plan.people.map(deathMonth)) : Number.POSITIVE_INFINITY;
+  const goalItems: Item[] = plan.goals.map((g) => {
+    const flows = goalFlows(g, t, plan.people, windowOf(g));
+    if (spending !== 1 && g.frequency === "recurring" && SURVIVOR_CATEGORIES.has(g.category)) {
+      for (let m = Math.max(firstDeath, t.start); m < t.end; m++) flows[m - t.start] *= spending;
+    }
+    return { id: g.id, name: g.name, tier: g.priority, source: "goal", flows };
+  });
   const recurring = sum(
     goalItems.filter((_, gi) => plan.goals[gi].frequency === "recurring").map((i) => i.flows),
     n,
@@ -358,23 +482,69 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
   const loanItems: Item[] = assets
     .filter((p) => p.payments.some((x) => x > 0))
     .map((p) => ({ id: `loan-${p.asset.id}`, name: `${assetLabel(p.asset, plan)}: loan payments`, tier: p.tier === "base" ? "need" : p.tier, source: "asset", flows: p.payments }));
-  const items = [...baseItems, ...goalItems, ...loanItems];
+  const policies = (plan.policies ?? []).map((p) => ({ p, ...policyFlows(p, plan, t) }));
+  const premiumItems: Item[] = policies
+    .filter((x) => x.premiums.some((v) => v > 0))
+    .map((x) => ({ id: `policy-${x.p.id}`, name: `${x.outlook.label}: premiums`, tier: "need", source: "policy", flows: x.premiums }));
+  const items = [...baseItems, ...goalItems, ...loanItems, ...premiumItems, ...lostSaving(plan, t), ...lostPay(plan, t, death)];
   const working = stillWorkingFlows(plan, t);
-  const steady = plan.income.filter((i) => !isLumpSum(i));
+  const steady = plan.income.filter((i) => i.kind !== "social-security" && !isLumpSum(i));
   const lumps = plan.income.filter(isLumpSum).map((i) => incomeFlows(i, t, plan.people));
-  const income = [...steady.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
+  const income = [...socialSecurityFlows(plan, t), ...steady.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
+  const insurancePaid = sum(policies.map((x) => x.paid), n);
   return {
     t,
     items,
     income,
     goalTotal: sum(items.map((i) => i.flows), n),
     incomeTotal: sum([...income, ...assets.map((p) => p.income)], n),
-    lumpTotal: sum([...lumps, ...assets.map((p) => p.lump)], n),
+    lumpTotal: sum([...lumps, ...assets.map((p) => p.lump), insurancePaid], n),
     carry: working.carry,
     assets,
     equity: sum(assets.map((p) => p.equity), n),
     assetsLeft: assets.reduce((s, p) => s + (p.leaves ?? 0), 0),
+    insurancePaid,
+    insuranceLeft: policies.reduce((s, x) => s + (x.outlook.toLegacy ? x.outlook.benefit : 0), 0),
+    policies: policies.map((x) => x.outlook),
   };
+}
+
+/** Saving that stops when someone dies before freedom: it no longer reaches savings. */
+function lostSaving(plan: Plan, t: Timeline): Item[] {
+  const n = Math.max(0, t.end - t.start);
+  const shares = plan.people.map((_, i) => personContribution(plan, i));
+  const total = shares.reduce((a, b) => a + b, 0);
+  return plan.people.flatMap((p, i): Item[] => {
+    const died = deathMonth(p);
+    if (died >= t.freedom) return [];
+    const share = total > 0 ? shares[i] / total : 1 / plan.people.length;
+    const flows = new Float64Array(n);
+    for (let m = Math.max(died, t.start); m < Math.min(t.freedom, t.end); m++) flows[m - t.start] = share * plan.savings.monthlyContribution;
+    return [{ id: `saving-${i}`, name: `${p.name}'s saving stops`, tier: "base", source: "baseline", flows }];
+  });
+}
+
+/**
+ * Take-home pay that stops when someone dies before freedom. Until then it covered their saving
+ * (see lostSaving) and part of the household's living costs; what the survivor no longer spends
+ * offsets it, and the rest comes out of savings until they'd have stopped working anyway.
+ */
+function lostPay(plan: Plan, t: Timeline, death?: EarlyDeath): Item[] {
+  if (!death || death.pay <= 0) return [];
+  const p = plan.people[death.person];
+  const died = deathMonth(p);
+  const until = Math.min(monthAtAge(p, p.retireAge), t.freedom, t.end);
+  if (died >= until) return [];
+  const shares = plan.people.map((_, i) => personContribution(plan, i));
+  const total = shares.reduce((a, b) => a + b, 0);
+  const saving = (total > 0 ? shares[death.person] / total : 1 / plan.people.length) * plan.savings.monthlyContribution;
+  const living = plan.goals
+    .filter((g) => g.frequency === "recurring" && g.category === "living")
+    .reduce((s, g) => s + (g.amount * g.count) / Math.max(1, Math.round(g.everyYears)), 0);
+  const monthly = Math.max(0, death.pay / 12 - saving - ((1 - death.spending) * living) / 12);
+  const flows = new Float64Array(Math.max(0, t.end - t.start));
+  for (let m = Math.max(died, t.start); m < until; m++) flows[m - t.start] = monthly;
+  return [{ id: `pay-${death.person}`, name: `${p.name}'s pay, less what it saved and what they spent`, tier: "base", source: "baseline", flows }];
 }
 
 /**
@@ -433,7 +603,7 @@ function filterFlows(f: Flows, keep: (tier: Tier) => boolean): Flows {
 /** The legacy target your savings must reach: the target, less what your assets leave when they count. */
 function savingsLegacyTarget(plan: Plan, f: Flows): number {
   const { target, countAssets } = plan.legacy;
-  return Math.max(0, target - (countAssets ? f.assetsLeft : 0));
+  return Math.max(0, target - (countAssets ? f.assetsLeft : 0) - f.insuranceLeft);
 }
 
 /** Portfolio withdrawal needed to cover `net` after tax. Surpluses are reinvested untaxed. */
@@ -724,8 +894,67 @@ export interface Result {
   assets: AssetOutlook[];
   /** What the assets still owned leave at the end, net of selling costs and loans. */
   assetsLeft: number;
-  /** The part of a legacy target your savings must still leave once assets count. */
+  /** The part of a legacy target your savings must still leave once assets and insurance count. */
   savingsLegacyTarget: number;
+  policies: PolicyOutlook[];
+  /** Life insurance paid at the last death, today's dollars: part of what you leave. */
+  insuranceLeft: number;
+}
+
+/**
+ * One of you dies at `age`. `spending`: share of living and travel costs that carries on.
+ * `pay`: their take-home pay a year, lost if they die before they'd have stopped working.
+ */
+export interface EarlyDeath {
+  person: PersonIndex;
+  age: number;
+  spending: number;
+  pay: number;
+}
+
+/** Survivors typically need about this share of a couple's living costs (single households spend more than half). */
+export const SURVIVOR_SPENDING = 0.7;
+
+/** The plan with one of you dying at `age`: their plan, pay and saving end then. */
+export function withEarlyDeath(plan: Plan, d: Pick<EarlyDeath, "person" | "age">): Plan {
+  return { ...plan, people: plan.people.map((p, i) => (i === d.person ? { ...p, lifeExpectancy: Math.min(p.lifeExpectancy, d.age - 1) } : p)) };
+}
+
+export interface EarlyDeathCheck {
+  /** The plan as it stands. */
+  base: Result;
+  /** The same plan if that person dies at that age. */
+  survivor: Result;
+  /**
+   * More life insurance on that person, in dollars of the day, that would bring the survivor's
+   * plan back to as funded as the plan as it stands (or fully funded, if less); 0 when none is needed.
+   */
+  coverNeeded: number;
+}
+
+/** How the plan holds up if one of you dies early, and the life cover that would close the gap. Steady path only. */
+export function earlyDeathCheck(plan: Plan, death: EarlyDeath, today?: Date): EarlyDeathCheck {
+  const opts = { today, runs: 0, skipEarliest: true };
+  const base = project(plan, opts);
+  const survivor = project(plan, { ...opts, earlyDeath: death });
+  const goal = Math.min(1, base.fundedRatio);
+  const funded = (extra: number) =>
+    extra <= 0
+      ? survivor.fundedRatio
+      : project({ ...plan, policies: [...(plan.policies ?? []), { id: "cover-needed", name: "", insured: death.person, kind: "permanent", benefit: extra, premium: 0, ends: null }] }, { ...opts, earlyDeath: death })
+          .fundedRatio;
+  // A death before today can't be insured against, and a survivor already as funded needs no more cover.
+  const died = monthAtAge(plan.people[death.person], death.age);
+  if (died < survivor.timeline.start || funded(0) >= goal - 1e-6) return { base, survivor, coverNeeded: 0 };
+  let lo = 0;
+  let hi = 1_000_000;
+  while (funded(hi) < goal && hi < 50_000_000) hi *= 2;
+  for (let i = 0; i < 30 && hi - lo > 10_000; i++) {
+    const mid = (lo + hi) / 2;
+    if (funded(mid) >= goal) hi = mid;
+    else lo = mid;
+  }
+  return { base, survivor, coverNeeded: Math.ceil(hi / 50_000) * 50_000 };
 }
 
 export interface ProjectOptions {
@@ -734,6 +963,8 @@ export interface ProjectOptions {
   runs?: number;
   /** Skip the earliest-freedom search (slow-ish). */
   skipEarliest?: boolean;
+  /** Project as if one of you died early (see EarlyDeath). */
+  earlyDeath?: EarlyDeath;
 }
 
 function timelineFor(plan: Plan, today: Date, freedom: Month): Timeline {
@@ -747,7 +978,7 @@ const SEARCH_LIMIT_AGE = 80;
  * Earliest month the current saving funds the plan. Funding improves with a later date
  * (more saving years, fewer spending years), so a binary search finds the crossover.
  */
-function findEarliestFreedom(plan: Plan, today: Date): Month | null {
+function findEarliestFreedom(plan: Plan, today: Date, death?: EarlyDeath): Month | null {
   // Everyone's retirement moves together, keeping the gap between you.
   const first = freedomMonth(plan);
   const lead = plan.people[firstRetiree(plan.people)];
@@ -755,7 +986,7 @@ function findEarliestFreedom(plan: Plan, today: Date): Month | null {
   let hi = Math.min(monthAtAge(lead, SEARCH_LIMIT_AGE), planEnd(plan.people) - 1);
   const funded = (m: Month) => {
     const shifted = shiftRetirement(plan, m - first);
-    const f = buildFlows(shifted, timelineFor(shifted, today, m));
+    const f = buildFlows(shifted, timelineFor(shifted, today, m), death);
     return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
   };
   if (hi < lo || !funded(hi)) return null;
@@ -797,6 +1028,9 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
     const s = Math.max(start, t.freedom);
     if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
   }
+  for (const p of f.policies) {
+    if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${moneyText(p.benefit)}` });
+  }
   for (const p of f.assets) {
     if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${moneyText(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
   }
@@ -835,11 +1069,13 @@ function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perD
 
 const moneyText = (n: number) => Math.round(n).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-export function project(plan: Plan, options: ProjectOptions = {}): Result {
+export function project(input: Plan, options: ProjectOptions = {}): Result {
   const today = options.today ?? new Date();
   const runs = options.runs ?? 1000;
+  const death = options.earlyDeath;
+  const plan = death ? withEarlyDeath(input, death) : input;
   const t = timelineFor(plan, today, freedomMonth(plan));
-  const f = buildFlows(plan, t);
+  const f = buildFlows(plan, t, death);
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
   const { inflation, withdrawalTax: tax } = plan.assumptions;
@@ -1009,15 +1245,17 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const streams = sum(f.income, f.goalTotal.length);
   const assetIncome = sum(f.assets.map((p) => p.income), f.goalTotal.length);
   const sales = sum(f.assets.map((p) => p.lump), f.goalTotal.length);
-  if (f.income.length || lumpPV - salePV > 0) {
+  const insurancePV = pvNet(f.insurancePaid);
+  const otherLumpPV = lumpPV - salePV - insurancePV;
+  if (f.income.length || otherLumpPV > 0) {
     const working = plan.people.some((p) => retireMonth(p) > t.freedom);
     costs.push({
       id: "income",
       label: working ? "Pay, Social Security and other income" : "Social Security and other income",
       group: "income",
-      averageAnnual: -freedomAverage(streams) - (freedomAverage(f.lumpTotal) - freedomAverage(sales)),
+      averageAnnual: -freedomAverage(streams) - (freedomAverage(f.lumpTotal) - freedomAverage(sales) - freedomAverage(f.insurancePaid)),
       firstYear: -firstYear(streams),
-      nestEggShare: -(incomePVNet + lumpPV - salePV) * scale,
+      nestEggShare: -(incomePVNet + otherLumpPV) * scale,
     });
   }
   if (assetIncomePV !== 0 || salePV !== 0) {
@@ -1029,6 +1267,16 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
       averageAnnual: -freedomAverage(assetIncome) - freedomAverage(sales),
       firstYear: -firstYear(assetIncome),
       nestEggShare: -(assetIncomePV + salePV) * scale,
+    });
+  }
+  if (insurancePV > 0) {
+    costs.push({
+      id: "insurance",
+      label: "Life insurance paid out",
+      group: "income",
+      averageAnnual: -freedomAverage(f.insurancePaid),
+      firstYear: -firstYear(f.insurancePaid),
+      nestEggShare: -insurancePV * scale,
     });
   }
   const averageAnnualCost = freedomAverage(f.goalTotal) + costs.find((c) => c.id === "tax")!.averageAnnual;
@@ -1051,7 +1299,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     spendingAtFreedom,
     incomeAtFreedom,
     depletion,
-    earliestFreedom: options.skipEarliest ? null : findEarliestFreedom(plan, today),
+    earliestFreedom: options.skipEarliest ? null : findEarliestFreedom(plan, today, death),
     goals,
     incomePV,
     tiers,
@@ -1073,6 +1321,8 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     }),
     assetsLeft: f.assetsLeft,
     savingsLegacyTarget: savingsLegacyTarget(plan, f),
+    policies: f.policies,
+    insuranceLeft: f.insuranceLeft,
   };
 }
 
