@@ -199,32 +199,42 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   type Stop = { month: Month; label: string; detail: string; kind: Kind };
   const agesAt = (m: Month) => `${yearOfMonth(m)} · ${plan.people.map((p) => Math.floor(ageAt(p, m))).join("/")}`;
   const stops: Stop[] = [{ month: t.start, label: "Today", detail: agesAt(t.start), kind: "today" }];
-  const purchasesAtFreedom = r.events.filter((e) => e.kind === "purchase" && e.month === t.freedom).map((e) => e.label);
-  stops.push({ month: t.freedom, label: "Freedom", detail: purchasesAtFreedom.length ? `${agesAt(t.freedom)} · ${purchasesAtFreedom.join(", ")}` : agesAt(t.freedom), kind: "freedom" });
+  stops.push({ month: t.freedom, label: "Freedom", detail: agesAt(t.freedom), kind: "freedom" });
   for (const e of r.events) {
-    if (e.kind === "purchase" && e.month !== t.freedom) stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "purchase" });
+    if (e.kind === "purchase") stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "purchase" });
     else if (e.kind === "retire") stops.push({ month: e.month, label: e.label, detail: agesAt(e.month), kind: "retire" });
     else if (e.kind === "depletion") stops.push({ month: e.month, label: "Money runs out", detail: agesAt(e.month), kind: "out" });
   }
   // People-level milestones collapse into one stop each, so a couple's dates don't stack up.
   const grouped = (kind: Kind, label: string, events: typeof r.events) => {
     if (!events.length) return;
-    stops.push({ month: events[0].month, label, detail: events.map((e) => `${e.label.split(/[: ]/)[0]} ${yearOfMonth(e.month)}`).join(" · "), kind });
+    const parts = [...new Set(events.map((e) => `${e.label.split(/[: ]/)[0]} ${yearOfMonth(e.month)}`))];
+    stops.push({ month: events[0].month, label, detail: parts.join(" · "), kind });
   };
-  grouped("income", "Social Security", r.events.filter((e) => e.kind === "income"));
+  // Streams that start paying (not lump sums or insurance payouts): Social Security apart from the rest.
+  const starts = r.events.filter((e) => e.kind === "income" && / begins,/.test(e.label));
+  grouped("income", "Social Security", starts.filter((e) => /Social Security/.test(e.label)));
+  grouped("income", "Other income", starts.filter((e) => !/Social Security/.test(e.label)));
   grouped("health", "Medicare", r.events.filter((e) => e.kind === "milestone" && /Medicare/.test(e.label)));
   // What actually passes on along the steady path, after heirs' tax: the same figure Decisions compares.
   const legacy = r.toHeirs >= 1 ? `${money(r.toHeirs)} to heirs, after tax` : "Plan ends";
   stops.push({ month: t.end - 1, label: legacy, detail: agesAt(t.end - 1), kind: "end" });
   stops.sort((a, b) => a.month - b.month);
-  // Greedy lanes: above, below, higher above, lower below; a label claims ~15% of the width.
+  // Lanes: just above, just below, higher above, lower below. Each label is two lines at most
+  // (CSS truncates), so lanes on one side never meet vertically; a lane is free where no earlier
+  // label in it covers the new label's width. Widths are estimated from the text, as a share of
+  // a ~1,000px track; labels near the right end extend leftwards.
   const pct = (m: Month) => Math.min(100, Math.max(0, ((m - t.start) / span) * 100));
-  const laneEnd = [-Infinity, -Infinity, -Infinity, -Infinity];
+  const widthOf = (s: Stop) => Math.min(22, Math.max(s.label.length, s.detail.length) * 0.68 + 2.5);
+  const taken: [number, number][][] = [[], [], [], []];
   const lanes = stops.map((s) => {
     const x = pct(s.month);
-    let lane = laneEnd.findIndex((end) => end <= x);
-    if (lane < 0) lane = laneEnd.indexOf(Math.min(...laneEnd));
-    laneEnd[lane] = x + 15;
+    const w = widthOf(s);
+    const range: [number, number] = x > 85 ? [x - w, x] : [x, x + w];
+    const free = (l: number) => taken[l].every(([a, b]) => range[1] <= a || range[0] >= b);
+    let lane = [0, 1, 2, 3].find(free);
+    if (lane === undefined) lane = [0, 1, 2, 3].reduce((best, l) => (taken[l].length < taken[best].length ? l : best), 0);
+    taken[lane].push(range);
     return lane;
   });
   const freedomPct = ((t.freedom - t.start) / span) * 100;
