@@ -19,7 +19,7 @@ export function setSavings(plan: Plan, f: (s: Savings) => Savings): Plan {
 }
 
 export function newAccount(kind: AccountKind, owner: Account["owner"] = 0, balance = 0): Account {
-  return { id: newId(), name: "", kind, owner, balance, monthlyContribution: 0, employerMatch: 0 };
+  return { id: newId(), name: "", provider: "", kind, owner, balance, monthlyContribution: 0, employerMatch: 0 };
 }
 
 /**
@@ -91,17 +91,32 @@ export function reachableEarly(s: Savings): number | null {
  * What to call an account: your own name if you gave one, otherwise owner and type,
  * e.g. "Sean's 401(k)" or "Joint brokerage", so it follows the type and owner as they change.
  */
-export function accountLabel(a: Account, people: Person[]): string {
+/**
+ * Your own name, or one built from owner, where it's held and type: "Steve's Schwab brokerage
+ * account", "Joint Chase savings", "Eileen's Fidelity 401(k)". Pass `all` (every account) so
+ * two that would read the same get told apart: "Steve's 401(k) 2".
+ */
+export function accountLabel(a: Account, people: Person[], all?: Account[]): string {
   if (a.name.trim()) return a.name.trim();
+  const base = autoLabel(a, people);
+  if (!all) return base;
+  const twins = all.filter((x) => !x.name.trim() && autoLabel(x, people) === base);
+  const n = twins.findIndex((x) => x.id === a.id);
+  return twins.length > 1 && n > 0 ? `${base} ${n + 1}` : base;
+}
+
+function autoLabel(a: Account, people: Person[]): string {
   // Generic kinds read as ordinary words after an owner; product names keep their capitals.
   const type = GENERIC_KIND[a.kind] ?? ACCOUNT_KINDS[a.kind].label;
-  if (a.owner === "joint") return `Joint ${type}`;
+  const held = a.provider?.trim() ?? "";
+  const what = held ? `${held} ${type}` : type;
+  if (a.owner === "joint") return `Joint ${what}`;
   const who = people[a.owner]?.name?.trim();
-  return who ? `${who}'s ${type}` : ACCOUNT_KINDS[a.kind].label;
+  return who ? `${who}'s ${what}` : held ? `${held} ${ACCOUNT_KINDS[a.kind].label}` : ACCOUNT_KINDS[a.kind].label;
 }
 
 const GENERIC_KIND: Partial<Record<AccountKind, string>> = {
-  brokerage: "brokerage",
-  cash: "cash and savings",
+  brokerage: "brokerage account",
+  cash: "savings",
   "retirement-other": "retirement account",
 };

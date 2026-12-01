@@ -174,7 +174,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   }
   if (s.savings.detail === "accounts" && plan.savings.detail === "accounts") {
     for (const acct of s.savings.accounts) {
-      const a = { ...acct, name: accountLabel(acct, s.people) };
+      const a = { ...acct, name: accountLabel(acct, s.people, s.savings.accounts) };
       const was = plan.savings.accounts.find((x) => x.id === a.id);
       if (!was) out.push(`${a.name} added (${money(a.balance)}).`);
       else if (was.balance !== a.balance) out.push(`${a.name}: ${money(a.balance)}, ${a.balance >= was.balance ? "up" : "down"} ${money(Math.abs(a.balance - was.balance))}.`);
@@ -182,7 +182,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
         out.push(`${a.name}: adding ${money(a.monthlyContribution + a.employerMatch)} a month instead of ${money(was.monthlyContribution + was.employerMatch)}.`);
       }
     }
-    for (const a of plan.savings.accounts) if (!s.savings.accounts.some((x) => x.id === a.id)) out.push(`${accountLabel(a, plan.people)} removed.`);
+    for (const a of plan.savings.accounts) if (!s.savings.accounts.some((x) => x.id === a.id)) out.push(`${accountLabel(a, plan.people, plan.savings.accounts)} removed.`);
   }
 
   if (s.people.length !== plan.people.length) {

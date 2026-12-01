@@ -247,8 +247,10 @@ export const TAX_BUCKET_LABEL: Record<TaxBucket, string> = {
 
 export interface Account {
   id: string;
-  /** Your own name for it; empty means "named from owner and type" (see accountLabel). */
+  /** Your own name for it; empty means "named from owner, where it's held and type" (see accountLabel). */
   name: string;
+  /** Where it's held, e.g. "Schwab" or "Fidelity"; part of the automatic name. */
+  provider: string;
   kind: AccountKind;
   owner: PersonIndex | "joint";
   balance: number;
@@ -353,7 +355,11 @@ export function normalizePlan(input: Plan): Plan {
     savings: {
       ...emptySavings(),
       ...p.savings,
-      accounts: (p.savings.accounts ?? []).map((a) => (a.name === ACCOUNT_KINDS[a.kind]?.label || a.name === "Retirement accounts" ? { ...a, name: "" } : a)),
+      accounts: (p.savings.accounts ?? []).map((a) => ({
+        ...a,
+        provider: a.provider ?? "",
+        name: a.name === ACCOUNT_KINDS[a.kind]?.label || a.name === "Retirement accounts" ? "" : a.name,
+      })),
     },
   };
 }

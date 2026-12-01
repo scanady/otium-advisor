@@ -25,6 +25,7 @@ export const COLUMNS = [
   "What",
   "Owner",
   "Type",
+  "Held at",
   "Name (optional)",
   "Balance",
   "You add per month",
@@ -77,6 +78,7 @@ export function exportRows(plan: Plan): Row[] {
       What: "Account",
       Owner: ownerText(a.owner, plan.people),
       Type: ACCOUNT_KINDS[a.kind].label,
+      "Held at": a.provider,
       "Name (optional)": a.name,
       Balance: num(a.balance),
       "You add per month": num(a.monthlyContribution),
@@ -261,7 +263,7 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       const add = money(get(r, "You add per month"));
       const match = money(get(r, "Employer match per month"));
       if (balance === null || add === null || match === null) return problem("Balance and monthly amounts need to be numbers, like 125000 or $1,250.");
-      out.accounts.push({ id: newId(), name: get(r, "Name (optional)"), kind, owner: who, balance, monthlyContribution: add, employerMatch: match });
+      out.accounts.push({ id: newId(), name: get(r, "Name (optional)"), provider: get(r, "Held at"), kind, owner: who, balance, monthlyContribution: add, employerMatch: match });
     } else if (what === "socialsecurity" || what === "ss") {
       const who = owner(get(r, "Owner"), people, false);
       if (who === null || who === "joint") return problem(`Social Security needs one person as owner: ${people.map((p) => p.name).join(" or ")}.`);

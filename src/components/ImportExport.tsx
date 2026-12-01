@@ -121,7 +121,7 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
                 <ul className="ie__rows">
                   {preview.accounts.map((a) => (
                     <li key={a.id}>
-                      <span>{accountLabel(a, plan.people)}</span>
+                      <span>{accountLabel(a, plan.people, preview.accounts)}</span>
                       <span className="muted">{ACCOUNT_KINDS[a.kind].label}</span>
                       <b className="num">{money(a.balance)}</b>
                       <span className="muted num">{a.monthlyContribution + a.employerMatch ? `+${money(a.monthlyContribution + a.employerMatch)}/mo` : ""}</span>

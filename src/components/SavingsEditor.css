@@ -93,7 +93,7 @@
 .sav__head,
 .sav__acct {
   display: grid;
-  grid-template-columns: minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 34px;
+  grid-template-columns: minmax(7rem, 1fr) minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 34px;
   gap: 8px;
   align-items: start;
 }
@@ -325,6 +325,10 @@
 .sav__acct .text-input::placeholder {
   color: var(--ink);
   opacity: 1;
+}
+
+.sav__acct .sav__held::placeholder {
+  color: var(--grey-mid);
 }
 
 .sav__empty {

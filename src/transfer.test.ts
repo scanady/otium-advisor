@@ -10,7 +10,7 @@ const planWithAccounts = (): Plan => {
     accounts: [
       { ...newAccount("401k", 0, 600_000), monthlyContribution: 2_000, employerMatch: 500 },
       { ...newAccount("roth-ira", 1, 150_000), name: "Jordan's old Roth" },
-      newAccount("brokerage", "joint", 90_000),
+      { ...newAccount("brokerage", "joint", 90_000), provider: "Schwab" },
     ],
   }));
   return {

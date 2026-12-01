@@ -46,7 +46,15 @@ describe("accounts", () => {
     const people = [{ name: "Sean" }, { name: "Eileen" }] as Parameters<typeof accountLabel>[1];
     expect(accountLabel(newAccount("401k", 0), people)).toBe("Sean's 401(k)");
     expect(accountLabel(newAccount("roth-ira", 1), people)).toBe("Eileen's Roth IRA");
-    expect(accountLabel(newAccount("brokerage", "joint"), people)).toBe("Joint brokerage");
+    expect(accountLabel(newAccount("brokerage", "joint"), people)).toBe("Joint brokerage account");
+    expect(accountLabel({ ...newAccount("brokerage", 0), provider: "Schwab" }, people)).toBe("Sean's Schwab brokerage account");
+    expect(accountLabel({ ...newAccount("401k", 1), provider: " Fidelity " }, people)).toBe("Eileen's Fidelity 401(k)");
     expect(accountLabel({ ...newAccount("cash", "joint"), name: "Emergency fund" }, people)).toBe("Emergency fund");
+  });
+
+  it("tells apart accounts that would get the same name", () => {
+    const people = [{ name: "Sean" }] as Parameters<typeof accountLabel>[1];
+    const all = [newAccount("401k", 0), newAccount("401k", 0), { ...newAccount("401k", 0), provider: "Vanguard" }];
+    expect(all.map((a) => accountLabel(a, people, all))).toEqual(["Sean's 401(k)", "Sean's 401(k) 2", "Sean's Vanguard 401(k)"]);
   });
 });

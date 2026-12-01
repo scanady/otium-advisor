@@ -102,6 +102,7 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
         <div className="sav__accounts">
           {s.accounts.length > 0 && (
             <div className="sav__head" aria-hidden>
+              <span>Held at</span>
               <span>Type</span>
               <span>Owner</span>
               <span>Balance</span>
@@ -110,17 +111,24 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
               <span />
             </div>
           )}
-          {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start; names fill in for you.</p>}
+          {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start, then say where it's held (Schwab, Fidelity, your bank) and the name fills in for you.</p>}
           <ul className="sav__list">
             {s.accounts.map((a) => {
               const bucket = ACCOUNT_KINDS[a.kind].bucket;
               const was = wasBalance(a.id);
-              const label = accountLabel(a, plan.people);
+              const label = accountLabel(a, plan.people, s.accounts);
               return (
                 <li key={a.id} className={`sav__acct sav__acct--${bucket}`}>
                   <span className="sav__name">
-                    <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people)} onChange={(name) => patchAccount(a.id, { name })} />
+                    <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people, s.accounts.map((x) => (x.id === a.id ? { ...x, name: "" } : x)))} onChange={(name) => patchAccount(a.id, { name })} />
                   </span>
+                  <input
+                    className="text-input sav__held"
+                    aria-label={`${label}: where it's held`}
+                    placeholder="Schwab, Fidelity…"
+                    value={a.provider}
+                    onChange={(e) => patchAccount(a.id, { provider: e.target.value })}
+                  />
                   <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
                     {KIND_GROUPS.map((g) => (
                       <optgroup key={g.label} label={g.label}>
