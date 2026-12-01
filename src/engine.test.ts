@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
-import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution, type Result } from "./engine";
+import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, taxFlows, withContribution, type Result } from "./engine";
 import { newAsset, newPolicy, normalizePlan, samplePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);

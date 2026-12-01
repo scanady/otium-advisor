@@ -1,5 +1,6 @@
 import { setSavings, switchDetail } from "./accounts";
 import { removeAsset } from "./assets";
+import { isoDay } from "./figures";
 import {
   ACCOUNT_KINDS,
   ASSET_KIND_ORDER,
@@ -11,6 +12,7 @@ import {
   newId,
   type Account,
   type AccountKind,
+  type FigureSource,
   type Asset,
   type AssetKind,
   type IncomeSource,
@@ -46,6 +48,8 @@ export const COLUMNS = [
   "Loan owed",
   "Loan payment per month",
   "Loan rate",
+  "Source",
+  "As of",
 ] as const;
 
 type Row = Record<(typeof COLUMNS)[number], string>;
@@ -75,6 +79,12 @@ function whenText(w: When | Until, people: Person[]): string {
 
 const num = (n: number) => (Math.round(n * 100) / 100).toString();
 
+/** "Statement" or "Estimate", and the date, for a figure that has a source. */
+function sourceCells(plan: Plan, key: string): Pick<Row, "Source" | "As of"> {
+  const s = plan.sources[key];
+  return s ? { Source: s.kind === "statement" ? "Statement" : "Estimate", "As of": s.asOf } : { Source: "", "As of": "" };
+}
+
 function csvCell(v: string): string {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
@@ -94,6 +104,7 @@ export function exportRows(plan: Plan): Row[] {
       Balance: num(a.balance),
       "You add per month": num(a.monthlyContribution),
       "Employer match per month": num(a.employerMatch),
+      ...(plan.savings.detail === "accounts" ? sourceCells(plan, `account:${a.id}`) : {}),
     });
   }
   if (accounts.length === 0) {
@@ -104,7 +115,14 @@ export function exportRows(plan: Plan): Row[] {
   const ss = plan.income.filter((i): i is Extract<IncomeStream, { kind: "social-security" }> => i.kind === "social-security");
   plan.people.forEach((_, p) => {
     const s = ss.find((x) => x.person === p);
-    rows.push({ ...blankRow(), What: "Social Security", Owner: ownerText(p as PersonIndex, plan.people), "Amount per month": num((s?.amount ?? 0) / 12), "Claim age": String(s?.claimAge ?? 67) });
+    rows.push({
+      ...blankRow(),
+      What: "Social Security",
+      Owner: ownerText(p as PersonIndex, plan.people),
+      "Amount per month": num((s?.amount ?? 0) / 12),
+      "Claim age": String(s?.claimAge ?? 67),
+      ...(s ? sourceCells(plan, `income:${s.id}`) : {}),
+    });
   });
   for (const i of plan.income) {
     if (i.kind !== "other") continue;
@@ -113,6 +131,7 @@ export function exportRows(plan: Plan): Row[] {
       What: "Income",
       Type: INCOME_SOURCES[i.source].label,
       "Name (optional)": i.name,
+      ...sourceCells(plan, `income:${i.id}`),
       ...(i.payout === "once"
         ? { "Lump sum": num(i.amount), Starts: whenText(i.start, plan.people) }
         : { "Amount per month": num(i.amount / 12), Starts: whenText(i.start, plan.people), Ends: whenText(i.end, plan.people) }),
@@ -132,6 +151,7 @@ export function exportRows(plan: Plan): Row[] {
       "Loan owed": a.loan ? num(a.loan.balance) : "",
       "Loan payment per month": a.loan ? num(a.loan.monthlyPayment) : "",
       "Loan rate": a.loan ? `${num(a.loan.rate * 100)}%` : "",
+      ...sourceCells(plan, `asset:${a.id}`),
     });
   }
   return rows;
@@ -271,6 +291,28 @@ function when(s: string, people: Person[], fallback: When | Until): When | Until
   return null;
 }
 
+/** A date typed as 2026-03-31 or 3/31/2026. */
+function parseDate(s: string): Date | null {
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+  const [y, m, d] = iso ? [Number(iso[1]), Number(iso[2]), Number(iso[3])] : us ? [Number(us[3]) + (us[3].length === 2 ? 2000 : 0), Number(us[1]), Number(us[2])] : [0, 0, 0];
+  const date = new Date(y, m - 1, d);
+  return y && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+}
+
+/** Where a row's figures came from: undefined when Source and As of are both blank, a message when unreadable. */
+function sourceOf(kindCell: string, dateCell: string, today: Date): FigureSource | undefined | string {
+  const k = norm(kindCell);
+  if (!k && !dateCell) return undefined;
+  const kind = k === "" || k.startsWith("statement") ? "statement" : k.startsWith("estimate") ? "estimate" : null;
+  if (!kind) return `Source "${kindCell}" should be Statement or Estimate.`;
+  if (!dateCell) return { kind, asOf: isoDay(today) };
+  const d = parseDate(dateCell);
+  if (!d) return `As of "${dateCell}" should be a date like 2026-03-31 or 3/31/2026.`;
+  if (d > today) return `As of ${dateCell} is in the future.`;
+  return { kind, asOf: isoDay(d) };
+}
+
 export interface ImportPreview {
   accounts: Account[];
   socialSecurity: Extract<IncomeStream, { kind: "social-security" }>[];
@@ -281,12 +323,14 @@ export interface ImportPreview {
   problems: { row: number; message: string }[];
   /** Rows read successfully. */
   read: number;
+  /** Where the figures came from, by figure key (see figures.ts), for rows that say. */
+  sources: Record<string, FigureSource>;
 }
 
 /** Reads a filled template (CSV or pasted rows). Rows with problems are skipped, not guessed. */
-export function readImport(text: string, plan: Plan): ImportPreview {
+export function readImport(text: string, plan: Plan, today: Date = new Date()): ImportPreview {
   const table = parseTable(text.replace(/^\uFEFF/, ""));
-  const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], assets: [], problems: [], read: 0 };
+  const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], assets: [], problems: [], read: 0, sources: {} };
   if (!table.length) return out;
   const header = table[0].map(norm);
   const hasHeader = header.includes("what");
@@ -300,6 +344,11 @@ export function readImport(text: string, plan: Plan): ImportPreview {
     const rowNo = k + (hasHeader ? 2 : 1);
     const what = norm(get(r, "What"));
     const problem = (message: string) => out.problems.push({ row: rowNo, message });
+    const src = sourceOf(get(r, "Source"), get(r, "As of"), today);
+    if (typeof src === "string") return problem(src);
+    const from = (key: string) => {
+      if (src) out.sources[key] = src;
+    };
     if (what === "account") {
       const kind = KIND_ALIASES[norm(get(r, "Type"))];
       if (!kind) return problem(`Account type "${get(r, "Type")}" isn't one we know. Try 401(k), Roth IRA, Traditional IRA, Brokerage, Cash and savings or HSA.`);
@@ -309,7 +358,9 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       const add = money(get(r, "You add per month"));
       const match = money(get(r, "Employer match per month"));
       if (balance === null || add === null || match === null) return problem("Balance and monthly amounts need to be numbers, like 125000 or $1,250.");
-      out.accounts.push({ id: newId(), name: get(r, "Name (optional)"), provider: get(r, "Held at"), kind, owner: who, balance, monthlyContribution: add, employerMatch: match });
+      const id = newId();
+      out.accounts.push({ id, name: get(r, "Name (optional)"), provider: get(r, "Held at"), kind, owner: who, balance, monthlyContribution: add, employerMatch: match });
+      from(`account:${id}`);
     } else if (what === "socialsecurity" || what === "ss") {
       const who = owner(get(r, "Owner"), people, false);
       if (who === null || who === "joint") return problem(`Social Security needs one person as owner: ${people.map((p) => p.name).join(" or ")}.`);
@@ -317,7 +368,9 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       if (monthly === null) return problem("Amount per month needs to be a number, from your Social Security statement.");
       const claim = get(r, "Claim age") === "" ? 67 : Number(get(r, "Claim age"));
       if (!(claim >= 62 && claim <= 70)) return problem("Claim age needs to be between 62 and 70.");
-      out.socialSecurity.push({ id: newId(), kind: "social-security", name: "", person: who, amount: Math.round(monthly * 12), claimAge: claim });
+      const id = newId();
+      out.socialSecurity.push({ id, kind: "social-security", name: "", person: who, amount: Math.round(monthly * 12), claimAge: claim });
+      from(`income:${id}`);
     } else if (what === "income") {
       const source = SOURCE_ALIASES[norm(get(r, "Type"))] ?? "other";
       if (get(r, "Lump sum") !== "") {
@@ -326,7 +379,9 @@ export function readImport(text: string, plan: Plan): ImportPreview {
         if (!LUMP_SUM_SOURCES.includes(source)) return problem(`${INCOME_SOURCES[source].label} can't be a lump sum; give an amount per month instead.`);
         const paid = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
         if (!paid || paid.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
-        out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: Math.round(lump), start: paid, end: { type: "end" } });
+        const id = newId();
+        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: Math.round(lump), start: paid, end: { type: "end" } });
+        from(`income:${id}`);
         out.read++;
         return;
       }
@@ -336,7 +391,9 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       const end = when(get(r, "Ends"), people, INCOME_SOURCES[source].end);
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
-      out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: Math.round(monthly * 12), start, end });
+      const id = newId();
+      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: Math.round(monthly * 12), start, end });
+      from(`income:${id}`);
     } else if (what === "asset") {
       const kind = ASSET_ALIASES[norm(get(r, "Type"))];
       if (!kind) return problem(`Asset type "${get(r, "Type")}" isn't one we know. Try ${ASSET_KIND_ORDER.map((k) => ASSET_KINDS[k].label).join(", ")}.`);
@@ -352,7 +409,7 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       const rate = rateCell === "" ? 0 : money(rateCell.replace("%", ""));
       if (owed === null || payment === null || rate === null) return problem("Loan owed, payment and rate need to be numbers, like 240000, 2150 and 3.25%.");
       if (owed > 0 && payment <= 0) return problem("A loan needs its monthly payment.");
-      out.assets.push({
+      const asset: Asset = {
         ...newAsset(kind),
         name: get(r, "Name (optional)"),
         owner: who,
@@ -360,7 +417,9 @@ export function readImport(text: string, plan: Plan): ImportPreview {
         basis: Math.round(basis),
         income: Math.round(income * 12),
         loan: owed > 0 ? { balance: Math.round(owed), monthlyPayment: payment, rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
-      });
+      };
+      out.assets.push(asset);
+      from(`asset:${asset.id}`);
     } else {
       return problem(`"What" should be Account, Social Security, Income or Asset, not "${get(r, "What")}".`);
     }
@@ -377,7 +436,7 @@ export function readImport(text: string, plan: Plan): ImportPreview {
  * kind and name) keeps its plans, such as a sale or downsize; assets bought later stay as they are.
  */
 export function applyImport(plan: Plan, p: ImportPreview, mode: "replace" | "add"): Plan {
-  let next = plan;
+  let next: Plan = { ...plan, sources: { ...plan.sources, ...p.sources } };
   if (p.accounts.length) {
     next = setSavings(next, (s) => {
       const base = switchDetail(s, "accounts");
@@ -393,12 +452,18 @@ export function applyImport(plan: Plan, p: ImportPreview, mode: "replace" | "add
   const key = (a: Asset) => `${a.kind}:${assetLabel(a, next).toLowerCase()}`;
   const owned = next.assets.filter((a) => a.purchaseGoal === null);
   const matched = new Set<string>();
+  const sources = { ...next.sources };
   const incoming = p.assets.map((a) => {
     const same = owned.find((x) => !matched.has(x.id) && key(x) === key(a));
     if (!same) return a;
     matched.add(same.id);
+    // The row's source follows the asset it updates.
+    const src = sources[`asset:${a.id}`];
+    delete sources[`asset:${a.id}`];
+    if (src) sources[`asset:${same.id}`] = src;
     return { ...same, owner: a.owner, value: a.value, basis: a.basis, income: a.income, loan: a.loan };
   });
+  next = { ...next, sources };
   if (mode === "replace") for (const a of owned) if (!matched.has(a.id)) next = removeAsset(next, a.id);
   const updated = next.assets.map((x) => incoming.find((a) => a.id === x.id) ?? x);
   return { ...next, assets: [...updated, ...incoming.filter((a) => !matched.has(a.id))] };

@@ -24,7 +24,7 @@ export const ADVISORS: Record<Advisor, AdvisorInfo> = {
   },
   tax: {
     title: "Tax advisor (CPA or enrolled agent)",
-    role: "Turns the single flat tax rate here into a real withdrawal and conversion strategy.",
+    role: "Checks the plan's year-by-year tax against your real returns, and handles what it simplifies: state rules, Roth five-year rules, cost basis, health-insurance subsidies before 65.",
     find: "Ask for someone who does multi-year retirement tax projections, not only annual returns.",
   },
   estate: {
@@ -228,22 +228,21 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "tax",
       urgency: "later",
       title: `Use the ${Math.floor(windowYears)}-year low-tax window`,
-      why: "Between freedom and required withdrawals your taxable income may be unusually low. Converting some traditional savings to Roth in those years can lower lifetime taxes and leave heirs tax-free money.",
+      why: "Between freedom and required withdrawals your taxable income may be unusually low. Converting some traditional savings to Roth in those years can lower lifetime taxes and leave heirs tax-free money. Decisions works out each conversion level year by year.",
       questions: [
         "How much should we convert to Roth each year, and in which bracket should we stop?",
-        "What blended tax rate on withdrawals should this plan use instead of a flat guess?",
+        "How do conversions interact with Medicare's income-related premiums two years later, and with health-insurance help before 65?",
       ],
-      leverId: "tax-3",
     });
-  } else {
+  }
+  if (!plan.assumptions.withdrawalTaxAuto) {
     recs.push({
       id: "tax-rate",
       advisor: "tax",
       urgency: "later",
-      title: "Replace the flat tax guess with a real estimate",
-      why: `The plan taxes every withdrawal at ${percent(plan.assumptions.withdrawalTax)}. The real rate depends on which accounts you draw from and in what order.`,
+      title: "Check your own tax rate against the worked-out one",
+      why: `The plan taxes every withdrawal at the ${percent(plan.assumptions.withdrawalTax)} you set, instead of working it out year by year from your accounts and income.`,
       questions: ["What blended rate should we expect, and how can we lower it?"],
-      leverId: "tax-3",
     });
   }
 

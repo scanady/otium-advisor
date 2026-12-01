@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarRange, Compass, Gauge, ListChecks, Lock, Mountain, SlidersHorizontal, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarRange, Compass, Gauge, ListChecks, Lock, Milestone, Mountain, SlidersHorizontal, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { OutcomeBar } from "./components/answer";
 import { project } from "./engine";
@@ -17,6 +17,8 @@ import { reviewState } from "./review";
 import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { CheckInPage } from "./pages/CheckInPage";
+import { DecidePage } from "./pages/DecidePage";
+import { useAdvisor } from "./useAdvisor";
 
 const NAV_ICON: Record<PageId, LucideIcon> = {
   overview: Compass,
@@ -24,6 +26,7 @@ const NAV_ICON: Record<PageId, LucideIcon> = {
   money: Wallet,
   whatif: SlidersHorizontal,
   next: ListChecks,
+  decide: Milestone,
   years: CalendarRange,
   assumptions: Gauge,
   checkin: CalendarCheck,
@@ -32,7 +35,7 @@ const NAV_ICON: Record<PageId, LucideIcon> = {
 
 const NAV_GROUPS: { label: string; pages: PageId[] }[] = [
   { label: "Your plan", pages: ["overview", "goals", "money"] },
-  { label: "Decide", pages: ["whatif", "next", "checkin"] },
+  { label: "Decide", pages: ["decide", "whatif", "next", "checkin"] },
   { label: "Detail", pages: ["years", "assumptions"] },
 ];
 
@@ -76,6 +79,8 @@ export function App() {
         if (p.version !== 2) throw new Error("data/plan.json was saved by an older version of Freedom Advisor. Move it aside to start fresh.");
         return normalizePlan(p);
       })
+      // Values the app works out (the tax rate) follow today's rules and figures from the start.
+      .then((p) => applyDerived(p, p))
       .then((p) => {
         setPlan(p);
         setSave("saved");
@@ -126,6 +131,7 @@ export function App() {
   const deferred = useDeferredValue(plan);
   const result = useMemo(() => (deferred ? project(deferred) : null), [deferred]);
   const levers = useLevers(deferred);
+  const advisor = useAdvisor(deferred);
   const recs = useMemo(() => (deferred && result ? advise(deferred, result, levers) : []), [deferred, result, levers]);
 
   // The sticky outcome bar compares against the plan as it was when the page opened.
@@ -142,7 +148,7 @@ export function App() {
     );
   }
 
-  const props: PageProps = { plan, result, update, levers, recs, go, openWhatIf, section };
+  const props: PageProps = { plan, result, update, levers, recs, advisor, go, openWhatIf, section };
   const showBar = page !== "overview" && page !== "whatif" && page !== "setup";
   const review = reviewState(plan);
 
@@ -163,6 +169,11 @@ export function App() {
           {id === "next" && nowCount > 0 && (
             <span className="nav__step" aria-label={`${nowCount} to do now`}>
               {nowCount}
+            </span>
+          )}
+          {id === "decide" && advisor && advisor.attention > 0 && (
+            <span className="nav__step" aria-label={`${advisor.attention} decisions to make or revisit`}>
+              {advisor.attention}
             </span>
           )}
         </a>
@@ -267,6 +278,7 @@ export function App() {
         {page === "assumptions" && <AssumptionsPage {...props} />}
         {page === "years" && <YearsPage {...props} />}
         {page === "next" && <NextStepsPage {...props} />}
+        {page === "decide" && <DecidePage {...props} />}
         {page === "setup" && <SetupPage {...props} />}
         {page === "checkin" && <CheckInPage {...props} />}
       </main>

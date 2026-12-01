@@ -35,6 +35,7 @@ import {
   type Vote,
 } from "../plan";
 import { completeReview, expectedBalance, lastReview, monthsBetween } from "../review";
+import { advisorView, setActionDone, standingActions } from "../decisions";
 import type { PageProps, UpdatePlan } from "./types";
 import "./CheckInPage.css";
 
@@ -236,6 +237,55 @@ interface Ctx {
   goStep: (i: number) => void;
   last: ReviewRecord | undefined;
   today: Date;
+  advisor: PageProps["advisor"];
+}
+
+/** Open to-dos from recorded decisions, and decisions worth another look. */
+function DecisionsSince({ plan, update, go, advisor, today }: Pick<Ctx, "plan" | "update" | "go" | "advisor" | "today">) {
+  const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
+  const revisit = useMemo(() => advisorView(plan, advisor?.priced ?? null, material, today).items.filter((i) => i.status.record && i.status.revisit.length), [plan, advisor, material, today]);
+  const open = standingActions(plan).filter((t) => !t.action.done);
+  if (!open.length && !revisit.length) return null;
+  return (
+    <section className="ci-group" aria-label="Your decisions">
+      <div className="ci-group__head">
+        <h3 className="ci-group__title">From your decisions</h3>
+        <button type="button" className="link" onClick={() => go("decide", "journal")}>
+          Open Decisions
+        </button>
+      </div>
+      {open.length > 0 && (
+        <ul className="ci-todos">
+          {open.map(({ action: a }) => (
+            <li key={a.id}>
+              <label>
+                <input type="checkbox" checked={false} onChange={() => update((p) => setActionDone(p, a.id, true, today))} />
+                <span>
+                  {a.text}
+                  {a.due && <small> · by {dateShort(new Date(`${a.due}T12:00:00`))}</small>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {revisit.length > 0 && (
+        <>
+          <p className="comment">Worth another look:</p>
+          <ul className="ci-bullets">
+            {revisit.map((v) => (
+              <li key={v.decision.key}>
+                <button type="button" className="link" onClick={() => go("decide", v.decision.stage)}>
+                  {v.decision.question}
+                </button>{" "}
+                {v.status.revisit[0]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 }
 
 /* ------------------------------------------------------------ small pieces */
@@ -377,7 +427,7 @@ function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; thenWord
 
 /* ---------------------------------------------------------------- 1. since */
 
-function SinceStep({ plan, result, last, today }: Ctx) {
+function SinceStep({ plan, result, last, today, update, go, advisor }: Ctx) {
   const now = figsOf(result);
   const names = plan.people.map((p) => p.name);
   const when = last ? new Date(last.date) : null;
@@ -410,6 +460,8 @@ function SinceStep({ plan, result, last, today }: Ctx) {
           </p>
         </section>
       )}
+
+      <DecisionsSince plan={plan} update={update} go={go} advisor={advisor} today={today} />
 
       <section aria-label="Then and now">
         <h3 className="ci-sub">{last ? "Then and now" : "Where you stand"}</h3>
@@ -1388,7 +1440,7 @@ function NeedsSetup() {
 }
 
 function Flow(props: PageProps) {
-  const { plan, result, update, recs, go } = props;
+  const { plan, result, update, recs, go, advisor } = props;
   const [draft] = useState(() => loadDraft(plan));
   const before = draft.before;
   const [today] = useState(() => new Date());
@@ -1422,7 +1474,7 @@ function Flow(props: PageProps) {
   // Where this check-in began, worked out once, on the same market histories as `result` so the odds compare fairly.
   const start = useMemo(() => (reachedWrap ? project(before, { skipEarliest: true }) : null), [before, reachedWrap]);
 
-  const ctx: Ctx = { plan, before, result, update, go, goStep, last, today };
+  const ctx: Ctx = { plan, before, result, update, go, goStep, last, today, advisor };
 
   const finish = () => {
     finished.current = true;

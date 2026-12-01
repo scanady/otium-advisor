@@ -62,24 +62,6 @@ export function bucketTotals(s: Savings): Record<TaxBucket, number> {
 }
 
 export const TAX_BUCKETS: TaxBucket[] = ["pre-tax", "roth", "taxable", "cash", "hsa"];
-
-/**
- * A rough blended tax on withdrawals from the mix of accounts: taxed-on-withdrawal money at
- * an assumed ordinary rate, brokerage at capital-gains rates on roughly half the value
- * (the rest being what you paid in), Roth, cash and HSA (for medical costs) at none.
- * A starting point for a conversation with a tax advisor, not a calculation of your tax.
- */
-export const ASSUMED_ORDINARY_RATE = 0.2;
-const BROKERAGE_RATE = 0.15 * 0.5;
-
-export function estimatedWithdrawalTax(s: Savings): number | null {
-  if (s.detail === "total") return null;
-  const by = bucketTotals(s);
-  const total = TAX_BUCKETS.reduce((a, b) => a + by[b], 0);
-  if (total <= 0) return null;
-  return (by["pre-tax"] * ASSUMED_ORDINARY_RATE + by.taxable * BROKERAGE_RATE) / total;
-}
-
 /** Money reachable before 59½ without penalty: brokerage and cash. */
 export function reachableEarly(s: Savings): number | null {
   if (s.detail === "total") return null;

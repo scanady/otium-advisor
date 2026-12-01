@@ -1,5 +1,7 @@
 import { Landmark, LineChart, PiggyBank, Plus, Trash2 } from "lucide-react";
-import { accountLabel, ASSUMED_ORDINARY_RATE, bucketTotals, estimatedWithdrawalTax, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
+import { useMemo } from "react";
+import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
+import { taxPlan } from "../taxplan";
 import { money, moneyRound, percent } from "../format";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
 import type { UpdatePlan } from "../pages/types";
@@ -205,13 +207,13 @@ function defaultOwner(kind: AccountKind, accounts: Account[], people: number): A
   return 0;
 }
 
-/** How the money is taxed on the way out, and a rough blended rate from it. */
+/** How the money is taxed on the way out, and what the tax engine makes of it. */
 export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const s = plan.savings;
   const by = bucketTotals(s);
   const total = TAX_BUCKETS.reduce((a, b) => a + by[b], 0);
+  const est = useMemo(() => (total > 0 ? taxPlan(plan).effectiveRate : null), [plan, total]);
   if (total <= 0) return null;
-  const est = estimatedWithdrawalTax(s);
   const current = plan.assumptions.withdrawalTax;
   const shown = TAX_BUCKETS.filter((b) => by[b] > 0.5);
   return (
@@ -235,8 +237,8 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
       </ul>
       {est !== null && (
         <p className="taxmix__est">
-          With this mix, a rough blended tax on withdrawals is <b>{percent(est)}</b> (taxed accounts at about {percent(ASSUMED_ORDINARY_RATE)}, brokerage at capital-gains rates on about half
-          its value).{" "}
+          Worked out year by year, with brackets, tax on Social Security, required withdrawals and Medicare's income-related premiums, about <b>{percent(est)}</b> of every dollar you
+          withdraw goes to tax.{" "}
           {plan.assumptions.withdrawalTaxAuto ? (
             <>The plan uses it automatically and keeps it up to date as your accounts change; set your own rate on Assumptions if a tax advisor gives you a better one.</>
           ) : (

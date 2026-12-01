@@ -1,3 +1,5 @@
+import type { Advisor } from "./engine";
+
 /** All money is in today's dollars per year unless a field says otherwise. */
 
 export type PersonIndex = 0 | 1;
@@ -394,6 +396,144 @@ export interface Plan {
   /** Guided setup: false until the household finishes it once. */
   setupDone: boolean;
   reviews: Reviews;
+  /** Where each figure came from and when it was last checked; see figures.ts for the keys. */
+  sources: Record<string, FigureSource>;
+  /** What "best" means when the advisor compares options. */
+  objective: Objective;
+  /** Every decision recorded on the Decisions page, oldest first; the latest per key stands. */
+  decisions: DecisionRecord[];
+  /** How the household's tax is worked out and managed; see taxplan.ts. */
+  tax: TaxSettings;
+  /** The investment mix in freedom and how spending flexes after bad markets. */
+  investing: InvestingSettings;
+}
+
+/** statement: read off a statement or official estimate. estimate: your own figure. */
+export type SourceKind = "statement" | "estimate";
+
+export interface FigureSource {
+  kind: SourceKind;
+  /** ISO date (yyyy-mm-dd) of the statement, or of when you last checked the figure. */
+  asOf: string;
+}
+
+/**
+ * How options are ranked, in order: needs last in at least `needsSafe` of market histories;
+ * then everything funded, at the earliest freedom date; then the most left for heirs after their tax.
+ */
+export interface Objective {
+  /** 0–1 */
+  needsSafe: number;
+  /** The most you could save a month until you stop working; null when you haven't said. */
+  maxMonthlySaving: number | null;
+}
+
+export const DEFAULT_OBJECTIVE: Objective = { needsSafe: 0.85, maxMonthlySaving: null };
+
+/**
+ * conventional: cash, then brokerage, then pre-tax accounts, then HSA, then Roth.
+ * proportional: from every kind of account in proportion to what it holds.
+ */
+export type DrawOrder = "conventional" | "proportional";
+
+/**
+ * A state you live in for tax, from a date. The first has `from: null` (today); each later one
+ * starts when its `from` resolves. `state` is a code from src/states (e.g. "FL"), or "other" for a
+ * state without full rules, taxed at the flat `stateRate`.
+ */
+export interface Residence {
+  state: string;
+  from: When | null;
+}
+
+export interface TaxSettings {
+  /** Where you live for tax, in order; see Residence. */
+  homes: Residence[];
+  /** Flat income tax rate for a home of "other": on what's federally taxed, other than Social Security. */
+  stateRate: number;
+  /** Taxable income this year (Form 1040, line 15, last year as a guide); null when not given. */
+  taxableNow: number | null;
+  order: DrawOrder;
+  /** Convert pre-tax savings to Roth each year in freedom up to the top of this federal bracket; null for none. */
+  convertTo: number | null;
+}
+
+export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, taxableNow: null, order: "conventional", convertTo: null };
+
+/**
+ * A spending guardrail: in a year that starts with savings more than `behind` short of where the
+ * plan expected (its median path), wants and wishes are cut by `cut` until they recover.
+ */
+export interface Guardrail {
+  behind: number;
+  cut: number;
+}
+
+export interface InvestingSettings {
+  /**
+   * Share in stocks in freedom, the rest in bonds. The freedom-period return and swing are taken
+   * to match it; changing it moves them (see investing.ts).
+   */
+  stocksAfter: number;
+  guardrail: Guardrail | null;
+}
+
+export const DEFAULT_INVESTING: InvestingSettings = { stocksAfter: 0.6, guardrail: null };
+
+/** Figures an option produced, for comparing then with now. */
+export interface DecisionMetrics {
+  fundedRatio: number;
+  lasts: number;
+  needsLast: number;
+  /** Freedom date, months since year 0. */
+  freedom: number;
+  /** What's left for heirs after their tax, today's dollars, steady path. */
+  legacy: number;
+  /** Federal and state tax, Medicare's income-related premiums and penalties from freedom on, today's dollars. */
+  tax?: number;
+  /** Share of freedom spent with wants and wishes cut by a spending guardrail. */
+  cutShare?: number;
+  /**
+   * Share of each dollar withdrawn that goes to tax. Compare this rather than lifetime tax across
+   * options: money that lasts longer is taxed for more years.
+   */
+  taxRate?: number;
+}
+
+export interface ActionItem {
+  id: string;
+  text: string;
+  who: Advisor;
+  /** ISO date it should be done by; null when there's no deadline. */
+  due: string | null;
+  /** ISO date it was done; null while open. */
+  done: string | null;
+}
+
+export interface DecisionRecord {
+  id: string;
+  /** The decision and its subject, e.g. "social-security" or "goal-priority:g-nc". */
+  key: string;
+  /** ISO date it was recorded. */
+  date: string;
+  question: string;
+  /** Option chosen, by id, and as it read then. */
+  choice: string;
+  choiceLabel: string;
+  /** What the advisor recommended then; null when it was yours alone to answer. */
+  recommended: string | null;
+  /** The advisor's reasoning then. */
+  reason: string;
+  /** Rested on figures the engine can't model fully yet (e.g. account-level tax). */
+  provisional: boolean;
+  /** Each person's agreement, aligned with `people`. */
+  agreed: boolean[];
+  note: string;
+  /** The chosen option's figures then; null for decisions the projection doesn't price. */
+  metrics: DecisionMetrics | null;
+  /** The inputs it rested on; when they change, it's worth revisiting. */
+  basis: string;
+  actions: ActionItem[];
 }
 
 /** Key figures at the moment a setup or check-in was completed. */
@@ -503,6 +643,11 @@ export function normalizePlan(input: Plan): Plan {
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
+    sources: p.sources ?? {},
+    objective: { ...DEFAULT_OBJECTIVE, ...p.objective },
+    decisions: p.decisions ?? [],
+    tax: { ...DEFAULT_TAX, ...p.tax },
+    investing: { ...DEFAULT_INVESTING, ...p.investing },
     savings: {
       ...emptySavings(),
       ...p.savings,
@@ -643,6 +788,11 @@ export function samplePlan(): Plan {
     baseline: defaultBaseline(),
     setupDone: false,
     reviews: { cadenceMonths: 6, history: [] },
+    sources: {},
+    objective: { ...DEFAULT_OBJECTIVE },
+    decisions: [],
+    tax: { ...DEFAULT_TAX },
+    investing: { ...DEFAULT_INVESTING },
     income: [
       { id: "i-ss-a", kind: "social-security", name: "", person: 0, amount: 36_000, claimAge: 67 },
       { id: "i-ss-j", kind: "social-security", name: "", person: 1, amount: 29_000, claimAge: 67 },

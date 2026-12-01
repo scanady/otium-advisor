@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountLabel, bucketTotals, estimatedWithdrawalTax, newAccount, switchDetail, syncTotals } from "./accounts";
+import { accountLabel, bucketTotals, newAccount, switchDetail, syncTotals } from "./accounts";
 import { emptySavings, type Savings } from "./plan";
 
 const withAccounts = (): Savings =>
@@ -33,13 +33,6 @@ describe("accounts", () => {
     const accounts = switchDetail(switchDetail(total, "groups"), "accounts");
     expect(accounts.balance).toBe(750_000);
     expect(accounts.monthlyContribution).toBe(4_000);
-  });
-
-  it("estimates a lower blended tax when more money is in Roth and cash", () => {
-    const allPreTax = syncTotals({ ...emptySavings(), detail: "accounts", accounts: [newAccount("401k", 0, 1_000_000)] });
-    expect(estimatedWithdrawalTax(allPreTax)).toBeCloseTo(0.2, 6);
-    expect(estimatedWithdrawalTax(withAccounts())!).toBeLessThan(0.2);
-    expect(estimatedWithdrawalTax(emptySavings())).toBeNull();
   });
 
   it("names accounts from owner and type unless you name them", () => {

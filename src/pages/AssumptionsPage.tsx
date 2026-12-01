@@ -1,4 +1,4 @@
-import { estimatedWithdrawalTax } from "../accounts";
+import { taxPlan } from "../taxplan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
@@ -55,7 +55,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "inflation":
       return "Only converts between today's dollars and future dollars. Every figure in the plan is in today's dollars, so changing it doesn't change what you can afford.";
     case "withdrawalTax":
-      return "The share of each withdrawal from savings that goes to tax. Income such as Social Security is treated as already after tax. One flat rate is a stand-in; a tax advisor can replace it with a real withdrawal order.";
+      return "The share of each withdrawal from savings that goes to tax. Worked out year by year from your accounts, income and strategy: federal brackets, tax on Social Security, required withdrawals, Medicare's income-related premiums, any early-withdrawal penalty and your state's rate. Type your own to override it.";
     case "gainsTax":
       return "Tax on the gain when you sell a property, business or other asset, after selling costs. 15% is the federal long-term rate for most households; add your state's rate. Up to $250,000 of gain each ($500,000 for a couple) on the home you live in is tax-free.";
     case "fees":
@@ -174,7 +174,7 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
 
 export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   const a = plan.assumptions;
-  const taxEstimate = estimatedWithdrawalTax(plan.savings);
+  const taxEstimate = useMemo(() => taxPlan(plan).effectiveRate, [plan]);
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
@@ -282,8 +282,8 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                   <h3>{f.label}</h3>
                   <p className="comment">{explanation(f.key, a)}</p>
                   {f.key === "withdrawalTax" && (
-                    <button type="button" className="link" onClick={() => go("next")}>
-                      Who can turn this into a real strategy
+                    <button type="button" className="link" onClick={() => go("decide", "withdrawals")}>
+                      Choose how you draw and convert
                     </button>
                   )}
                 </div>
@@ -295,16 +295,16 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                     </button>
                   ) : dflt !== null ? (
                     <span className="as-same">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
-                  ) : f.key === "withdrawalTax" && taxEstimate !== null ? (
+                  ) : f.key === "withdrawalTax" ? (
                     a.withdrawalTaxAuto ? (
-                      <span className="as-same">Automatic, from your accounts</span>
+                      <span className="as-same">Worked out year by year</span>
                     ) : (
                       <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: true } }))}>
-                        Use the automatic {pct(Math.round(taxEstimate * 100) / 100)}
+                        Use the worked-out {pct(Math.round(taxEstimate * 100) / 100)}
                       </button>
                     )
                   ) : (
-                    <span className="as-same">{f.key === "withdrawalTax" ? "Add accounts on Money to work it out" : "Not in any preset"}</span>
+                    <span className="as-same">Not in any preset</span>
                   )}
                 </div>
                 <div className="as-row__sens">

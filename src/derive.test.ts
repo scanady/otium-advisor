@@ -7,11 +7,12 @@ const withAccounts = (p: Plan): Plan =>
   setSavings(p, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 500_000), newAccount("roth-ira", 1, 500_000)] }));
 
 describe("applyDerived", () => {
-  it("follows the account mix while automatic", () => {
+  it("works the tax out from the accounts while automatic: more Roth, less tax", () => {
     const before = samplePlan();
-    const after = applyDerived(before, withAccounts(before));
-    expect(after.assumptions.withdrawalTaxAuto).toBe(true);
-    expect(after.assumptions.withdrawalTax).toBe(0.1); // half taxed at 20%, half Roth
+    const mixed = applyDerived(before, withAccounts(before));
+    const allPreTax = applyDerived(before, setSavings(before, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 1_000_000)] })));
+    expect(mixed.assumptions.withdrawalTaxAuto).toBe(true);
+    expect(mixed.assumptions.withdrawalTax).toBeLessThan(allPreTax.assumptions.withdrawalTax);
   });
 
   it("keeps a rate you typed, and stops following the accounts", () => {
@@ -20,11 +21,6 @@ describe("applyDerived", () => {
     expect(typed.assumptions.withdrawalTaxAuto).toBe(false);
     const moreAccounts = applyDerived(typed, setSavings(typed, (s) => ({ ...s, accounts: [...s.accounts, newAccount("401k", 1, 1_000_000)] })));
     expect(moreAccounts.assumptions.withdrawalTax).toBe(0.18);
-  });
-
-  it("leaves the rate alone when there are no accounts to work from", () => {
-    const p = samplePlan();
-    expect(applyDerived(p, p).assumptions.withdrawalTax).toBe(p.assumptions.withdrawalTax);
   });
 });
 

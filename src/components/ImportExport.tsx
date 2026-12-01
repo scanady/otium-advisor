@@ -68,7 +68,9 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
               <small>{plan.savings.accounts.length || plan.income.length ? "Filled with what's here now." : "With starter rows for each of you."} Opens in Numbers, Excel or LibreOffice.</small>
             </li>
             <li>
-              <span className="ie__fill">Fill in a row per account, Social Security and other income; leave names blank to have them filled in.</span>
+              <span className="ie__fill">
+                Fill in a row per account, Social Security and other income; leave names blank to have them filled in. Copying from a statement? Put <b>Statement</b> under Source and the statement's date under As of, and the figure counts as checked.
+              </span>
             </li>
             <li className="ie__in">
               <button type="button" className="btn btn--sm" onClick={() => file.current?.click()}>

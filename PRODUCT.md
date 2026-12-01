@@ -23,9 +23,10 @@ The app helps them:
 1. **Plan what freedom should be**: each goal is a need, want or wish, and each partner can give their own view so differences surface and get talked through.
 2. **Set assumptions** from sensible defaults (cautious / middle / optimistic), with each assumption's sensitivity shown.
 3. **Decide**: try decisions (date, saving, Social Security timing, lifestyle, legacy) on a draft and see the impact live before adopting it; the biggest moves are ranked.
-4. **Optimize with help**: rule-based next steps grouped by who can help (the two of them, a fee-only planner, tax advisor, estate attorney, insurance broker), with questions to bring.
-5. **Get started and keep it current**: a guided setup session and periodic check-ins (every 3, 6 or 12 months), like an advisor's onboarding and reviews, with a saved history of what changed.
-6. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
+4. **Decide, step by step**: a guided decision session that checks the figures first, then takes each decision in dependency order, prices every option, recommends one against the household's stated objective (needs safe, then everything funded soonest, then most left to heirs after tax) with what would change it, records it only when both agree, and tracks its to-dos and when to look again.
+5. **Optimize with help**: rule-based next steps grouped by who can help (the two of them, a fee-only planner, tax advisor, estate attorney, insurance broker), with questions to bring.
+6. **Get started and keep it current**: a guided setup session and periodic check-ins (every 3, 6 or 12 months), like an advisor's onboarding and reviews, with a saved history of what changed and the decisions and to-dos still open.
+7. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
 
 Success: the couple can change a goal or a decision and immediately see what it does to the freedom date, the required saving and the chance the money lasts, and they leave knowing what to do next and whom to ask.
 
@@ -44,7 +45,7 @@ Used occasionally and deliberately, often by two people at one screen, revisitin
 - Steady projection in today's (real) dollars; inflation used only to show future-dollar equivalents. Odds from 1,000 seeded market histories (lognormal returns) replaying the same cash flows.
 - Legacy intent is modelled: spend down, leave a target amount (assets count at their end value less selling costs and loans, by default), or preserve principal (live off returns).
 - Life insurance and an early-death check (survivor's Social Security, lost pay and saving, survivor spending, cover needed); reverse mortgages on the home; depreciation recapture on rentals.
-- Out of scope: account-level tax optimization, Roth conversion modelling, RMDs, spousal Social Security benefits, home-equity lines, account aggregation. Guidance points to the professionals who handle these.
+- Federal income tax worked out year by year from the accounts, income and strategy (brackets, Social Security taxation, gains rates, required withdrawals, Roth conversions, Medicare income-related premiums, early-withdrawal penalty). State income and estate tax by home state over time, from one pluggable module per state (Florida and North Carolina so far; a flat rate for others). Spousal and survivor Social Security, the stock/bond mix in freedom, and a spending guardrail after bad markets. Out of scope: health-insurance subsidies, part-year state returns, home-equity lines, account aggregation. Guidance points to the professionals who handle these.
 - No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics.
 
 ## Evidence on Hand
