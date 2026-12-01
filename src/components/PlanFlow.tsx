@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TIER_LABEL, type Result, type Tier } from "../engine";
-import { moneyRound, percent } from "../format";
+import { money, percent } from "../format";
 import type { Plan } from "../plan";
 import "./PlanFlow.css";
 
@@ -151,7 +151,8 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
 
   const layout = useMemo(() => {
     const labelL = 220;
-    const labelR = 270;
+    // Room for a 24-character name and a figure with cents ($2,226,163.58).
+    const labelR = 310;
     const xs = [labelL, Math.round(labelL + (width - labelL - labelR) * 0.42), width - labelR - BAR];
     const cols = [0, 1, 2].map((c) => flow.nodes.filter((n) => n.col === c));
     const maxCount = Math.max(...cols.map((c) => c.length));
@@ -195,7 +196,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
 
   const story =
     flow.shortfall > 1
-      ? `${moneyRound(flow.shortfall)} isn't funded yet. Poured in the order the plan protects things, it falls on ${
+      ? `${money(flow.shortfall)} isn't funded yet. Poured in the order the plan protects things, it falls on ${
           flow.nodes
             .filter((n) => n.col === 1 && (n.funded ?? 1) < 0.995)
             .map((n) => n.label.toLowerCase())
@@ -223,7 +224,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
               onMouseEnter={() => setFocus(p.target)}
               onMouseLeave={() => setFocus(null)}
             >
-              <title>{`${layout.pos[p.source].label} → ${layout.pos[p.target].label}: ${moneyRound(p.value)}`}</title>
+              <title>{`${layout.pos[p.source].label} → ${layout.pos[p.target].label}: ${money(p.value)}`}</title>
             </path>
           ))}
           {Object.values(layout.pos).map((n) => {
@@ -235,7 +236,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
                 className={`pflow__node pflow__node--${n.kind}${nodeRelated(n.id) ? "" : " is-dim"}`}
                 tabIndex={0}
                 role="button"
-                aria-label={`${n.label}: ${moneyRound(n.value)}${n.funded !== undefined ? `, ${percent(n.funded)} funded` : ""}`}
+                aria-label={`${n.label}: ${money(n.value)}${n.funded !== undefined ? `, ${percent(n.funded)} funded` : ""}`}
                 onMouseEnter={() => setFocus(n.id)}
                 onMouseLeave={() => setFocus(null)}
                 onFocus={() => setFocus(n.id)}
@@ -251,9 +252,9 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
                     dominantBaseline="middle"
                     className={`pflow__label${n.col === 1 ? " pflow__label--tier" : ""}`}
                   >
-                    <tspan className="pflow__name">{n.col === 2 && n.label.length > 28 ? `${n.label.slice(0, 26).trimEnd()}…` : n.label}</tspan>
+                    <tspan className="pflow__name">{n.col === 2 && n.label.length > 24 ? `${n.label.slice(0, 22).trimEnd()}…` : n.label}</tspan>
                     <tspan className="pflow__value" dx={6}>
-                      {moneyRound(n.value)}
+                      {money(n.value)}
                     </tspan>
                   </text>
                 )}
@@ -279,7 +280,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
         </ul>
         <p className="pflow__focus" aria-live="polite">
           {focused
-            ? `${focused.label}: ${moneyRound(focused.value)}${focused.funded !== undefined ? ` · ${percent(Math.max(0, focused.funded))} funded` : ""}`
+            ? `${focused.label}: ${money(focused.value)}${focused.funded !== undefined ? ` · ${percent(Math.max(0, focused.funded))} funded` : ""}`
             : "Values at the freedom date in today's dollars, tax included. Point at any band."}
         </p>
       </div>

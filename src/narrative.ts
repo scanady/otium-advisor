@@ -1,5 +1,5 @@
 import { ageAt, firstRetiree, yearOfMonth, type Result, type YearRow } from "./engine";
-import { ageLabel, money, moneyShort, monthLabelLong, percent } from "./format";
+import { ageLabel, count, money, monthLabelLong, percent } from "./format";
 import type { Plan } from "./plan";
 
 /** A run of text; tone marks the words the eye should land on. */
@@ -12,7 +12,7 @@ export interface Segment {
 export function headline(plan: Plan, r: Result): Segment[] {
   const segs = headlineCore(plan, r);
   if (plan.legacy.mode === "target" && plan.legacy.countAssets && r.assetsLeft > 0) {
-    segs.push({ text: " Your home and other assets leave about " }, { text: moneyShort(r.assetsLeft), tone: "strong" }, { text: ", which counts toward what you leave." });
+    segs.push({ text: " Your home and other assets leave about " }, { text: money(r.assetsLeft), tone: "strong" }, { text: ", which counts toward what you leave." });
   }
   return segs;
 }
@@ -25,7 +25,7 @@ function headlineCore(plan: Plan, r: Result): Segment[] {
       { text: "You're on track. Freedom in " },
       { text: when, tone: "strong" },
       { text: " is fully funded, with " },
-      { text: moneyShort(-r.gap), tone: "green" },
+      { text: money(-r.gap), tone: "green" },
       { text: " to spare" },
     ];
     if (r.earliestFreedom !== null && r.earliestFreedom < r.timeline.freedom) {
@@ -89,7 +89,7 @@ export function oddsWord(p: number): string {
 export function oddsSentence(r: Result): string {
   const o = r.odds;
   if (!o.runs) return "";
-  return `Across ${o.runs.toLocaleString("en-US")} simulated market histories, the whole plan's money lasts in ${percent(o.lasts)} of them; needs alone last in ${percent(o.needsLast)}.`;
+  return `Across ${count(o.runs)} simulated market histories, the whole plan's money lasts in ${percent(o.lasts)} of them; needs alone last in ${percent(o.needsLast)}.`;
 }
 
 /** One line of commentary for a year in the year-by-year view. */
@@ -98,23 +98,23 @@ export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Resul
   const kinds = new Set(row.events.map((e) => e.kind));
   if (row.phase === "saving") {
     const growth = row.endBalance - (prev?.endBalance ?? row.endBalance - row.contributions);
-    parts.push(`Save ${moneyShort(row.contributions)}; balance ${growth >= 0 ? "grows" : "falls"} to ${moneyShort(row.endBalance)}.`);
+    parts.push(`Save ${money(row.contributions)}; balance ${growth >= 0 ? "grows" : "falls"} to ${money(row.endBalance)}.`);
   } else if (row.phase === "transition") {
-    parts.push(`Freedom begins. ${moneyShort(row.withdrawals)} withdrawn this year for ${moneyShort(row.goalSpending)} of goals.`);
+    parts.push(`Freedom begins. ${money(row.withdrawals)} withdrawn this year for ${money(row.goalSpending)} of goals.`);
   } else if (row.endBalance <= 0) {
-    parts.push(`Goals of ${moneyShort(row.goalSpending)} with ${row.income > 0 ? `${moneyShort(row.income)} of income` : "no income"} and nothing left to draw on.`);
+    parts.push(`Goals of ${money(row.goalSpending)} with ${row.income > 0 ? `${money(row.income)} of income` : "no income"} and nothing left to draw on.`);
   } else {
     const covered = row.goalSpending > 0 ? Math.min(1, row.income / row.goalSpending) : 0;
     parts.push(
       row.withdrawals < 0
-        ? `Income covers every goal; ${moneyShort(-row.withdrawals)} goes back into savings.`
-        : `Draw ${moneyShort(row.withdrawals)}${covered > 0 ? `; income covers ${percent(covered)} of goals` : ""}.`,
+        ? `Income covers every goal; ${money(-row.withdrawals)} goes back into savings.`
+        : `Draw ${money(row.withdrawals)}${covered > 0 ? `; income covers ${percent(covered)} of goals` : ""}.`,
     );
   }
   if (kinds.has("sale")) {
     const sold = r.assets.filter((a) => a.sale && yearOfMonth(a.sale.month) === row.year);
     const net = sold.reduce((sum, a) => sum + (a.sale?.net ?? 0), 0);
-    parts.push(net > 0 ? `A sale brings ${moneyShort(net)} into savings after costs, loans and tax.` : "A sale clears what's owed on it.");
+    parts.push(net > 0 ? `A sale brings ${money(net)} into savings after costs, loans and tax.` : "A sale clears what's owed on it.");
   }
   if (kinds.has("purchase")) parts.push("A large one-time cost lands this year.");
   if (kinds.has("depletion") && r.depletion !== null) parts.push("On the steady path the money runs out here.");

@@ -2,7 +2,7 @@ import { Landmark, LineChart, PiggyBank, Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { taxPlan } from "../taxplan";
-import { money, moneyRound, percent } from "../format";
+import { money, percent } from "../format";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
@@ -153,8 +153,8 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                     <NumberField label={`${label} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
                     {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
                       <small className={a.balance >= was ? "is-up" : "is-down"}>
-                        was {moneyRound(was)} ({a.balance >= was ? "+" : "−"}
-                        {moneyRound(Math.abs(a.balance - was))})
+                        was {money(was)} ({a.balance >= was ? "+" : "−"}
+                        {money(Math.abs(a.balance - was))})
                       </small>
                     )}
                   </span>
@@ -231,7 +231,7 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
         {shown.map((b) => (
           <li key={b}>
             <i className={`taxmix__key taxmix__seg--${b}`} aria-hidden />
-            {TAX_BUCKET_LABEL[b]} <b>{moneyRound(by[b])}</b> <span className="muted">{percent(by[b] / total)}</span>
+            {TAX_BUCKET_LABEL[b]} <b>{money(by[b])}</b> <span className="muted">{percent(by[b] / total)}</span>
           </li>
         ))}
       </ul>

@@ -5,7 +5,7 @@ import { Slider } from "../components/fields";
 import { Donut, Ring } from "../components/viz";
 import { Futures, PlanFlow } from "../components/PlanFlow";
 import { ageAt, monthAtAge, project, TIER_LABEL, withContribution, yearOfMonth, type Advisor, type LeverImpact, type Month, type Result, type Tier } from "../engine";
-import { ageLabel, duration, money, moneyRound, moneyShort, monthLabel, monthLabelLong, percent, points } from "../format";
+import { ageLabel, duration, money, monthLabel, monthLabelLong, percent, points } from "../format";
 import { ADVISORS } from "../guidance";
 import { tierSentence, type Segment } from "../narrative";
 import type { Plan } from "../plan";
@@ -19,8 +19,8 @@ const SLIDER_LEVERS: Record<string, true> = { "work-longer": true, "save-more": 
 const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
 function statusLine(r: Result): Segment[] {
-  if (r.gap <= 0) return [{ text: "Fully funded, with " }, { text: moneyShort(-r.gap), tone: "strong" }, { text: " to spare." }];
-  return [{ text: `${moneyShort(r.gap)} short`, tone: "strong" }, { text: ` of the ${moneyShort(r.requirement.nestEgg)} it takes.` }];
+  if (r.gap <= 0) return [{ text: "Fully funded, with " }, { text: money(-r.gap), tone: "strong" }, { text: " to spare." }];
+  return [{ text: `${money(r.gap)} short`, tone: "strong" }, { text: ` of the ${money(r.requirement.nestEgg)} it takes.` }];
 }
 
 /** The destination: where you're heading, how far along you are. Reflects the draft. */
@@ -106,7 +106,7 @@ function PlanIt({
     <section className="sec ov-plan" aria-labelledby="ov-plan-title">
       <div className="sec__head">
         <h2 className="sec__title" id="ov-plan-title">
-          {base.gap > 0 ? `Close the ${moneyShort(base.gap)} gap` : "Shape the plan"}
+          {base.gap > 0 ? `Close the ${money(base.gap)} gap` : "Shape the plan"}
         </h2>
         {dirty && (
           <button type="button" className="link" onClick={onReset}>
@@ -136,7 +136,7 @@ function PlanIt({
       <div className="ov-plan__control">
         <div className="ov-plan__label">
           <span>Saved each month</span>
-          {base.requiredMonthly !== null && <span className="muted">fully funded at {moneyRound(draftResult.requiredMonthly ?? base.requiredMonthly)}</span>}
+          {base.requiredMonthly !== null && <span className="muted">fully funded at {money(draftResult.requiredMonthly ?? base.requiredMonthly)}</span>}
         </div>
         <Slider label="Monthly saving" value={saving} min={0} max={Math.max(40_000, Math.ceil((base.requiredMonthly ?? 0) / 5000) * 5000)} step={250} mark={plan.savings.monthlyContribution} onChange={setSaving} format={money} />
       </div>
@@ -213,7 +213,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   grouped("income", "Social Security", r.events.filter((e) => e.kind === "income"));
   grouped("health", "Medicare", r.events.filter((e) => e.kind === "milestone" && /Medicare/.test(e.label)));
   // What actually passes on along the steady path, after heirs' tax: the same figure Decisions compares.
-  const legacy = r.toHeirs >= 1 ? `${moneyShort(r.toHeirs)} to heirs, after tax` : "Plan ends";
+  const legacy = r.toHeirs >= 1 ? `${money(r.toHeirs)} to heirs, after tax` : "Plan ends";
   stops.push({ month: t.end - 1, label: legacy, detail: agesAt(t.end - 1), kind: "end" });
   stops.sort((a, b) => a.month - b.month);
   // Greedy lanes: above, below, higher above, lower below; a label claims ~15% of the width.
@@ -298,8 +298,8 @@ function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
         <span className="sec__aside">Average, today's dollars</span>
       </div>
       <div className="ov-cost__body">
-        <Donut slices={groups.map((g) => ({ id: g.id, value: g.value }))} label={groups.map((g) => `${g.label} ${moneyRound(g.value)}`).join(", ")}>
-          <b>{moneyRound(total)}</b>
+        <Donut slices={groups.map((g) => ({ id: g.id, value: g.value }))} label={groups.map((g) => `${g.label} ${money(g.value)}`).join(", ")}>
+          <b>{money(total)}</b>
           <span>a year</span>
         </Donut>
         <ul className="ov-cost__legend">
@@ -307,20 +307,20 @@ function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
             <li key={g.id}>
               <i className={`ov-key ov-key--${g.id}`} aria-hidden />
               <span>{g.label}</span>
-              <b className="num">{moneyRound(g.value)}</b>
+              <b className="num">{money(g.value)}</b>
             </li>
           ))}
           {income > 0 && (
             <li className="ov-cost__income">
               <i className="ov-key ov-key--income" aria-hidden />
               <span>Paid by Social Security</span>
-              <b className="num">−{moneyRound(income)}</b>
+              <b className="num">{money(-income)}</b>
             </li>
           )}
         </ul>
       </div>
       <p className="ov-cost__base">
-        <b>Built in for you:</b> {base.map((c) => `${c.label} ${moneyRound(c.averageAnnual)}`).join(", ")}.{" "}
+        <b>Built in for you:</b> {base.map((c) => `${c.label} ${money(c.averageAnnual)}`).join(", ")}.{" "}
         <button type="button" className="link" onClick={() => go("goals")}>
           Adjust
         </button>
@@ -432,7 +432,7 @@ export function OverviewPage(props: PageProps) {
     if (dirty) series.push({ id: "plan", label: "Your plan", values: result.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "grey" });
     series.push({ id: "steady", label: dirty ? "With your changes" : "Today's saving", values: r.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "ink" });
     if (funded && required !== null && funded.years.length === years.length) {
-      series.push({ id: "funded", label: `Fully funded (${moneyRound(required)}/mo)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
+      series.push({ id: "funded", label: `Fully funded (${money(required)}/mo)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
     }
     const band = o.p10.length === years.length ? { low: o.p10.map((v) => Math.max(0, v)), high: o.p90, label: "Middle 80% of markets" } : undefined;
     const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }];
@@ -499,16 +499,16 @@ export function OverviewPage(props: PageProps) {
             Nest egg at freedom
           </h2>
           <p className="ov-stat__big">
-            {moneyShort(r.projectedAtFreedom)}
-            <small> of {moneyShort(r.requirement.nestEgg)}</small>
+            {money(r.projectedAtFreedom)}
+            <small> of {money(r.requirement.nestEgg)}</small>
           </p>
           <TierBar result={r} compact />
           <p className="ov-stat__sub">{tierSentence(r)}</p>
           {r.assets.length > 0 && (
             <p className="ov-stat__sub">
-              You also own {moneyShort(r.assets.reduce((sum, a) => sum + a.equityToday, 0))} in your home and other assets, after loans.
+              You also own {money(r.assets.reduce((sum, a) => sum + a.equityToday, 0))} in your home and other assets, after loans.
               {deferredDraft.legacy.mode === "target" && deferredDraft.legacy.countAssets && r.assetsLeft > 0
-                ? ` They leave about ${moneyShort(r.assetsLeft)}, so savings need to leave ${moneyShort(r.savingsLegacyTarget)}.`
+                ? ` They leave about ${money(r.assetsLeft)}, so savings need to leave ${money(r.savingsLegacyTarget)}.`
                 : ""}
             </p>
           )}
@@ -549,7 +549,7 @@ export function OverviewPage(props: PageProps) {
           series={chart.series}
           band={chart.band}
           markers={chart.markers}
-          target={{ year: freedomYear, value: r.requirement.nestEgg, label: `Needed ${moneyShort(r.requirement.nestEgg)}` }}
+          target={{ year: freedomYear, value: r.requirement.nestEgg, label: `Needed ${money(r.requirement.nestEgg)}` }}
           ages={chart.ages}
           notes={chart.notes}
           height={300}

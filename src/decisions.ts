@@ -15,7 +15,7 @@ import {
   type Advisor,
 } from "./engine";
 import { blocking, checkFigures, isoDay, listFigures, materiality, type Check, type FigureKind } from "./figures";
-import { ageLabel, duration, money, moneyShort, monthLabel, percent } from "./format";
+import { ageLabel, duration, money, monthLabel, percent, rate } from "./format";
 import { limitsFor } from "./limits";
 import { federalTax, rmdAge, standardDeduction, type FilingStatus } from "./tax";
 import { EQUITY_PREMIUM, freedomMarkets } from "./investing";
@@ -173,11 +173,11 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   else if (differs(funded(b), funded(n))) reason = `${safe(b, obj) ? "Needs are safe either way. " : ""}It pays for ${pct(funded(b))} of your goals, against ${pct(funded(n))} for ${name}.`;
   else if (b.freedom !== n.freedom) reason = `It funds as much as ${name}, with freedom ${duration(n.freedom - b.freedom)} sooner, in ${monthLabel(b.freedom)}.`;
   else if (differs(b.lasts, n.lasts)) reason = `It funds as much, on the same date, and the money lasts in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
-  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${moneyShort(b.legacy)} after their tax, against ${moneyShort(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
+  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${money(b.legacy)} after their tax, against ${money(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
 
   let flip: string | null = null;
   if (n.freedom < b.freedom && safe(n, obj)) flip = `If an earlier date matters more than full funding, ${name} gets you there ${duration(b.freedom - n.freedom)} sooner and pays for ${pct(funded(n))} of your goals.`;
-  else if (n.legacy > b.legacy * 1.02 + 10_000) flip = `If leaving more matters more, ${name} leaves heirs about ${moneyShort(n.legacy - b.legacy)} more.`;
+  else if (n.legacy > b.legacy * 1.02 + 10_000) flip = `If leaving more matters more, ${name} leaves heirs about ${money(n.legacy - b.legacy)} more.`;
   else if (funded(n) > funded(b) + SAME_SHARE) flip = `${name} pays for more (${pct(funded(n))}) but leaves needs less safe (${percent(n.needsLast)}).`;
   else flip = `The next best is ${name}.`;
   return { reason, flip };
@@ -277,17 +277,17 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       key: "emergency-cash",
       stage: "basics",
       question: "Keep six months of living costs in cash?",
-      why: `While you're working, a job loss or a big repair shouldn't force a sale in a bad market. Six months of everyday living is about ${moneyShort(cushion)}; cash and savings accounts hold ${moneyShort(mix.cash)}.`,
+      why: `While you're working, a job loss or a big repair shouldn't force a sale in a bad market. Six months of everyday living is about ${money(cushion)}; cash and savings accounts hold ${money(mix.cash)}.`,
       advisor: "you",
       needs: ["savings", "spending"],
       after: [],
       provisional: null,
       priced: false,
       options: [
-        { id: "build", label: `Build cash to ${moneyShort(cushion)}`, detail: `Move ${moneyShort(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
+        { id: "build", label: `Build cash to ${money(cushion)}`, detail: `Move ${money(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
         { id: "keep", label: "Keep it as it is", detail: "Rely on brokerage or credit for surprises.", current: true },
       ],
-      advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${moneyShort(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
+      advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${money(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
       basisOf: (p) => JSON.stringify([r2(bucketTotals(p.savings).cash), r2(cushion)]),
       revisitMonths: 12,
     });
@@ -305,7 +305,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         key: `life-cover:${i}`,
         stage: "basics",
         question: `Protect ${other.name} if ${p.name} dies while working?`,
-        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${moneyShort(cover)} more cover until ${p.name} stops working closes the gap.`,
+        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${money(cover)} more cover until ${p.name} stops working closes the gap.`,
         advisor: "insurance",
         needs: ["pay", "policy", "savings", "spending"],
         after: [],
@@ -314,7 +314,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         options: [
           {
             id: "term",
-            label: `About ${moneyShort(cover)} of term cover to ${ageLabel(p.retireAge)}`,
+            label: `About ${money(cover)} of term cover to ${ageLabel(p.retireAge)}`,
             detail: "Level term, ending when they'd stop working. Enter the premium once you have quotes.",
             apply: (q) => ({ ...q, policies: [...q.policies, { id: newId(), name: "", insured: i as PersonIndex, kind: "term", benefit: cover, premium: 0, ends: { type: "age", person: i as PersonIndex, age: Math.ceil(p.retireAge) } }] }),
             actions: [
@@ -343,14 +343,14 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       key: "long-term-care",
       stage: "basics",
       question: "How will you pay for care late in life?",
-      why: `The plan runs into your 90s. Care at home or in a facility often runs ${moneyShort(ltc?.amount ?? 80_000)} a year or more, and Medicare doesn't pay for ongoing care.`,
+      why: `The plan runs into your 90s. Care at home or in a facility often runs ${money(ltc?.amount ?? 80_000)} a year or more, and Medicare doesn't pay for ongoing care.`,
       advisor: "insurance",
       needs: ["savings", "spending"],
       after: [],
       provisional: null,
       priced: true,
       options: [
-        { id: "self", label: "Pay from savings", detail: `Keep the built-in care cost: ${moneyShort(ltc?.amount ?? 0)} a year for ${ltc?.years ?? 2} years each, from ${ltc?.startAge ?? 85}.`, apply: (p) => setBaseline(p, "long-term-care", true), current: on && !insuring },
+        { id: "self", label: "Pay from savings", detail: `Keep the built-in care cost: ${money(ltc?.amount ?? 0)} a year for ${ltc?.years ?? 2} years each, from ${ltc?.startAge ?? 85}.`, apply: (p) => setBaseline(p, "long-term-care", true), current: on && !insuring },
         {
           id: "insure",
           label: "Insure part of it",
@@ -513,8 +513,8 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     question: "When does freedom start, and what will you save until then?",
     why:
       r.gap > 0
-        ? `Today's path reaches ${moneyShort(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${moneyShort(r.requirement.nestEgg)}.`
-        : `Today's path reaches ${moneyShort(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${moneyShort(-r.gap)} more than everything you want takes. You have room to choose.`,
+        ? `Today's path reaches ${money(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${money(r.requirement.nestEgg)}.`
+        : `Today's path reaches ${money(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${money(-r.gap)} more than everything you want takes. You have room to choose.`,
     advisor: "you",
     needs: ["savings", "spending", "social-security", "income", "pay", "asset"],
     after: ["goal-priority"],
@@ -540,7 +540,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     options.push({
       id: "brokerage",
       label: "Build the bridge in brokerage and cash",
-      detail: short === null ? "Saving beyond retirement accounts goes to a regular account you can reach any time." : short > 0 ? `${moneyShort(short)} more there by ${monthLabel(t.freedom)}, about ${money(yearsToGo > 0 ? short / (yearsToGo * 12) : short)} a month.` : `Already enough: ${moneyShort(reachable!)} against ${moneyShort(bridge)}.`,
+      detail: short === null ? "Saving beyond retirement accounts goes to a regular account you can reach any time." : short > 0 ? `${money(short)} more there by ${monthLabel(t.freedom)}, about ${money(yearsToGo > 0 ? short / (yearsToGo * 12) : short)} a month.` : `Already enough: ${money(reachable!)} against ${money(bridge)}.`,
       current: short === 0,
       actions: short ? [{ text: `Send about ${money(yearsToGo > 0 ? short / (yearsToGo * 12) : short)} a month of new saving to brokerage until ${monthLabel(t.freedom)}`, who: "you", dueDays: 30 }] : [],
     });
@@ -562,7 +562,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       key: "bridge-59",
       stage: "bridge",
       question: "How will you reach your money before 59½?",
-      why: `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom: about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${moneyShort(bridge)}. Retirement accounts generally charge 10% on top of tax before then.`,
+      why: `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom: about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${money(bridge)}. Retirement accounts generally charge 10% on top of tax before then.`,
       advisor: "tax",
       needs: ["savings", "spending"],
       after: ["freedom-date"],
@@ -571,10 +571,10 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       options,
       advise: () => {
         if (short === null) return { recommended: "brokerage", reason: "Enter savings account by account to see how much you can already reach early.", flip: null };
-        if (short === 0) return { recommended: "brokerage", reason: `Brokerage and cash already hold ${moneyShort(reachable!)}, enough for the ${moneyShort(bridge)} bridge.`, flip: null };
-        if (yearsToGo >= 3) return { recommended: "brokerage", reason: `There are ${Math.floor(yearsToGo)} years to build the missing ${moneyShort(short)}, and money in brokerage stays flexible.`, flip: at55.length ? "If redirecting saving costs you an employer match, the rule of 55 is the next best." : "A 72(t) schedule is the fallback, but it's rigid." };
-        if (at55.length) return { recommended: "rule-55", reason: `Only ${Math.floor(yearsToGo)} years remain to build ${moneyShort(short)} in brokerage; the rule of 55 reaches the workplace plan directly.`, flip: "Keep the money in that employer's plan; rolling it to an IRA ends the exception." };
-        return { recommended: "72t", reason: `Only ${Math.floor(yearsToGo)} years remain to build ${moneyShort(short)} in brokerage.`, flip: "Working part-time for the first years can shrink the bridge instead." };
+        if (short === 0) return { recommended: "brokerage", reason: `Brokerage and cash already hold ${money(reachable!)}, enough for the ${money(bridge)} bridge.`, flip: null };
+        if (yearsToGo >= 3) return { recommended: "brokerage", reason: `There are ${Math.floor(yearsToGo)} years to build the missing ${money(short)}, and money in brokerage stays flexible.`, flip: at55.length ? "If redirecting saving costs you an employer match, the rule of 55 is the next best." : "A 72(t) schedule is the fallback, but it's rigid." };
+        if (at55.length) return { recommended: "rule-55", reason: `Only ${Math.floor(yearsToGo)} years remain to build ${money(short)} in brokerage; the rule of 55 reaches the workplace plan directly.`, flip: "Keep the money in that employer's plan; rolling it to an IRA ends the exception." };
+        return { recommended: "72t", reason: `Only ${Math.floor(yearsToGo)} years remain to build ${money(short)} in brokerage.`, flip: "Working part-time for the first years can shrink the bridge instead." };
       },
       basisOf: (p) => JSON.stringify([p.people.map((x) => x.retireAge), r2(reachableEarly(p.savings) ?? -1), r2(bridge)]),
       revisitMonths: 12,
@@ -601,7 +601,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         {
           id: "marketplace",
           label: "Marketplace or private cover",
-          detail: `Plan on ${moneyShort(health?.amount ?? 14_000)} a year each until 65, then replace it with real quotes.`,
+          detail: `Plan on ${money(health?.amount ?? 14_000)} a year each until 65, then replace it with real quotes.`,
           apply: (p) => setBaseline(p, "health-before-medicare", true),
           current: on,
           actions: [{ text: `Price marketplace cover at your expected income, six months before ${monthLabel(t.freedom)}`, who: "insurance", dueDays: Math.max(30, Math.round(((t.freedom - nowM - 6) * 30.4))) }],
@@ -842,7 +842,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         return {
           id: s.id,
           label: s.label,
-          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${moneyShort(converted)} in all. The tax is paid as you go.`,
+          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${money(converted)} in all. The tax is paid as you go.`,
           apply: (p: Plan) => ({ ...p, tax: { ...p.tax, order: s.tax.order, convertTo: s.tax.convertTo } }),
           current: plan.tax.order === s.tax.order && plan.tax.convertTo === s.tax.convertTo,
           actions:
@@ -960,14 +960,14 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       key: "fees",
       stage: "investing",
       question: "Pay less to invest?",
-      why: `You pay ${(plan.assumptions.fees * 100).toFixed(2)}% of your savings a year in fund and advice fees, every year, in good markets and bad.`,
+      why: `You pay ${rate(plan.assumptions.fees)} of your savings a year in fund and advice fees, every year, in good markets and bad.`,
       advisor: "planner",
       needs: ["savings"],
       after: [],
       provisional: null,
       priced: true,
       options: [
-        { id: "keep", label: `Keep ${(plan.assumptions.fees * 100).toFixed(2)}%`, detail: "What you pay today.", current: true },
+        { id: "keep", label: `Keep ${rate(plan.assumptions.fees)}`, detail: "What you pay today.", current: true },
         {
           id: "lower",
           label: "Cut to about 0.25%",
@@ -1061,7 +1061,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     key: "legacy",
     stage: "legacy",
     question: "How much do you mean to leave?",
-    why: `Today the plan ${plan.legacy.mode === "preserve" ? "keeps your savings intact for the next generation" : plan.legacy.mode === "target" ? `leaves ${moneyShort(plan.legacy.target)}` : "spends your savings over your lives"}. A legacy is a goal like any other, and it costs.`,
+    why: `Today the plan ${plan.legacy.mode === "preserve" ? "keeps your savings intact for the next generation" : plan.legacy.mode === "target" ? `leaves ${money(plan.legacy.target)}` : "spends your savings over your lives"}. A legacy is a goal like any other, and it costs.`,
     advisor: "estate",
     needs: ["savings", "asset", "policy"],
     after: ["freedom-date"],
@@ -1069,11 +1069,11 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     priced: true,
     options: [
       { id: "preserve", label: "Keep the savings intact", detail: "Live off returns; pass the principal on.", apply: (p) => ({ ...p, legacy: { ...p.legacy, mode: "preserve" } }), current: plan.legacy.mode === "preserve" },
-      ...(plan.legacy.mode === "target" ? [{ id: "target", label: `Leave ${moneyShort(plan.legacy.target)}`, detail: "Your target as it stands.", current: true }] : []),
+      ...(plan.legacy.mode === "target" ? [{ id: "target", label: `Leave ${money(plan.legacy.target)}`, detail: "Your target as it stands.", current: true }] : []),
       ...(half ? [{ id: "half", label: "Leave half the principal", detail: "Still passes on wealth, and lets you spend part of it.", apply: half.apply }] : []),
       { id: "spend", label: "Spend it over your lives", detail: "Whatever's left, plus the home, passes on.", apply: (p) => ({ ...p, legacy: { ...p.legacy, mode: "spend" } }), current: plan.legacy.mode === "spend" },
     ],
-    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs still last in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${moneyShort(e.metrics!.legacy)} after their tax.`),
+    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs still last in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${money(e.metrics!.legacy)} after their tax.`),
     basisOf: (p) => JSON.stringify([p.legacy, r2(p.savings.balance)]),
     revisitMonths: 24,
   });
@@ -1085,7 +1085,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       key: "home",
       stage: "legacy",
       question: "Stay in the home, or downsize later?",
-      why: `The home is worth about ${moneyShort(home.value - (home.loan?.balance ?? 0))} to you after the loan. The plan never spends it unless you sell.`,
+      why: `The home is worth about ${money(home.value - (home.loan?.balance ?? 0))} to you after the loan. The plan never spends it unless you sell.`,
       advisor: "you",
       needs: ["asset", "spending"],
       after: ["freedom-date"],

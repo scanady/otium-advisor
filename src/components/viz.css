@@ -65,9 +65,11 @@
 }
 
 .donut__center b {
-  font-size: 24px;
+  /* Sized for a full figure with cents ($258,693.29) inside the ring's hole. */
+  font-size: 16px;
   font-weight: 750;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .donut__center span {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ageAt, firstRetiree, TIER_LABEL, type Result } from "../engine";
-import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
+import { ageLabel, duration, money, monthLabel, percent, points, signed } from "../format";
 import { oddsWord, type Segment } from "../narrative";
 import type { Plan } from "../plan";
 
@@ -54,7 +54,7 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
           t.slice > 0 ? (
             <li key={t.tier} className="tiers__label">
               <i className={`tiers__key tiers__key--${t.tier}`} aria-hidden />
-              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{moneyShort(t.slice)}</span>
+              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{money(t.slice)}</span>
               <span className={`tiers__state${t.covered >= 0.995 ? " is-funded" : ""}`}>
                 {t.covered >= 0.995 ? "funded" : t.covered <= 0.005 ? "not funded" : `${percent(t.covered)} funded`}
               </span>
@@ -64,7 +64,7 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
       </ul>
       {!compact && (
         <figcaption className="tiers__caption">
-          Projected at freedom <b className="num">{moneyShort(projected)}</b> of <span className="num">{moneyShort(total)}</span> needed. Solid is paid for by today's path;
+          Projected at freedom <b className="num">{money(projected)}</b> of <span className="num">{money(total)}</span> needed. Solid is paid for by today's path;
           hatched isn't yet.
         </figcaption>
       )}

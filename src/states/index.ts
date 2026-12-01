@@ -1,6 +1,7 @@
 import type { Month } from "../engine";
 import { freedomMonth, resolveWhen } from "../engine";
 import type { Plan } from "../plan";
+import { rate } from "../format";
 import { FL } from "./fl";
 import { NC } from "./nc";
 import type { StateIncome, StateRules } from "./types";
@@ -10,15 +11,15 @@ export type { StateIncome, StateRules } from "./types";
 export const STATES: StateRules[] = [FL, NC];
 
 /** A state without full rules: a flat rate on federal AGI less Social Security, no estate tax. */
-export function flatState(rate: number): StateRules {
+export function flatState(flat: number): StateRules {
   return {
     code: "other",
     name: "Another state",
-    summary: `Flat ${(rate * 100).toFixed(2).replace(/\.?0+$/, "")}% you set, on what's federally taxed other than Social Security`,
+    summary: `Flat ${rate(flat)} you set, on what's federally taxed other than Social Security`,
     year: 0,
     sources: [],
     limits: "One flat rate stands in for the state's own brackets, deductions and retirement-income rules, and no estate or inheritance tax is counted.",
-    incomeTax: (x) => rate * Math.max(0, x.agi - x.taxableSocialSecurity),
+    incomeTax: (x) => flat * Math.max(0, x.agi - x.taxableSocialSecurity),
     estateTax: () => 0,
   };
 }

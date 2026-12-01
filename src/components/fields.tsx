@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
+import { money } from "../format";
 
 interface NumberFieldProps {
   value: number;
@@ -13,10 +14,11 @@ interface NumberFieldProps {
   width?: string;
 }
 
-const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+/** What a field shows when you're not typing in it: money to the cent (1,250,000.00), rates to two decimals. */
+const grouped = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function display(value: number, kind: NumberFieldProps["kind"]): string {
-  if (kind === "percent") return String(Math.round(value * 10000) / 100);
+  if (kind === "percent") return grouped.format(Math.round(value * 10000) / 100);
   if (kind === "money") return grouped.format(value);
   return String(value);
 }
@@ -284,8 +286,6 @@ export function usePeriod(): [Period, (p: Period) => void] {
   return [period, set];
 }
 
-const roundMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
 interface AnnualAmountProps {
   /** Yearly amount, as stored in the plan. */
   value: number;
@@ -325,7 +325,7 @@ export function AnnualAmount({ value, onChange, label, width = "8.5rem" }: Annua
         />
       </span>
       <span className="annual__other">
-        = {roundMoney.format(monthly ? value : value / 12)} {monthly ? "a year" : "a month"}
+        = {money(monthly ? value : value / 12)} {monthly ? "a year" : "a month"}
       </span>
     </span>
   );

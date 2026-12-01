@@ -1,6 +1,6 @@
 import { accountLabel, syncTotals } from "./accounts";
 import { ageAt, freedomMonth, monthOf, project, resolveWhen, retireMonth } from "./engine";
-import { money, moneyShort } from "./format";
+import { money, rate } from "./format";
 import { limitsFor } from "./limits";
 import { ACCOUNT_KINDS, assetLabel, incomeLabel, policyLabel, type AccountKind, type FigureSource, type Plan } from "./plan";
 
@@ -343,11 +343,11 @@ export function checkFigures(plan: Plan, today: Date = new Date(), material?: Ma
           kind: "asset",
           figure: `asset:${a.id}`,
           title: `The loan on ${label} never gets paid off`,
-          detail: `A payment of ${money(a.loan.monthlyPayment)} a month doesn't cover the ${money(interest)} of interest on ${money(a.loan.balance)} at ${(a.loan.rate * 100).toFixed(2)}%. Check the balance, rate and payment against the loan statement (principal and interest only).`,
+          detail: `A payment of ${money(a.loan.monthlyPayment)} a month doesn't cover the ${money(interest)} of interest on ${money(a.loan.balance)} at ${rate(a.loan.rate)}. Check the balance, rate and payment against the loan statement (principal and interest only).`,
           where: where("assets"),
         });
       } else if (a.loan.balance > a.value) {
-        out.push({ id: `underwater-${a.id}`, severity: "note", kind: "asset", figure: `asset:${a.id}`, title: `${label} is worth less than its loan`, detail: `Owed ${moneyShort(a.loan.balance)}, worth ${moneyShort(a.value)}. If that's right, selling it costs money rather than freeing it.`, where: where("assets") });
+        out.push({ id: `underwater-${a.id}`, severity: "note", kind: "asset", figure: `asset:${a.id}`, title: `${label} is worth less than its loan`, detail: `Owed ${money(a.loan.balance)}, worth ${money(a.value)}. If that's right, selling it costs money rather than freeing it.`, where: where("assets") });
       }
     }
     const sells = a.sale !== null || plan.assets.some((x) => x.replaces === a.id);

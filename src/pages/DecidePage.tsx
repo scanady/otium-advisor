@@ -6,7 +6,7 @@ import { advisorView, canRecord, recordDecision, setActionDone, STAGES, standing
 import type { Advisor } from "../engine";
 import { FIGURE_KIND_LABEL, figureStatus, isoDay, listFigures, MATERIAL_POINTS, type Check, type Figure } from "../figures";
 import { ADVISORS } from "../guidance";
-import { money, moneyShort, monthLabel, percent } from "../format";
+import { money, monthLabel, percent } from "../format";
 import type { DecisionMetrics, Plan, Residence, SourceKind } from "../plan";
 import { STATES, stateRules } from "../states";
 import { taxTable } from "../tax";
@@ -135,7 +135,7 @@ function FigureRow({ fig, plan, update, pts, today }: { fig: Figure; plan: Plan;
         </small>
       </span>
       <span className="dc-fig__value num">
-        {moneyShort(fig.value)}
+        {money(fig.value)}
         {fig.unit === "year" && <small> a year</small>}
       </span>
       <span className="dc-fig__weight" title="How much funding moves if this figure is 10% higher or lower">
@@ -261,15 +261,15 @@ function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
                 <td>{y.year}</td>
                 <td>{y.ages.join(" / ")}</td>
                 <td>{y.home === "other" ? "Other" : y.home}</td>
-                <td>{moneyShort(y.income)}</td>
-                <td>{moneyShort(y.fromPreTax)}</td>
-                <td>{y.rmd > 0 ? moneyShort(y.rmd) : "–"}</td>
-                <td>{y.converted > 0 ? moneyShort(y.converted) : "–"}</td>
-                <td>{moneyShort(y.fromTaxable + y.fromCash + y.fromRoth + y.fromHsa)}</td>
-                <td>{moneyShort(y.federal)}</td>
-                <td>{y.state > 0 ? moneyShort(y.state) : "–"}</td>
-                <td>{y.irmaa > 0 ? moneyShort(y.irmaa) : "–"}</td>
-                <td>{y.penalty > 0 ? moneyShort(y.penalty) : "–"}</td>
+                <td>{money(y.income)}</td>
+                <td>{money(y.fromPreTax)}</td>
+                <td>{y.rmd > 0 ? money(y.rmd) : "–"}</td>
+                <td>{y.converted > 0 ? money(y.converted) : "–"}</td>
+                <td>{money(y.fromTaxable + y.fromCash + y.fromRoth + y.fromHsa)}</td>
+                <td>{money(y.federal)}</td>
+                <td>{y.state > 0 ? money(y.state) : "–"}</td>
+                <td>{y.irmaa > 0 ? money(y.irmaa) : "–"}</td>
+                <td>{y.penalty > 0 ? money(y.penalty) : "–"}</td>
                 <td>{percent(y.bracket)}</td>
               </tr>
             ))}
@@ -365,7 +365,7 @@ function MetricsRow({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | n
       </span>
       <span>
         <small>To heirs, after tax</small>
-        <b>{moneyShort(m.legacy)}</b>
+        <b>{money(m.legacy)}</b>
       </span>
       {m.taxRate !== undefined && (
         <span>

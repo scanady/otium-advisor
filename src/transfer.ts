@@ -1,6 +1,7 @@
 import { setSavings, switchDetail } from "./accounts";
 import { removeAsset } from "./assets";
 import { isoDay } from "./figures";
+import { csvNumber, rate } from "./format";
 import {
   ACCOUNT_KINDS,
   ASSET_KIND_ORDER,
@@ -77,7 +78,8 @@ function whenText(w: When | Until, people: Person[]): string {
   }
 }
 
-const num = (n: number) => (Math.round(n * 100) / 100).toString();
+/** Every figure in the export has two decimals: money to the cent, rates as 6.50%. */
+const num = csvNumber;
 
 /** "Statement" or "Estimate", and the date, for a figure that has a source. */
 function sourceCells(plan: Plan, key: string): Pick<Row, "Source" | "As of"> {
@@ -150,7 +152,7 @@ export function exportRows(plan: Plan): Row[] {
       "Amount per month": a.income ? num(a.income / 12) : "",
       "Loan owed": a.loan ? num(a.loan.balance) : "",
       "Loan payment per month": a.loan ? num(a.loan.monthlyPayment) : "",
-      "Loan rate": a.loan ? `${num(a.loan.rate * 100)}%` : "",
+      "Loan rate": a.loan ? rate(a.loan.rate) : "",
       ...sourceCells(plan, `asset:${a.id}`),
     });
   }

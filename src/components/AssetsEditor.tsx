@@ -2,7 +2,7 @@ import { Building2, ChevronDown, Home, Landmark, Package, Plus, Trash2, type Luc
 import { useMemo, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { project, type AssetOutlook, type Result } from "../engine";
-import { money, moneyRound, monthLabelLong } from "../format";
+import { money, monthLabelLong, rate } from "../format";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
@@ -94,8 +94,8 @@ interface CardProps {
 const wasLine = (now: number, was: number | undefined) =>
   was !== undefined && Math.abs(was - now) > 0.5 ? (
     <small className={now >= was ? "ast__was is-up" : "ast__was is-down"}>
-      was {moneyRound(was)} ({now >= was ? "+" : "−"}
-      {moneyRound(Math.abs(now - was))})
+      was {money(was)} ({now >= was ? "+" : "−"}
+      {money(Math.abs(now - was))})
     </small>
   ) : null;
 
@@ -147,8 +147,8 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
   // New, empty assets open for entry; filled-in ones start as a one-line summary.
   const [open, setOpen] = useState(() => !later && a.value === 0);
   const summary = [
-    later ? (purchase ? `bought for ${moneyRound(purchase.amount * purchase.count)}` : "bought later") : moneyRound(a.value),
-    a.loan && a.loan.balance > 0 ? `owes ${moneyRound(a.loan.balance)}` : null,
+    later ? (purchase ? `bought for ${money(purchase.amount * purchase.count)}` : "bought later") : money(a.value),
+    a.loan && a.loan.balance > 0 ? `owes ${money(a.loan.balance)}` : null,
     mode === "keep" ? "keep" : mode === "sell" ? "sell" : "downsize",
   ]
     .filter(Boolean)
@@ -338,10 +338,10 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
       <details className="ast__more">
         <summary>Growth and selling costs</summary>
         <div className="ast__grid ast__grid--more">
-          <Field label="Growth after inflation, a year" hint={`Usually about ${(info.growth * 100).toFixed(0)}% for ${info.label.toLowerCase()}. Negative if it loses value.`}>
+          <Field label="Growth after inflation, a year" hint={`Usually about ${rate(info.growth)} for ${info.label.toLowerCase()}. Negative if it loses value.`}>
             <NumberField label={`${label}: growth after inflation`} kind="percent" min={-0.2} max={0.2} width="100%" value={a.growth} onChange={(growth) => patch({ growth })} />
           </Field>
-          <Field label="Cost of selling" hint={`A share of the price: agents, closing, fees. Usually about ${(info.sellingCosts * 100).toFixed(0)}%.`}>
+          <Field label="Cost of selling" hint={`A share of the price: agents, closing, fees. Usually about ${rate(info.sellingCosts)}.`}>
             <NumberField label={`${label}: cost of selling`} kind="percent" min={0} max={0.5} width="100%" value={a.sellingCosts} onChange={(sellingCosts) => patch({ sellingCosts })} />
           </Field>
           {(a.kind === "property" || a.kind === "business") && (

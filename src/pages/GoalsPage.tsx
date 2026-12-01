@@ -1,7 +1,7 @@
 import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
-import { ageLabel, money, moneyShort, percent } from "../format";
+import { ageLabel, money, percent, rate } from "../format";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Ring } from "../components/viz";
 import {
@@ -92,9 +92,6 @@ function prompt(a: Vote, b: Vote, names: [string, string]): string {
   return `${higher} would pay for this before ${lower} would. What would make it worth moving up, or down?`;
 }
 
-/** "1.5%": one decimal where it matters. */
-const pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
-
 /** "Buys NC mountain retreat" / "While you own Tampa residence": the asset a goal is tied to. */
 function tieNote(plan: Plan, g: Goal): string | null {
   const a = plan.assets.find((x) => x.id === g.asset);
@@ -105,13 +102,13 @@ function tieNote(plan: Plan, g: Goal): string | null {
 
 /** A built-in cost in one line of plain words, e.g. "$14,000 a year each, from freedom until 65, rising 1.5% a year faster than inflation". */
 function baselineWords(b: BaselineCost, people: number): string {
-  if (b.id === "unplanned") return `${pct1(b.amount)} on top of your recurring goals`;
-  const rate = `${money(b.amount)} a year${people > 1 ? " each" : ""}`;
-  const rise = b.growth > 0 ? `, rising ${pct1(b.growth)} a year faster than inflation` : "";
-  if (b.id === "health-before-medicare") return `${rate}, from freedom until 65${rise}`;
-  if (b.id === "health-medicare") return `${rate}, from 65${rise}`;
+  if (b.id === "unplanned") return `${rate(b.amount)} on top of your recurring goals`;
+  const each = `${money(b.amount)} a year${people > 1 ? " each" : ""}`;
+  const rise = b.growth > 0 ? `, rising ${rate(b.growth)} a year faster than inflation` : "";
+  if (b.id === "health-before-medicare") return `${each}, from freedom until 65${rise}`;
+  if (b.id === "health-medicare") return `${each}, from 65${rise}`;
   const years = b.years ?? 2;
-  return `${rate} for ${years} ${plural(years, "year", "years")} from ${b.startAge ?? 85}${rise}`;
+  return `${each} for ${years} ${plural(years, "year", "years")} from ${b.startAge ?? 85}${rise}`;
 }
 
 export function GoalsPage({ plan, result, update, go }: PageProps) {
@@ -246,7 +243,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
             <p className="ge-hero__sub">Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.</p>
             <ul className="ge-hero__chips">
               <li>
-                <b className="num">{moneyShort(result.requirement.nestEgg)}</b> nest egg needed
+                <b className="num">{money(result.requirement.nestEgg)}</b> nest egg needed
               </li>
               <li>
                 <b className="num">{pricedGoals}</b> priced {plural(pricedGoals, "goal", "goals")}
@@ -373,7 +370,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
                       <small>a year</small>
                     </span>
                     <span className="ge-stat">
-                      <b className="num">{moneyShort(share)}</b>
+                      <b className="num">{money(share)}</b>
                       <small>of the nest egg</small>
                     </span>
                   </div>
@@ -550,7 +547,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
         <div className="ge-goal__share">
           {g.amount > 0 && impact ? (
             <span title="What this goal adds to the nest egg you need at freedom: its cost from freedom onward, discounted at your return after freedom and grossed up for tax.">
-              <b className="num">{moneyShort(impact.nestEggShare)}</b>
+              <b className="num">{money(impact.nestEggShare)}</b>
               <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "of the nest egg"}</small>
             </span>
           ) : g.amount > 0 ? (
@@ -601,7 +598,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
           <p className="ge-split__stake">
             {impact && g.amount > 0 ? (
               <>
-                <b className="num">{moneyShort(impact.nestEggShare)}</b> of the nest egg is at stake.
+                <b className="num">{money(impact.nestEggShare)}</b> of the nest egg is at stake.
               </>
             ) : (
               "Enter an amount to see what is at stake."
@@ -801,8 +798,8 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
                 <small>a year on average</small>
               </span>
               <span className="ge-stat">
-                <b className="num">{moneyShort(share)}</b>
-                <small>of the nest egg{nestEgg > 0 && <> ({pct1(share / nestEgg)})</>}</small>
+                <b className="num">{money(share)}</b>
+                <small>of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}</small>
               </span>
             </>
           ) : (
@@ -871,7 +868,7 @@ function BaselineCard({ cost: b, people, line, nestEgg, open, editorId, onToggle
             <b className="num">{money(line.averageAnnual)}</b>
             <small>a year on average</small>
             <span className="ge-bl__pill">
-              {moneyShort(share)} of the nest egg{nestEgg > 0 && <> ({pct1(share / nestEgg)})</>}
+              {money(share)} of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}
             </span>
           </>
         ) : (

@@ -3,20 +3,14 @@ import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
 import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
-import { money, moneyShort, percent, points, signed } from "../format";
+import { count, money, percent, points, rate, signed } from "../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, type Assumptions, type LegacyMode, type Plan } from "../plan";
 import type { PageProps } from "./types";
 import "./AssumptionsPage.css";
 
 type Key = Exclude<keyof Assumptions, "withdrawalTaxAuto">;
 
-/** One decimal only when it matters: 5% and 6.5%. */
-const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
-
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-
-/** Fees need two decimals: 0.25%. */
-const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
 
 function matchingPreset(a: Assumptions) {
   return ASSUMPTION_PRESETS.find((p) => (Object.keys(p.values) as (keyof typeof p.values)[]).every((k) => same(p.values[k], a[k])));
@@ -45,11 +39,11 @@ const FIELDS: FieldSpec[] = [
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
     case "returnBefore":
-      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of market histories do better and half worse. ${pct(a.returnBefore)} here is about ${pct((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of market histories do better and half worse. ${rate(a.returnBefore)} here is about ${rate((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
     case "returnAfter":
-      return `Typical (median) yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${pct((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical (median) yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${rate((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
     case "volatilityBefore":
-      return `How far a typical year strays from the average. At ${pct(a.volatilityBefore)}, about two years in three land within ${pct(a.volatilityBefore)} of it. This doesn't move the steady projection; it widens the range of outcomes.`;
+      return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady projection; it widens the range of outcomes.`;
     case "volatilityAfter":
       return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "money lasts" into a percentage.`;
     case "inflation":
@@ -59,7 +53,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "gainsTax":
       return "Tax on the gain when you sell a property, business or other asset, after selling costs. 15% is the federal long-term rate for most households; add your state's rate. Up to $250,000 of gain each ($500,000 for a couple) on the home you live in is tax-free.";
     case "fees":
-      return `Fund expense ratios plus any advisor fee charged as a percentage of your assets. A 1% advisory fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${pct2(a.fees)} a year from your balance.`;
+      return `Fund expense ratios plus any advisor fee charged as a percentage of your assets. A 1% advisory fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${rate(a.fees)} a year from your balance.`;
   }
 }
 
@@ -203,21 +197,21 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
     <span className="as-vals">
       <span>
         <i>Return, saving</i>
-        <b className="num">{pct(v.returnBefore)}</b>
+        <b className="num">{rate(v.returnBefore)}</b>
       </span>
       <span>
         <i>Return, freedom</i>
-        <b className="num">{pct(v.returnAfter)}</b>
+        <b className="num">{rate(v.returnAfter)}</b>
       </span>
       <span>
         <i>Swings</i>
         <b className="num">
-          {pct(v.volatilityBefore)} / {pct(v.volatilityAfter)}
+          {rate(v.volatilityBefore)} / {rate(v.volatilityAfter)}
         </b>
       </span>
       <span>
         <i>Inflation</i>
-        <b className="num">{pct(v.inflation)}</b>
+        <b className="num">{rate(v.inflation)}</b>
       </span>
     </span>
   );
@@ -274,12 +268,11 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           <h2 className="sec__title" id="as-fields">
             The seven numbers <small>and what each one is worth</small>
           </h2>
-          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, 300 market histories each</span>
+          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, {count(LEVER_RUNS)} market histories each</span>
         </div>
         <div className="as-rows">
           {FIELDS.map((f) => {
             const dflt = f.key === "withdrawalTax" ? null : f.key === "fees" ? DEFAULT_FEES : f.key === "gainsTax" ? DEFAULT_GAINS_TAX : middle[f.key as keyof typeof middle];
-            const fmt = f.key === "fees" ? pct2 : pct;
             return (
               <div className="as-row" key={f.key}>
                 <div className="as-row__what">
@@ -295,7 +288,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                   <NumberField kind="percent" label={`${f.label}, percent`} value={a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
                   {dflt !== null && !same(dflt, a[f.key]) ? (
                     <button type="button" className="link as-row__reset" onClick={() => setAssumption(f.key, dflt)}>
-                      {f.key === "fees" || f.key === "gainsTax" ? `Use the default ${fmt(dflt)}` : `Use Middle’s ${fmt(dflt)}`}
+                      {f.key === "fees" || f.key === "gainsTax" ? `Use the default ${rate(dflt)}` : `Use Middle’s ${rate(dflt)}`}
                     </button>
                   ) : dflt !== null ? (
                     <span className="as-same">{f.key === "fees" || f.key === "gainsTax" ? "Same as the default" : "Same as Middle"}</span>
@@ -304,7 +297,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                       <span className="as-same">Worked out year by year</span>
                     ) : (
                       <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: true } }))}>
-                        Use the worked-out {pct(Math.round(taxEstimate * 100) / 100)}
+                        Use the worked-out {rate(taxEstimate)}
                       </button>
                     )
                   ) : (
@@ -315,7 +308,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                   <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
                   {f.key === "fees" && feeCost !== undefined && (
                     <p className="as-fees-cost">
-                      At {pct2(a.fees)}, fees cost you about <b className="num">{money(Math.abs(feeCost))}</b> a year on average in freedom.
+                      At {rate(a.fees)}, fees cost you about <b className="num">{money(Math.abs(feeCost))}</b> a year on average in freedom.
                     </p>
                   )}
                 </div>
@@ -351,7 +344,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                 <span className="as-card__text">{l.text}</span>
                 <span className="as-figure">
                   <i>Nest egg needed at freedom</i>
-                  <b className="num">{moneyShort(needed[l.mode])}</b>
+                  <b className="num">{money(needed[l.mode])}</b>
                 </span>
               </button>
             );
@@ -368,12 +361,12 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         <p className="comment as-legacy-comment">
           {plan.legacy.mode === "spend" ? (
             <>
-              You're planning to end at zero. In <b>{percent(result.odds.lasts)}</b> of the {MAX_RUNS.toLocaleString("en-US")} market histories the money lasts, but anything left is incidental.
+              You're planning to end at zero. In <b>{percent(result.odds.lasts)}</b> of the {count(MAX_RUNS)} market histories the money lasts, but anything left is incidental.
             </>
           ) : (
             <>
               You'd retire with a nest egg of <b>{money(result.requirement.nestEgg)}</b>, and plan to leave{" "}
-              <b>{money(plan.legacy.mode === "target" ? plan.legacy.target : result.requirement.nestEgg)}</b> in today's dollars. In <b>{percent(result.odds.legacy)}</b> of {MAX_RUNS.toLocaleString("en-US")} market
+              <b>{money(plan.legacy.mode === "target" ? plan.legacy.target : result.requirement.nestEgg)}</b> in today's dollars. In <b>{percent(result.odds.legacy)}</b> of {count(MAX_RUNS)} market
               histories you still have that much at the end.
             </>
           )}{" "}
@@ -397,7 +390,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           <div>
             <dt>Market histories</dt>
             <dd>
-              Real markets don't move in a straight line. The chance the money lasts comes from replaying your plan through {MAX_RUNS.toLocaleString("en-US")} made-up market histories: each month's return is drawn at
+              Real markets don't move in a straight line. The chance the money lasts comes from replaying your plan through {count(MAX_RUNS)} made-up market histories: each month's return is drawn at
               random around your average, with the swings you chose. Every plan, and every what-if, is run through the same histories, so a difference between two plans comes from the plans and not from luck.
             </dd>
           </div>

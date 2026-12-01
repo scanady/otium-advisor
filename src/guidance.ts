@@ -1,6 +1,6 @@
 import { ageAt, earlyDeathCheck, firstRetiree, monthAtAge, retireMonth, SURVIVOR_SPENDING, type Advisor, type LeverImpact, type Result } from "./engine";
 import { bucketTotals, reachableEarly } from "./accounts";
-import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
+import { ageLabel, money, monthLabel, percent, rate } from "./format";
 import { assetLabel, ASSUMPTION_PRESETS, type PersonIndex, type Plan } from "./plan";
 
 export interface AdvisorInfo {
@@ -72,7 +72,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "you",
       urgency: "now",
       title: "Your needs aren't fully funded yet",
-      why: `Built-in costs and needs alone take ${moneyShort(needs.cumulativeNestEgg)} at freedom; today's path reaches ${moneyShort(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      why: `Built-in costs and needs alone take ${money(needs.cumulativeNestEgg)} at freedom; today's path reaches ${money(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
       questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
       leverId: "work-longer",
     });
@@ -84,7 +84,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       id: "close-gap",
       advisor: "you",
       urgency: needs && needs.covered < 1 ? "now" : "soon",
-      title: `Decide how to close the ${moneyShort(r.gap)} gap`,
+      title: `Decide how to close the ${money(r.gap)} gap`,
       why:
         `Funding everything takes ${money(r.requiredMonthly)} a month, ${money(extra)} more than today. ` +
         (r.earliestFreedom !== null
@@ -174,12 +174,12 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       urgency: short ? "now" : "soon",
       title: short ? "Build the bridge to 59½" : "Plan how to reach your money before 59½",
       why:
-        `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom, about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${moneyShort(bridge)}. Retirement accounts generally charge a 10% penalty before then, with exceptions.` +
+        `${early.map((p) => p.name).join(" and ")} will be under 59½ at freedom, about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${money(bridge)}. Retirement accounts generally charge a 10% penalty before then, with exceptions.` +
         (reachable === null
           ? " Add your accounts on Money to see how much you can reach early."
           : short
-            ? ` Brokerage and cash, reachable any time, come to ${moneyShort(reachable)} today.`
-            : ` Brokerage and cash, reachable any time, already come to ${moneyShort(reachable)}.`),
+            ? ` Brokerage and cash, reachable any time, come to ${money(reachable)} today.`
+            : ` Brokerage and cash, reachable any time, already come to ${money(reachable)}.`),
       questions: [
         "How much should we hold in regular brokerage or cash to bridge to 59½?",
         "Do the rule of 55, a 457(b), or substantially equal periodic payments apply to us?",
@@ -253,7 +253,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "estate",
       urgency: "soon",
       title: plan.legacy.mode === "preserve" ? "Make the multi-generational intent legal" : "Make sure the legacy reaches who you intend",
-      why: `The plan ${plan.legacy.mode === "preserve" ? `keeps ${moneyShort(r.requirement.nestEgg)} intact for the next generation` : `leaves ${moneyShort(plan.legacy.target)}`}. Without the documents, state law and old beneficiary forms decide.`,
+      why: `The plan ${plan.legacy.mode === "preserve" ? `keeps ${money(r.requirement.nestEgg)} intact for the next generation` : `leaves ${money(plan.legacy.target)}`}. Without the documents, state law and old beneficiary forms decide.`,
       questions: [
         "Do we need a revocable living trust, or are wills enough?",
         "Are beneficiary designations on every retirement account and policy current?",
@@ -323,7 +323,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "tax",
       urgency: "later",
       title: taxedSales.length > 1 ? "Plan the tax on what you'll sell" : `Plan the tax on selling ${taxedSales[0].label}`,
-      why: `The plan expects about ${moneyShort(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
+      why: `The plan expects about ${money(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
       questions: [
         "Is it better to sell, or to keep it and pass it on?",
         "Could an installment sale or a like-kind (1031) exchange spread or defer the tax?",
@@ -342,8 +342,8 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       urgency: "later",
       title: downsizing ? "Picture the next home together" : "Talk about whether you'd ever move",
       why: downsizing
-        ? `The plan sells ${assetLabel(home, plan)} and buys a smaller home${outlook?.sale ? `, freeing about ${moneyShort(outlook.sale.net)} before the next home's price` : ""}. Where and what it is decides whether it works.`
-        : `${assetLabel(home, plan)} is worth about ${moneyShort(outlook?.equityToday ?? 0)} to you today, after the loan. Staying put is a choice too; a smaller home later can free money for the rest of the plan.`,
+        ? `The plan sells ${assetLabel(home, plan)} and buys a smaller home${outlook?.sale ? `, freeing about ${money(outlook.sale.net)} before the next home's price` : ""}. Where and what it is decides whether it works.`
+        : `${assetLabel(home, plan)} is worth about ${money(outlook?.equityToday ?? 0)} to you today, after the loan. Staying put is a choice too; a smaller home later can free money for the rest of the plan.`,
       questions: [
         "Would we move closer to family, or somewhere easier to live in as we age?",
         "Does our state let us carry a property-tax cap or homestead benefit to the next home (Florida's \"portability\", for example)?",
@@ -378,7 +378,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
           advisor: "insurance",
           urgency: "soon",
           title: `Price term life cover on ${p.name}`,
-          why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${percent(Math.min(check.survivor.fundedRatio, 9.99))} funded instead of ${percent(Math.min(check.base.fundedRatio, 9.99))}. About ${moneyShort(check.coverNeeded)} more cover until ${p.name} would stop working closes that gap.`,
+          why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${percent(Math.min(check.survivor.fundedRatio, 9.99))} funded instead of ${percent(Math.min(check.base.fundedRatio, 9.99))}. About ${money(check.coverNeeded)} more cover until ${p.name} would stop working closes that gap.`,
           questions: [
             "How long should the term run: until we stop working, or until the plan is fully funded?",
             "Would two smaller policies with different end dates (a ladder) cost less?",
@@ -449,7 +449,7 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
       advisor: "planner",
       urgency: "soon",
       title: "Check what you pay for investing and advice",
-      why: `At ${(plan.assumptions.fees * 100).toFixed(2)}% a year, fees take about ${moneyShort(feeLine.averageAnnual)} a year in freedom and add ${moneyShort(feeLine.nestEggShare)} to the nest egg you need. A flat-fee planner plus low-cost funds often costs far less than a percentage of assets.`,
+      why: `At ${rate(plan.assumptions.fees)} a year, fees take about ${money(feeLine.averageAnnual)} a year in freedom and add ${money(feeLine.nestEggShare)} to the nest egg you need. A flat-fee planner plus low-cost funds often costs far less than a percentage of assets.`,
       questions: ["What do we pay in total, in dollars, for funds and advice each year?", "Would a flat or hourly fee cover what we actually need?"],
       leverId: "lower-fees",
     });

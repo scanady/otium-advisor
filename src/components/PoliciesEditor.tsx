@@ -1,7 +1,7 @@
 import { ChevronDown, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "../engine";
-import { money, moneyRound, monthLabelLong } from "../format";
+import { money, monthLabelLong } from "../format";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
@@ -93,7 +93,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   const gone = was && Math.abs(was.benefit - p.benefit) > 0.5 ? was.benefit : undefined;
   // New, empty policies open for entry; filled-in ones start as a one-line summary.
   const [open, setOpen] = useState(() => p.benefit === 0);
-  const summary = [moneyRound(p.benefit), p.premium ? `${moneyRound(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ");
+  const summary = [money(p.benefit), p.premium ? `${money(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ");
 
   return (
     <div className="pol__card">
@@ -142,8 +142,8 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
             <NumberField label={`${label}: death benefit`} kind="money" min={0} width="100%" value={p.benefit} onChange={(benefit) => patch({ benefit })} />
             {gone !== undefined && (
               <small className={p.benefit >= gone ? "pol__was is-up" : "pol__was is-down"}>
-                was {moneyRound(gone)} ({p.benefit >= gone ? "+" : "−"}
-                {moneyRound(Math.abs(p.benefit - gone))})
+                was {money(gone)} ({p.benefit >= gone ? "+" : "−"}
+                {money(Math.abs(p.benefit - gone))})
               </small>
             )}
           </span>

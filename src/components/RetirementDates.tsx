@@ -40,7 +40,8 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
   // The lanes run from today to a little past the last stop.
   const from = Math.min(now, ...months);
   const to = Math.max(...months, now + 12) + 18;
-  const at = (m: Month) => `${((Math.min(to, Math.max(from, m)) - from) / (to - from)) * 100}%`;
+  /** CSS position along the timeline. */
+  const at = (m: Month) => `${((Math.min(to, Math.max(from, m)) - from) / (to - from)) * 100}%`; // CSS
   // The 59½ and 65 rules apply to whoever is youngest when withdrawals begin.
   const youngest = Math.min(...people.map((p) => ageAt(p, freedom)));
 

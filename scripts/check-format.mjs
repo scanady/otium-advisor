@@ -1,0 +1,48 @@
+// Fails when a source file turns numbers into text on its own instead of through src/format.ts,
+// so every money figure stays $1,234,567.89 and every rate 3.99%.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const RULES = [
+  { re: /Intl\.NumberFormat/, why: "use money / rate / percent / count from format.ts" },
+  { re: /toLocaleString\(\s*"en-US"\s*,\s*\{/, why: "use money / rate / percent from format.ts" },
+  { re: /\bmoney(Short|Round)\b/, why: "removed: every money figure shows cents (money)" },
+  { re: /\*\s*100\)?\s*\}\s*%/, why: "a hand-made percentage: use rate (two decimals) or percent (whole)" },
+  { re: /\.toFixed\(/, why: "use rate / money / csvNumber from format.ts" },
+];
+
+/** Files allowed to break a rule, and why. */
+const ALLOW = {
+  "src/format.ts": "the formatters themselves",
+  "src/components/fields.tsx": "Intl for the digits shown inside an input while it isn't focused",
+  "src/components/BalanceChart.tsx": "toFixed for SVG path coordinates, not text",
+  "src/components/viz.tsx": "toFixed for SVG path coordinates, not text",
+};
+
+const files = [];
+const walk = (dir) => {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (/\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) files.push(p);
+  }
+};
+walk("src");
+
+const problems = [];
+for (const f of files) {
+  if (ALLOW[f]) continue;
+  readFileSync(f, "utf8")
+    .split("\n")
+    .forEach((line, i) => {
+      // Percentages for CSS sizes and positions are layout, not text.
+      if (/style=|\b(width|height|left|top)\s*:/.test(line) || line.includes("CSS")) return;
+      for (const r of RULES) if (r.re.test(line)) problems.push(`${f}:${i + 1}: ${r.why}\n    ${line.trim()}`);
+    });
+}
+
+if (problems.length) {
+  console.error(`${problems.length} number${problems.length === 1 ? "" : "s"} formatted outside src/format.ts:\n\n${problems.join("\n")}`);
+  process.exit(1);
+}
+console.log(`check:format: ${files.length} files, every number goes through src/format.ts`);

@@ -37,7 +37,7 @@ import { WithdrawalTax } from "../components/WithdrawalTax";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { ageAt, freedomMonth, monthAtAge, project, socialSecurityFactor, type Result } from "../engine";
-import { ageLabel, duration, money, moneyShort, monthLabel, monthLabelLong, percent, points } from "../format";
+import { ageLabel, duration, money, monthLabel, monthLabelLong, percent, points, rate } from "../format";
 import { oddsSentence } from "../narrative";
 import {
   ASSUMPTION_PRESETS,
@@ -88,8 +88,6 @@ const FUND_FEES = 0.0015;
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const initial = (name: string, i: number) => (name.trim()[0] ?? String(i + 1)).toUpperCase();
 const nameOf = (p: Person, i: number) => p.name.trim() || `Person ${i + 1}`;
-/** "1.5%", "0.25%": up to two decimals. */
-const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
 type OtherIncome = Extract<IncomeStream, { kind: "other" }>;
@@ -149,7 +147,7 @@ function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): string[] 
   const lines = [p.people.length === 1 ? "1 person" : "2 people"];
   lines.push(`${p.goals.length} ${plural(p.goals.length, "goal", "goals")}`);
   lines.push(p.people.length === 1 ? `Stop working at ${ageLabel(p.people[0].retireAge)}` : p.people.map((q, i) => `${nameOf(q, i)} stops at ${ageLabel(q.retireAge)}`).join(", "));
-  lines.push(`${moneyShort(p.savings.balance)} invested`);
+  lines.push(`${money(p.savings.balance)} invested`);
   lines.push(`Saving ${money(p.savings.monthlyContribution)} a month`);
   const ss = p.income.filter((s) => isSocialSecurity(s) && s.amount > 0).length;
   if (ss > 0) lines.push(`Social Security for ${ss === 1 ? "1 person" : `${ss} people`}`);
@@ -157,7 +155,7 @@ function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): string[] 
   if (other > 0) lines.push(`${other} other ${plural(other, "income", "incomes")}`);
   const on = p.baseline.filter((b) => b.enabled).length;
   lines.push(`${on} of ${p.baseline.length} built-in costs included`);
-  lines.push(`${matchingPreset(p.assumptions)?.label ?? "Custom"} assumptions, ${pct2(p.assumptions.withdrawalTax)} tax on withdrawals`);
+  lines.push(`${matchingPreset(p.assumptions)?.label ?? "Custom"} assumptions, ${rate(p.assumptions.withdrawalTax)} tax on withdrawals`);
   return lines;
 }
 
@@ -267,17 +265,17 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
     { id: "about", title: "About you", summary: people.map((p, i) => nameOf(p, i)).join(" & ") },
     { id: "freedom", title: "Your freedom", summary: `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}` },
     { id: "goals", title: "What freedom holds", summary: `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}` },
-    { id: "money", title: "Assets", summary: `${moneyShort(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
+    { id: "money", title: "Assets", summary: `${money(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
     {
       id: "income",
       title: "Income",
       summary:
         income > 0 || lumpSums > 0
-          ? [income > 0 && `${moneyShort(income)} a year`, lumpSums > 0 && `${moneyShort(lumpSums)} lump sum`].filter(Boolean).join(" + ")
+          ? [income > 0 && `${money(income)} a year`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ")
           : "None counted yet",
     },
     { id: "costs", title: "Costs you might not list", summary: `${costsOn} of ${plan.baseline.length} included` },
-    { id: "caution", title: "How cautious to be", summary: `${preset?.label ?? "Custom"} · ${pct2(plan.assumptions.withdrawalTax)} tax` },
+    { id: "caution", title: "How cautious to be", summary: `${preset?.label ?? "Custom"} · ${rate(plan.assumptions.withdrawalTax)} tax` },
     { id: "plan", title: "Your plan" },
   ];
 
@@ -1245,7 +1243,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
               </span>
               <span className="su-choice__sub">{pr.summary}</span>
               <span className="su-choice__fig">
-                {pct2(pr.values.returnBefore)} saving, {pct2(pr.values.returnAfter)} in freedom, after inflation
+                {rate(pr.values.returnBefore)} saving, {rate(pr.values.returnAfter)} in freedom, after inflation
               </span>
             </button>
           ))}
@@ -1268,7 +1266,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
         />
         {advisor === "yes" && (
           <div className="su-advisor">
-            <Field label="Advisor fee, per year" hint={`Plus about ${pct2(FUND_FEES)} for the funds themselves.`}>
+            <Field label="Advisor fee, per year" hint={`Plus about ${rate(FUND_FEES)} for the funds themselves.`}>
               <NumberField
                 label="Advisor fee, percent"
                 kind="percent"
@@ -1285,7 +1283,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
           </div>
         )}
         <p className="note">
-          Fees in the plan: <b>{pct2(a.fees)}</b> a year{advisor === "no" ? ", low-cost index funds" : ""}.
+          Fees in the plan: <b>{rate(a.fees)}</b> a year{advisor === "no" ? ", low-cost index funds" : ""}.
           {feeCost !== undefined && Math.abs(feeCost) > 0 && <> That costs about {money(Math.abs(feeCost))} a year on average in freedom.</>}
         </p>
       </div>
@@ -1387,11 +1385,11 @@ function PlanStep({
             <p className="su-reveal__status">
               {r.gap <= 0 ? (
                 <>
-                  You're on track: fully funded, with <b>{moneyShort(-r.gap)}</b> to spare.
+                  You're on track: fully funded, with <b>{money(-r.gap)}</b> to spare.
                 </>
               ) : (
                 <>
-                  You're <b>{moneyShort(r.gap)}</b> short of the {moneyShort(r.requirement.nestEgg)} it takes. That's normal at the start; the moves below show how to close it.
+                  You're <b>{money(r.gap)}</b> short of the {money(r.requirement.nestEgg)} it takes. That's normal at the start; the moves below show how to close it.
                 </>
               )}
             </p>
@@ -1434,11 +1432,11 @@ function PlanStep({
             </div>
             <div>
               <dt>Nest egg it takes</dt>
-              <dd className="num">{moneyShort(r.requirement.nestEgg)}</dd>
+              <dd className="num">{money(r.requirement.nestEgg)}</dd>
             </div>
             <div>
               <dt>On today's path</dt>
-              <dd className="num">{moneyShort(r.projectedAtFreedom)}</dd>
+              <dd className="num">{money(r.projectedAtFreedom)}</dd>
             </div>
           </dl>
           <p className="note">Goals, built-in costs and tax, in today's dollars, before income.</p>

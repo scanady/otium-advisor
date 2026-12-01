@@ -13,7 +13,7 @@ import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { project, retireMonth, type Advisor, type Result } from "../engine";
-import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
+import { ageLabel, duration, money, monthLabel, percent, points, rate, signed } from "../format";
 import { ADVISORS } from "../guidance";
 import {
   ASSUMPTION_PRESETS,
@@ -93,8 +93,6 @@ function clearDraft() {
 /* ----------------------------------------------------------------- helpers */
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-const pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
-const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
 const initial = (name: string, i: number) => (name.trim()[0] ?? String(i + 1)).toUpperCase();
 const dateLong = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 const dateShort = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -218,7 +216,7 @@ function yearlyWords(g: Goal): string {
 }
 
 function baselineWords(b: BaselineCost, people: number): string {
-  if (BASELINE_INFO[b.id].unit === "share") return `${pct1(b.amount)} on top of your recurring goals`;
+  if (BASELINE_INFO[b.id].unit === "share") return `${rate(b.amount)} on top of your recurring goals`;
   return `${money(b.amount)} a year${people > 1 ? " each" : ""}`;
 }
 
@@ -380,16 +378,16 @@ function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; thenWord
     {
       id: "nest",
       label: "Nest egg needed",
-      big: moneyShort(now.nestEgg),
-      was: then ? moneyShort(then.nestEgg) : undefined,
-      delta: then && <Delta value={now.nestEgg - then.nestEgg} format={(n) => signed(n, moneyShort)} better="down" />,
+      big: money(now.nestEgg),
+      was: then ? money(then.nestEgg) : undefined,
+      delta: then && <Delta value={now.nestEgg - then.nestEgg} format={(n) => signed(n)} better="down" />,
     },
     {
       id: "projected",
       label: "Projected at freedom",
-      big: moneyShort(now.projectedAtFreedom),
-      was: then ? moneyShort(then.projectedAtFreedom) : undefined,
-      delta: then && <Delta value={now.projectedAtFreedom - then.projectedAtFreedom} format={(n) => signed(n, moneyShort)} better="up" />,
+      big: money(now.projectedAtFreedom),
+      was: then ? money(then.projectedAtFreedom) : undefined,
+      delta: then && <Delta value={now.projectedAtFreedom - then.projectedAtFreedom} format={(n) => signed(n)} better="up" />,
     },
     {
       id: "saving",
@@ -551,7 +549,7 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
                 </b>
                 {h.state !== "on" && (
                   <>
-                    <Delta value={h.pct * 100} format={(n) => `${n > 0 ? "+" : "−"}${Math.abs(Math.round(n * 10) / 10)}%`} better="up" />
+                    <Delta value={h.pct * 100} format={(n) => signed(n / 100, rate)} better="up" />
                   </>
                 )}
               </div>
@@ -561,14 +559,14 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
                   <span className="ci-bar__track">
                     <i className="ci-bar__fill ci-bar__fill--expected" style={{ width: `${(h.expected / scale) * 100}%` }} />
                   </span>
-                  <b className="num">{moneyShort(h.expected)}</b>
+                  <b className="num">{money(h.expected)}</b>
                 </div>
                 <div className="ci-bar">
                   <span className="ci-bar__label">You have</span>
                   <span className="ci-bar__track">
                     <i className={`ci-bar__fill ci-bar__fill--${h.state}`} style={{ width: `${(h.actual / scale) * 100}%` }} />
                   </span>
-                  <b className="num">{moneyShort(h.actual)}</b>
+                  <b className="num">{money(h.actual)}</b>
                 </div>
               </div>
               <p className="comment">
@@ -580,7 +578,7 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
               {h.months >= 1 && then && (
                 <p className="note">
                   Last time's plan started from {money(then.balance)}, added {money(then.monthlyContribution)} a month for {Math.round(h.months)} {plural(Math.round(h.months), "month", "months")}
-                  {h.contributed > 0 && <> ({money(h.contributed)})</>}, and grew it at {pct1(then.returnBefore)} a year after fees.
+                  {h.contributed > 0 && <> ({money(h.contributed)})</>}, and grew it at {rate(then.returnBefore)} a year after fees.
                 </p>
               )}
             </>
@@ -839,7 +837,7 @@ function AmountRow({
   onChange: (n: number) => void;
 }) {
   const nudge = (f: number) => onChange(kind === "percent" ? Math.round(value * f * 10000) / 10000 : Math.round(value * f));
-  const fmt = (n: number) => (kind === "percent" ? pct1(n) : money(n));
+  const fmt = (n: number) => (kind === "percent" ? rate(n) : money(n));
   return (
     <li className="ci-row">
       <div className="ci-row__what">
@@ -895,7 +893,7 @@ function LivingCheck({ goal: g, update }: { goal: Goal; update: UpdatePlan }) {
             <>That's within 3% of what the plan assumes. The amount looks right.</>
           ) : (
             <>
-              That's <b>{money(Math.abs(diff))}</b> {diff > 0 ? "more" : "less"} than the plan assumes ({pct1(Math.abs(diff) / (planned || 1))}).{" "}
+              That's <b>{money(Math.abs(diff))}</b> {diff > 0 ? "more" : "less"} than the plan assumes ({percent(Math.abs(diff) / (planned || 1))}).{" "}
               {diff > 0 ? "If this is what life costs, the plan is underestimating it." : "If it's a real change, the plan is giving you more room than it needs."}{" "}
               <button type="button" className="link" onClick={() => patchGoalIn(update, g.id, { amount: Math.round((actual * g.everyYears) / g.count) })}>
                 Use {money(actual)}
@@ -1163,7 +1161,7 @@ function AssumptionsStep({ plan, result, update, go }: Ctx) {
               <b>{pr.label}</b>
               <span>{pr.summary}</span>
               <small>
-                {pct1(pr.values.returnBefore)} saving · {pct1(pr.values.returnAfter)} in freedom
+                {rate(pr.values.returnBefore)} saving · {rate(pr.values.returnAfter)} in freedom
               </small>
             </button>
           ))}
@@ -1172,7 +1170,7 @@ function AssumptionsStep({ plan, result, update, go }: Ctx) {
               <b>Custom</b>
               <span>Your own numbers, set on the Assumptions page.</span>
               <small>
-                {pct1(a.returnBefore)} saving · {pct1(a.returnAfter)} in freedom
+                {rate(a.returnBefore)} saving · {rate(a.returnAfter)} in freedom
               </small>
             </button>
           )}
@@ -1192,14 +1190,14 @@ function AssumptionsStep({ plan, result, update, go }: Ctx) {
             Did your advisor or fund fees change?
             <small>
               Yearly investment and advice fees, as a share of what you have invested.
-              {feeCost !== undefined && <> At {pct2(a.fees)}, they cost about {money(Math.abs(feeCost))} a year on average in freedom.</>}
+              {feeCost !== undefined && <> At {rate(a.fees)}, they cost about {money(Math.abs(feeCost))} a year on average in freedom.</>}
             </small>
           </span>
           <span className="ci-ask__control">
             <NumberField kind="percent" label="Fees, percent" min={0} max={0.05} width="7rem" value={a.fees} onChange={(n) => set("fees", n)} />
             {!same(a.fees, DEFAULT_FEES) && (
               <button type="button" className="link" onClick={() => set("fees", DEFAULT_FEES)}>
-                Use the default {pct2(DEFAULT_FEES)}
+                Use the default {rate(DEFAULT_FEES)}
               </button>
             )}
           </span>
@@ -1485,12 +1483,12 @@ function Flow(props: PageProps) {
   const differ = plan.people.length > 1 ? plan.goals.filter((g) => alignment(g, true) === "differ").length : 0;
 
   const savingsSummary = !h
-    ? moneyShort(plan.savings.balance)
+    ? money(plan.savings.balance)
     : h.months >= 1 && h.untouched && !sameOk
-      ? `${moneyShort(plan.savings.balance)}, not updated`
+      ? `${money(plan.savings.balance)}, not updated`
       : h.state === "on"
-        ? `${moneyShort(plan.savings.balance)}, on track`
-        : `${moneyShort(plan.savings.balance)}, ${h.state === "ahead" ? "ahead" : "behind"} ${moneyShort(Math.abs(h.diff))}`;
+        ? `${money(plan.savings.balance)}, on track`
+        : `${money(plan.savings.balance)}, ${h.state === "ahead" ? "ahead" : "behind"} ${money(Math.abs(h.diff))}`;
 
   const steps: (WizardStep & { heading: string; lead: ReactNode })[] = [
     {

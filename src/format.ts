@@ -1,29 +1,77 @@
 import { monthDate, type Month } from "./engine";
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-const usdK = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 0 });
-const usdM = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 });
+/*
+ * The one place numbers become text. Every money figure is currency with cents ($1,234,567.89);
+ * rates (tax, returns, fees) carry two decimals (3.99%); chances and shares are whole (68%).
+ * Negatives use a minus sign (−), not a hyphen. Only chart axis ticks are compact ($2M).
+ * `npm run check:format` fails if a page formats numbers on its own.
+ */
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdAxis = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+const rate2 = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const share = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 const monthYearLong = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
-const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 
-export const money = (n: number) => usd.format(Math.round(n));
-/** $90,000 below 100k, $300K below 1M, $1.43M above. */
-export const moneyShort = (n: number) => (Math.abs(n) < 100_000 ? usd.format(Math.round(n)) : Math.abs(n) < 999_500 ? usdK.format(n) : usdM.format(n));
-/** Rounded for sentences: $8,050 below $10K, then $51K, $1.43M. */
-export const moneyRound = (n: number) => (Math.abs(n) < 9_995 ? usd.format(Math.round(n)) : Math.abs(n) < 999_500 ? usdK.format(n) : usdM.format(n));
-export const percent = (n: number) => pct.format(n);
+const MINUS = "−";
+
+/** Rounds to cents and drops a negative zero, so −0.004 reads $0.00. */
+const cents = (n: number) => {
+  const c = Math.round(n * 100) / 100;
+  return c === 0 ? 0 : c;
+};
+
+/** $1,234,567.89; −$1,234.56. */
+export function money(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const c = cents(n);
+  return c < 0 ? `${MINUS}${usd.format(-c)}` : usd.format(c);
+}
+
+/** Chart axis ticks only: $0, $250K, $2M, $1.5M. */
+export function axisMoney(n: number): string {
+  const s = usdAxis.format(Math.abs(n));
+  return n < 0 ? `${MINUS}${s}` : s;
+}
+
+/** A rate (tax, return, fee, state rate): 3.99%, 15.00%. */
+export function rate(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const r = Math.round(n * 10_000) / 10_000;
+  return r < 0 ? `${MINUS}${rate2.format(-r)}` : rate2.format(r === 0 ? 0 : r);
+}
+
+/** A chance or share: 68%. */
+export function percent(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const r = Math.round(n * 100) / 100;
+  return r < 0 ? `${MINUS}${share.format(-r)}` : share.format(r === 0 ? 0 : r);
+}
+
+/** A count: 1,000. */
+export const count = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** A number for a spreadsheet cell: no symbol or grouping, always two decimals (1234567.89). */
+export const csvNumber = (n: number) => cents(n).toFixed(2);
+
 export const monthLabel = (m: Month) => monthYear.format(monthDate(m));
 export const monthLabelLong = (m: Month) => monthYearLong.format(monthDate(m));
 
-/** "+$1,200" / "−$1,200"; minus sign, not hyphen. */
+/** "+$1,200.00" / "−$1,200.00"; zero (to the cent, or to the format's precision) has no sign. */
 export function signed(n: number, format: (n: number) => string = money): string {
-  if (Math.round(n) === 0) return format(0);
-  return `${n > 0 ? "+" : "−"}${format(Math.abs(n))}`;
+  const zero = format(0);
+  const body = format(Math.abs(n));
+  if (body === zero) return zero;
+  return `${n > 0 ? "+" : MINUS}${body}`;
 }
 
-/** Percentage-point change: "+6 pts". */
-export const points = (n: number) => `${n > 0.5 ? "+" : n < -0.5 ? "−" : ""}${Math.abs(Math.round(n))} pts`;
+/** Percentage-point change in a chance or share: "+6 pts", "−1 pt". */
+export function points(n: number): string {
+  const r = Math.round(n);
+  if (r === 0) return "0 pts";
+  return `${r > 0 ? "+" : MINUS}${Math.abs(r)} ${Math.abs(r) === 1 ? "pt" : "pts"}`;
+}
 
 /** Month count as "1 yr 4 mo" / "8 mo". */
 export function duration(months: number): string {

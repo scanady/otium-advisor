@@ -1,7 +1,7 @@
 import { accountLabel } from "./accounts";
 import { downsizeOf } from "./assets";
 import { monthAtAge, socialSecurityFactor } from "./engine";
-import { ageLabel, money, moneyShort, monthLabel } from "./format";
+import { ageLabel, money, monthLabel, percent, rate } from "./format";
 import {
   ASSUMPTION_PRESETS,
   BASELINE_INFO,
@@ -24,14 +24,10 @@ import {
 
 /* Plain-language differences between two versions of a plan (What if, Check-in). */
 
-const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
-/** Fees need two decimals: 0.25%. */
-const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
-
 const HEALTH: BaselineId[] = ["health-before-medicare", "health-medicare"];
 
 function baselineAmount(b: BaselineCost): string {
-  return BASELINE_INFO[b.id].unit === "share" ? `${pct(b.amount)} of spending` : `${moneyShort(b.amount)} a person`;
+  return BASELINE_INFO[b.id].unit === "share" ? `${rate(b.amount)} of spending` : `${money(b.amount)} a person`;
 }
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
@@ -73,7 +69,7 @@ function whenText(w: When | Until, p: Plan): string {
 }
 
 function legacyText(l: Plan["legacy"]): string {
-  return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${moneyShort(l.target)}` : "spending it all";
+  return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${money(l.target)}` : "spending it all";
 }
 
 
@@ -144,7 +140,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     const list = amountOnly[p];
     const ratios = list.map(({ goal, was }) => goal.amount / (was.amount || 1));
     if (list.length >= 2 && ratios.every((r) => Math.abs(r - ratios[0]) < 1e-6)) {
-      out.push(`${PRIORITY_LABEL[p]}s cost ${Math.round(ratios[0] * 100)}% of what you planned.`);
+      out.push(`${PRIORITY_LABEL[p]}s cost ${percent(ratios[0])} of what you planned.`);
     } else {
       for (const { goal, was } of list) out.push(`${goal.name}: ${money(goal.amount)} instead of ${money(was.amount)}.`);
     }
@@ -155,16 +151,16 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     const now = matchingPreset(s.assumptions);
     const was = matchingPreset(plan.assumptions);
     if (now && was) out.push(`${now.label} market assumptions instead of ${was.label}.`);
-    else for (const k of marketKeys) out.push(`${FIELD_LABEL[k]} ${pct(s.assumptions[k])} instead of ${pct(plan.assumptions[k])}.`);
+    else for (const k of marketKeys) out.push(`${FIELD_LABEL[k]} ${rate(s.assumptions[k])} instead of ${rate(plan.assumptions[k])}.`);
   }
   if (!same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
-    out.push(`Tax on withdrawals ${pct(s.assumptions.withdrawalTax)} instead of ${pct(plan.assumptions.withdrawalTax)}.`);
+    out.push(`Tax on withdrawals ${rate(s.assumptions.withdrawalTax)} instead of ${rate(plan.assumptions.withdrawalTax)}.`);
   }
   if (!same(s.assumptions.gainsTax, plan.assumptions.gainsTax)) {
-    out.push(`Tax on gains when you sell ${pct(s.assumptions.gainsTax)} instead of ${pct(plan.assumptions.gainsTax)}.`);
+    out.push(`Tax on gains when you sell ${rate(s.assumptions.gainsTax)} instead of ${rate(plan.assumptions.gainsTax)}.`);
   }
   if (!same(s.assumptions.fees, plan.assumptions.fees)) {
-    out.push(`Fees ${pct2(s.assumptions.fees)} a year instead of ${pct2(plan.assumptions.fees)}.`);
+    out.push(`Fees ${rate(s.assumptions.fees)} a year instead of ${rate(plan.assumptions.fees)}.`);
   }
 
   const health: { now: BaselineCost; was: BaselineCost }[] = [];
@@ -180,7 +176,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   }
   const healthRatios = health.map(({ now, was }) => now.amount / (was.amount || 1));
   if (health.length >= 2 && healthRatios.every((r) => Math.abs(r - healthRatios[0]) < 0.01)) {
-    out.push(`Health costs at ${Math.round(healthRatios[0] * 100)}% of what you planned.`);
+    out.push(`Health costs at ${percent(healthRatios[0])} of what you planned.`);
   } else {
     for (const { now, was } of health) out.push(`${BASELINE_INFO[now.id].label}: ${baselineAmount(now)} instead of ${baselineAmount(was)}.`);
   }

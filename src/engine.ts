@@ -20,6 +20,7 @@ import { downsize, tiedGoals } from "./assets";
 import { freedomMarkets } from "./investing";
 import { HEIRS_TAX, taxPlan, type TaxPlan } from "./taxplan";
 import { stateAt, stateRules } from "./states";
+import { money, percent, rate } from "./format";
 
 /** The downsize lever: at this age, to a home costing this share of the current one's value then. */
 const DOWNSIZE_AGE = 75;
@@ -1259,17 +1260,17 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
   for (const i of plan.income) {
     const { start, annual } = incomeStart(i, plan.people, t.freedom);
     if (isLumpSum(i)) {
-      if (within(start)) ev.push({ month: start, kind: "income", label: `${incomeLabel(i, plan.people)} paid as a lump sum, ${moneyText(i.amount)}` });
+      if (within(start)) ev.push({ month: start, kind: "income", label: `${incomeLabel(i, plan.people)} paid as a lump sum, ${money(i.amount)}` });
       continue;
     }
     const s = Math.max(start, t.freedom);
-    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
+    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${money(annual)} a year` });
   }
   for (const p of f.policies) {
-    if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${moneyText(p.benefit)}` });
+    if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${money(p.benefit)}` });
   }
   for (const p of f.assets) {
-    if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${moneyText(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
+    if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${money(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
   }
   plan.people.forEach((p) => {
     const medicare = monthAtAge(p, 65);
@@ -1303,8 +1304,6 @@ function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perD
   }
   return Math.max(0, b);
 }
-
-const moneyText = (n: number) => Math.round(n).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export function project(input: Plan, options: ProjectOptions = {}): Result {
   const today = options.today ?? new Date();
@@ -1470,7 +1469,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
     })),
     {
       id: "tax",
-      label: `Tax on withdrawals (${Math.round(tax * 100)}%)`,
+      label: `Tax on withdrawals (${rate(tax)})`,
       group: "tax",
       averageAnnual: netTax(netFlows),
       firstYear: f.taxCost ? firstYear(f.taxCost) : Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
@@ -1478,7 +1477,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
     },
     {
       id: "fees",
-      label: `Investment fees (${(fees * 100).toFixed(2).replace(/\.?0+$/, "")}% a year)`,
+      label: `Investment fees (${rate(fees)} a year)`,
       group: "fees",
       averageAnnual: feeTotal / freedomYears,
       firstYear: Math.max(0, req.nestEgg) * fees,
@@ -1717,7 +1716,7 @@ export function availableLevers(plan: Plan): Lever[] {
     levers.push({
       id: "downsize",
       label: `Downsize at ${person.name}'s ${age}`,
-      detail: `Sell ${assetLabel(home, plan)} and buy a home for about ${moneyText(price)}, ${Math.round((1 - DOWNSIZE_SHARE) * 100)}% less; the difference joins your savings and upkeep falls with it.`,
+      detail: `Sell ${assetLabel(home, plan)} and buy a home for about ${money(price)}, ${percent(1 - DOWNSIZE_SHARE)} less; the difference joins your savings and upkeep falls with it.`,
       advisor: "you",
       apply: (p) => downsize(p, home.id, { when, price, upkeep: Math.round((upkeep * DOWNSIZE_SHARE) / 100) * 100 }),
     });
@@ -1735,7 +1734,7 @@ export function availableLevers(plan: Plan): Lever[] {
     levers.push({
       id: "lower-fees",
       label: "Cut investment and advice fees to 0.25%",
-      detail: `From ${((plan.assumptions.fees ?? 0) * 100).toFixed(2)}% of your balance a year, e.g. low-cost index funds and a flat-fee planner.`,
+      detail: `From ${rate(plan.assumptions.fees ?? 0)} of your balance a year, e.g. low-cost index funds and a flat-fee planner.`,
       advisor: "planner",
       apply: (p) => ({ ...p, assumptions: { ...p.assumptions, fees: 0.0025 } }),
     });

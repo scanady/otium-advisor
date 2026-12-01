@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { Segmented } from "../components/fields";
 import { ageAt, project, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
-import { money, monthLabel, monthLabelLong } from "../format";
+import { money, monthLabel, monthLabelLong, rate } from "../format";
 import { yearCommentary } from "../narrative";
 import type { PageProps } from "./types";
 import "./YearsPage.css";
@@ -43,12 +43,6 @@ const kindsOf = (events: PlanEvent[]): Kind[] => {
   const seen = new Set(events.map(kindOf));
   return KIND_ORDER.filter((k) => seen.has(k));
 };
-
-/** Negative amounts keep their sign, set with a true minus. Withdrawn goes negative when income beats spending. */
-const balance = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
-
-/** 2.5% stays 2.5%, 4% stays 4%. */
-const pct1 = (n: number) => `${(n * 100).toFixed(1).replace(/\.0$/, "")}%`;
 
 const dash = (n: number, format: (n: number) => string = money) => (Math.round(n) === 0 ? "—" : format(n));
 
@@ -248,11 +242,11 @@ export function YearsPage({ plan, result }: PageProps) {
                       <td className="num">{dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0))}</td>
                       <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>
                       <td className="num">{dash(row.income)}</td>
-                      <td className="num">{dash(row.withdrawals, balance)}</td>
-                      <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{balance(row.endBalance)}</td>
-                      <td className="num">{dash(row.assets, balance)}</td>
-                      <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : balance(Math.max(0, p10))}</td>
-                      <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{balance(row.endBalanceNominal)}</td>
+                      <td className="num">{dash(row.withdrawals)}</td>
+                      <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{money(row.endBalance)}</td>
+                      <td className="num">{dash(row.assets)}</td>
+                      <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : money(Math.max(0, p10))}</td>
+                      <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{money(row.endBalanceNominal)}</td>
                       <td className="yr-why">
                         {row.events.length > 0 && (
                           <ul className="yr-events">
@@ -281,9 +275,9 @@ export function YearsPage({ plan, result }: PageProps) {
           Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
         </p>
         <p className="note yr-foot">
-          Steady balance uses {pct1(plan.assumptions.returnBefore)} a year after inflation while saving and {pct1(plan.assumptions.returnAfter)} in freedom. In that
-          year's dollars grows it by {pct1(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the unplanned; they are counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the{" "}
-          {pct1(plan.assumptions.withdrawalTax)} tax on it.
+          Steady balance uses {rate(plan.assumptions.returnBefore)} a year after inflation while saving and {rate(plan.assumptions.returnAfter)} in freedom. In that
+          year's dollars grows it by {rate(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the unplanned; they are counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the{" "}
+          {rate(result.taxRate)} of it that goes to tax.
         </p>
       </section>
     </div>

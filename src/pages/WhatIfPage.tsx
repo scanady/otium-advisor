@@ -4,7 +4,7 @@ import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from ".
 import { NumberField, Segmented, Slider } from "../components/fields";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
-import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
+import { ageLabel, duration, money, monthLabel, percent, points, rate, signed } from "../format";
 import { headline } from "../narrative";
 import { cancelSale, downsize, downsizeOf, upkeepOf, type Downsize } from "../assets";
 import {
@@ -30,15 +30,11 @@ import { describeChanges } from "../changes";
 
 /* ------------------------------------------------------------ helpers */
 
-const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
-/** Fees need two decimals: 0.25%. */
-const pct2 = (n: number) => `${Math.round(n * 10000) / 100}%`;
-
 const HEALTH: BaselineId[] = ["health-before-medicare", "health-medicare"];
 const FEE_CHOICES = [0.0025, 0.005, 0.01, 0.015];
 
 function baselineAmount(b: BaselineCost): string {
-  return BASELINE_INFO[b.id].unit === "share" ? `${pct(b.amount)} of spending` : `${moneyShort(b.amount)} a person`;
+  return BASELINE_INFO[b.id].unit === "share" ? `${rate(b.amount)} of spending` : `${money(b.amount)} a person`;
 }
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
@@ -63,11 +59,11 @@ const LEGACY_OPTIONS: { value: LegacyMode; label: string; hint: string }[] = [
 
 
 function legacyText(l: Plan["legacy"]): string {
-  return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${moneyShort(l.target)}` : "spending it all";
+  return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${money(l.target)}` : "spending it all";
 }
 
 function goalAmount(g: Goal): string {
-  const total = moneyShort(g.amount * g.count);
+  const total = money(g.amount * g.count);
   if (g.frequency === "once") return `${total} once`;
   return `${total} ${g.everyYears > 1 ? `every ${g.everyYears} years` : "a year"}`;
 }
@@ -363,11 +359,11 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
     }));
   const toggleBaseline = (id: BaselineId, enabled: boolean) => edit((d) => ({ ...d, baseline: d.baseline.map((b) => (b.id === id ? { ...b, enabled } : b)) }));
   const baselineOff = draft.baseline.filter((b) => !b.enabled).length;
-  const costsSummary = [`Fees ${pct2(fee)}`, healthAt && healthScale !== 100 ? `health ${healthScale}%` : null, baselineOff > 0 ? `${baselineOff} switched off` : "all costs on"].filter(Boolean).join(", ");
+  const costsSummary = [`Fees ${rate(fee)}`, healthAt && healthScale !== 100 ? `health ${healthScale}%` : null, baselineOff > 0 ? `${baselineOff} switched off` : "all costs on"].filter(Boolean).join(", ");
 
   const lifestyleParts = (["want", "wish"] as const).flatMap((p) => {
     if (!plan.goals.some((g) => g.priority === p)) return [];
-    return [draft.goals.some((g) => g.priority === p && planGoal(g.id)) ? `${PRIORITY_LABEL[p]}s ${Math.round(groupScale(p) * 100)}%` : `no ${p}s`];
+    return [draft.goals.some((g) => g.priority === p && planGoal(g.id)) ? `${PRIORITY_LABEL[p]}s ${percent(groupScale(p))}` : `no ${p}s`];
   });
   const leftOut = plan.goals.filter((g) => !draft.goals.some((x) => x.id === g.id)).length;
   if (leftOut > 0) lifestyleParts.push(`${leftOut} left out`);
@@ -386,7 +382,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
   const homePriceMax = home ? Math.max(100_000, Math.ceil((Math.max(home.value, homeNext?.price ?? 0) * 1.5) / 50_000) * 50_000) : 0;
   const homeUpkeepMax = Math.max(10_000, Math.ceil(Math.max(homeUpkeepYearly * 2, homeNext?.upkeep ?? 0) / 5_000) * 5_000);
   const homeAge = homeNext && homeNext.when.type === "age" ? homeNext.when.age : homeNext && homeNext.when.type === "year" ? homeNext.when.year - leadPerson.birthYear : 75;
-  const homeSummary = !home ? "" : homeNext ? `Downsize at ${homeAge} to ${moneyShort(homeNext.price)}` : homeSale ? "Selling" : "Keep it";
+  const homeSummary = !home ? "" : homeNext ? `Downsize at ${homeAge} to ${money(homeNext.price)}` : homeSale ? "Selling" : "Keep it";
   const setHomePlan = (on: boolean) => {
     if (!home) return;
     edit((d) =>
@@ -580,7 +576,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                   label={label}
                   hint={
                     included
-                      ? `${label} come to ${money(annual)} a year at freedom${once > 0 ? `, plus ${moneyShort(once)} of one-time purchases` : ""}.`
+                      ? `${label} come to ${money(annual)} a year at freedom${once > 0 ? `, plus ${money(once)} of one-time purchases` : ""}.`
                       : `Every ${p} is left out below.`
                   }
                 >
@@ -671,7 +667,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                 label="Investment and advice fees"
                 size="sm"
                 value={String(fee)}
-                options={feeChoices.map((f) => ({ value: String(f), label: pct2(f) }))}
+                options={feeChoices.map((f) => ({ value: String(f), label: rate(f) }))}
                 onChange={(v) => edit((d) => ({ ...d, assumptions: { ...d.assumptions, fees: Number(v) } }))}
               />
             </Control>
@@ -749,7 +745,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                       max={homePriceMax}
                       step={10_000}
                       mark={planNext?.price}
-                      format={moneyShort}
+                      format={money}
                       onChange={(price) => setHomeMove({ price })}
                     />
                   </Control>
@@ -761,7 +757,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                       max={homeUpkeepMax}
                       step={500}
                       mark={planNext?.upkeep}
-                      format={moneyShort}
+                      format={money}
                       onChange={(upkeep) => setHomeMove({ upkeep })}
                     />
                   </Control>
@@ -783,7 +779,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                   max={Math.max(5_000_000, Math.ceil(Math.max(plan.legacy.target, draft.legacy.target) / 50_000) * 50_000)}
                   step={50_000}
                   mark={plan.legacy.mode === "target" ? plan.legacy.target : undefined}
-                  format={moneyShort}
+                  format={money}
                   onChange={(target) => edit((d) => ({ ...d, legacy: { ...d.legacy, target } }))}
                 />
               </Control>
@@ -809,7 +805,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
               label="If returns turn out"
               hint={
                 preset
-                  ? `${preset.summary} ${pct(preset.values.returnBefore)} while saving, ${pct(preset.values.returnAfter)} in freedom, after inflation.`
+                  ? `${preset.summary} ${rate(preset.values.returnBefore)} while saving, ${rate(preset.values.returnAfter)} in freedom, after inflation.`
                   : "You're using your own numbers. Choosing a preset replaces them; fees and tax on withdrawals stay as they are."
               }
             >
@@ -860,7 +856,7 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
                 <p className="wi-death__result">
                   About <b>{money(check.coverNeeded)}</b> more life cover on {deadName} would keep {survivorName} as funded as the plan is now.{" "}
                   <button type="button" className="btn btn--line btn--sm" onClick={tryCover}>
-                    Try {moneyShort(check.coverNeeded)} of term cover
+                    Try {money(check.coverNeeded)} of term cover
                   </button>
                   <span className="note"> It's added with no premium; add the premium once you have a quote.</span>
                 </p>

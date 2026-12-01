@@ -9,7 +9,8 @@
     "sample": "PLAN_FILE=.sample/plan.json vite --port 5318 --strictPort --open false --bypass-lock",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:format": "node scripts/check-format.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.1",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { moneyShort } from "../format";
+import { axisMoney, money } from "../format";
 
 export type Tone = "ink" | "green" | "grey" | "red";
 
@@ -138,7 +138,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
           <g key={v}>
             <line x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} className={v === 0 ? "bchart__base" : "bchart__grid"} />
             <text x={M.left - 10} y={y(v)} className="bchart__tick" textAnchor="end" dominantBaseline="middle">
-              {moneyShort(v)}
+              {axisMoney(v)}
             </text>
           </g>
         ))}
@@ -236,7 +236,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
                     <i className={`bchart__key bchart__key--${s.kind} bchart__key--${s.tone}`} />
                     {s.label}
                   </dt>
-                  <dd>{moneyShort(Math.max(0, s.values[hover]!))}</dd>
+                  <dd>{money(Math.max(0, s.values[hover]!))}</dd>
                 </div>
               ),
             )}
@@ -247,7 +247,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
                   {band.label}
                 </dt>
                 <dd>
-                  {moneyShort(band.low[hover])}–{moneyShort(band.high[hover])}
+                  {money(band.low[hover])}–{money(band.high[hover])}
                 </dd>
               </div>
             )}
