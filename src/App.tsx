@@ -54,7 +54,12 @@ export function App() {
   const { page, section } = route;
   const [save, setSave] = useState<SaveState>("loading");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [scenario, setScenario] = useState<Plan | null>(null);
+  // A What-if draft, and the plan as it was when the draft began: adopting copies only what the draft changed.
+  const [draft, setDraft] = useState<{ plan: Plan; base: Plan } | null>(null);
+  const planRef = useRef<Plan | null>(null);
+  planRef.current = plan;
+  const scenario = draft?.plan ?? null;
+  const setScenario = useCallback((p: Plan | null) => setDraft((d) => (p ? { plan: p, base: d?.base ?? planRef.current ?? p } : null)), []);
   const dirty = useRef(false);
   const routeFromHashPage = useRef(route.page);
 
@@ -120,11 +125,11 @@ export function App() {
   }, []);
 
   const openWhatIf = useCallback(
-    (draft: Plan) => {
-      setScenario(draft);
+    (next: Plan) => {
+      setScenario(next);
       go("whatif");
     },
-    [go],
+    [go, setScenario],
   );
 
   // Typing stays responsive: projections run on the deferred plan.
@@ -273,7 +278,7 @@ export function App() {
       <main className="main" id="main">
         {page === "overview" && <OverviewPage {...props} />}
         {page === "goals" && <GoalsPage {...props} />}
-        {page === "whatif" && <WhatIfPage {...props} scenario={scenario} setScenario={setScenario} />}
+        {page === "whatif" && <WhatIfPage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
         {page === "money" && <MoneyPage {...props} />}
         {page === "assumptions" && <AssumptionsPage {...props} />}
         {page === "years" && <YearsPage {...props} />}

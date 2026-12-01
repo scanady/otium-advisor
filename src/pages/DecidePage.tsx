@@ -234,7 +234,7 @@ function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
   return (
     <details className="dc-more dc-taxyears">
       <summary>
-        Year by year as the plan stands: {percent(tp.effectiveRate)} of withdrawals to tax, {moneyShort(tp.lifetimeTax)} in all
+        Year by year as the plan stands: {percent(tp.effectiveRate)} of withdrawals go to tax
       </summary>
       <div className="dc-taxyears__scroll">
         <table>
@@ -367,10 +367,10 @@ function MetricsRow({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | n
         <small>To heirs, after tax</small>
         <b>{moneyShort(m.legacy)}</b>
       </span>
-      {m.tax !== undefined && (
+      {m.taxRate !== undefined && (
         <span>
-          <small>Lifetime tax</small>
-          <b>{moneyShort(m.tax)}</b>
+          <small>Of withdrawals, to tax</small>
+          <b>{percent(m.taxRate)}</b>
         </span>
       )}
       {m.cutShare !== undefined && m.cutShare > 0.005 && (

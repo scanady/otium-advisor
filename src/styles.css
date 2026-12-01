@@ -1683,3 +1683,10 @@ details > summary::-webkit-details-marker {
 .income-name {
   grid-column: 1 / -1;
 }
+
+/* ---- Tax on withdrawals: worked out, or your own */
+
+.wtax {
+  display: grid;
+  gap: 8px;
+}

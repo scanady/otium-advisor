@@ -41,5 +41,7 @@ export interface PageProps {
 export interface WhatIfProps extends PageProps {
   /** Draft copy of the plan being explored; null = not started. Survives page changes. */
   scenario: Plan | null;
+  /** The plan as it was when the draft began; adopting copies only what the draft changed from it. */
+  scenarioBase: Plan | null;
   setScenario: (p: Plan | null) => void;
 }

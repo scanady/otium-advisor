@@ -98,3 +98,16 @@ describe("import with sources", () => {
     expect(bad.accounts).toHaveLength(0);
   });
 });
+
+describe("saving advice stays within pay", () => {
+  it("rules out saving more than you take home", () => {
+    const base = samplePlan();
+    // Both still working, with known take-home pay far below what full funding needs.
+    const plan = { ...base, people: base.people.map((p) => ({ ...p, workIncome: 40_000 })) };
+    const d = decisionsFor(plan, today).find((x) => x.key === "freedom-date")!;
+    const saving = d.options.find((o) => o.id === "saving")!;
+    expect(saving.ruledOut).toMatch(/more than you take home/);
+    const priced = priceDecisions(plan, today)["freedom-date"];
+    expect(d.advise(d.options.map((option) => ({ option, metrics: priced[option.id] })), plan.objective).recommended).not.toBe("saving");
+  });
+});

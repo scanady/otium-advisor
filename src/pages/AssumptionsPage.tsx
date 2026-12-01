@@ -4,7 +4,7 @@ import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
 import { MAX_RUNS, project } from "../engine";
 import { money, moneyShort, percent, points, signed } from "../format";
-import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, type Plan } from "../plan";
+import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, type Assumptions, type LegacyMode, type Plan } from "../plan";
 import type { PageProps } from "./types";
 import "./AssumptionsPage.css";
 
@@ -274,7 +274,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </div>
         <div className="as-rows">
           {FIELDS.map((f) => {
-            const dflt = f.key === "withdrawalTax" ? null : f.key === "fees" ? DEFAULT_FEES : middle[f.key as keyof typeof middle];
+            const dflt = f.key === "withdrawalTax" ? null : f.key === "fees" ? DEFAULT_FEES : f.key === "gainsTax" ? DEFAULT_GAINS_TAX : middle[f.key as keyof typeof middle];
             const fmt = f.key === "fees" ? pct2 : pct;
             return (
               <div className="as-row" key={f.key}>
@@ -291,10 +291,10 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                   <NumberField kind="percent" label={`${f.label}, percent`} value={a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
                   {dflt !== null && !same(dflt, a[f.key]) ? (
                     <button type="button" className="link as-row__reset" onClick={() => setAssumption(f.key, dflt)}>
-                      {f.key === "fees" ? `Use the default ${fmt(dflt)}` : `Use Middle’s ${fmt(dflt)}`}
+                      {f.key === "fees" || f.key === "gainsTax" ? `Use the default ${fmt(dflt)}` : `Use Middle’s ${fmt(dflt)}`}
                     </button>
                   ) : dflt !== null ? (
-                    <span className="as-same">{f.key === "fees" ? "Same as the default" : "Same as Middle"}</span>
+                    <span className="as-same">{f.key === "fees" || f.key === "gainsTax" ? "Same as the default" : "Same as Middle"}</span>
                   ) : f.key === "withdrawalTax" ? (
                     a.withdrawalTaxAuto ? (
                       <span className="as-same">Worked out year by year</span>

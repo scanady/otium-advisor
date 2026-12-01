@@ -144,7 +144,7 @@ export function decisionMetrics(input: Plan, today: Date = new Date(), runs = LE
   const tax = taxPlan(input, today);
   const plan = input.assumptions.withdrawalTaxAuto ? { ...input, assumptions: { ...input.assumptions, withdrawalTax: Math.round(tax.effectiveRate * 1000) / 1000 } } : input;
   const r = project(plan, { today, runs, skipEarliest: true });
-  return { fundedRatio: r.fundedRatio, lasts: r.odds.lasts, needsLast: r.odds.needsLast, freedom: r.timeline.freedom, legacy: legacyAfterTax(plan, r, tax, today), tax: tax.lifetimeTax, cutShare: r.odds.cutShare, taxRate: tax.effectiveRate };
+  return { fundedRatio: r.fundedRatio, lasts: r.odds.lasts, needsLast: r.odds.needsLast, freedom: r.timeline.freedom, legacy: legacyAfterTax(plan, r, tax, today), cutShare: r.odds.cutShare, taxRate: tax.effectiveRate };
 }
 
 /* ----------------------------------------------------------- the objective */
@@ -473,13 +473,20 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
   if (r.requiredMonthly !== null && Math.abs(r.requiredMonthly - contribution) >= 100) {
     const need = Math.round(r.requiredMonthly / 50) * 50;
     const more = need > contribution;
+    // Pay is known only when every one of you still working has given take-home pay.
+    const takeHome = working.length && working.every((p) => p.workIncome > 0) ? working.reduce((s, p) => s + p.workIncome, 0) / 12 : null;
     freedomOptions.push({
       id: "saving",
       label: `Save ${money(need)} a month, keep ${monthLabel(t.freedom)}`,
       detail: more ? `${money(need - contribution)} more a month until you stop working.` : `${money(contribution - need)} less a month, and still fully funded.`,
       apply: (p) => withMonthlySaving(p, need),
       caveat: more && max === null ? `Only if you can find ${money(need - contribution)} more a month from pay without strain; say the most you could save under "How we'll choose".` : undefined,
-      ruledOut: more && max !== null && need > max ? `More than the ${money(max)} a month you said you could save.` : undefined,
+      ruledOut:
+        more && max !== null && need > max
+          ? `More than the ${money(max)} a month you said you could save.`
+          : more && takeHome !== null && need - contribution > takeHome
+            ? `${money(need - contribution)} more a month is more than you take home (${money(takeHome)} a month).`
+            : undefined,
       actions: [savingAction(need)],
     });
   }
@@ -801,12 +808,12 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       stage: "withdrawals",
       question: "In what order will you draw on your accounts, and will you convert to Roth?",
       why:
-        `As the plan stands, about ${percent(ledgerNow.effectiveRate)} of each dollar you withdraw goes to tax: some ${moneyShort(ledgerNow.lifetimeTax)} over your lives, in today's dollars. ` +
+        `As the plan stands, about ${percent(ledgerNow.effectiveRate)} of each dollar you withdraw goes to tax. ` +
         `Required withdrawals start for ${rmdStart} and count as income whether you need them or not; heirs pay tax on pre-tax money they inherit.`,
       advisor: "tax",
       needs: ["savings", "social-security", "income", "spending"],
       after: ["freedom-date", "social-security"],
-      provisional: null,
+      provisional: "The year-by-year tax figures behind these options are being corrected: conversions are currently overstated. Until then the advisor shows the options without recommending one.",
       priced: true,
       options: strategies.map((s) => {
         const converted = s.tax.convertTo === null ? 0 : taxPlan({ ...plan, tax: s.tax }, today).converted;
@@ -822,14 +829,11 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
               : [{ text: `Each December from freedom, convert pre-tax savings to Roth up to the top of the ${percent(s.tax.convertTo)} bracket; ask a tax advisor to size it each year`, who: "tax" as Advisor, dueDays: null }],
         };
       }),
-      advise: (ev, obj) => {
-        const best = byObjective(ev, obj);
-        const chosen = ev.find((e) => e.option.id === best.recommended)?.metrics;
-        const base = ev.find((e) => e.option.id === "conventional")?.metrics;
-        if (chosen?.taxRate === undefined || base?.taxRate === undefined || best.recommended === "conventional") return best;
-        const d = base.taxRate - chosen.taxRate;
-        return { ...best, reason: `${best.reason} ${percent(chosen.taxRate)} of each dollar withdrawn goes to tax, against ${percent(base.taxRate)} drawing in the usual order${d < 0 ? ": more tax now, so heirs and later years pay less" : ""}.` };
-      },
+      advise: () => ({
+        recommended: null,
+        reason: "No recommendation for now: the way conversions are counted overstates what they're worth, so ranking these options could point the wrong way. Talk this one through with a tax advisor.",
+        flip: null,
+      }),
       basisOf: (p) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
       revisitMonths: 12,
     });

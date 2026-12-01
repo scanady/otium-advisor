@@ -8,6 +8,7 @@ import { PoliciesEditor } from "../components/PoliciesEditor";
 import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
+import { WithdrawalTax } from "../components/WithdrawalTax";
 import { Ring } from "../components/viz";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
@@ -1140,7 +1141,7 @@ function AssumptionsStep({ plan, result, update, go }: Ctx) {
   const a = plan.assumptions;
   const preset = matchingPreset(a);
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
-  const set = (key: "withdrawalTax" | "fees", value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
+  const set = (key: "fees", value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
   const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
   return (
     <>
@@ -1203,19 +1204,9 @@ function AssumptionsStep({ plan, result, update, go }: Ctx) {
             )}
           </span>
         </div>
-        <div className="ci-ask">
-          <span className="ci-ask__label">
-            Tax on money you take out
-            <small>
-              One flat rate on withdrawals. A tax advisor can turn it into a real strategy.{" "}
-              <button type="button" className="link" onClick={() => go("next")}>
-                See next steps
-              </button>
-            </small>
-          </span>
-          <span className="ci-ask__control">
-            <NumberField kind="percent" label="Tax on withdrawals, percent" min={0} max={0.6} width="7rem" value={a.withdrawalTax} onChange={(n) => set("withdrawalTax", n)} />
-          </span>
+        <div className="ci-ask ci-ask--stack">
+          <span className="ci-ask__label">Tax on money you take out</span>
+          <WithdrawalTax plan={plan} update={update} />
         </div>
       </section>
 

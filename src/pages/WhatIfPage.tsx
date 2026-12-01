@@ -92,15 +92,28 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan) => Plan; piece: 
   { label: "what you leave behind", take: (p, s) => ({ ...p, legacy: s.legacy }), piece: (p) => p.legacy },
   {
     label: "your home and other assets",
-    take: (p, s) => ({ ...p, assets: s.assets, goals: [...p.goals.filter((g) => !g.asset), ...s.goals.filter((g) => g.asset)] }),
-    piece: (p) => [p.assets, p.goals.filter((g) => g.asset)],
+    // What if decides sales, downsizing and borrowing; values and loans stay as they are on the plan now.
+    take: (p, s) => ({
+      ...p,
+      assets: s.assets.map((a) => {
+        const now = p.assets.find((x) => x.id === a.id);
+        return now ? { ...now, sale: a.sale, borrow: a.borrow } : a;
+      }),
+      goals: [...p.goals.filter((g) => !g.asset), ...s.goals.filter((g) => g.asset)],
+    }),
+    piece: (p) => [p.assets.map((a) => [a.id, a.sale, a.borrow]), p.goals.filter((g) => g.asset)],
   },
   {
     label: "the lifestyle you've kept in",
     take: (p, s) => ({ ...p, goals: [...p.goals.filter((g) => g.asset), ...s.goals.filter((g) => !g.asset)] }),
     piece: (p) => p.goals.filter((g) => !g.asset),
   },
-  { label: "the market assumptions", take: (p, s) => ({ ...p, assumptions: { ...s.assumptions, fees: p.assumptions.fees } }), piece: (p) => ({ ...p.assumptions, fees: 0 }) },
+  {
+    label: "the market assumptions",
+    // The withdrawal tax is worked out (or set) on the plan itself; a draft's copy of it may be stale.
+    take: (p, s) => ({ ...p, assumptions: { ...s.assumptions, fees: p.assumptions.fees, withdrawalTax: p.assumptions.withdrawalTax, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto } }),
+    piece: (p) => ({ ...p.assumptions, fees: 0, withdrawalTax: 0, withdrawalTaxAuto: false }),
+  },
   { label: "the investment fees", take: (p, s) => ({ ...p, assumptions: { ...p.assumptions, fees: s.assumptions.fees } }), piece: (p) => p.assumptions.fees },
   { label: "the built-in costs", take: (p, s) => ({ ...p, baseline: s.baseline }), piece: (p) => p.baseline },
 ];
@@ -114,6 +127,14 @@ function drivers(plan: Plan, scenario: Plan, base: Result): Driver[] {
     out.push({ label: d.label, funded: (r.fundedRatio - base.fundedRatio) * 100 });
   }
   return out.sort((a, b) => Math.abs(b.funded) - Math.abs(a.funded));
+}
+
+/**
+ * The plan with the draft's What-if choices applied, and nothing else from the draft: only the
+ * choices the draft changed from where it began (`base`), so edits made elsewhere since then stay.
+ */
+export function adoptScenario(plan: Plan, scenario: Plan, base: Plan): Plan {
+  return DIMENSIONS.reduce((p, d) => (differs(d.piece(base), d.piece(scenario)) ? d.take(p, scenario) : p), plan);
 }
 
 function Commentary({ active, base, now, list }: { active: boolean; base: Result; now: Result; list: Driver[] }) {
@@ -243,7 +264,7 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
 
 /* ------------------------------------------------------------ page */
 
-export function WhatIfPage({ plan, result, update, levers, go, scenario, setScenario }: WhatIfProps) {
+export function WhatIfPage({ plan, result, update, levers, go, scenario, scenarioBase, setScenario }: WhatIfProps) {
   const draft = scenario ?? plan;
   const active = scenario !== null;
   const edit = (fn: (p: Plan) => Plan) => setScenario(fn(draft));
@@ -397,9 +418,13 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
   const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Range of markets" } : undefined;
   const ages = outPlan.people.map((p, i) => ({ name: p.name, ages: out.years.map((y) => y.ages[i]) }));
 
+  /**
+   * Only what What if changes is copied onto the plan as it is now, so anything done elsewhere since
+   * the draft began (decisions, check-ins, figure sources, tax settings, balances) stays.
+   */
   const adopt = () => {
     if (!scenario) return;
-    update(() => ({ ...scenario, synthetic: plan.synthetic }));
+    update((p) => adoptScenario(p, scenario, scenarioBase ?? p));
     setScenario(null);
   };
 

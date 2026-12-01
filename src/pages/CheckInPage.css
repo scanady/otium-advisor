@@ -1233,3 +1233,8 @@
 .ci-todos small {
   color: var(--grey);
 }
+
+.ci-ask--stack {
+  flex-direction: column;
+  align-items: stretch;
+}

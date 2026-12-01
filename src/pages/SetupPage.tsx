@@ -33,6 +33,7 @@ import { PoliciesEditor } from "../components/PoliciesEditor";
 import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
+import { WithdrawalTax } from "../components/WithdrawalTax";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { ageAt, freedomMonth, monthAtAge, project, socialSecurityFactor, type Result } from "../engine";
@@ -1214,8 +1215,6 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   { mode: "spend", title: "Spend it all", text: "Plan to end at zero by the last age in the plan. The smallest nest egg, with no cushion if you live longer or markets disappoint." },
 ];
 
-const TAX_CHOICES = ["5", "10", "15", "20", "25"];
-
 function CautionStep({ plan, result, update }: { plan: Plan; result: Result; update: UpdatePlan }) {
   const a = plan.assumptions;
   const preset = matchingPreset(a);
@@ -1232,7 +1231,6 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
     setAssumptions({ fees: v === "yes" ? advisorPct + FUND_FEES : DEFAULT_FEES });
   };
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
-  const taxKey = String(Math.round(a.withdrawalTax * 100));
 
   return (
     <>
@@ -1294,32 +1292,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
 
       <div className="su-group">
         <h3 className="su-h3">Tax on what you withdraw</h3>
-        <p className="comment">
-          Money from retirement accounts is taxed like income when you take it out. Money from savings you already paid tax on mostly isn't. The plan uses one flat rate as a stand-in.
-        </p>
-        <div className="su-tax">
-          <Segmented
-            label="Tax on withdrawals"
-            value={TAX_CHOICES.includes(taxKey) && Math.abs(a.withdrawalTax * 100 - Number(taxKey)) < 0.01 ? taxKey : null}
-            options={TAX_CHOICES.map((t) => ({ value: t, label: `${t}%` }))}
-            onChange={(v) => setAssumptions({ withdrawalTax: Number(v) / 100 })}
-          />
-          <NumberField label="Tax on withdrawals, percent" kind="percent" min={0} max={0.6} width="6rem" value={a.withdrawalTax} onChange={(withdrawalTax) => setAssumptions({ withdrawalTax })} />
-        </div>
-        <dl className="su-guide">
-          <div>
-            <dt>5% to 10%</dt>
-            <dd>Most of your money is Roth or already-taxed savings, or you'll spend modestly.</dd>
-          </div>
-          <div>
-            <dt>15%</dt>
-            <dd>A mix of account types and moderate spending. A reasonable starting point.</dd>
-          </div>
-          <div>
-            <dt>20% to 25%</dt>
-            <dd>Nearly all pre-tax 401(k) or IRA money and high spending.</dd>
-          </div>
-        </dl>
+        <WithdrawalTax plan={plan} update={update} />
       </div>
 
       <div className="su-group">

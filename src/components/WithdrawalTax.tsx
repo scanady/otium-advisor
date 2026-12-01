@@ -1,0 +1,39 @@
+import { useMemo } from "react";
+import { percent } from "../format";
+import type { Plan } from "../plan";
+import type { UpdatePlan } from "../pages/types";
+import { taxPlan } from "../taxplan";
+import { NumberField } from "./fields";
+
+/**
+ * The tax on withdrawals: worked out year by year by default, with your own rate as an override
+ * and a way back. Typing a rate is the only thing that turns the worked-out rate off.
+ */
+export function WithdrawalTax({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+  const a = plan.assumptions;
+  const worked = useMemo(() => taxPlan(plan).effectiveRate, [plan]);
+  const setAuto = (withdrawalTaxAuto: boolean) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto } }));
+  return (
+    <div className="wtax">
+      {a.withdrawalTaxAuto ? (
+        <p className="comment">
+          About <b>{percent(worked)}</b> of each dollar you withdraw goes to tax, worked out year by year from your accounts, income, home state and Social Security. It follows your
+          plan as it changes.{" "}
+          <button type="button" className="link" onClick={() => setAuto(false)}>
+            Use my own rate
+          </button>
+        </p>
+      ) : (
+        <p className="comment">
+          The plan uses your own rate instead of the worked-out {percent(worked)}.{" "}
+          <button type="button" className="link" onClick={() => setAuto(true)}>
+            Use the worked-out rate
+          </button>
+        </p>
+      )}
+      {!a.withdrawalTaxAuto && (
+        <NumberField label="Your own tax rate on withdrawals, percent" kind="percent" min={0} max={0.6} width="6rem" value={a.withdrawalTax} onChange={(withdrawalTax) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTax } }))} />
+      )}
+    </div>
+  );
+}

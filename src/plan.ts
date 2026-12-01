@@ -489,8 +489,6 @@ export interface DecisionMetrics {
   freedom: number;
   /** What's left for heirs after their tax, today's dollars, steady path. */
   legacy: number;
-  /** Federal and state tax, Medicare's income-related premiums and penalties from freedom on, today's dollars. */
-  tax?: number;
   /** Share of freedom spent with wants and wishes cut by a spending guardrail. */
   cutShare?: number;
   /**
