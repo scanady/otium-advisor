@@ -38,6 +38,7 @@ const FIELDS: FieldSpec[] = [
   { key: "volatilityAfter", label: "Swings in freedom", worse: 0.01, min: 0, max: 0.5 },
   { key: "inflation", label: "Inflation", worse: null, min: 0, max: 0.15 },
   { key: "withdrawalTax", label: "Tax on withdrawals", worse: 0.01, min: 0, max: 0.6 },
+  { key: "gainsTax", label: "Tax on gains when you sell", worse: 0.05, min: 0, max: 0.5 },
   { key: "fees", label: "Investment and advice fees", worse: 0.0075, min: 0, max: 0.05 },
 ];
 
@@ -55,6 +56,8 @@ function explanation(key: Key, a: Assumptions): string {
       return "Only converts between today's dollars and future dollars. Every figure in the plan is in today's dollars, so changing it doesn't change what you can afford.";
     case "withdrawalTax":
       return "The share of each withdrawal from savings that goes to tax. Income such as Social Security is treated as already after tax. One flat rate is a stand-in; a tax advisor can replace it with a real withdrawal order.";
+    case "gainsTax":
+      return "Tax on the gain when you sell a property, business or other asset, after selling costs. 15% is the federal long-term rate for most households; add your state's rate. Up to $250,000 of gain each ($500,000 for a couple) on the home you live in is tax-free.";
     case "fees":
       return `Fund expense ratios plus any advisor fee charged as a percentage of your assets. A 1% advisory fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${pct2(a.fees)} a year from your balance.`;
   }

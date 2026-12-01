@@ -32,7 +32,8 @@
   opacity: 0.08;
 }
 
-.pflow__link--income {
+.pflow__link--income,
+.pflow__link--assets {
   fill: var(--green);
 }
 
@@ -87,7 +88,8 @@
   transition: y 500ms var(--ease), height 500ms var(--ease);
 }
 
-.pflow__node--income .pflow__bar {
+.pflow__node--income .pflow__bar,
+.pflow__node--assets .pflow__bar {
   fill: var(--green);
 }
 

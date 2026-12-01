@@ -1,4 +1,4 @@
-import { ageAt, firstRetiree, type Result, type YearRow } from "./engine";
+import { ageAt, firstRetiree, yearOfMonth, type Result, type YearRow } from "./engine";
 import { ageLabel, money, moneyShort, monthLabelLong, percent } from "./format";
 import type { Plan } from "./plan";
 
@@ -10,6 +10,14 @@ export interface Segment {
 
 /** The one-sentence answer at the top of the plan. */
 export function headline(plan: Plan, r: Result): Segment[] {
+  const segs = headlineCore(plan, r);
+  if (plan.legacy.mode === "target" && plan.legacy.countAssets && r.assetsLeft > 0) {
+    segs.push({ text: " Your home and other assets leave about " }, { text: moneyShort(r.assetsLeft), tone: "strong" }, { text: ", which counts toward what you leave." });
+  }
+  return segs;
+}
+
+function headlineCore(plan: Plan, r: Result): Segment[] {
   const when = monthLabelLong(r.timeline.freedom);
   const lead = plan.people[firstRetiree(plan.people)];
   if (r.gap <= 0) {
@@ -102,6 +110,11 @@ export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Resul
         ? `Income covers every goal; ${moneyShort(-row.withdrawals)} goes back into savings.`
         : `Draw ${moneyShort(row.withdrawals)}${covered > 0 ? `; income covers ${percent(covered)} of goals` : ""}.`,
     );
+  }
+  if (kinds.has("sale")) {
+    const sold = r.assets.filter((a) => a.sale && yearOfMonth(a.sale.month) === row.year);
+    const net = sold.reduce((sum, a) => sum + (a.sale?.net ?? 0), 0);
+    parts.push(net > 0 ? `A sale brings ${moneyShort(net)} into savings after costs, loans and tax.` : "A sale clears what's owed on it.");
   }
   if (kinds.has("purchase")) parts.push("A large one-time cost lands this year.");
   if (kinds.has("depletion") && r.depletion !== null) parts.push("On the steady path the money runs out here.");

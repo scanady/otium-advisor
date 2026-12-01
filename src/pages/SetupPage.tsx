@@ -20,7 +20,6 @@ import {
   Umbrella,
   User,
   Users,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useRef, useState, type ReactNode, useEffect } from "react";
@@ -29,6 +28,8 @@ import { ImportExport } from "../components/ImportExport";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { SavingsEditor } from "../components/SavingsEditor";
+import { AssetsEditor } from "../components/AssetsEditor";
+import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
@@ -103,7 +104,7 @@ function blankFor(n: 1 | 2): Plan {
     ...b,
     people,
     goals: b.goals.map((g) => ({ ...g, votes: people.map(() => null) })),
-    legacy: { mode: "target", target: 250_000 },
+    legacy: { mode: "target", target: 250_000, countAssets: true },
   };
 }
 
@@ -594,8 +595,7 @@ function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
 const TEMPLATE_ICON: Record<string, LucideIcon> = {
   "Everyday living": ShoppingBasket,
   "Home upkeep": Home,
-  "Second home purchase": Building2,
-  "Second home upkeep": Wrench,
+  "Second home": Building2,
   "Big trips": Plane,
   "Small trips": Tent,
   "Car every 8 years": Car,
@@ -688,9 +688,10 @@ function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   };
   const free = (x: Goal) => !custom.current.has(x.id) && !byGoal.has(x.id);
   // Exact names first, so a template never takes a goal that names another one; then the same kind of goal under the household's own name.
-  for (const t of templates) claim(t, plan.goals.find((x) => x.name === t.goal.name && free(x)));
+  const tied = (x: Goal, t: GoalTemplate) => !!x.asset === !!t.asset;
+  for (const t of templates) claim(t, plan.goals.find((x) => x.name === t.goal.name && tied(x, t) && free(x)));
   for (const t of templates) {
-    if (!byTemplate.has(t.label)) claim(t, plan.goals.find((x) => x.category === t.goal.category && x.frequency === t.goal.frequency && free(x)));
+    if (!byTemplate.has(t.label)) claim(t, plan.goals.find((x) => x.category === t.goal.category && x.frequency === t.goal.frequency && tied(x, t) && free(x)));
   }
 
   const patch = (id: string, change: Partial<Goal>) => update((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...change } : g)) }));
@@ -698,7 +699,7 @@ function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
     const t = byGoal.get(g.id);
     if (t) stash.current.set(t.label, g);
     setEditing((e) => (e === g.id ? null : e));
-    update((p) => ({ ...p, goals: p.goals.filter((x) => x.id !== g.id) }));
+    update((p) => removeGoal(p, g.id));
   };
 
   const toggle = (t: GoalTemplate) => {
@@ -709,10 +710,15 @@ function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
     }
     const back = stash.current.get(t.label);
     const id = back?.id ?? newId();
-    update((p) => ({
-      ...p,
-      goals: [...p.goals, back ? { ...back, votes: p.people.map((_, i) => back.votes[i] ?? null) } : { ...t.goal, id, votes: p.people.map(() => null), note: "" }],
-    }));
+    update((p) => {
+      if (!back) return addFromTemplate(p, t, id);
+      const votes = p.people.map((_, i) => back.votes[i] ?? null);
+      // A goal tied to an asset that is still here comes straight back; otherwise the template rebuilds the asset and the goal takes its old numbers.
+      if (!back.asset || p.assets.some((a) => a.id === back.asset)) return { ...p, goals: [...p.goals, { ...back, votes }] };
+      const rebuilt = addFromTemplate(p, t, id);
+      const asset = rebuilt.goals.find((g) => g.id === id)?.asset;
+      return { ...rebuilt, goals: rebuilt.goals.map((g) => (g.id === id ? { ...back, votes, asset } : g)) };
+    });
     setEditing(id);
   };
 
@@ -721,7 +727,7 @@ function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
     custom.current.add(id);
     setFocusId(id);
     setEditing(id);
-    update((p) => ({ ...p, goals: [...p.goals, { ...other.goal, id, votes: p.people.map(() => null), note: "" }] }));
+    update((p) => addFromTemplate(p, other, id));
   };
 
   const setPriority = (g: Goal, priority: Priority) => patch(g.id, { priority, votes: people.map(() => priority) });
@@ -973,11 +979,16 @@ function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   return (
     <>
       <p className="comment">
-        Everything {couple ? "the two of you" : "you"} could draw on in freedom: retirement accounts, brokerage and cash savings. Leave out the home you live in. Entering each account
+        Everything {couple ? "the two of you" : "you"} could draw on in freedom: retirement accounts, brokerage and cash savings. Your home goes below, not here. Entering each account
         takes a few minutes longer, but it's the easiest to keep up at each check-in, and the account types show how your withdrawals will be taxed.
       </p>
       <ImportExport plan={plan} update={update} />
       <SavingsEditor plan={plan} update={update} />
+      <h3 className="su-h3">Your home and anything else you own</h3>
+      <p className="comment">
+        A home, property, a business or anything else you could sell. Add what each is worth today and any loan on it, and the plan will count what it leaves you.
+      </p>
+      <AssetsEditor plan={plan} update={update} />
       {plan.savings.balance === 0 && plan.savings.monthlyContribution === 0 && (
         <p className="su-notice" role="note">
           Starting from nothing is fine. The plan will show what it would take to get there.
@@ -989,7 +1000,7 @@ function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
 
 /* ---------------------------------------------------------------- 6. what comes in */
 
-const OTHER_SOURCES: IncomeSource[] = ["pension", "rental", "work", "annuity", "other"];
+const OTHER_SOURCES: IncomeSource[] = ["pension", "work", "annuity", "other"];
 
 function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
@@ -1204,7 +1215,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
   const setAssumptions = (change: Partial<Assumptions>) => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...change } }));
   const applyPreset = (id: string) => {
     const pr = ASSUMPTION_PRESETS.find((x) => x.id === id);
-    if (pr) update((p) => ({ ...p, assumptions: { ...pr.values, withdrawalTax: p.assumptions.withdrawalTax, fees: p.assumptions.fees, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto } }));
+    if (pr) update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }));
   };
   const chooseAdvisor = (v: "yes" | "no") => {
     setAdvisor(v);
@@ -1311,7 +1322,7 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
               role="radio"
               aria-checked={plan.legacy.mode === l.mode}
               className="su-choice su-choice--stack"
-              onClick={() => update((p) => ({ ...p, legacy: { mode: l.mode, target: l.mode === "target" && p.legacy.target <= 0 ? 250_000 : p.legacy.target } }))}
+              onClick={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode, target: l.mode === "target" && p.legacy.target <= 0 ? 250_000 : p.legacy.target } }))}
             >
               <span className="su-choice__row">
                 <b>{l.title}</b>
@@ -1325,6 +1336,15 @@ function CautionStep({ plan, result, update }: { plan: Plan; result: Result; upd
           <Field label="Amount to leave, in today's dollars">
             <NumberField label="Amount to leave" kind="money" min={0} width="11rem" value={plan.legacy.target} onChange={(target) => update((p) => ({ ...p, legacy: { ...p.legacy, target } }))} />
           </Field>
+        )}
+        {plan.legacy.mode === "target" && plan.assets.length > 0 && (
+          <Q label="Count our home and other assets toward this" hint="They count at their projected value, less selling costs and loans.">
+            <Switch
+              checked={plan.legacy.countAssets}
+              onChange={(countAssets) => update((p) => ({ ...p, legacy: { ...p.legacy, countAssets } }))}
+              label="Count our home and other assets toward this"
+            />
+          </Q>
         )}
       </div>
     </>

@@ -14,9 +14,9 @@ const FILTER_OPTIONS: { value: Filter; label: string }[] = [
 ];
 
 /** Dot colours match the road on Overview. */
-type Kind = "freedom" | "purchase" | "income" | "health" | "out" | "goal" | "other";
-const KIND_LABEL: Record<Kind, string> = { freedom: "Freedom", purchase: "Purchase", income: "Income starts", health: "Health", out: "Money runs out", goal: "Goal starts or ends", other: "Other milestone" };
-const KIND_ORDER: Kind[] = ["out", "freedom", "purchase", "income", "health", "goal", "other"];
+type Kind = "freedom" | "purchase" | "sale" | "income" | "health" | "out" | "goal" | "other";
+const KIND_LABEL: Record<Kind, string> = { freedom: "Freedom", purchase: "Purchase", sale: "Sale", income: "Income starts", health: "Health", out: "Money runs out", goal: "Goal starts or ends", other: "Other milestone" };
+const KIND_ORDER: Kind[] = ["out", "freedom", "purchase", "sale", "income", "health", "goal", "other"];
 
 const kindOf = (e: PlanEvent): Kind => {
   switch (e.kind) {
@@ -26,6 +26,8 @@ const kindOf = (e: PlanEvent): Kind => {
       return "freedom";
     case "purchase":
       return "purchase";
+    case "sale":
+      return "sale";
     case "income":
       return "income";
     case "goal-start":
@@ -58,7 +60,7 @@ export function YearsPage({ plan, result }: PageProps) {
   const t = result.timeline;
   const hasP10 = result.odds.p10.length === result.years.length;
   const lastYear = yearOfMonth(t.end - 1);
-  const columns = 10 + plan.people.length;
+  const columns = 11 + plan.people.length;
 
   /** Built-in costs by year: the full plan's spending minus the same plan with every built-in cost switched off. Baseline flows are additive, so this is exact. */
   const builtInByYear = useMemo(() => {
@@ -150,7 +152,7 @@ export function YearsPage({ plan, result }: PageProps) {
           <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
         </div>
         <ul className="yr-legend" aria-label="What the dots mean">
-          {(["freedom", "purchase", "income", "health", "out"] as Kind[]).map((k) => (
+          {(["freedom", "purchase", "sale", "income", "health", "out"] as Kind[]).map((k) => (
             <li key={k} className={`yr-kind--${k}`}>
               <span className="yr-dot" aria-hidden /> {KIND_LABEL[k]}
             </li>
@@ -192,6 +194,10 @@ export function YearsPage({ plan, result }: PageProps) {
                 <th scope="col" className="num">
                   Balance
                   <span className="yr-sub">steady, today's $</span>
+                </th>
+                <th scope="col" className="num" title="What your home and other assets are worth, less what you owe on them">
+                  Home and assets
+                  <span className="yr-sub">value less loans</span>
                 </th>
                 <th scope="col" className="num" title="The balance that nine in ten simulated market histories beat">
                   Bad markets
@@ -244,6 +250,7 @@ export function YearsPage({ plan, result }: PageProps) {
                       <td className="num">{dash(row.income)}</td>
                       <td className="num">{dash(row.withdrawals, balance)}</td>
                       <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{balance(row.endBalance)}</td>
+                      <td className="num">{dash(row.assets, balance)}</td>
                       <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : balance(Math.max(0, p10))}</td>
                       <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{balance(row.endBalanceNominal)}</td>
                       <td className="yr-why">
@@ -270,6 +277,9 @@ export function YearsPage({ plan, result }: PageProps) {
             </tbody>
           </table>
         </div>
+        <p className="note yr-foot">
+          Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
+        </p>
         <p className="note yr-foot">
           Steady balance uses {pct1(plan.assumptions.returnBefore)} a year after inflation while saving and {pct1(plan.assumptions.returnAfter)} in freedom. In that
           year's dollars grows it by {pct1(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the unplanned; they are counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the{" "}

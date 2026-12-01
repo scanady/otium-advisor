@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { evaluateLevers, freedomMonth, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution } from "./engine";
-import { normalizePlan, samplePlan, type Plan, type When } from "./plan";
+import { downsize, downsizeOf, cancelSale } from "./assets";
+import { evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, project, retireMonth, socialSecurityFactor, withContribution, type Result } from "./engine";
+import { newAsset, normalizePlan, samplePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
@@ -31,17 +32,21 @@ describe("project", () => {
   });
 
   it("spend-down mode ends near zero", () => {
-    const { end } = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "spend", target: 0 } });
+    const { end } = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "spend", target: 0, countAssets: true } });
     expect(Math.abs(end)).toBeLessThan(1);
   });
 
-  it("legacy-target mode ends at the target in today's dollars", () => {
-    const { end } = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "target", target: 1_000_000 } });
-    expect(end).toBeCloseTo(1_000_000, 0);
+  it("legacy-target mode ends at the target in today's dollars, less what the assets leave", () => {
+    const without = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "target", target: 1_000_000, countAssets: false } });
+    expect(without.end).toBeCloseTo(1_000_000, 0);
+    const plan: Plan = { ...samplePlan(), legacy: { mode: "target", target: 3_000_000, countAssets: true } };
+    const left = run(plan).assetsLeft;
+    expect(left).toBeGreaterThan(0);
+    expect(endBalanceWhenFunded(plan).end).toBeCloseTo(3_000_000 - left, 0);
   });
 
   it("preserve mode ends with the starting principal intact", () => {
-    const { start, end } = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "preserve", target: 0 } });
+    const { start, end } = endBalanceWhenFunded({ ...samplePlan(), legacy: { mode: "preserve", target: 0, countAssets: true } });
     expect(end).toBeCloseTo(start, 0);
   });
 
@@ -57,7 +62,7 @@ describe("project", () => {
   it("income only counts from the freedom date", () => {
     const withEarlyIncome: Plan = {
       ...together(samplePlan()),
-      income: [{ id: "x", kind: "other", name: "Rental", source: "rental", payout: "yearly", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
+      income: [{ id: "x", kind: "other", name: "Consulting", source: "work", payout: "yearly", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
     };
     const r = run(withEarlyIncome);
     expect(r.years.filter((y) => y.phase === "saving").every((y) => y.income === 0)).toBe(true);
@@ -77,7 +82,7 @@ describe("project", () => {
 
   it("cost lines (excluding fees) add up to the nest egg", () => {
     for (const mode of ["spend", "preserve"] as const) {
-      const r = run({ ...samplePlan(), legacy: { mode, target: 0 } });
+      const r = run({ ...samplePlan(), legacy: { mode, target: 0, countAssets: true } });
       const total = r.costs.filter((c) => c.group !== "fees").reduce((a, c) => a + c.nestEggShare, 0);
       expect(total / r.requirement.nestEgg).toBeCloseTo(1, 3);
     }
@@ -114,7 +119,7 @@ describe("lump sums", () => {
   });
 
   it("a lump sum at freedom cuts the nest egg by the amount and isn't counted as yearly income", () => {
-    const spend: Plan = { ...samplePlan(), legacy: { mode: "spend", target: 0 } };
+    const spend: Plan = { ...samplePlan(), legacy: { mode: "spend", target: 0, countAssets: true } };
     const base = run(spend);
     const withLump = run({ ...spend, income: [...spend.income, pension({ type: "freedom" })] });
     expect(base.requirement.nestEgg - withLump.requirement.nestEgg).toBeCloseTo(300_000, 0);
@@ -128,6 +133,110 @@ describe("lump sums", () => {
     const early = run({ ...samplePlan(), income: [...samplePlan().income, pension({ type: "year", year: 2028 })] });
     expect(early.projectedAtFreedom - base.projectedAtFreedom).toBeGreaterThan(300_000);
     expect(early.requirement.nestEgg).toBeCloseTo(base.requirement.nestEgg, 0);
+  });
+});
+
+describe("assets", () => {
+  /** A spend-down plan with no assets but one, and no other legacy. */
+  const withAsset = (a: Partial<Asset>, extra: Partial<Plan> = {}): Plan => ({
+    ...samplePlan(),
+    legacy: { mode: "spend", target: 0, countAssets: true },
+    assets: [{ ...newAsset("property"), id: "a", value: 500_000, basis: 300_000, growth: 0, ...a }],
+    goals: samplePlan().goals.filter((g) => !g.asset),
+    ...extra,
+  });
+  const year = (y: number): When => ({ type: "year", year: y });
+
+  it("a sale brings in the price less selling costs, the loan and tax on the gain", () => {
+    const r = run(withAsset({ sale: { when: year(2030) }, sellingCosts: 0.1 }));
+    const s = r.assets[0].sale!;
+    expect(s.price).toBeCloseTo(500_000, 6);
+    expect(s.costs).toBeCloseTo(50_000, 6);
+    // Gain is measured in dollars of the day: the inflated net price less the original basis.
+    const inflate = Math.pow(1.03, (s.month - (2026 * 12 + 10)) / 12);
+    expect(s.tax).toBeCloseTo((0.15 * (450_000 * inflate - 300_000)) / inflate, 2);
+    expect(s.net).toBeCloseTo(450_000 - s.tax, 6);
+    expect(r.events.some((e) => e.kind === "sale")).toBe(true);
+  });
+
+  it("the home you live in sells with its gain tax-free up to the exclusion", () => {
+    const noInflation = { assumptions: { ...samplePlan().assumptions, inflation: 0 } };
+    const sell = (basis: number) => run(withAsset({ kind: "home", basis, sellingCosts: 0, sale: { when: year(2028) } }, noInflation)).assets[0].sale!;
+    expect(sell(500_000 - 2 * HOME_EXCLUSION).tax).toBeCloseTo(0, 6);
+    expect(sell(500_000 - 2 * HOME_EXCLUSION - 100_000).tax).toBeCloseTo(15_000, 6);
+  });
+
+  it("sale proceeds before freedom join savings; after freedom they shrink the nest egg one for one", () => {
+    const keep = run(withAsset({}));
+    const early = run(withAsset({ sale: { when: year(2028) }, basis: 500_000 }));
+    expect(early.projectedAtFreedom - keep.projectedAtFreedom).toBeGreaterThan(early.assets[0].sale!.net);
+    const atFreedom = run(withAsset({ sale: { when: { type: "freedom" } }, basis: 1_000_000 }));
+    expect(keep.requirement.nestEgg - atFreedom.requirement.nestEgg).toBeCloseTo(atFreedom.assets[0].sale!.net, 0);
+    const total = atFreedom.costs.filter((c) => c.group !== "fees").reduce((sum, c) => sum + c.nestEggShare, 0);
+    expect(total / atFreedom.requirement.nestEgg).toBeCloseTo(1, 3);
+  });
+
+  it("loan payments count from freedom, fixed in dollars of the day, and the loan is repaid from a sale", () => {
+    const loan = { balance: 300_000, rate: 0.05, monthlyPayment: 2_000 };
+    const r = run(withAsset({ loan }));
+    const line = r.costs.find((c) => c.id === "loan-a")!;
+    expect(r.years.filter((y) => y.phase === "saving").every((y) => y.goalSpending === 0)).toBe(true);
+    // $24,000 a year in dollars of the day is worth less in today's dollars by freedom.
+    expect(line.firstYear).toBeGreaterThan(0);
+    expect(line.firstYear).toBeLessThan(24_000 / Math.pow(1.03, 8));
+    const sold = run(withAsset({ loan, sale: { when: year(2028) } })).assets[0].sale!;
+    expect(sold.loan).toBeGreaterThan(200_000);
+    expect(sold.loan).toBeLessThan(300_000);
+  });
+
+  it("upkeep tied to an asset stops when it's sold", () => {
+    const upkeep = { ...samplePlan().goals[1], id: "u", asset: "a" };
+    const kept = run(withAsset({}, { goals: [upkeep] }));
+    const sold = run(withAsset({ sale: { when: { type: "age", person: 0, age: 75 } } }, { goals: [upkeep] }));
+    const cost = (r: Result) => r.costs.find((c) => c.id === "u")!.averageAnnual;
+    expect(cost(sold)).toBeLessThan(cost(kept) * 0.7);
+  });
+
+  it("downsizing sells the home, buys the next one as a need, and frees up money", () => {
+    const base = samplePlan();
+    const when: When = { type: "age", person: 0, age: 75 };
+    const plan = downsize(base, "a-tampa", { when, price: 400_000, upkeep: 12_000 });
+    expect(downsizeOf(plan, "a-tampa")).toEqual({ when, price: 400_000, upkeep: 12_000 });
+    expect(plan.goals.filter((g) => g.priority === "need").length).toBe(base.goals.filter((g) => g.priority === "need").length + 2);
+    const before = run(base);
+    const after = run(plan);
+    expect(after.requirement.nestEgg).toBeLessThan(before.requirement.nestEgg);
+    expect(after.assets.find((a) => a.id === "a-tampa")!.sale).not.toBeNull();
+    // Editing the downsize changes the same next home rather than adding another.
+    const again = downsize(plan, "a-tampa", { when, price: 450_000, upkeep: 12_000 });
+    expect(again.assets.length).toBe(plan.assets.length);
+    expect(cancelSale(again, "a-tampa")).toEqual(base);
+  });
+
+  it("an asset bought by a goal that's left out is never owned", () => {
+    const plan = samplePlan();
+    const r = run({ ...plan, goals: plan.goals.filter((g) => g.id !== "g-nc-buy") });
+    expect(r.assets.find((a) => a.id === "a-nc")!.leaves).toBeNull();
+    expect(r.costs.find((c) => c.id === "g-nc-run")!.averageAnnual).toBe(0);
+  });
+});
+
+describe("migrating plans saved before assets", () => {
+  it("turns rental income into a property and ties a bought property to its goals", () => {
+    const { assets: _a, ...rest } = samplePlan();
+    const old = {
+      ...rest,
+      legacy: { mode: "preserve", target: 0 },
+      goals: samplePlan().goals.map(({ asset: _x, ...g }) => g),
+      income: [...rest.income, { id: "r", kind: "other", name: "", source: "rental", payout: "yearly", amount: 30_000, start: { type: "freedom" }, end: { type: "end" } }],
+    } as unknown as Plan;
+    const p = normalizePlan(old);
+    expect(p.income.some((i) => i.id === "r")).toBe(false);
+    expect(p.assets.find((a) => a.id === "r")).toMatchObject({ kind: "property", income: 30_000, name: "Rental property" });
+    const nc = p.assets.find((a) => a.purchaseGoal === "g-nc-buy")!;
+    expect(p.goals.filter((g) => g.asset === nc.id).map((g) => g.id).sort()).toEqual(["g-nc-buy", "g-nc-run"]);
+    expect(p.legacy.countAssets).toBe(true);
+    expect(normalizePlan(p)).toEqual(p);
   });
 });
 

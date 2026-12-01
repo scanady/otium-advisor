@@ -1,7 +1,7 @@
 import { ageAt, firstRetiree, monthAtAge, type Advisor, type LeverImpact, type Result } from "./engine";
 import { bucketTotals, reachableEarly } from "./accounts";
 import { ageLabel, money, moneyShort, monthLabel, percent } from "./format";
-import { ASSUMPTION_PRESETS, type Plan } from "./plan";
+import { assetLabel, ASSUMPTION_PRESETS, type Plan } from "./plan";
 
 export interface AdvisorInfo {
   title: string;
@@ -264,28 +264,30 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
     });
   }
 
-  const property = plan.goals.filter((g) => g.category === "property" && g.frequency === "once");
-  if (property.length) {
+  const owned = (kind: string) => plan.assets.filter((a) => a.kind === kind && r.assets.find((x) => x.id === a.id && (x.leaves !== null || x.sale !== null)));
+  const properties = owned("property");
+  if (properties.length) {
     recs.push({
       id: "property-title",
       advisor: "estate",
       urgency: "later",
-      title: "Decide how to own the second property",
-      why: `${property.map((g) => g.name).join(", ")}. Real estate in another state can require a second probate there. How it's titled also decides who can use it and who inherits it.`,
+      title: properties.length > 1 ? "Decide how to own the other properties" : "Decide how to own the second property",
+      why: `${properties.map((a) => assetLabel(a, plan)).join(", ")}. Real estate in another state can require a second probate there. How it's titled also decides who can use it and who inherits it.`,
       questions: [
         "Should the property be held in our trust, or in an LLC?",
         "If the family will share it across generations, what rules should govern use and costs?",
       ],
     });
+    const rented = properties.some((a) => a.income > 0);
     recs.push({
       id: "property-liability",
       advisor: "insurance",
       urgency: "later",
-      title: "Review liability cover with two homes",
-      why: "A second home, guests and rentals add liability that a home policy alone may not cover.",
-      questions: ["Do we need an umbrella policy, and how large?"],
+      title: rented ? "Review liability cover for a rental" : "Review liability cover with two homes",
+      why: rented ? "Tenants and a rental business add liability that a home policy doesn't cover." : "A second home, guests and rentals add liability that a home policy alone may not cover.",
+      questions: ["Do we need an umbrella policy, and how large?", ...(rented ? ["Is the rental covered by a landlord policy, and should it sit in an LLC?"] : [])],
     });
-    if (plan.goals.some((g) => g.category === "home")) {
+    if (owned("home").length || plan.goals.some((g) => g.category === "home")) {
       recs.push({
         id: "domicile",
         advisor: "tax",
@@ -295,6 +297,61 @@ export function advise(plan: Plan, r: Result, levers: LeverImpact[] = []): Recom
         questions: ["What do we need to do, and document, to keep our domicile where we intend?"],
       });
     }
+  }
+
+  const businesses = owned("business");
+  if (businesses.length) {
+    const sold = businesses.some((a) => a.sale);
+    recs.push({
+      id: "business-succession",
+      advisor: "estate",
+      urgency: sold ? "soon" : "later",
+      title: sold ? "Plan how the business changes hands" : "Decide what happens to the business",
+      why: `${businesses.map((a) => assetLabel(a, plan)).join(", ")} is worth what someone will pay for it, and only when they do. ${sold ? "The plan counts on selling it, so the price and timing matter." : "The plan keeps it, so it passes on with everything else."}`,
+      questions: [
+        "What would a professional valuation say it's worth, and to whom?",
+        "Do we have a buy-sell agreement, and is it funded?",
+        "If one of us can't work, who runs it, and what's it worth then?",
+      ],
+    });
+  }
+
+  const taxedSales = r.assets.filter((a) => a.sale && a.sale.tax > 1_000);
+  if (taxedSales.length) {
+    const total = taxedSales.reduce((s, a) => s + a.sale!.tax, 0);
+    recs.push({
+      id: "sale-tax",
+      advisor: "tax",
+      urgency: "later",
+      title: taxedSales.length > 1 ? "Plan the tax on what you'll sell" : `Plan the tax on selling ${taxedSales[0].label}`,
+      why: `The plan expects about ${moneyShort(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
+      questions: [
+        "Is it better to sell, or to keep it and pass it on?",
+        "Could an installment sale or a like-kind (1031) exchange spread or defer the tax?",
+        "For a rental: how much depreciation will be taxed back when we sell?",
+      ],
+    });
+  }
+
+  const home = owned("home").find((a) => a.purchaseGoal === null);
+  if (home) {
+    const outlook = r.assets.find((a) => a.id === home.id);
+    const downsizing = plan.assets.some((a) => a.replaces === home.id);
+    recs.push({
+      id: "home-decision",
+      advisor: "you",
+      urgency: "later",
+      title: downsizing ? "Picture the next home together" : "Talk about whether you'd ever move",
+      why: downsizing
+        ? `The plan sells ${assetLabel(home, plan)} and buys a smaller home${outlook?.sale ? `, freeing about ${moneyShort(outlook.sale.net)} before the next home's price` : ""}. Where and what it is decides whether it works.`
+        : `${assetLabel(home, plan)} is worth about ${moneyShort(outlook?.equityToday ?? 0)} to you today, after the loan. Staying put is a choice too; a smaller home later can free money for the rest of the plan.`,
+      questions: [
+        "Would we move closer to family, or somewhere easier to live in as we age?",
+        "Does our state let us carry a property-tax cap or homestead benefit to the next home (Florida's \"portability\", for example)?",
+        "Would we rather keep the home for the family, or spend what's in it?",
+      ],
+      leverId: downsizing ? undefined : "downsize",
+    });
   }
 
   // Long-term care.

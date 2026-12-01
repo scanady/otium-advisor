@@ -23,8 +23,8 @@ npm run sample     # made-up household on http://127.0.0.1:5318, saved to .sampl
 
 - **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next steps.
 - **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
-- **What if**: try decisions on a draft (date, saving, Social Security age, lifestyle, legacy, market outlook) and watch the outcome change; adopt it when you agree.
-- **Money**: household, savings, Social Security with claiming age, other income.
+- **What if**: try decisions on a draft (date, saving, Social Security age, lifestyle, downsizing, legacy, market outlook) and watch the outcome change; adopt it when you agree.
+- **Money**: household, savings, your home and other assets (property, a business, anything you could sell), Social Security with claiming age, other income.
 - **Assumptions**: cautious / middle / optimistic defaults, and what each assumption moves.
 - **Year by year**: the full projection with commentary and the years when things happen.
 - **Next steps**: what to decide yourselves and what to take to a fee-only planner, tax advisor, estate attorney or insurance broker, with printable questions.
@@ -37,13 +37,15 @@ Each person has their own age for stopping work. Freedom starts when the first o
 
 A pension, annuity or other income can be paid as yearly payments or as one lump sum. A lump sum joins your savings in the month it's paid, before or after freedom, and is taxed as you draw on it like the rest of your savings.
 
-The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
+Your home, other property, a business or anything else you could sell is an asset, kept apart from savings: the plan never spends it unless you plan to sell. Each has a value that grows at its own real rate, what you paid, any loan, net rent or distributions (counted from freedom), and a plan: keep it, sell it, or (for the home you live in) downsize. Loan payments are fixed in dollars of the day, so in today's dollars they shrink with inflation; they count as a cost from freedom, since pay covers them before. A sale brings the price less selling costs, the loan and a flat tax on the gain (after the $250,000 each, $500,000 for a couple, home-sale exclusion) into savings that month. Downsizing sells the home and buys the next one at the same time; the next home's price and its own tax, insurance and upkeep are needs you enter, and the old home's upkeep ends with the sale. Goals can be tied to an asset: the goal that buys it later, and upkeep that only runs while you own it. Assets don't move with the market histories: their values are steady estimates.
+
+The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. When leaving a set amount, what your assets are worth at the end, less selling costs and loans, counts toward it unless you switch that off. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
 
 Built-in costs are added on top of your goals, because nearly every household has them whether or not they're listed: health insurance before Medicare and health care on Medicare (per person, rising faster than inflation), long-term care late in life, and an unplanned-cost cushion (a share of recurring spending). Each has a sourced default and can be adjusted or switched off on Goals. Investment and advice fees are subtracted from returns, and Overview shows what tax and fees cost in dollars.
 
 Chances come from 1,000 market histories (lognormal monthly returns at your return and swing assumptions) replaying the same cash flows. The histories are fixed, so comparing two plans compares the plans, not the luck.
 
-Not modelled: account-by-account taxes, Roth conversions, required minimum distributions, Social Security survivor rules. Next steps points to who handles them.
+Not modelled: account-by-account taxes, Roth conversions, required minimum distributions, Social Security survivor rules, life insurance, borrowing against your home (HELOC or reverse mortgage), depreciation recapture on rentals. Next steps points to who handles them.
 
 ```sh
 npm test           # engine invariants

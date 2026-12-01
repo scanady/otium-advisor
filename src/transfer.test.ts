@@ -25,7 +25,7 @@ const planWithAccounts = (): Plan => {
 };
 
 describe("export and import", () => {
-  it("round-trips accounts, Social Security and other income", () => {
+  it("round-trips accounts, Social Security, other income and assets", () => {
     const plan = planWithAccounts();
     const preview = readImport(toCsv(exportRows(plan)), plan);
     expect(preview.problems).toEqual([]);
@@ -35,6 +35,7 @@ describe("export and import", () => {
       income: p.income.map(({ id: _id, ...i }) => i),
       balance: p.savings.balance,
       monthly: p.savings.monthlyContribution,
+      assets: p.assets,
     });
     expect(strip(back)).toEqual(strip(plan));
   });

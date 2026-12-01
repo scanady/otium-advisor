@@ -8,6 +8,10 @@
   --kind: var(--tier-want);
 }
 
+.yr-kind--sale {
+  --kind: var(--green);
+}
+
 .yr-kind--income {
   --kind: var(--green);
 }

@@ -4,6 +4,7 @@ import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { ImportExport } from "../components/ImportExport";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
+import { AssetsEditor } from "../components/AssetsEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
@@ -266,6 +267,16 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
           <SavingsEditor plan={plan} update={update} />
         </section>
 
+        <section className="sec mn-span-12" aria-labelledby="m-assets">
+          <div className="sec__head">
+            <h2 className="sec__title" id="m-assets">
+              Home and other assets
+            </h2>
+          </div>
+          <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward your legacy.</p>
+          <AssetsEditor plan={plan} update={update} result={result} />
+        </section>
+
         <section className="sec mn-span-12" aria-labelledby="m-ss">
           <div className="sec__head">
             <h2 className="sec__title" id="m-ss">
@@ -344,7 +355,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
             <h2 className="sec__title" id="m-other">
               Other income in freedom
             </h2>
-            <span className="sec__aside">Pensions, rent, part-time work, annuities</span>
+            <span className="sec__aside">Pensions, part-time work, annuities. Rent goes under assets.</span>
           </div>
           {others.length === 0 ? (
             <p className="comment mn-empty">Nothing else is counted. Every dollar of goal spending beyond Social Security comes from your savings.</p>
@@ -364,7 +375,7 @@ export function MoneyPage({ plan, result, update, go }: PageProps) {
             </ul>
           )}
           <div className="mn-actions">
-            {(["pension", "rental", "work", "annuity", "other"] as IncomeSource[]).map((k) => (
+            {(["pension", "work", "annuity", "other"] as IncomeSource[]).map((k) => (
               <button key={k} type="button" className="mn-chip" onClick={() => addOther(k)}>
                 <Plus size={14} strokeWidth={2} aria-hidden /> {INCOME_SOURCES[k].label}
               </button>

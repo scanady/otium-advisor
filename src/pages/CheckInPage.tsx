@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { ImportExport } from "../components/ImportExport";
 import { SavingsEditor } from "../components/SavingsEditor";
+import { AssetsEditor } from "../components/AssetsEditor";
+import { addFromTemplate, removeGoal } from "../assets";
 import { setSavings, switchDetail } from "../accounts";
 import { AnnualAmount, NumberField, Segmented, Slider } from "../components/fields";
 import { Ring } from "../components/viz";
@@ -217,10 +219,9 @@ function baselineWords(b: BaselineCost, people: number): string {
   return `${money(b.amount)} a year${people > 1 ? " each" : ""}`;
 }
 
-const addGoalFrom = (update: UpdatePlan, t: GoalTemplate) =>
-  update((p) => ({ ...p, goals: [...p.goals, { ...t.goal, id: newId(), votes: p.people.map(() => null), note: "" }] }));
+const addGoalFrom = (update: UpdatePlan, t: GoalTemplate) => update((p) => addFromTemplate(p, t, newId()));
 
-const removeGoalFrom = (update: UpdatePlan, id: string) => update((p) => ({ ...p, goals: p.goals.filter((g) => g.id !== id) }));
+const removeGoalFrom = (update: UpdatePlan, id: string) => update((p) => removeGoal(p, id));
 
 const patchGoalIn = (update: UpdatePlan, id: string, patch: Partial<Goal>) =>
   update((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
@@ -466,6 +467,12 @@ function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: C
         </section>
       )}
 
+      <section className="ci-group" aria-label="Your home and anything else you own">
+        <h3 className="ci-group__title">Your home and anything else you own</h3>
+        <p className="note">Update what each is worth today, what you still owe, and any plans to sell.</p>
+        <AssetsEditor plan={plan} update={update} before={before} />
+      </section>
+
       {h && (
         <section className="ci-group ci-health" aria-label="Portfolio health" aria-live="polite">
           <h3 className="ci-group__title">How your savings are doing</h3>
@@ -652,7 +659,7 @@ function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
     case "home":
       return (
         <>
-          <Chips label="Add a home goal" templates={["Home upkeep", "Second home purchase", "Second home upkeep", "Something else"]} onAdd={(t) => addGoalFrom(update, t)} />
+          <Chips label="Add a home goal" templates={["Home upkeep", "Second home", "Something else"]} onAdd={(t) => addGoalFrom(update, t)} />
           <p className="note">
             The plan doesn't model selling or downsizing a home. Price a big repair or purchase as a goal here, and bring a sale to your planner.
           </p>
@@ -690,7 +697,7 @@ function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
     case "dream":
       return (
         <>
-          <Chips label="Add a goal" templates={["Big trips", "Small trips", "Second home purchase", "Charitable giving", "Something else"]} onAdd={(t) => addGoalFrom(update, t)} />
+          <Chips label="Add a goal" templates={["Big trips", "Small trips", "Second home", "Charitable giving", "Something else"]} onAdd={(t) => addGoalFrom(update, t)} />
           <p className="note">
             Something you no longer want?{" "}
             <button type="button" className="link" onClick={() => goStep(4)}>

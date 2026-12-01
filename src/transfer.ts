@@ -1,11 +1,18 @@
 import { setSavings, switchDetail } from "./accounts";
+import { removeAsset } from "./assets";
 import {
   ACCOUNT_KINDS,
+  ASSET_KIND_ORDER,
+  ASSET_KINDS,
+  assetLabel,
   INCOME_SOURCES,
   LUMP_SUM_SOURCES,
+  newAsset,
   newId,
   type Account,
   type AccountKind,
+  type Asset,
+  type AssetKind,
   type IncomeSource,
   type IncomeStream,
   type Person,
@@ -16,9 +23,9 @@ import {
 } from "./plan";
 
 /*
- * One spreadsheet for what you have (accounts) and what comes in (Social Security, other
- * income). Plain CSV so it opens in Numbers, Excel or LibreOffice; everything stays local.
- * Export and import use the same columns, so a downloaded file can be edited and loaded back.
+ * One spreadsheet for what you have (accounts, your home and other assets) and what comes in
+ * (Social Security, other income). Plain CSV so it opens in Numbers, Excel or LibreOffice;
+ * everything stays local.
  */
 
 export const COLUMNS = [
@@ -35,6 +42,10 @@ export const COLUMNS = [
   "Starts",
   "Ends",
   "Lump sum",
+  "Paid",
+  "Loan owed",
+  "Loan payment per month",
+  "Loan rate",
 ] as const;
 
 type Row = Record<(typeof COLUMNS)[number], string>;
@@ -105,6 +116,22 @@ export function exportRows(plan: Plan): Row[] {
       ...(i.payout === "once"
         ? { "Lump sum": num(i.amount), Starts: whenText(i.start, plan.people) }
         : { "Amount per month": num(i.amount / 12), Starts: whenText(i.start, plan.people), Ends: whenText(i.end, plan.people) }),
+    });
+  }
+  // Assets you own today; one bought later is a goal, and a sale or downsize is a decision, not a figure.
+  for (const a of plan.assets.filter((x) => x.purchaseGoal === null)) {
+    rows.push({
+      ...blankRow(),
+      What: "Asset",
+      Owner: ownerText(a.owner, plan.people),
+      Type: ASSET_KINDS[a.kind].label,
+      "Name (optional)": a.name,
+      Balance: num(a.value),
+      Paid: num(a.basis),
+      "Amount per month": a.income ? num(a.income / 12) : "",
+      "Loan owed": a.loan ? num(a.loan.balance) : "",
+      "Loan payment per month": a.loan ? num(a.loan.monthlyPayment) : "",
+      "Loan rate": a.loan ? `${num(a.loan.rate * 100)}%` : "",
     });
   }
   return rows;
@@ -182,13 +209,30 @@ const KIND_ALIASES: Record<string, AccountKind> = {
 const SOURCE_ALIASES: Record<string, IncomeSource> = {
   ...Object.fromEntries((Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => [norm(INCOME_SOURCES[k].label), k])),
   pension: "pension",
-  rental: "rental",
-  rent: "rental",
   work: "work",
   parttime: "work",
   consulting: "work",
   annuity: "annuity",
   other: "other",
+};
+
+const ASSET_ALIASES: Record<string, AssetKind> = {
+  ...Object.fromEntries(ASSET_KIND_ORDER.map((k) => [norm(ASSET_KINDS[k].label), k])),
+  home: "home",
+  house: "home",
+  residence: "home",
+  primaryresidence: "home",
+  condo: "home",
+  property: "property",
+  rental: "property",
+  rentalproperty: "property",
+  secondhome: "property",
+  land: "property",
+  realestate: "property",
+  business: "business",
+  company: "business",
+  other: "other",
+  otherasset: "other",
 };
 
 function money(s: string): number | null {
@@ -231,6 +275,8 @@ export interface ImportPreview {
   accounts: Account[];
   socialSecurity: Extract<IncomeStream, { kind: "social-security" }>[];
   income: Extract<IncomeStream, { kind: "other" }>[];
+  /** Assets you own today. */
+  assets: Asset[];
   /** Plain-language problems, by spreadsheet row number. */
   problems: { row: number; message: string }[];
   /** Rows read successfully. */
@@ -240,7 +286,7 @@ export interface ImportPreview {
 /** Reads a filled template (CSV or pasted rows). Rows with problems are skipped, not guessed. */
 export function readImport(text: string, plan: Plan): ImportPreview {
   const table = parseTable(text.replace(/^\uFEFF/, ""));
-  const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], problems: [], read: 0 };
+  const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], assets: [], problems: [], read: 0 };
   if (!table.length) return out;
   const header = table[0].map(norm);
   const hasHeader = header.includes("what");
@@ -291,8 +337,32 @@ export function readImport(text: string, plan: Plan): ImportPreview {
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
       out.income.push({ id: newId(), kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: Math.round(monthly * 12), start, end });
+    } else if (what === "asset") {
+      const kind = ASSET_ALIASES[norm(get(r, "Type"))];
+      if (!kind) return problem(`Asset type "${get(r, "Type")}" isn't one we know. Try ${ASSET_KIND_ORDER.map((k) => ASSET_KINDS[k].label).join(", ")}.`);
+      const who = owner(get(r, "Owner") || "joint", people, true);
+      if (who === null) return problem(`Owner "${get(r, "Owner")}" doesn't match ${people.map((p) => p.name).join(" or ")}${people.length > 1 ? " or Joint" : ""}.`);
+      const value = money(get(r, "Balance"));
+      const basis = get(r, "Paid") === "" ? 0 : money(get(r, "Paid"));
+      const income = get(r, "Amount per month") === "" ? 0 : money(get(r, "Amount per month"));
+      if (value === null || basis === null || income === null) return problem("Balance (what it's worth), Paid and Amount per month need to be numbers, like 650000.");
+      const owed = get(r, "Loan owed") === "" ? 0 : money(get(r, "Loan owed"));
+      const payment = get(r, "Loan payment per month") === "" ? 0 : money(get(r, "Loan payment per month"));
+      const rateCell = get(r, "Loan rate");
+      const rate = rateCell === "" ? 0 : money(rateCell.replace("%", ""));
+      if (owed === null || payment === null || rate === null) return problem("Loan owed, payment and rate need to be numbers, like 240000, 2150 and 3.25%.");
+      if (owed > 0 && payment <= 0) return problem("A loan needs its monthly payment.");
+      out.assets.push({
+        ...newAsset(kind),
+        name: get(r, "Name (optional)"),
+        owner: who,
+        value: Math.round(value),
+        basis: Math.round(basis),
+        income: Math.round(income * 12),
+        loan: owed > 0 ? { balance: Math.round(owed), monthlyPayment: payment, rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
+      });
     } else {
-      return problem(`"What" should be Account, Social Security or Income, not "${get(r, "What")}".`);
+      return problem(`"What" should be Account, Social Security, Income or Asset, not "${get(r, "What")}".`);
     }
     out.read++;
   });
@@ -301,9 +371,10 @@ export function readImport(text: string, plan: Plan): ImportPreview {
 
 /**
  * Applies an import. Only sections that appear in the file change, so a file with just
- * accounts never wipes your Social Security. "replace": the file's accounts and other income
- * take the place of what's there (a downloaded file round-trips). "add": they're added.
- * Social Security always replaces that person's entry.
+ * accounts never wipes your Social Security. "replace": the file's accounts, other income and
+ * assets take the place of what's there (a downloaded file round-trips). "add": they're added.
+ * Social Security always replaces that person's entry. An asset matching one you have (same
+ * kind and name) keeps its plans, such as a sale or downsize; assets bought later stay as they are.
  */
 export function applyImport(plan: Plan, p: ImportPreview, mode: "replace" | "add"): Plan {
   let next = plan;
@@ -317,5 +388,18 @@ export function applyImport(plan: Plan, p: ImportPreview, mode: "replace" | "add
   const otherIncome = next.income.filter((i) => i.kind === "other");
   const keptSs = next.income.filter((i) => i.kind === "social-security" && !ssPeople.has(i.person));
   const income = p.income.length ? (mode === "replace" ? p.income : [...otherIncome, ...p.income]) : otherIncome;
-  return { ...next, income: [...keptSs, ...p.socialSecurity, ...income] };
+  next = { ...next, income: [...keptSs, ...p.socialSecurity, ...income] };
+  if (!p.assets.length) return next;
+  const key = (a: Asset) => `${a.kind}:${assetLabel(a, next).toLowerCase()}`;
+  const owned = next.assets.filter((a) => a.purchaseGoal === null);
+  const matched = new Set<string>();
+  const incoming = p.assets.map((a) => {
+    const same = owned.find((x) => !matched.has(x.id) && key(x) === key(a));
+    if (!same) return a;
+    matched.add(same.id);
+    return { ...same, owner: a.owner, value: a.value, basis: a.basis, income: a.income, loan: a.loan };
+  });
+  if (mode === "replace") for (const a of owned) if (!matched.has(a.id)) next = removeAsset(next, a.id);
+  const updated = next.assets.map((x) => incoming.find((a) => a.id === x.id) ?? x);
+  return { ...next, assets: [...updated, ...incoming.filter((a) => !matched.has(a.id))] };
 }

@@ -12,7 +12,7 @@ import "./PlanFlow.css";
  * shows up exactly where it would bite.
  */
 
-type SourceId = "income" | "saved" | "future" | "growth" | "shortfall";
+type SourceId = "income" | "assets" | "saved" | "future" | "growth" | "shortfall";
 type UseId = Tier | "legacy" | "cushion";
 
 interface FlowNode {
@@ -34,6 +34,7 @@ interface FlowLink {
 
 const SOURCE_LABEL: Record<SourceId, string> = {
   income: "Social Security & income",
+  assets: "Rent, distributions and sales",
   saved: "Saved so far",
   future: "Saving until freedom",
   growth: "Investment growth",
@@ -60,6 +61,7 @@ export function buildFlow(plan: Plan, r: Result) {
   const itemValue = (c: (typeof items)[number]) => Math.max(0, unscaled(c.nestEggShare)) * taxFactor;
 
   const income = Math.max(0, -unscaled(r.costs.find((c) => c.id === "income")?.nestEggShare ?? 0));
+  const assets = Math.max(0, -unscaled(r.costs.find((c) => c.id === "assets")?.nestEggShare ?? 0));
   const legacy = Math.max(0, req.legacyPV);
 
   const useValue: Record<UseId, number> = { base: 0, need: 0, want: 0, wish: 0, legacy, cushion: 0 };
@@ -79,12 +81,12 @@ export function buildFlow(plan: Plan, r: Result) {
     growth = 0;
   }
   const usesTotal = USE_ORDER.reduce((a, u) => a + useValue[u], 0);
-  const have = income + projected;
+  const have = income + assets + projected;
   const shortfall = Math.max(0, usesTotal - have);
   useValue.cushion = Math.max(0, have - usesTotal);
 
-  const sourceValue: Record<SourceId, number> = { income, saved, future, growth, shortfall };
-  const SOURCES: SourceId[] = ["income", "saved", "future", "growth", "shortfall"];
+  const sourceValue: Record<SourceId, number> = { income, assets, saved, future, growth, shortfall };
+  const SOURCES: SourceId[] = ["income", "assets", "saved", "future", "growth", "shortfall"];
 
   // Pour sources into uses in the order the plan protects them.
   const links: FlowLink[] = [];
@@ -119,7 +121,7 @@ export function buildFlow(plan: Plan, r: Result) {
     nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]) });
     links.push({ source: `u-${tier}`, target: `i-${c.id}`, value: v, kind: tier });
   }
-  return { nodes, links, total: Math.max(usesTotal, have), shortfall, income, projected };
+  return { nodes, links, total: Math.max(usesTotal, have), shortfall, income: income + assets, projected };
 }
 
 const H = 460;

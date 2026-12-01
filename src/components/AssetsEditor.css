@@ -1,0 +1,223 @@
+.ast {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ast__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--grey);
+}
+
+.ast__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ast__card {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--wash);
+  min-width: 0;
+}
+
+.ast__top {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  gap: 10px;
+  align-items: center;
+}
+
+.ast__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.ast__name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ast__name small {
+  font-size: 12px;
+  color: var(--grey);
+}
+
+.ast__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.ast__grid select,
+.ast__grid .num-field {
+  width: 100% !important;
+  min-width: 0;
+}
+
+/* A per-month/per-year amount shares its row with the period switch. */
+.ast__grid .annual__row {
+  min-width: 0;
+}
+
+.ast__grid .annual__row .num-field {
+  flex: 1 1 auto;
+  width: auto !important;
+}
+
+.ast__val {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ast__was {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ast__was.is-up {
+  color: var(--green);
+}
+
+.ast__was.is-down {
+  color: var(--red);
+}
+
+.ast__bought {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  grid-column: span 2;
+  font-size: 14px;
+}
+
+.ast__bought small {
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.ast__loan {
+  display: grid;
+  gap: 10px;
+}
+
+.ast__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ast__plan {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+}
+
+.ast__plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.ast__plan-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ast__sale {
+  display: grid;
+  gap: 12px;
+}
+
+.ast__sale-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ast__prompt {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+.ast__outlook {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.ast__more summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey);
+  cursor: pointer;
+}
+
+.ast__more .ast__grid {
+  margin-top: 10px;
+}
+
+.ast__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ast__add > span {
+  margin-right: 4px;
+}
+
+.ast__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ast__chip:hover {
+  background: #dce4ff;
+}
+
+@media (max-width: 520px) {
+  .ast__bought {
+    grid-column: auto;
+  }
+}

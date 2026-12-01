@@ -33,6 +33,6 @@ describe("incomeLabel", () => {
     const p = samplePlan();
     expect(incomeLabel(p.income[0], p.people)).toBe("Alex's Social Security");
     expect(incomeLabel(newIncome("pension"), p.people)).toBe("Pension");
-    expect(incomeLabel({ ...newIncome("rental"), name: "Beach condo" }, p.people)).toBe("Beach condo");
+    expect(incomeLabel({ ...newIncome("annuity"), name: "Beach condo" }, p.people)).toBe("Beach condo");
   });
 });

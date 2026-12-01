@@ -58,6 +58,11 @@ export interface Goal {
   /** Each person's own view, aligned with `people`; null = not yet given. */
   votes: (Vote | null)[];
   note: string;
+  /**
+   * The asset this goal buys (one-time) or keeps up (recurring). Recurring costs tied to an
+   * asset only run while you own it.
+   */
+  asset?: string;
 }
 
 export type IncomeStream =
@@ -91,7 +96,7 @@ export type Payout = "yearly" | "once";
 /** Kinds of income that can come as one lump sum instead of payments. */
 export const LUMP_SUM_SOURCES: readonly IncomeSource[] = ["pension", "annuity", "other"];
 
-export type IncomeSource = "pension" | "rental" | "work" | "annuity" | "other";
+export type IncomeSource = "pension" | "work" | "annuity" | "other";
 
 export interface IncomeSourceInfo {
   label: string;
@@ -102,7 +107,6 @@ export interface IncomeSourceInfo {
 
 export const INCOME_SOURCES: Record<IncomeSource, IncomeSourceInfo> = {
   pension: { label: "Pension", start: { type: "freedom" }, end: { type: "end" } },
-  rental: { label: "Rental income", start: { type: "freedom" }, end: { type: "end" } },
   work: { label: "Part-time work", start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 } },
   annuity: { label: "Annuity", start: { type: "freedom" }, end: { type: "end" } },
   other: { label: "Other income", start: { type: "freedom" }, end: { type: "end" } },
@@ -122,6 +126,8 @@ export interface Assumptions {
   inflation: number;
   /** Effective tax on money withdrawn to pay for goals. */
   withdrawalTax: number;
+  /** Tax on the gain when a property or business is sold. */
+  gainsTax: number;
   /** Yearly investment and advice fees, as a share of the balance. */
   fees: number;
   /** When true, `withdrawalTax` follows the account mix (see accounts.ts) whenever one is known. */
@@ -272,14 +278,71 @@ export interface Savings {
 
 export const emptySavings = (): Savings => ({ balance: 0, monthlyContribution: 0, detail: "accounts", groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] });
 
+/** Things you own beyond your savings: they turn into cash only when sold. */
+export type AssetKind = "home" | "property" | "business" | "other";
+
+export interface AssetKindInfo {
+  label: string;
+  hint: string;
+  /** Default real growth a year. */
+  growth: number;
+  /** Default cost of selling, as a share of the price. */
+  sellingCosts: number;
+}
+
+export const ASSET_KINDS: Record<AssetKind, AssetKindInfo> = {
+  home: { label: "Home", hint: "Where you live. Up to $250,000 of gain each ($500,000 for a couple) is tax-free when you sell.", growth: 0.01, sellingCosts: 0.07 },
+  property: { label: "Property", hint: "A second home, rental or land.", growth: 0.01, sellingCosts: 0.07 },
+  business: { label: "Business", hint: "A business or share of one. Its value is an estimate until someone buys it.", growth: 0, sellingCosts: 0.08 },
+  other: { label: "Other asset", hint: "Anything else you could sell: collectibles, a note owed to you, a stake in a fund.", growth: 0, sellingCosts: 0.05 },
+};
+
+export const ASSET_KIND_ORDER: AssetKind[] = ["home", "property", "business", "other"];
+
+/** A mortgage or other loan secured by the asset. Payments are fixed in dollars of the day. */
+export interface Loan {
+  balance: number;
+  /** Yearly interest rate. */
+  rate: number;
+  monthlyPayment: number;
+}
+
+export interface Asset {
+  id: string;
+  /** Your own name; empty means named from kind and owner (see assetLabel). */
+  name: string;
+  kind: AssetKind;
+  owner: PersonIndex | "joint";
+  /** Today's estimated value. Unused for one bought later: its price is the purchase goal's. */
+  value: number;
+  /** What you paid plus improvements; the gain on a sale is measured from here. */
+  basis: number;
+  /** Real growth in value a year. */
+  growth: number;
+  /** Cost of selling as a share of the price; also taken off what it leaves behind. */
+  sellingCosts: number;
+  loan: Loan | null;
+  /** Net rent or business distributions a year, today's dollars, counted from freedom. */
+  income: number;
+  /** The one-time goal that buys it later; null when you own it today. */
+  purchaseGoal: string | null;
+  /** When you plan to sell; null to keep it. */
+  sale: { when: When } | null;
+  /** The asset this one replaces, when it was bought with what a downsize freed up. */
+  replaces: string | null;
+}
+
 export interface Plan {
   version: 2;
   /** True while the plan still holds the made-up sample household. */
   synthetic: boolean;
   people: Person[];
   savings: Savings;
+  /** Homes, property, businesses: see Asset. */
+  assets: Asset[];
   assumptions: Assumptions;
-  legacy: { mode: LegacyMode; target: number };
+  /** countAssets: what you own at the end, net of selling costs and loans, counts toward a legacy target. */
+  legacy: { mode: LegacyMode; target: number; countAssets: boolean };
   goals: Goal[];
   /** Built-in costs beyond the goals; see BASELINE_INFO. */
   baseline: BaselineCost[];
@@ -341,14 +404,57 @@ function migrateRetirement(p: LegacyPlan): Person[] {
   });
 }
 
+/** Plans saved before assets: rental income becomes a property, and a property bought by a goal becomes an asset. */
+type OldIncome = IncomeStream | (Omit<Extract<IncomeStream, { kind: "other" }>, "source"> & { source: "rental" });
+
+function migrateAssets(p: Plan, income: OldIncome[]): { assets: Asset[]; goals: Goal[] } {
+  const assets: Asset[] = [...(p.assets ?? [])];
+  let goals = p.goals;
+  for (const i of income) {
+    if (i.kind !== "other" || i.source !== "rental") continue;
+    assets.push({
+      ...newAsset("property"),
+      id: i.id,
+      name: i.name || "Rental property",
+      income: i.amount,
+      sale: i.end.type === "end" ? null : { when: i.end },
+    });
+  }
+  if (p.assets === undefined) {
+    const purchases = goals.filter((g) => g.category === "property" && g.frequency === "once" && !g.asset);
+    for (const g of purchases) assets.push({ ...newAsset("property"), id: `a-${g.id}`, purchaseGoal: g.id });
+    goals = goals.map((g) => {
+      if (purchases.includes(g)) return { ...g, asset: `a-${g.id}` };
+      // Upkeep of a single property bought later belongs to it.
+      if (purchases.length === 1 && g.category === "property" && g.frequency === "recurring" && !g.asset) return { ...g, asset: `a-${purchases[0].id}` };
+      return g;
+    });
+  }
+  return { assets, goals };
+}
+
 export function normalizePlan(input: Plan): Plan {
   const legacy = input as LegacyPlan;
   const { freedom: _old, ...p } = { ...legacy, people: migrateRetirement(legacy) };
   const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
+  const income = p.income as OldIncome[];
+  const { assets, goals } = migrateAssets(p, income);
   return {
     ...p,
-    assumptions: { ...p.assumptions, fees: p.assumptions.fees ?? DEFAULT_FEES, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto ?? true },
-    income: p.income.map((i) => (i.kind === "other" ? { ...i, source: i.source ?? "other", payout: i.payout ?? "yearly" } : i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i)),
+    assets,
+    goals,
+    legacy: { ...p.legacy, countAssets: p.legacy.countAssets ?? true },
+    assumptions: {
+      ...p.assumptions,
+      fees: p.assumptions.fees ?? DEFAULT_FEES,
+      gainsTax: p.assumptions.gainsTax ?? DEFAULT_GAINS_TAX,
+      withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto ?? true,
+    },
+    income: income.flatMap((i): IncomeStream[] => {
+      if (i.kind === "social-security") return [i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i];
+      if (i.source === "rental") return [];
+      return [{ ...i, source: i.source ?? "other", payout: i.payout ?? "yearly" }];
+    }),
     baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
@@ -394,7 +500,7 @@ export interface AssumptionPreset {
   id: "cautious" | "middle" | "optimistic";
   label: string;
   summary: string;
-  values: Omit<Assumptions, "withdrawalTax" | "fees" | "withdrawalTaxAuto">;
+  values: Omit<Assumptions, "withdrawalTax" | "gainsTax" | "fees" | "withdrawalTaxAuto">;
 }
 
 /**
@@ -422,7 +528,10 @@ export const ASSUMPTION_PRESETS: AssumptionPreset[] = [
   },
 ];
 
-export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, fees: DEFAULT_FEES, withdrawalTaxAuto: true };
+/** Long-term capital gains: 15% federal for most households; add your state's rate. */
+export const DEFAULT_GAINS_TAX = 0.15;
+
+export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, gainsTax: DEFAULT_GAINS_TAX, fees: DEFAULT_FEES, withdrawalTaxAuto: true };
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
@@ -431,14 +540,22 @@ export function newId(): string {
 export interface GoalTemplate {
   label: string;
   goal: Omit<Goal, "id" | "votes" | "note">;
+  /** The goal keeps up (recurring) or buys (one-time) an asset of this kind; see addFromTemplate. */
+  asset?: AssetKind;
+  /** For a purchase: the yearly cost of owning what it buys. */
+  upkeep?: Omit<Goal, "id" | "votes" | "note">;
 }
 
 /** Shapes for common goals. Amounts start at zero: only you know them. */
 export const GOAL_TEMPLATES: GoalTemplate[] = [
   { label: "Everyday living", goal: { name: "Everyday living", category: "living", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need" } },
-  { label: "Home upkeep", goal: { name: "Home: tax, insurance, upkeep", category: "home", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need" } },
-  { label: "Second home purchase", goal: { name: "Second home purchase", category: "property", amount: 0, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
-  { label: "Second home upkeep", goal: { name: "Second home: tax, insurance, upkeep", category: "property", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
+  { label: "Home upkeep", asset: "home", goal: { name: "Home: tax, insurance, upkeep", category: "home", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need" } },
+  {
+    label: "Second home",
+    asset: "property",
+    goal: { name: "Second home purchase", category: "property", amount: 0, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" },
+    upkeep: { name: "Second home: tax, insurance, upkeep", category: "property", amount: 0, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" },
+  },
   { label: "Big trips", goal: { name: "Big trips", category: "travel", amount: 0, count: 2, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "want" } },
   { label: "Small trips", goal: { name: "Small trips", category: "travel", amount: 0, count: 4, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want" } },
   { label: "Car every 8 years", goal: { name: "Replace a car", category: "other", amount: 0, count: 1, frequency: "recurring", everyYears: 8, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "need" } },
@@ -460,13 +577,17 @@ export function samplePlan(): Plan {
       { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, retireAge: 60, workIncome: 85_000, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
     savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },
+    assets: [
+      { ...newAsset("home"), id: "a-tampa", name: "Tampa residence", owner: "joint", value: 780_000, basis: 410_000, loan: { balance: 240_000, rate: 0.0325, monthlyPayment: 2_150 } },
+      { ...newAsset("property"), id: "a-nc", name: "NC mountain retreat", owner: "joint", purchaseGoal: "g-nc-buy" },
+    ],
     assumptions: { ...DEFAULT_ASSUMPTIONS },
-    legacy: { mode: "preserve", target: 2_000_000 },
+    legacy: { mode: "preserve", target: 2_000_000, countAssets: true },
     goals: [
       goal({ id: "g-living", name: "Everyday living, as today", category: "living", amount: 90_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need", votes: ["need", "need"] }),
-      goal({ id: "g-tampa", name: "Tampa residence: tax, insurance, upkeep", category: "home", amount: 24_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need", votes: ["need", "need"] }),
-      goal({ id: "g-nc-buy", name: "NC mountain retreat purchase", category: "property", amount: 650_000, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"], note: "The family gathering place." }),
-      goal({ id: "g-nc-run", name: "NC retreat: tax, insurance, upkeep", category: "property", amount: 16_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"] }),
+      goal({ id: "g-tampa", name: "Tampa residence: tax, insurance, upkeep", category: "home", amount: 24_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "need", votes: ["need", "need"], asset: "a-tampa" }),
+      goal({ id: "g-nc-buy", name: "NC mountain retreat purchase", category: "property", amount: 650_000, count: 1, frequency: "once", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"], note: "The family gathering place.", asset: "a-nc" }),
+      goal({ id: "g-nc-run", name: "NC retreat: tax, insurance, upkeep", category: "property", amount: 16_000, count: 1, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "want", votes: ["want", "need"], asset: "a-nc" }),
       goal({ id: "g-big", name: "Big trips", category: "travel", amount: 12_500, count: 2, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "want", votes: ["need", "want"] }),
       goal({ id: "g-small", name: "Small trips", category: "travel", amount: 2_000, count: 5, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "end" }, priority: "wish", votes: ["want", "wish"] }),
       goal({ id: "g-car", name: "Replace a car", category: "other", amount: 45_000, count: 1, frequency: "recurring", everyYears: 8, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 }, priority: "need", votes: ["need", "want"] }),
@@ -491,6 +612,7 @@ export function blankPlan(): Plan {
       { name: "Person 2", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
     ],
     savings: emptySavings(),
+    assets: [],
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],
     baseline: defaultBaseline(),
     setupDone: false,
@@ -511,4 +633,34 @@ export function incomeLabel(i: IncomeStream, people: Person[]): string {
 export function newIncome(source: IncomeSource): Extract<IncomeStream, { kind: "other" }> {
   const info = INCOME_SOURCES[source];
   return { id: newId(), kind: "other", name: "", source, payout: "yearly", amount: 0, start: info.start, end: info.end };
+}
+
+/** An asset of this kind with sensible defaults, owned today and kept. */
+export function newAsset(kind: AssetKind): Asset {
+  const info = ASSET_KINDS[kind];
+  return {
+    id: newId(),
+    name: "",
+    kind,
+    owner: "joint",
+    value: 0,
+    basis: 0,
+    growth: info.growth,
+    sellingCosts: info.sellingCosts,
+    loan: null,
+    income: 0,
+    purchaseGoal: null,
+    sale: null,
+    replaces: null,
+  };
+}
+
+/** What to call an asset: your own name, the goal that buys it, or whose and what it is. */
+export function assetLabel(a: Asset, plan: Pick<Plan, "goals" | "people">): string {
+  if (a.name.trim()) return a.name.trim();
+  const purchase = a.purchaseGoal ? plan.goals.find((g) => g.id === a.purchaseGoal) : undefined;
+  if (purchase?.name.trim()) return purchase.name.trim().replace(/\s+purchase$/i, "");
+  const kind = ASSET_KINDS[a.kind].label;
+  const owner = a.owner === "joint" ? undefined : plan.people[a.owner]?.name?.trim();
+  return owner && plan.people.length > 1 ? `${owner}'s ${kind.toLowerCase()}` : kind;
 }

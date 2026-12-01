@@ -1,4 +1,9 @@
-import { BASELINE_INFO, incomeLabel, type BaselineCost, type Goal, type IncomeStream, type Person, type PersonIndex, type Plan, type Priority, type Until, type When } from "./plan";
+import { assetLabel, BASELINE_INFO, incomeLabel, type Asset, type BaselineCost, type Goal, type IncomeStream, type Person, type PersonIndex, type Plan, type Priority, type Until, type When } from "./plan";
+import { downsize, tiedGoals } from "./assets";
+
+/** The downsize lever: at this age, to a home costing this share of the current one's value then. */
+const DOWNSIZE_AGE = 75;
+const DOWNSIZE_SHARE = 0.6;
 
 /**
  * Monthly projection in today's (real) dollars.
@@ -117,8 +122,14 @@ export function incomeStart(i: IncomeStream, people: Person[], freedom: Month): 
   return { start: resolveWhen(i.start, people, freedom), annual: i.amount };
 }
 
-/** Monthly cash flow of one goal, in today's dollars. */
-function goalFlows(g: Goal, t: Timeline, people: Person[]): Float64Array {
+/** Months an asset is owned: [from, to). */
+interface Ownership {
+  from: Month;
+  to: Month;
+}
+
+/** Monthly cash flow of one goal, in today's dollars. A recurring goal tied to an asset only runs while it's owned. */
+function goalFlows(g: Goal, t: Timeline, people: Person[], own?: Ownership): Float64Array {
   const flows = new Float64Array(Math.max(0, t.end - t.start));
   const s = resolveWhen(g.start, people, t.freedom);
   const total = g.amount * g.count;
@@ -133,7 +144,104 @@ function goalFlows(g: Goal, t: Timeline, people: Person[]): Float64Array {
   } else {
     for (let m = s; m < e; m += every * 12) if (m >= t.start) flows[m - t.start] = total;
   }
+  if (own) for (let k = 0; k < flows.length; k++) if (t.start + k < own.from || t.start + k >= own.to) flows[k] = 0;
   return flows;
+}
+
+/* --------------------------------------------------------------- assets */
+
+/** What a sale brings in, in today's dollars. */
+export interface SaleFigures {
+  month: Month;
+  price: number;
+  costs: number;
+  /** Loan left to repay. */
+  loan: number;
+  /** Tax on the gain above any home-sale exclusion. */
+  tax: number;
+  /** What reaches your savings: price less costs, loan and tax. */
+  net: number;
+}
+
+/** Tax-free gain on selling the home you live in: $250,000 each, $500,000 for a couple. */
+export const HOME_EXCLUSION = 250_000;
+
+interface AssetPath {
+  asset: Asset;
+  /** Priority of the goal that buys it; owned today counts as "base". */
+  tier: Tier;
+  own: Ownership;
+  /** Loan payments counted from freedom (paid from pay before). */
+  payments: Float64Array;
+  income: Float64Array;
+  /** Sale proceeds in the month of the sale. */
+  lump: Float64Array;
+  /** Value less loan at the end of each month while owned. */
+  equity: Float64Array;
+  sale: SaleFigures | null;
+  /** Value at the end of the plan less selling costs and loan; null if sold before. */
+  leaves: number | null;
+}
+
+/**
+ * One asset over the timeline. Value grows at its real rate from today (or from the purchase).
+ * The loan is fixed in dollars of the day, so its payments and balance shrink with inflation.
+ * Returns null when it's never owned within the plan: sold already, or its purchase goal is gone.
+ */
+function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
+  const n = Math.max(0, t.end - t.start);
+  const inflation = plan.assumptions.inflation;
+  const infl = (m: Month) => Math.pow(1 + inflation, (m - t.start) / 12);
+  let from = Number.NEGATIVE_INFINITY;
+  let tier: Tier = "base";
+  let price = a.value;
+  let since = t.start;
+  let basis = a.basis;
+  if (a.purchaseGoal !== null) {
+    const g = plan.goals.find((x) => x.id === a.purchaseGoal);
+    if (!g) return null;
+    from = resolveWhen(g.start, plan.people, t.freedom);
+    tier = g.priority;
+    price = g.amount * g.count;
+    since = from;
+    basis = price * infl(from);
+  }
+  const to = a.sale ? resolveWhen(a.sale.when, plan.people, t.freedom) : Number.POSITIVE_INFINITY;
+  if (to <= Math.max(from, t.start) || from >= t.end) return null;
+  const value = (m: Month) => price * Math.pow(1 + a.growth, (m - since) / 12);
+
+  const payments = new Float64Array(n);
+  const income = new Float64Array(n);
+  const lump = new Float64Array(n);
+  const equity = new Float64Array(n);
+  const loan = a.purchaseGoal === null ? a.loan : null;
+  let owed = loan ? loan.balance : 0; // nominal
+  const rate = loan ? loan.rate / 12 : 0;
+  let sale: SaleFigures | null = null;
+  for (let m = t.start; m < t.end; m++) {
+    const k = m - t.start;
+    if (m === to) {
+      const p = value(m);
+      const costs = p * a.sellingCosts;
+      const loanReal = owed / infl(m);
+      const exclusion = a.kind === "home" ? HOME_EXCLUSION * Math.min(2, plan.people.length) : 0;
+      const gain = (p - costs) * infl(m) - basis;
+      const tax = (plan.assumptions.gainsTax * Math.max(0, gain - exclusion)) / infl(m);
+      sale = { month: m, price: p, costs, loan: loanReal, tax, net: p - costs - loanReal - tax };
+      lump[k] = sale.net;
+      break;
+    }
+    if (m < from) continue;
+    if (owed > 0) {
+      const pay = Math.min(loan!.monthlyPayment, owed * (1 + rate));
+      owed = owed * (1 + rate) - pay;
+      if (m >= t.freedom) payments[k] = pay / infl(m);
+    }
+    if (m >= t.freedom) income[k] = a.income / 12;
+    equity[k] = value(m) - owed / infl(m);
+  }
+  const leaves = sale ? null : value(t.end) * (1 - a.sellingCosts) - owed / infl(t.end);
+  return { asset: a, tier, own: { from, to }, payments, income, lump, equity, sale, leaves };
 }
 
 export const isLumpSum = (i: IncomeStream) => i.kind === "other" && i.payout === "once";
@@ -157,29 +265,35 @@ export type Tier = "base" | Priority;
 export const TIERS: Tier[] = ["base", "need", "want", "wish"];
 export const TIER_LABEL: Record<Tier, string> = { base: "Built-in costs", need: "Needs", want: "Wants", wish: "Wishes" };
 
-/** One stream of costs: a goal or a built-in cost. */
+/** One stream of costs: a goal, a built-in cost, or loan payments on an asset. */
 interface Item {
   id: string;
   name: string;
   tier: Tier;
-  source: "goal" | "baseline";
+  source: "goal" | "baseline" | "asset";
   flows: Float64Array;
 }
 
 interface Flows {
   t: Timeline;
   items: Item[];
+  /** Social Security, pensions, other income streams, and pay from whoever still works; not asset income. */
   income: Float64Array[];
   goalTotal: Float64Array;
-  /** Income, including pay and saving from whoever still works after freedom begins. */
+  /** Income, including pay and saving from whoever still works after freedom begins, and asset income. */
   incomeTotal: Float64Array;
-  /** Lump sums, added straight to savings in the month they arrive (taxed later as withdrawn). */
+  /** Lump sums and sale proceeds, added straight to savings in the month they arrive (taxed later as withdrawn). */
   lumpTotal: Float64Array;
   /**
    * Share of the monthly contribution still being saved each month after freedom begins
    * (0–1). `incomeTotal` already counts it at the plan's own contribution.
    */
   carry: Float64Array;
+  assets: AssetPath[];
+  /** Value less loan of everything owned, by month. */
+  equity: Float64Array;
+  /** What the assets still owned at the end leave behind, net of selling costs and loans. */
+  assetsLeft: number;
 }
 
 function sum(arrays: Float64Array[], n: number): Float64Array {
@@ -223,7 +337,13 @@ function baselineFlows(b: BaselineCost, t: Timeline, people: Person[], recurring
 
 function buildFlows(plan: Plan, t: Timeline): Flows {
   const n = Math.max(0, t.end - t.start);
-  const goalItems: Item[] = plan.goals.map((g) => ({ id: g.id, name: g.name, tier: g.priority, source: "goal", flows: goalFlows(g, t, plan.people) }));
+  const assets = (plan.assets ?? []).flatMap((a) => assetPath(a, plan, t) ?? []);
+  const known = new Set((plan.assets ?? []).map((a) => a.id));
+  const owned = new Map(assets.map((p) => [p.asset.id, p.own]));
+  /** A goal tied to an asset that's never owned runs for no months. */
+  const windowOf = (g: Goal): Ownership | undefined =>
+    g.asset && known.has(g.asset) ? (owned.get(g.asset) ?? { from: Number.POSITIVE_INFINITY, to: Number.POSITIVE_INFINITY }) : undefined;
+  const goalItems: Item[] = plan.goals.map((g) => ({ id: g.id, name: g.name, tier: g.priority, source: "goal", flows: goalFlows(g, t, plan.people, windowOf(g)) }));
   const recurring = sum(
     goalItems.filter((_, gi) => plan.goals[gi].frequency === "recurring").map((i) => i.flows),
     n,
@@ -235,7 +355,10 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
     source: "baseline",
     flows: baselineFlows(b, t, plan.people, recurring),
   }));
-  const items = [...baseItems, ...goalItems];
+  const loanItems: Item[] = assets
+    .filter((p) => p.payments.some((x) => x > 0))
+    .map((p) => ({ id: `loan-${p.asset.id}`, name: `${assetLabel(p.asset, plan)}: loan payments`, tier: p.tier === "base" ? "need" : p.tier, source: "asset", flows: p.payments }));
+  const items = [...baseItems, ...goalItems, ...loanItems];
   const working = stillWorkingFlows(plan, t);
   const steady = plan.income.filter((i) => !isLumpSum(i));
   const lumps = plan.income.filter(isLumpSum).map((i) => incomeFlows(i, t, plan.people));
@@ -245,9 +368,12 @@ function buildFlows(plan: Plan, t: Timeline): Flows {
     items,
     income,
     goalTotal: sum(items.map((i) => i.flows), n),
-    incomeTotal: sum(income, n),
-    lumpTotal: sum(lumps, n),
+    incomeTotal: sum([...income, ...assets.map((p) => p.income)], n),
+    lumpTotal: sum([...lumps, ...assets.map((p) => p.lump)], n),
     carry: working.carry,
+    assets,
+    equity: sum(assets.map((p) => p.equity), n),
+    assetsLeft: assets.reduce((s, p) => s + (p.leaves ?? 0), 0),
   };
 }
 
@@ -277,10 +403,37 @@ function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; c
   return { income, carry };
 }
 
-/** Same flows, keeping only items whose tier passes `keep`. */
+/**
+ * Same flows, keeping only items whose tier passes `keep`. An asset bought by a goal that's
+ * left out is never owned, so its income, sale and legacy go too.
+ */
 function filterFlows(f: Flows, keep: (tier: Tier) => boolean): Flows {
   const items = f.items.filter((i) => keep(i.tier));
-  return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length) };
+  const dropped = f.assets.filter((p) => !keep(p.tier));
+  if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length) };
+  const incomeTotal = Float64Array.from(f.incomeTotal);
+  const lumpTotal = Float64Array.from(f.lumpTotal);
+  for (const p of dropped) {
+    for (let k = 0; k < incomeTotal.length; k++) {
+      incomeTotal[k] -= p.income[k];
+      lumpTotal[k] -= p.lump[k];
+    }
+  }
+  return {
+    ...f,
+    items,
+    goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length),
+    incomeTotal,
+    lumpTotal,
+    assets: f.assets.filter((p) => keep(p.tier)),
+    assetsLeft: f.assetsLeft - dropped.reduce((s, p) => s + (p.leaves ?? 0), 0),
+  };
+}
+
+/** The legacy target your savings must reach: the target, less what your assets leave when they count. */
+function savingsLegacyTarget(plan: Plan, f: Flows): number {
+  const { target, countAssets } = plan.legacy;
+  return Math.max(0, target - (countAssets ? f.assetsLeft : 0));
 }
 
 /** Portfolio withdrawal needed to cover `net` after tax. Surpluses are reinvested untaxed. */
@@ -308,13 +461,13 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
     disc /= 1 + r;
   }
   // `disc` is now the discount factor over the whole freedom period.
-  const { mode, target } = plan.legacy;
+  const { mode } = plan.legacy;
   if (mode === "preserve") {
     // Principal N must survive intact: N = PV + N·disc.
     const nestEgg = Math.max(0, disc < 1 ? pv / (1 - disc) : pv);
     return { nestEgg, spendingPV: pv, legacyPV: nestEgg - pv };
   }
-  const legacyPV = mode === "target" ? target * disc : 0;
+  const legacyPV = mode === "target" ? savingsLegacyTarget(plan, f) * disc : 0;
   return { nestEgg: Math.max(0, pv + legacyPV), spendingPV: pv, legacyPV };
 }
 
@@ -437,7 +590,7 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
   const contribution = plan.savings.monthlyContribution;
   const all = simulate(plan, f, contribution, runs, recordYears);
   const needs = simulate(plan, filterFlows(f, (tier) => tier === "base" || tier === "need"), contribution, runs, false);
-  const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? plan.legacy.target : 0;
+  const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? savingsLegacyTarget(plan, f) : 0;
   const p10: number[] = [];
   const p50: number[] = [];
   const p90: number[] = [];
@@ -466,7 +619,7 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
 
 /* --------------------------------------------------------------- result */
 
-export type EventKind = "freedom" | "retire" | "purchase" | "goal-start" | "goal-end" | "income" | "milestone" | "depletion" | "today";
+export type EventKind = "freedom" | "retire" | "purchase" | "sale" | "goal-start" | "goal-end" | "income" | "milestone" | "depletion" | "today";
 
 export interface PlanEvent {
   month: Month;
@@ -486,7 +639,22 @@ export interface YearRow {
   endBalance: number;
   /** Same balance in that year's dollars. */
   endBalanceNominal: number;
+  /** Value less loans of your home and other assets at year end, today's dollars. */
+  assets: number;
   events: PlanEvent[];
+}
+
+/** One asset's course through the plan. */
+export interface AssetOutlook {
+  id: string;
+  label: string;
+  /** Value less loan today; 0 for one bought later. */
+  equityToday: number;
+  /** When it's bought, if later. */
+  bought: Month | null;
+  sale: SaleFigures | null;
+  /** Left at the end of the plan, net of selling costs and loan; null when sold or never owned. */
+  leaves: number | null;
 }
 
 export interface GoalImpact {
@@ -552,6 +720,12 @@ export interface Result {
   odds: Odds;
   events: PlanEvent[];
   years: YearRow[];
+  /** Every asset, in plan order; one never owned within the plan has no sale and leaves nothing. */
+  assets: AssetOutlook[];
+  /** What the assets still owned leave at the end, net of selling costs and loans. */
+  assetsLeft: number;
+  /** The part of a legacy target your savings must still leave once assets count. */
+  savingsLegacyTarget: number;
 }
 
 export interface ProjectOptions {
@@ -594,7 +768,8 @@ function findEarliestFreedom(plan: Plan, today: Date): Month | null {
 }
 
 /** Everything a goal, income stream or person contributes to the timeline. */
-function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent[] {
+function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] {
+  const { t } = f;
   const ev: PlanEvent[] = [];
   const within = (m: Month) => m >= t.start && m < t.end;
   const firstIdx = firstRetiree(plan.people);
@@ -621,6 +796,9 @@ function planEvents(plan: Plan, t: Timeline, depletion: Month | null): PlanEvent
     }
     const s = Math.max(start, t.freedom);
     if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${Math.round(annual).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} a year` });
+  }
+  for (const p of f.assets) {
+    if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${moneyText(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
   }
   plan.people.forEach((p) => {
     const medicare = monthAtAge(p, 65);
@@ -689,7 +867,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     return every === 1 ? firstYear(goalItems[gi].flows) : (g.amount * g.count) / every;
   });
   const spendingAtFreedom =
-    recurringAtFreedom.reduce((a, b) => a + b, 0) + f.items.filter((i) => i.source === "baseline").reduce((a, i) => a + firstYear(i.flows), 0);
+    recurringAtFreedom.reduce((a, b) => a + b, 0) + f.items.filter((i) => i.source !== "goal").reduce((a, i) => a + firstYear(i.flows), 0);
 
   // Attribute the nest egg by present value at freedom.
   const rPost = monthlyRate(returnAfter(plan));
@@ -705,9 +883,11 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
   const grossUp = 1 / (1 - tax);
   const incomePVNet = f.income.map(pvNet).reduce((a, b) => a + b, 0);
-  // Lump sums land in savings untaxed and are taxed as withdrawn, so they offset the nest egg one for one.
+  const assetIncomePV = f.assets.reduce((a, p) => a + pvNet(p.income), 0);
+  // Lump sums and sales land in savings untaxed and are taxed as withdrawn, so they offset the nest egg one for one.
   const lumpPV = pvNet(f.lumpTotal);
-  const incomePV = (incomePVNet * grossUp + lumpPV) * scale;
+  const salePV = f.assets.reduce((a, p) => a + pvNet(p.lump), 0);
+  const incomePV = ((incomePVNet + assetIncomePV) * grossUp + lumpPV) * scale;
   const goals: GoalImpact[] = plan.goals.map((g, gi) => {
     let before = 0;
     for (let m = t.start; m < t.freedom && m < t.end; m++) before += goalItems[gi].flows[m - t.start];
@@ -754,6 +934,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
         withdrawals: 0,
         endBalance: 0,
         endBalanceNominal: 0,
+        assets: 0,
         events: [],
       };
     }
@@ -773,6 +954,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     if (balance < 0 && depletion === null && m >= t.freedom) depletion = m;
     row.endBalance = balance;
     row.endBalanceNominal = balance * Math.pow(1 + inflation, y - startYear + 1);
+    row.assets = f.equity[k];
   }
   if (row) years.push(row);
 
@@ -813,7 +995,7 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
       group: "tax",
       averageAnnual: netTax(netFlows),
       firstYear: Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
-      nestEggShare: (goalsPVNet - incomePVNet) * (grossUp - 1) * scale,
+      nestEggShare: (goalsPVNet - incomePVNet - assetIncomePV) * (grossUp - 1) * scale,
     },
     {
       id: "fees",
@@ -824,20 +1006,34 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
       nestEggShare: Math.max(0, req.nestEgg - noFees),
     },
   ];
-  if (f.income.length || lumpPV > 0) {
+  const streams = sum(f.income, f.goalTotal.length);
+  const assetIncome = sum(f.assets.map((p) => p.income), f.goalTotal.length);
+  const sales = sum(f.assets.map((p) => p.lump), f.goalTotal.length);
+  if (f.income.length || lumpPV - salePV > 0) {
     const working = plan.people.some((p) => retireMonth(p) > t.freedom);
     costs.push({
       id: "income",
       label: working ? "Pay, Social Security and other income" : "Social Security and other income",
       group: "income",
-      averageAnnual: -freedomAverage(f.incomeTotal) - freedomAverage(f.lumpTotal),
-      firstYear: -incomeAtFreedom,
-      nestEggShare: -(incomePVNet + lumpPV) * scale,
+      averageAnnual: -freedomAverage(streams) - (freedomAverage(f.lumpTotal) - freedomAverage(sales)),
+      firstYear: -firstYear(streams),
+      nestEggShare: -(incomePVNet + lumpPV - salePV) * scale,
+    });
+  }
+  if (assetIncomePV !== 0 || salePV !== 0) {
+    const has = { income: assetIncomePV !== 0, sales: salePV !== 0 };
+    costs.push({
+      id: "assets",
+      label: has.income && has.sales ? "Rent, distributions and sales" : has.income ? "Rent and distributions" : "Selling property",
+      group: "income",
+      averageAnnual: -freedomAverage(assetIncome) - freedomAverage(sales),
+      firstYear: -firstYear(assetIncome),
+      nestEggShare: -(assetIncomePV + salePV) * scale,
     });
   }
   const averageAnnualCost = freedomAverage(f.goalTotal) + costs.find((c) => c.id === "tax")!.averageAnnual;
 
-  const events = planEvents(plan, t, depletion);
+  const events = planEvents(plan, f, depletion);
   for (const e of events) years.find((y) => y.year === yearOfMonth(e.month))?.events.push(e);
 
   const o: Odds =
@@ -864,6 +1060,19 @@ export function project(plan: Plan, options: ProjectOptions = {}): Result {
     odds: o,
     events,
     years,
+    assets: (plan.assets ?? []).map((a) => {
+      const p = f.assets.find((x) => x.asset === a);
+      return {
+        id: a.id,
+        label: assetLabel(a, plan),
+        equityToday: a.purchaseGoal === null ? a.value - (a.loan?.balance ?? 0) : 0,
+        bought: p && a.purchaseGoal !== null ? p.own.from : null,
+        sale: p?.sale ?? null,
+        leaves: p?.leaves ?? null,
+      };
+    }),
+    assetsLeft: f.assetsLeft,
+    savingsLegacyTarget: savingsLegacyTarget(plan, f),
   };
 }
 
@@ -956,7 +1165,7 @@ export function availableLevers(plan: Plan): Lever[] {
     });
   }
   const purchase = plan.goals
-    .filter((g) => g.frequency === "once" && g.amount * g.count > 0)
+    .filter((g) => g.frequency === "once" && g.amount * g.count > 0 && !(plan.assets ?? []).some((a) => a.purchaseGoal === g.id && a.replaces))
     .sort((a, b) => b.amount * b.count - a.amount * a.count)[0];
   if (purchase) {
     const lead = firstRetiree(plan.people);
@@ -993,6 +1202,27 @@ export function availableLevers(plan: Plan): Lever[] {
       }),
     });
   }
+  const home = (plan.assets ?? []).find((a) => a.kind === "home" && a.purchaseGoal === null && !a.sale && a.value > 0);
+  if (home) {
+    const lead = firstRetiree(plan.people);
+    const person = plan.people[lead];
+    const now = new Date();
+    const nowMonth = monthOf(now.getFullYear(), now.getMonth() + 1);
+    const age = Math.max(DOWNSIZE_AGE, Math.ceil(ageAt(person, nowMonth)) + 1);
+    const when: When = { type: "age", person: lead, age };
+    const years = (monthAtAge(person, age) - nowMonth) / 12;
+    const price = Math.round((home.value * Math.pow(1 + home.growth, years) * DOWNSIZE_SHARE) / 10_000) * 10_000;
+    const upkeep = tiedGoals(plan, home.id)
+      .filter((g) => g.frequency === "recurring")
+      .reduce((s, g) => s + (g.amount * g.count) / Math.max(1, Math.round(g.everyYears)), 0);
+    levers.push({
+      id: "downsize",
+      label: `Downsize at ${person.name}'s ${age}`,
+      detail: `Sell ${assetLabel(home, plan)} and buy a home for about ${moneyText(price)}, ${Math.round((1 - DOWNSIZE_SHARE) * 100)}% less; the difference joins your savings and upkeep falls with it.`,
+      advisor: "you",
+      apply: (p) => downsize(p, home.id, { when, price, upkeep: Math.round((upkeep * DOWNSIZE_SHARE) / 100) * 100 }),
+    });
+  }
   if (plan.income.some((i) => i.kind === "social-security" && i.claimAge < 70)) {
     levers.push({
       id: "ss-70",
@@ -1027,8 +1257,10 @@ export function availableLevers(plan: Plan): Lever[] {
       detail: "Still passes on wealth, but lets you spend part of it.",
       advisor: "estate",
       apply: (p) => {
-        const principal = project(p, { runs: 0, skipEarliest: true }).requirement.nestEgg;
-        return { ...p, legacy: { mode: "target", target: Math.round(principal / 2 / 10_000) * 10_000 } };
+        // Savings leave half their principal; what the assets leave still counts on top when it counts.
+        const r = project(p, { runs: 0, skipEarliest: true });
+        const target = r.requirement.nestEgg / 2 + (p.legacy.countAssets ? r.assetsLeft : 0);
+        return { ...p, legacy: { ...p.legacy, mode: "target", target: Math.round(target / 10_000) * 10_000 } };
       },
     });
   }

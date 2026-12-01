@@ -9,7 +9,7 @@ const sum = (xs: { value: number }[]) => xs.reduce((a, x) => a + x.value, 0);
 describe("buildFlow", () => {
   for (const mode of ["spend", "target", "preserve"] as const) {
     it(`balances sources and uses, and every link fits its nodes (${mode})`, () => {
-      const plan: Plan = { ...samplePlan(), legacy: { mode, target: 1_000_000 } };
+      const plan: Plan = { ...samplePlan(), legacy: { mode, target: 1_000_000, countAssets: true } };
       const f = buildFlow(plan, project(plan, { today, runs: 0, skipEarliest: true }));
       const col = (c: number) => f.nodes.filter((n) => n.col === c);
       expect(sum(col(0))).toBeCloseTo(sum(col(1)), 0);

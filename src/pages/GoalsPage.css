@@ -516,6 +516,13 @@
   white-space: nowrap;
 }
 
+.ge-goal__tie {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--grey);
+}
+
 .ge-goal__share {
   grid-area: share;
   padding-top: 2px;

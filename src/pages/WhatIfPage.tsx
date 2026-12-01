@@ -2,10 +2,11 @@ import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta, OutcomeBar, Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { Segmented, Slider } from "../components/fields";
-import { ageAt, freedomMonth, project, retireMonth, socialSecurityFactor, yearOfMonth, type LeverImpact, type Result } from "../engine";
+import { ageAt, firstRetiree, freedomMonth, project, retireMonth, socialSecurityFactor, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent, points, signed } from "../format";
 import { headline } from "../narrative";
+import { cancelSale, downsize, downsizeOf, upkeepOf, type Downsize } from "../assets";
 import {
   ASSUMPTION_PRESETS,
   BASELINE_INFO,
@@ -87,7 +88,16 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan) => Plan; piece: 
   { label: "the monthly saving", take: (p, s) => ({ ...p, savings: { ...p.savings, monthlyContribution: s.savings.monthlyContribution } }), piece: (p) => p.savings.monthlyContribution },
   { label: "when you claim Social Security", take: (p, s) => ({ ...p, income: s.income }), piece: (p) => p.income },
   { label: "what you leave behind", take: (p, s) => ({ ...p, legacy: s.legacy }), piece: (p) => p.legacy },
-  { label: "the lifestyle you've kept in", take: (p, s) => ({ ...p, goals: s.goals }), piece: (p) => p.goals },
+  {
+    label: "your home and other assets",
+    take: (p, s) => ({ ...p, assets: s.assets, goals: [...p.goals.filter((g) => !g.asset), ...s.goals.filter((g) => g.asset)] }),
+    piece: (p) => [p.assets, p.goals.filter((g) => g.asset)],
+  },
+  {
+    label: "the lifestyle you've kept in",
+    take: (p, s) => ({ ...p, goals: [...p.goals.filter((g) => g.asset), ...s.goals.filter((g) => !g.asset)] }),
+    piece: (p) => p.goals.filter((g) => !g.asset),
+  },
   { label: "the market assumptions", take: (p, s) => ({ ...p, assumptions: { ...s.assumptions, fees: p.assumptions.fees } }), piece: (p) => ({ ...p.assumptions, fees: 0 }) },
   { label: "the investment fees", take: (p, s) => ({ ...p, assumptions: { ...p.assumptions, fees: s.assumptions.fees } }), piece: (p) => p.assumptions.fees },
   { label: "the built-in costs", take: (p, s) => ({ ...p, baseline: s.baseline }), piece: (p) => p.baseline },
@@ -306,6 +316,32 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
   if (leftOut > 0) lifestyleParts.push(`${leftOut} left out`);
   const lifestyleSummary = lifestyleParts.length > 0 ? lifestyleParts.join(", ") : "Needs only";
   const legacySummary = legacyText(draft.legacy).replace(/^./, (c) => c.toUpperCase());
+
+  /* Home: keep it, or sell and buy a smaller one. */
+  const home = draft.assets.find((a) => a.kind === "home" && a.purchaseGoal === null);
+  const lead = firstRetiree(draft.people);
+  const leadPerson = draft.people[lead];
+  const homeSale = home?.sale ?? null;
+  const homeNext = home ? downsizeOf(draft, home.id) : null;
+  const planNext = home ? downsizeOf(plan, home.id) : null;
+  const homeUpkeepNow = home ? upkeepOf(draft, home.id) : undefined;
+  const homeUpkeepYearly = homeUpkeepNow ? homeUpkeepNow.amount * homeUpkeepNow.count : 0;
+  const homePriceMax = home ? Math.max(100_000, Math.ceil((Math.max(home.value, homeNext?.price ?? 0) * 1.5) / 50_000) * 50_000) : 0;
+  const homeUpkeepMax = Math.max(10_000, Math.ceil(Math.max(homeUpkeepYearly * 2, homeNext?.upkeep ?? 0) / 5_000) * 5_000);
+  const homeAge = homeNext && homeNext.when.type === "age" ? homeNext.when.age : homeNext && homeNext.when.type === "year" ? homeNext.when.year - leadPerson.birthYear : 75;
+  const homeSummary = !home ? "" : homeNext ? `Downsize at ${homeAge} to ${moneyShort(homeNext.price)}` : homeSale ? "Selling" : "Keep it";
+  const setHomePlan = (on: boolean) => {
+    if (!home) return;
+    edit((d) =>
+      on
+        ? downsize(d, home.id, { when: { type: "age", person: lead, age: 75 }, price: Math.round((home.value * 0.6) / 10_000) * 10_000, upkeep: Math.round((homeUpkeepYearly * 0.6) / 100) * 100 })
+        : cancelSale(d, home.id),
+    );
+  };
+  const setHomeMove = (patch: Partial<Downsize>) => {
+    if (!home || !homeNext) return;
+    edit((d) => downsize(d, home.id, { ...homeNext, ...patch }));
+  };
 
   /* Chart: your plan against this scenario. */
   const years = out.years.map((y) => y.year);
@@ -615,6 +651,64 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
             </fieldset>
           </Group>
 
+          {home && (
+            <Group id="wi-home" title="Home" summary={homeSummary} note="Selling a bigger home for a smaller one frees up money for savings. Sale costs, the loan and tax on any gain are taken out.">
+              <Control label="Your home" hint={homeSale && !homeNext ? "This home is set to sell without a replacement; change that under Money." : undefined}>
+                {homeSale && !homeNext ? null : (
+                  <Segmented
+                    label="Keep or downsize"
+                    size="sm"
+                    value={homeNext ? "downsize" : "keep"}
+                    options={[
+                      { value: "keep", label: "Keep it" },
+                      { value: "downsize", label: "Downsize" },
+                    ]}
+                    onChange={(v) => setHomePlan(v === "downsize")}
+                  />
+                )}
+              </Control>
+              {homeNext && (
+                <>
+                  <Control label={`When ${leadPerson.name} is`} hint="The sale and the next purchase happen together.">
+                    <Slider
+                      label={`Age of ${leadPerson.name} at the move`}
+                      value={homeAge}
+                      min={60}
+                      max={90}
+                      step={1}
+                      format={(n) => `age ${n}`}
+                      onChange={(age) => setHomeMove({ when: { type: "age", person: lead, age } })}
+                    />
+                  </Control>
+                  <Control label="Next home's price" hint="In today's dollars.">
+                    <Slider
+                      label="Next home's price"
+                      value={homeNext.price}
+                      min={0}
+                      max={homePriceMax}
+                      step={10_000}
+                      mark={planNext?.price}
+                      format={moneyShort}
+                      onChange={(price) => setHomeMove({ price })}
+                    />
+                  </Control>
+                  <Control label="Next home's upkeep" hint="Tax, insurance and repairs, per year.">
+                    <Slider
+                      label="Next home's yearly upkeep"
+                      value={homeNext.upkeep}
+                      min={0}
+                      max={homeUpkeepMax}
+                      step={500}
+                      mark={planNext?.upkeep}
+                      format={moneyShort}
+                      onChange={(upkeep) => setHomeMove({ upkeep })}
+                    />
+                  </Control>
+                </>
+              )}
+            </Group>
+          )}
+
           <Group id="wi-legacy" title="What you leave" summary={legacySummary}>
             <Control label="At the end of the plan" hint={legacyHint}>
               <Segmented label="What to leave behind" size="sm" value={draft.legacy.mode} options={LEGACY_OPTIONS} onChange={(mode) => edit((d) => ({ ...d, legacy: { ...d.legacy, mode } }))} />
@@ -630,6 +724,20 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, setScen
                   mark={plan.legacy.mode === "target" ? plan.legacy.target : undefined}
                   format={moneyShort}
                   onChange={(target) => edit((d) => ({ ...d, legacy: { ...d.legacy, target } }))}
+                />
+              </Control>
+            )}
+            {draft.legacy.mode === "target" && draft.assets.length > 0 && (
+              <Control label="Count your home and other assets" hint="What they'd leave at the end, after selling costs and loans, counts toward the amount, so savings need to leave less.">
+                <Segmented
+                  label="Count assets toward what you leave"
+                  size="sm"
+                  value={draft.legacy.countAssets ? "yes" : "no"}
+                  options={[
+                    { value: "yes", label: "Count them" },
+                    { value: "no", label: "Savings only" },
+                  ]}
+                  onChange={(v) => edit((d) => ({ ...d, legacy: { ...d.legacy, countAssets: v === "yes" } }))}
                 />
               </Control>
             )}

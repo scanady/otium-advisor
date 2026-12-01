@@ -1,0 +1,317 @@
+import { Building2, Home, Landmark, Package, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { useMemo } from "react";
+import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
+import { project, type AssetOutlook, type Result } from "../engine";
+import { money, moneyRound, monthLabelLong } from "../format";
+import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Loan, type Plan, type When } from "../plan";
+import type { UpdatePlan } from "../pages/types";
+import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import "./AssetsEditor.css";
+
+const KIND_ICON: Record<AssetKind, LucideIcon> = { home: Home, property: Building2, business: Landmark, other: Package };
+
+type Mode = "keep" | "sell" | "downsize";
+
+const INCOME_LABEL: Record<AssetKind, string> = {
+  home: "",
+  property: "Net rent a year",
+  business: "Take-home from it a year",
+  other: "Income from it a year",
+};
+
+const INCOME_HINT: Record<AssetKind, string> = {
+  home: "",
+  property: "Rent after the costs of renting it out, in today's dollars. Counted from the day you stop working.",
+  business: "What it pays you, after its own costs, in today's dollars. Counted from the day you stop working.",
+  other: "What it pays you each year, in today's dollars. Counted from the day you stop working.",
+};
+
+interface Props {
+  plan: Plan;
+  update: UpdatePlan;
+  /** The plan before this session, to show "was" beside values and loan balances (check-in). */
+  before?: Plan;
+  /** The projection of this plan, if the page already has one; otherwise it's worked out here. */
+  result?: Result;
+}
+
+/**
+ * Homes, property, a business, anything else you could sell. Each asset says what it's worth
+ * and owes, what it costs to keep and earns, and whether you'll keep it, sell it, or sell a
+ * home and buy a smaller one. The projection shows what each sale or ending would bring.
+ */
+export function AssetsEditor({ plan, update, before, result }: Props) {
+  const computed = useMemo(() => (result ? null : project(plan, { runs: 0, skipEarliest: true })), [plan, result]);
+  const outlook = (result ?? computed)?.assets ?? [];
+  const owners = [...plan.people.map((p, i) => ({ value: String(i), label: p.name || `Person ${i + 1}` })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
+
+  const patch = (id: string, change: Partial<Asset>) => update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === id ? { ...a, ...change } : a)) }));
+  const add = (kind: AssetKind) => update((p) => ({ ...p, assets: [...p.assets, { ...newAsset(kind), owner: p.people.length > 1 ? "joint" : 0 }] }));
+
+  return (
+    <div className="ast">
+      {plan.assets.length === 0 && <p className="ast__empty">Add what you own that has real value: the house you live in, a rental, a business. Sales and rent feed your savings; upkeep and loan payments are costs in the plan.</p>}
+      <ul className="ast__list">
+        {plan.assets.map((a) => (
+          <li key={a.id}>
+            <AssetCard
+              asset={a}
+              plan={plan}
+              before={before?.assets.find((x) => x.id === a.id)}
+              outlook={outlook.find((o) => o.id === a.id)}
+              owners={owners}
+              patch={(change) => patch(a.id, change)}
+              update={update}
+            />
+          </li>
+        ))}
+      </ul>
+      <div className="ast__add">
+        <span>Add</span>
+        {ASSET_KIND_ORDER.map((k) => {
+          const Icon = KIND_ICON[k];
+          return (
+            <button key={k} type="button" className="ast__chip" title={ASSET_KINDS[k].hint} onClick={() => add(k)}>
+              <Plus size={13} strokeWidth={2.4} aria-hidden /> <Icon size={13} strokeWidth={2} aria-hidden /> {ASSET_KINDS[k].label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface CardProps {
+  asset: Asset;
+  plan: Plan;
+  before?: Asset;
+  outlook?: AssetOutlook;
+  owners: { value: string; label: string }[];
+  patch: (change: Partial<Asset>) => void;
+  update: UpdatePlan;
+}
+
+const wasLine = (now: number, was: number | undefined) =>
+  was !== undefined && Math.abs(was - now) > 0.5 ? (
+    <small className={now >= was ? "ast__was is-up" : "ast__was is-down"}>
+      was {moneyRound(was)} ({now >= was ? "+" : "−"}
+      {moneyRound(Math.abs(now - was))})
+    </small>
+  ) : null;
+
+function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: CardProps) {
+  const info = ASSET_KINDS[a.kind];
+  const label = assetLabel(a, plan);
+  const later = a.purchaseGoal !== null;
+  const purchase = later ? plan.goals.find((g) => g.id === a.purchaseGoal) : undefined;
+  const replaces = a.replaces ? plan.assets.find((x) => x.id === a.replaces) : undefined;
+  const upkeep = upkeepOf(plan, a.id);
+  const yearlyUpkeep = upkeep ? upkeep.amount * upkeep.count : 0;
+  const plan_ = downsizeOf(plan, a.id);
+  const mode: Mode = !a.sale ? "keep" : plan_ ? "downsize" : "sell";
+  const canDownsize = a.kind === "home" && !later;
+  const Icon = KIND_ICON[a.kind];
+
+  const setMode = (next: Mode) => {
+    if (next === mode) return;
+    if (next === "keep") update((p) => cancelSale(p, a.id));
+    else if (next === "sell") {
+      const when: When = a.sale?.when ?? { type: "freedom" };
+      update((p) => {
+        const kept = cancelSale(p, a.id);
+        return { ...kept, assets: kept.assets.map((x) => (x.id === a.id ? { ...x, sale: { when } } : x)) };
+      });
+    } else {
+      const when: When = a.sale?.when ?? { type: "freedom" };
+      update((p) => {
+        const cur = p.assets.find((x) => x.id === a.id);
+        const keep = upkeepOf(p, a.id);
+        return downsize(p, a.id, {
+          when,
+          price: Math.round(((cur?.value ?? 0) * 0.6) / 1000) * 1000,
+          upkeep: Math.round(((keep ? keep.amount * keep.count : 0) * 0.6) / 100) * 100,
+        });
+      });
+    }
+  };
+
+  const setSaleWhen = (when: When) => (mode === "downsize" && plan_ ? update((p) => downsize(p, a.id, { ...downsizeOf(p, a.id)!, when })) : patch({ sale: { when } }));
+  const setDownsize = (change: Partial<NonNullable<typeof plan_>>) => update((p) => {
+    const cur = downsizeOf(p, a.id);
+    return cur ? downsize(p, a.id, { ...cur, ...change }) : p;
+  });
+
+  const setLoan = (change: Partial<Loan>) => a.loan && patch({ loan: { ...a.loan, ...change } });
+  const hasIncome = a.kind !== "home";
+
+  return (
+    <div className={`ast__card ast__card--${a.kind}`}>
+      <div className="ast__top">
+        <span className="ast__icon" aria-hidden>
+          <Icon size={18} strokeWidth={1.9} />
+        </span>
+        <span className="ast__name">
+          <AutoName thing="Asset" value={a.name} auto={assetLabel({ ...a, name: "" }, plan)} onChange={(name) => patch({ name })} />
+          <small>
+            {info.label}
+            {replaces ? ` · bought when you sell ${assetLabel(replaces, plan)}` : ""}
+          </small>
+        </span>
+        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => removeAsset(p, a.id))}>
+          <Trash2 size={16} strokeWidth={1.8} />
+        </button>
+      </div>
+
+      <div className="ast__grid">
+        <Field label="Owner">
+          <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patch({ owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+            {owners.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {later ? (
+          <div className="ast__bought">
+            <b>
+              Bought for {purchase ? money(purchase.amount * purchase.count) : "an amount set on Goals"}
+              {outlook?.bought != null ? `, ${monthLabelLong(outlook.bought)}` : ""}
+            </b>
+            <small>{replaces ? "The price and date follow your downsize below." : "It's a one-time goal, so change the price and date on Goals."}</small>
+          </div>
+        ) : (
+          <>
+            <Field label="Worth today" hint="Your best estimate of what it would sell for.">
+              <span className="ast__val">
+                <NumberField label={`${label}: worth today`} kind="money" min={0} width="100%" value={a.value} onChange={(value) => patch({ value })} />
+                {wasLine(a.value, before?.value)}
+              </span>
+            </Field>
+            <Field label="What you paid" hint="Plus big improvements. The gain on a sale is measured from here.">
+              <NumberField label={`${label}: what you paid`} kind="money" min={0} width="100%" value={a.basis} onChange={(basis) => patch({ basis })} />
+            </Field>
+          </>
+        )}
+
+        <Field label="Tax, insurance and upkeep" hint={a.kind === "home" ? "What keeping it costs each year. A need in your plan; it ends when you sell." : "What keeping it costs each year. It ends when you sell."}>
+          <AnnualAmount label={`${label}: tax, insurance and upkeep`} value={yearlyUpkeep} onChange={(amount) => update((p) => setUpkeep(p, a.id, amount))} />
+        </Field>
+
+        {hasIncome && (
+          <Field label={INCOME_LABEL[a.kind]} hint={INCOME_HINT[a.kind]}>
+            <NumberField label={`${label}: ${INCOME_LABEL[a.kind].toLowerCase()}`} kind="money" min={0} width="100%" value={a.income} onChange={(income) => patch({ income })} />
+          </Field>
+        )}
+      </div>
+
+      {!later && (
+        <div className="ast__loan">
+          <label className="ast__check">
+            <input
+              type="checkbox"
+              checked={a.loan !== null}
+              onChange={(e) => patch({ loan: e.target.checked ? { balance: 0, rate: 0.06, monthlyPayment: 0 } : null })}
+            />
+            <span>{a.kind === "home" ? "There's a mortgage" : "There's a loan on it"}</span>
+          </label>
+          {a.loan && (
+            <div className="ast__grid ast__grid--loan">
+              <Field label="Still owed">
+                <span className="ast__val">
+                  <NumberField label={`${label}: loan balance`} kind="money" min={0} width="100%" value={a.loan.balance} onChange={(balance) => setLoan({ balance })} />
+                  {wasLine(a.loan.balance, before?.loan?.balance)}
+                </span>
+              </Field>
+              <Field label="Interest rate">
+                <NumberField label={`${label}: loan interest rate`} kind="percent" min={0} max={0.3} width="100%" value={a.loan.rate} onChange={(rate) => setLoan({ rate })} />
+              </Field>
+              <Field label="Paid each month" hint="Principal and interest. A fixed dollar amount, so inflation eases it over time.">
+                <NumberField label={`${label}: monthly loan payment`} kind="money" min={0} width="100%" value={a.loan.monthlyPayment} onChange={(monthlyPayment) => setLoan({ monthlyPayment })} />
+              </Field>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="ast__plan">
+        <div className="ast__plan-head">
+          <span className="ast__plan-label">Your plan for it</span>
+          <Segmented
+            label={`${label}: keep, sell or downsize`}
+            value={mode}
+            options={[
+              { value: "keep", label: "Keep" },
+              { value: "sell", label: "Sell" },
+              ...(canDownsize ? [{ value: "downsize" as const, label: "Downsize" }] : []),
+            ]}
+            onChange={setMode}
+          />
+        </div>
+
+        {mode !== "keep" && a.sale && (
+          <div className="ast__sale">
+            <span className="ast__sale-when">
+              <span>{mode === "downsize" ? "Sell and move" : "Sell"}</span>
+              <WhenPicker label={`${label}: when to sell`} value={a.sale.when} people={plan.people} onChange={setSaleWhen} />
+            </span>
+            {mode === "downsize" && plan_ && (
+              <div className="ast__grid ast__grid--next">
+                <Field label="Price of the next home" hint="In today's dollars. Bought at the same time, from the sale.">
+                  <NumberField label={`${label}: price of the next home`} kind="money" min={0} width="100%" value={plan_.price} onChange={(price) => setDownsize({ price })} />
+                </Field>
+                <Field label="Its tax, insurance and upkeep" hint="Required: a home is never free to keep. It's a need in your plan.">
+                  <AnnualAmount label={`${label}: next home tax, insurance and upkeep`} value={plan_.upkeep} onChange={(next) => setDownsize({ upkeep: next })} />
+                </Field>
+                {plan_.upkeep <= 0 && <p className="ast__prompt">Say what the next home costs to keep each year. Without it the plan assumes a free home.</p>}
+              </div>
+            )}
+          </div>
+        )}
+
+        <Outlook asset={a} outlook={outlook} />
+      </div>
+
+      <details className="ast__more">
+        <summary>Growth and selling costs</summary>
+        <div className="ast__grid ast__grid--more">
+          <Field label="Growth after inflation, a year" hint={`Usually about ${(info.growth * 100).toFixed(0)}% for ${info.label.toLowerCase()}. Negative if it loses value.`}>
+            <NumberField label={`${label}: growth after inflation`} kind="percent" min={-0.2} max={0.2} width="100%" value={a.growth} onChange={(growth) => patch({ growth })} />
+          </Field>
+          <Field label="Cost of selling" hint={`A share of the price: agents, closing, fees. Usually about ${(info.sellingCosts * 100).toFixed(0)}%.`}>
+            <NumberField label={`${label}: cost of selling`} kind="percent" min={0} max={0.5} width="100%" value={a.sellingCosts} onChange={(sellingCosts) => patch({ sellingCosts })} />
+          </Field>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** What the engine makes of the plan for this asset: the sale, or what it leaves. */
+function Outlook({ asset, outlook }: { asset: Asset; outlook?: AssetOutlook }) {
+  if (!outlook) return null;
+  const s = outlook.sale;
+  if (s) {
+    return (
+      <p className="ast__outlook">
+        Sells for <b>{money(s.price)}</b> in {monthLabelLong(s.month)}; after selling costs <b>{money(s.costs)}</b>
+        {s.loan > 0 || asset.loan ? (
+          <>
+            , the loan <b>{money(s.loan)}</b>
+          </>
+        ) : null}{" "}
+        and tax <b>{money(s.tax)}</b>, <b>{money(s.net)}</b> joins your savings.
+      </p>
+    );
+  }
+  if (outlook.leaves !== null) {
+    return (
+      <p className="ast__outlook">
+        Leaves about <b>{money(outlook.leaves)}</b> at the end of the plan, after selling costs{asset.loan ? " and the loan" : ""}.
+      </p>
+    );
+  }
+  return null;
+}
+

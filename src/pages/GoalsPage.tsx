@@ -12,6 +12,7 @@ import {
   PRIORITIES,
   PRIORITY_HINT,
   PRIORITY_LABEL,
+  assetLabel,
   newId,
   type BaselineCost,
   type BaselineId,
@@ -24,6 +25,7 @@ import {
   type Vote,
   type When,
 } from "../plan";
+import { addFromTemplate, removeGoal as removeGoalAndAsset } from "../assets";
 import type { PageProps, UpdatePlan } from "./types";
 import "./GoalsPage.css";
 
@@ -93,6 +95,14 @@ function prompt(a: Vote, b: Vote, names: [string, string]): string {
 /** "1.5%": one decimal where it matters. */
 const pct1 = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
+/** "Buys NC mountain retreat" / "While you own Tampa residence": the asset a goal is tied to. */
+function tieNote(plan: Plan, g: Goal): string | null {
+  const a = plan.assets.find((x) => x.id === g.asset);
+  if (!a) return null;
+  const name = assetLabel(a, plan);
+  return a.purchaseGoal === g.id ? `Buys ${name}` : `While you own ${name}`;
+}
+
 /** A built-in cost in one line of plain words, e.g. "$14,000 a year each, from freedom until 65, rising 1.5% a year faster than inflation". */
 function baselineWords(b: BaselineCost, people: number): string {
   if (b.id === "unplanned") return `${pct1(b.amount)} on top of your recurring goals`;
@@ -104,7 +114,7 @@ function baselineWords(b: BaselineCost, people: number): string {
   return `${rate} for ${years} ${plural(years, "year", "years")} from ${b.startAge ?? 85}${rise}`;
 }
 
-export function GoalsPage({ plan, result, update }: PageProps) {
+export function GoalsPage({ plan, result, update, go }: PageProps) {
   const people = plan.people;
   const paired = people.length >= 2;
   const [mode, setMode] = useState<Mode>("together");
@@ -155,17 +165,14 @@ export function GoalsPage({ plan, result, update }: PageProps) {
 
   const addGoal = (t: GoalTemplate) => {
     const id = newId();
-    update((p) => ({
-      ...p,
-      goals: [...p.goals, { ...t.goal, id, votes: p.people.map(() => null), note: "" }],
-    }));
+    update((p) => addFromTemplate(p, t, id));
     setOnlyDiffer(false);
     setOpenId(id);
     setFocusNew(id);
   };
 
   const removeGoal = (id: string) => {
-    update((p) => ({ ...p, goals: p.goals.filter((g) => g.id !== id) }));
+    update((p) => removeGoalAndAsset(p, id));
     setOpenId((o) => (o === id ? null : o));
   };
 
@@ -403,6 +410,8 @@ export function GoalsPage({ plan, result, update }: PageProps) {
                       names={names}
                       open={openId === g.id}
                       autoFocus={focusNew === g.id}
+                      tie={tieNote(plan, g)}
+                      onMoney={() => go("money")}
                       onToggle={() => {
                         setFocusNew(null);
                         setOpenId((o) => (o === g.id ? null : g.id));
@@ -440,6 +449,9 @@ interface RowProps {
   names: [string, string];
   open: boolean;
   autoFocus: boolean;
+  /** Plain-words note when this goal is tied to an asset. */
+  tie: string | null;
+  onMoney: () => void;
   onToggle: () => void;
   onPatch: (patch: Partial<Goal>) => void;
   onPriority: (p: Priority) => void;
@@ -448,7 +460,7 @@ interface RowProps {
   onDelete: () => void;
 }
 
-function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names, open, autoFocus, onToggle, onPatch, onPriority, onVote, onAgree, onDelete }: RowProps) {
+function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete }: RowProps) {
   const editorId = useId();
   const label = g.name.trim() || "this goal";
   const votes = votesOf(g, people.length);
@@ -493,6 +505,14 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
             )}
           </p>
           {g.note.trim() && <p className="ge-goal__note">{g.note}</p>}
+          {tie && (
+            <p className="ge-goal__tie">
+              {tie}.{" "}
+              <button type="button" className="link" onClick={onMoney}>
+                See it on Money
+              </button>
+            </p>
+          )}
           {state === "differ" && a !== null && b !== null && (
             <p className="ge-goal__flag">
               <span>

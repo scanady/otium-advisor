@@ -2,15 +2,15 @@ import { ClipboardPaste, Download, FileSpreadsheet, Upload } from "lucide-react"
 import { useRef, useState } from "react";
 import { accountLabel } from "../accounts";
 import { money } from "../format";
-import { ACCOUNT_KINDS, incomeLabel, type Plan } from "../plan";
+import { ACCOUNT_KINDS, ASSET_KINDS, assetLabel, incomeLabel, type Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { applyImport, exportRows, readImport, toCsv, type ImportPreview } from "../transfer";
 import { Segmented } from "./fields";
 import "./ImportExport.css";
 
 /**
- * Accounts and income in and out of a spreadsheet: download (already filled with what's
- * here, or starter rows), fill in, upload or paste back, check the preview, apply.
+ * Accounts, income, your home and other assets in and out of a spreadsheet: download (already
+ * filled with what's here, or starter rows), fill in, upload or paste back, check the preview, apply.
  * Files are written and read on this computer only.
  */
 export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan }) {
@@ -54,7 +54,7 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
         </span>
         <span className="ie__title">
           <b>Use a spreadsheet instead</b>
-          <small>Download your accounts and income, fill them in at your own pace, and bring them back.</small>
+          <small>Download your accounts, income and home, fill them in at your own pace, and bring them back.</small>
         </span>
       </button>
 
@@ -135,6 +135,14 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
                       <span />
                     </li>
                   ))}
+                  {preview.assets.map((a) => (
+                    <li key={a.id}>
+                      <span>{assetLabel(a, plan)}</span>
+                      <span className="muted">{ASSET_KINDS[a.kind].label}</span>
+                      <b className="num">{money(a.value)}</b>
+                      <span className="muted num">{a.loan ? `owes ${money(a.loan.balance)}` : ""}</span>
+                    </li>
+                  ))}
                 </ul>
               )}
               {preview.problems.length > 0 && (
@@ -200,5 +208,6 @@ function summary(p: ImportPreview): string {
   if (p.accounts.length) parts.push(n(p.accounts.length, "account", "accounts"));
   if (p.socialSecurity.length) parts.push(n(p.socialSecurity.length, "Social Security entry", "Social Security entries"));
   if (p.income.length) parts.push(n(p.income.length, "other income", "other incomes"));
+  if (p.assets.length) parts.push(n(p.assets.length, "home or other asset", "homes and other assets"));
   return parts.join(", ") || "nothing";
 }

@@ -1,4 +1,5 @@
 import { accountLabel } from "./accounts";
+import { downsizeOf } from "./assets";
 import { monthAtAge, socialSecurityFactor } from "./engine";
 import { ageLabel, money, moneyShort, monthLabel } from "./format";
 import {
@@ -6,7 +7,9 @@ import {
   BASELINE_INFO,
   PRIORITIES,
   PRIORITY_LABEL,
+  assetLabel,
   incomeLabel,
+  type Asset,
   type Assumptions,
   type BaselineCost,
   type BaselineId,
@@ -105,10 +108,19 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
 
   const legacyChanged = s.legacy.mode !== plan.legacy.mode || (s.legacy.mode === "target" && s.legacy.target !== plan.legacy.target);
   if (legacyChanged) out.push(`Legacy: ${legacyText(s.legacy)} instead of ${legacyText(plan.legacy)}.`);
+  if (s.legacy.mode === "target" && s.legacy.countAssets !== plan.legacy.countAssets) {
+    out.push(s.legacy.countAssets ? "Your home and other assets count toward the legacy." : "Only savings count toward the legacy, not your home and other assets.");
+  }
+
+  out.push(...assetChanges(plan, s));
+  /** Goals that buy or keep up a downsize's next home: the downsize sentence covers them. */
+  const replacement = new Set([...plan.assets, ...s.assets].filter((a) => a.replaces).map((a) => a.id));
+  const covered = (g: Goal) => !!g.asset && replacement.has(g.asset);
 
   const amountOnly: Record<Priority, { goal: Goal; was: Goal }[]> = { need: [], want: [], wish: [] };
   for (const was of plan.goals) {
     const g = s.goals.find((x) => x.id === was.id);
+    if (covered(was)) continue;
     if (!g) {
       out.push(`${was.name} left out.`);
       continue;
@@ -126,7 +138,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     if (g.priority !== was.priority) out.push(`${g.name} becomes a ${g.priority} instead of a ${was.priority}.`);
     if (g.count !== was.count) out.push(`${g.name}: ${g.count} instead of ${was.count}.`);
   }
-  for (const g of s.goals) if (!plan.goals.some((x) => x.id === g.id)) out.push(`${g.name} added.`);
+  for (const g of s.goals) if (!plan.goals.some((x) => x.id === g.id) && !covered(g)) out.push(`${g.name} added.`);
   for (const p of PRIORITIES) {
     const list = amountOnly[p];
     const ratios = list.map(({ goal, was }) => goal.amount / (was.amount || 1));
@@ -146,6 +158,9 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   }
   if (!same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
     out.push(`Tax on withdrawals ${pct(s.assumptions.withdrawalTax)} instead of ${pct(plan.assumptions.withdrawalTax)}.`);
+  }
+  if (!same(s.assumptions.gainsTax, plan.assumptions.gainsTax)) {
+    out.push(`Tax on gains when you sell ${pct(s.assumptions.gainsTax)} instead of ${pct(plan.assumptions.gainsTax)}.`);
   }
   if (!same(s.assumptions.fees, plan.assumptions.fees)) {
     out.push(`Fees ${pct2(s.assumptions.fees)} a year instead of ${pct2(plan.assumptions.fees)}.`);
@@ -206,5 +221,42 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     }
   }
 
+  return out;
+}
+
+/** Assets added, removed, revalued, borrowed against, sold or downsized. */
+function assetChanges(plan: Plan, s: Plan): string[] {
+  const out: string[] = [];
+  for (const a of s.assets) {
+    const label = assetLabel(a, s);
+    const was = plan.assets.find((x) => x.id === a.id);
+    if (!was) {
+      // A purchase reads as its goal being added; a downsize's next home as the downsize.
+      if (!a.purchaseGoal) out.push(`${label} added (${money(a.value)}).`);
+      continue;
+    }
+    if (a.value !== was.value) out.push(`${label}: worth ${money(a.value)}, ${a.value >= was.value ? "up" : "down"} ${money(Math.abs(a.value - was.value))}.`);
+    if (differs(a.loan, was.loan)) {
+      if (!a.loan) out.push(`${label}: loan paid off.`);
+      else if (!was.loan) out.push(`${label}: loan of ${money(a.loan.balance)} added.`);
+      else if (a.loan.balance !== was.loan.balance) out.push(`${label}: ${money(a.loan.balance)} owed instead of ${money(was.loan.balance)}.`);
+      else out.push(`${label}: loan terms updated.`);
+    }
+    if (a.income !== was.income) out.push(`${label}: ${money(a.income)} a year of income instead of ${money(was.income)}.`);
+    const now = downsizeOf(s, a.id);
+    const then = downsizeOf(plan, a.id);
+    if (now && differs(now, then)) {
+      out.push(`Downsize from ${label} ${whenText(now.when, s)}: a home for ${money(now.price)}, with ${money(now.upkeep)} a year of tax, insurance and upkeep.`);
+    } else if (!now && then) {
+      out.push(a.sale ? `Sell ${label} ${whenText(a.sale.when, s)} without buying another home.` : `Keep ${label} instead of downsizing.`);
+    } else if (!now && differs(a.sale, was.sale)) {
+      out.push(a.sale ? `Sell ${label} ${whenText(a.sale.when, s)}${was.sale ? ` instead of ${whenText(was.sale.when, plan)}` : ""}.` : `Keep ${label} instead of selling.`);
+    }
+    const detail = (x: Asset) => [x.kind, x.owner, x.basis, x.growth, x.sellingCosts];
+    if (differs(detail(a), detail(was))) out.push(`${label}: details updated.`);
+  }
+  for (const a of plan.assets) {
+    if (!s.assets.some((x) => x.id === a.id) && !a.purchaseGoal) out.push(`${assetLabel(a, plan)} removed.`);
+  }
   return out;
 }

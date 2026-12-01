@@ -502,6 +502,14 @@ export function OverviewPage(props: PageProps) {
           </p>
           <TierBar result={r} compact />
           <p className="ov-stat__sub">{tierSentence(r)}</p>
+          {r.assets.length > 0 && (
+            <p className="ov-stat__sub">
+              You also own {moneyShort(r.assets.reduce((sum, a) => sum + a.equityToday, 0))} in your home and other assets, after loans.
+              {deferredDraft.legacy.mode === "target" && deferredDraft.legacy.countAssets && r.assetsLeft > 0
+                ? ` They leave about ${moneyShort(r.assetsLeft)}, so savings need to leave ${moneyShort(r.savingsLegacyTarget)}.`
+                : ""}
+            </p>
+          )}
         </section>
       </div>
 
