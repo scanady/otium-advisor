@@ -18,6 +18,8 @@ import {
 } from "./plan";
 import { downsize, tiedGoals } from "./assets";
 import { freedomMarkets } from "./investing";
+import { HEIRS_TAX, taxPlan, type TaxPlan } from "./taxplan";
+import { stateAt, stateRules } from "./states";
 
 /** The downsize lever: at this age, to a home costing this share of the current one's value then. */
 const DOWNSIZE_AGE = 75;
@@ -348,6 +350,40 @@ interface Flows {
   /** Life insurance that pays at the last death: part of what you leave. */
   insuranceLeft: number;
   policies: PolicyOutlook[];
+  /**
+   * Tax each month from the year-by-year tax plan, when the withdrawal tax is worked out (see
+   * taxplan.ts); null when the household set its own flat rate.
+   */
+  taxCost: Float64Array | null;
+}
+
+/** What savings pay in month `k` for `net` of spending: plus that month's tax, or grossed up by a flat rate. */
+function withdrawal(f: Flows, k: number, net: number, rate: number): number {
+  return f.taxCost ? net + f.taxCost[k] : gross(net, rate);
+}
+
+/** The tax plan's monthly tax aligned to timeline `t`, when the tax is worked out. */
+function taxCostFor(plan: Plan, today: Date, t: Timeline, ledger?: TaxPlan): Float64Array | null {
+  if (!plan.assumptions.withdrawalTaxAuto) return null;
+  const tp = ledger ?? taxPlan(plan, today);
+  const out = new Float64Array(Math.max(0, t.end - t.start));
+  for (let k = 0; k < out.length; k++) out[k] = tp.taxCost[k + t.start - tp.start] ?? 0;
+  return out;
+}
+
+/** With a worked-out tax: the present-value share of freedom's withdrawals that goes to tax. */
+function effectiveTax(f: Flows, t: Timeline, r: number): number {
+  if (!f.taxCost) return 0;
+  let need = 0;
+  let tax = 0;
+  let disc = 1;
+  for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
+    const k = m - t.start;
+    need += Math.max(0, f.goalTotal[k] - f.incomeTotal[k]) * disc;
+    tax += f.taxCost[k] * disc;
+    disc /= 1 + r;
+  }
+  return need + tax > 0 ? tax / (need + tax) : 0;
 }
 
 function sum(arrays: Float64Array[], n: number): Float64Array {
@@ -548,6 +584,8 @@ function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
     insurancePaid,
     insuranceLeft: policies.reduce((s, x) => s + (x.outlook.toLegacy ? x.outlook.benefit : 0), 0),
     policies: policies.map((x) => x.outlook),
+    // Set by the caller once the timeline is known (see taxCostFor); the tax plan itself builds flows without it.
+    taxCost: null,
   };
 }
 
@@ -669,7 +707,7 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
     const k = m - t.start;
-    pv += (gross(f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) - f.lumpTotal[k]) * disc;
+    pv += (withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) - f.lumpTotal[k]) * disc;
     disc /= 1 + r;
   }
   // `disc` is now the discount factor over the whole freedom period.
@@ -687,10 +725,13 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
 function accumulate(plan: Plan, f: Flows, contribution: number) {
   const { t } = f;
   const r = monthlyRate(returnBefore(plan));
+  const tax = plan.assumptions.withdrawalTax;
   let balance = plan.savings.balance;
   let perDollar = 0; // balance at freedom per $1/month of contribution
   for (let m = t.start; m < t.freedom && m < t.end; m++) {
-    balance = balance * (1 + r) + contribution - f.goalTotal[m - t.start] + f.lumpTotal[m - t.start];
+    const k = m - t.start;
+    // Goals before freedom come out of savings, taxed like any withdrawal.
+    balance = balance * (1 + r) + contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
     perDollar = perDollar * (1 + r) + 1;
   }
   return { balance, perDollar };
@@ -778,7 +819,6 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
   const n = t.end - t.start;
   const firstYear = yearOfMonth(t.start);
   const yearCount = n > 0 ? yearOfMonth(t.end - 1) - firstYear + 1 : 0;
-  const z = marketHistory();
   // The median path the guardrail measures against.
   const median = new Float64Array(Math.max(0, n));
   if (flex) {
@@ -786,10 +826,20 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
     for (let m = t.start; m < t.end; m++) {
       const k = m - t.start;
       median[k] = b;
-      if (m < t.freedom) b = b * Math.exp(muPre) + contribution - f.goalTotal[k] + f.lumpTotal[k];
-      else b = Math.max(0, b + f.lumpTotal[k] - gross(f.goalTotal[k] - f.incomeTotal[k], tax)) * Math.exp(muPost);
+      if (m < t.freedom) b = b * Math.exp(muPre) + contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
+      else b = Math.max(0, b + f.lumpTotal[k] - withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k], tax)) * Math.exp(muPost);
     }
   }
+  // Each month's money in and out, before any guardrail cut (the same in every history).
+  const preNet = new Float64Array(Math.max(0, n));
+  const postNet = new Float64Array(Math.max(0, n));
+  for (let m = t.start; m < t.end; m++) {
+    const k = m - t.start;
+    if (m < t.freedom) preNet[k] = contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
+    else postNet[k] = f.lumpTotal[k] - withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k], tax);
+  }
+  const growPre = growth(muPre, sdPre);
+  const growPost = growth(muPost, sdPost);
   const out: SimOut[] = [];
   for (let run = 0; run < Math.min(runs, MAX_RUNS); run++) {
     let balance = plan.savings.balance;
@@ -800,25 +850,42 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
     const row = run * MAX_MONTHS;
     for (let m = t.start; m < t.end; m++) {
       const k = m - t.start;
-      const shock = z[row + Math.min(k, MAX_MONTHS - 1)];
+      const at = row + Math.min(k, MAX_MONTHS - 1);
       if (m < t.freedom) {
-        balance = balance * Math.exp(muPre + sdPre * shock) + contribution - f.goalTotal[k] + f.lumpTotal[k];
+        balance = balance * growPre[at] + preNet[k];
       } else {
         if (flex && (m % 12 === 0 || m === t.freedom)) cutting = balance < median[k] * (1 - flex.behind);
-        const saved = flex && cutting ? flex.flexible[k] * flex.cut : 0;
-        if (saved > 0) cutMonths++;
-        balance += f.lumpTotal[k] - gross(f.goalTotal[k] - saved - f.incomeTotal[k], tax);
+        if (flex && cutting && flex.flexible[k] > 0) {
+          const saved = flex.flexible[k] * flex.cut;
+          cutMonths++;
+          balance += f.lumpTotal[k] - withdrawal(f, k, f.goalTotal[k] - saved - f.incomeTotal[k], tax);
+        } else balance += postNet[k];
         if (balance < 0) {
           lasted = false;
           balance = 0;
         }
-        balance *= Math.exp(muPost + sdPost * shock);
+        balance *= growPost[at];
       }
       if (yearEnds) yearEnds[yearOfMonth(m) - firstYear] = balance;
     }
     out.push({ lasted, end: balance, yearEnds, cutMonths });
   }
   return out;
+}
+
+/** Monthly growth factors exp(mu + sd·z) over every history, kept for the few return assumptions in use. */
+const growthCache = new Map<string, Float64Array>();
+function growth(mu: number, sd: number): Float64Array {
+  const key = `${mu}|${sd}`;
+  let g = growthCache.get(key);
+  if (!g) {
+    const z = marketHistory();
+    g = new Float64Array(z.length);
+    for (let i = 0; i < z.length; i++) g[i] = Math.exp(mu + sd * z[i]);
+    if (growthCache.size >= 8) growthCache.delete(growthCache.keys().next().value!);
+    growthCache.set(key, g);
+  }
+  return g;
 }
 
 function percentile(sorted: Float64Array, q: number): number {
@@ -975,6 +1042,27 @@ export interface Result {
   policies: PolicyOutlook[];
   /** Life insurance paid at the last death, today's dollars: part of what you leave. */
   insuranceLeft: number;
+  /**
+   * What heirs receive on the steady path, today's dollars: savings left after the tax heirs pay
+   * on pre-tax accounts and HSAs, plus assets and insurance, less state estate or inheritance tax.
+   * The one "to heirs" figure every page shows.
+   */
+  toHeirs: number;
+  /** Of every dollar withdrawn over the plan, the share that goes to tax (the year-by-year tax plan). */
+  taxRate: number;
+}
+
+function toHeirs(plan: Plan, today: Date, t: Timeline, years: YearRow[], f: Flows, ledger: TaxPlan): number {
+  const end = Math.max(0, years.at(-1)?.endBalance ?? 0);
+  const e = ledger.end;
+  const taxed = e.preTax.reduce((a, x) => a + x, 0) + e.hsa;
+  const all = taxed + e.roth + e.taxable + e.cash;
+  // The ledger's mix of account kinds, applied to the projection's balance (the same when the plan is funded).
+  const taxedShare = all > 0 ? taxed / all : 1;
+  const estate = end + f.assetsLeft + f.insuranceLeft;
+  const last = t.end - 1;
+  const death = stateRules(stateAt(plan, last), plan).estateTax(estate, Math.floor(last / 12), today.getFullYear(), plan.assumptions.inflation);
+  return end * (1 - taxedShare * HEIRS_TAX) + f.assetsLeft + f.insuranceLeft - death;
 }
 
 /**
@@ -1064,6 +1152,10 @@ export interface TaxFlows {
   lumpAfterTax: Float64Array;
   /** Share of the monthly saving still going in after freedom begins (0–1). */
   carry: Float64Array;
+  /** Health costs (built-in and health goals): what HSA money can pay tax-free. */
+  health: Float64Array;
+  /** Net rent from property, part of `ordinary`: investment income for the 3.8% tax. */
+  rental: Float64Array;
 }
 
 export function taxFlows(plan: Plan, today: Date = new Date()): TaxFlows {
@@ -1086,6 +1178,11 @@ export function taxFlows(plan: Plan, today: Date = new Date()): TaxFlows {
     lumpPreTax: sum(lumps.filter(preTaxLump).map((i) => incomeFlows(i, t, plan.people)), n),
     lumpAfterTax: sum([...lumps.filter((i) => !preTaxLump(i)).map((i) => incomeFlows(i, t, plan.people)), ...f.assets.map((p) => p.lump), f.insurancePaid], n),
     carry: f.carry,
+    health: sum(
+      f.items.filter((i) => i.id === "health-before-medicare" || i.id === "health-medicare" || (i.source === "goal" && plan.goals.find((g) => g.id === i.id)?.category === "health")).map((i) => i.flows),
+      n,
+    ),
+    rental: sum(f.assets.filter((p) => p.asset.kind === "property").map((p) => p.income), n),
   };
 }
 
@@ -1103,7 +1200,9 @@ function findEarliestFreedom(plan: Plan, today: Date, death?: EarlyDeath): Month
   let hi = Math.min(monthAtAge(lead, SEARCH_LIMIT_AGE), planEnd(plan.people) - 1);
   const funded = (m: Month) => {
     const shifted = shiftRetirement(plan, m - first);
-    const f = buildFlows(shifted, timelineFor(shifted, today, m), death);
+    const t = timelineFor(shifted, today, m);
+    const f = buildFlows(shifted, t, death);
+    f.taxCost = taxCostFor(shifted, today, t);
     return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
   };
   if (hi < lo || !funded(hi)) return null;
@@ -1193,9 +1292,12 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   const plan = death ? withEarlyDeath(input, death) : input;
   const t = timelineFor(plan, today, freedomMonth(plan));
   const f = buildFlows(plan, t, death);
+  // The year-by-year tax plan: the tax charged each month (when worked out), the tax rate, and what heirs inherit.
+  const ledger = taxPlan(plan, today);
+  f.taxCost = taxCostFor(plan, today, t, ledger);
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
-  const { inflation, withdrawalTax: tax } = plan.assumptions;
+  const { inflation } = plan.assumptions;
   const fees = plan.assumptions.fees ?? 0;
 
   const gap = req.nestEgg - acc.balance;
@@ -1234,6 +1336,8 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
     return pv;
   };
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
+  // The share of withdrawals that goes to tax: the household's flat rate, or what the tax plan works out.
+  const tax = f.taxCost ? effectiveTax(f, t, rPost) : plan.assumptions.withdrawalTax;
   const grossUp = 1 / (1 - tax);
   const incomePVNet = f.income.map(pvNet).reduce((a, b) => a + b, 0);
   const assetIncomePV = f.assets.reduce((a, p) => a + pvNet(p.income), 0);
@@ -1292,13 +1396,13 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
       };
     }
     if (m < t.freedom) {
-      balance = balance * (1 + rPre) + plan.savings.monthlyContribution - f.goalTotal[k] + f.lumpTotal[k];
+      balance = balance * (1 + rPre) + plan.savings.monthlyContribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
       row.contributions += plan.savings.monthlyContribution;
       row.income += f.lumpTotal[k];
       row.goalSpending += f.goalTotal[k];
     } else {
       if (row.phase === "saving") row.phase = "transition";
-      const w = gross(f.goalTotal[k] - f.incomeTotal[k], tax) - f.lumpTotal[k];
+      const w = withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k], tax) - f.lumpTotal[k];
       balance = (balance - w) * (1 + rPost);
       row.goalSpending += f.goalTotal[k];
       row.income += f.incomeTotal[k] + f.lumpTotal[k];
@@ -1314,6 +1418,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   // The cost of freedom, line by line.
   const goalsPVNet = f.items.reduce((a, i) => a + pvNet(i.flows), 0);
   const netTax = (flows: Float64Array) => {
+    if (f.taxCost) return freedomAverage(f.taxCost);
     let s = 0;
     for (let m = t.freedom; m < t.end; m++) {
       const net = flows[m - t.start];
@@ -1328,7 +1433,7 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
   {
     let b = req.nestEgg;
     for (let m = t.freedom; m < t.end; m++) {
-      b = (b + f.lumpTotal[m - t.start] - gross(f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
+      b = (b + f.lumpTotal[m - t.start] - withdrawal(f, m - t.start, f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
       if (b > 0) feeTotal += (b * fees) / 12;
     }
   }
@@ -1347,8 +1452,8 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
       label: `Tax on withdrawals (${Math.round(tax * 100)}%)`,
       group: "tax",
       averageAnnual: netTax(netFlows),
-      firstYear: Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
-      nestEggShare: (goalsPVNet - incomePVNet - assetIncomePV) * (grossUp - 1) * scale,
+      firstYear: f.taxCost ? firstYear(f.taxCost) : Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
+      nestEggShare: (f.taxCost ? pvNet(f.taxCost) : (goalsPVNet - incomePVNet - assetIncomePV) * (grossUp - 1)) * scale,
     },
     {
       id: "fees",
@@ -1440,6 +1545,8 @@ export function project(input: Plan, options: ProjectOptions = {}): Result {
     savingsLegacyTarget: savingsLegacyTarget(plan, f),
     policies: f.policies,
     insuranceLeft: f.insuranceLeft,
+    toHeirs: toHeirs(plan, today, t, years, f, ledger),
+    taxRate: ledger.effectiveRate,
   };
 }
 
@@ -1482,8 +1589,11 @@ export interface LeverImpact {
   dEarliest: number | null;
 }
 
-/** Market histories used when comparing options: enough to rank, quick enough to run many. */
-export const LEVER_RUNS = 300;
+/**
+ * Market histories used when comparing options: the same 1,000 the headline chance uses, so an
+ * option's price never disagrees with the plan it's measured against (300 drifted 3–5 points).
+ */
+export const LEVER_RUNS = 1000;
 
 export function measure(plan: Plan, today?: Date): Metrics {
   const r = project(plan, { today, runs: LEVER_RUNS });

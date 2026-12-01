@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
 import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, taxFlows, withContribution, type Result } from "./engine";
-import { newAsset, newPolicy, normalizePlan, samplePlan, type Asset, type Plan, type When } from "./plan";
+import { newAsset, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
+
+/**
+ * The sample at a flat 15% tax: these tests check the projection's own arithmetic (funding,
+ * legacy, lump sums, sales), which a worked-out tax that depends on the plan would blur.
+ * The worked-out tax is tested in tax.test.ts and model.test.ts.
+ */
+function samplePlan(): Plan {
+  const p = basePlan();
+  return { ...p, assumptions: { ...p.assumptions, withdrawalTax: 0.15, withdrawalTaxAuto: false } };
+}
 
 /** The sample with both people stopping work in the same month as Alex, and no pay after. */
 function together(plan: Plan): Plan {

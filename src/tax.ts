@@ -92,6 +92,8 @@ export interface TaxInput {
   socialSecurity: number;
   /** Long-term gains realized. */
   gains: number;
+  /** Rent and other investment income already in `ordinary`; with gains, subject to the 3.8% investment income tax. */
+  investmentIncome?: number;
   /** People 65 or older by the end of the year. */
   aged: number;
 }
@@ -103,6 +105,8 @@ export interface TaxResult {
   /** Adjusted gross income; the MAGI Medicare and the senior deduction use, here. */
   agi: number;
   taxableIncome: number;
+  /** The ordinary part of taxable income (gains excluded): what brackets apply to. */
+  ordinaryTaxable: number;
   /** Rate on the next dollar of ordinary income (bracket only). */
   bracket: number;
 }
@@ -142,7 +146,8 @@ export function federalTax(x: TaxInput): TaxResult {
   const agi = ordinary + ssTaxable + gains;
   let deduction = table.standardDeduction[x.status] + x.aged * table.aged[x.status];
   if (x.year >= SENIOR.from && x.year <= SENIOR.to && x.aged > 0) {
-    deduction += Math.max(0, x.aged * real(SENIOR.amount) - SENIOR.phaseOut * Math.max(0, agi - real(SENIOR.threshold[x.status])));
+    // Each person's $6,000 is reduced by 6% of income over the threshold (P.L. 119-21 §70103).
+    deduction += x.aged * Math.max(0, real(SENIOR.amount) - SENIOR.phaseOut * Math.max(0, agi - real(SENIOR.threshold[x.status])));
   }
   const ordinaryTaxable = Math.max(0, ordinary + ssTaxable - deduction);
   const gainsTaxable = Math.max(0, gains - Math.max(0, deduction - ordinary - ssTaxable));
@@ -153,8 +158,8 @@ export function federalTax(x: TaxInput): TaxResult {
   const at15 = Math.max(0, Math.min(taxableIncome, table.gains15[x.status]) - Math.max(ordinaryTaxable, table.gains0[x.status]));
   const at20 = Math.max(0, gainsTaxable - at0 - at15);
   const gainsTax = at15 * 0.15 + at20 * 0.2;
-  const niit = NIIT_RATE * Math.max(0, Math.min(gains, agi - real(NIIT_THRESHOLD[x.status])));
-  return { tax: ordinaryTax + gainsTax + niit, taxableSocialSecurity: ssTaxable, agi, taxableIncome, bracket: rate };
+  const niit = NIIT_RATE * Math.max(0, Math.min(gains + Math.max(0, x.investmentIncome ?? 0), agi - real(NIIT_THRESHOLD[x.status])));
+  return { tax: ordinaryTax + gainsTax + niit, taxableSocialSecurity: ssTaxable, agi, taxableIncome, ordinaryTaxable, bracket: rate };
 }
 
 /** Medicare's income-related premiums for a year, for everyone on Medicare, from MAGI two years before. */

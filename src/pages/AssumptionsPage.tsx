@@ -2,7 +2,7 @@ import { taxPlan } from "../taxplan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField } from "../components/fields";
-import { MAX_RUNS, project } from "../engine";
+import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
 import { money, moneyShort, percent, points, signed } from "../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, type Assumptions, type LegacyMode, type Plan } from "../plan";
 import type { PageProps } from "./types";
@@ -45,9 +45,9 @@ const FIELDS: FieldSpec[] = [
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
     case "returnBefore":
-      return `Average yearly growth of your investments before freedom, after inflation. ${pct(a.returnBefore)} here is about ${pct((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of market histories do better and half worse. ${pct(a.returnBefore)} here is about ${pct((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
     case "returnAfter":
-      return `Average yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${pct((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical (median) yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${pct((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
     case "volatilityBefore":
       return `How far a typical year strays from the average. At ${pct(a.volatilityBefore)}, about two years in three land within ${pct(a.volatilityBefore)} of it. This doesn't move the steady projection; it widens the range of outcomes.`;
     case "volatilityAfter":
@@ -70,7 +70,7 @@ interface Snap {
 }
 
 const snap = (p: Plan): Snap => {
-  const r = project(p, { runs: 300, skipEarliest: true });
+  const r = project(p, { runs: LEVER_RUNS, skipEarliest: true });
   return { funded: r.fundedRatio, lasts: r.odds.lasts, monthly: r.requiredMonthly };
 };
 
@@ -83,14 +83,18 @@ interface Sensitivity {
 /** How much each assumption moves the answers if it turns out one point worse. */
 function sensitivities(plan: Plan): Partial<Record<Key, Sensitivity>> {
   const base = snap(plan);
+  // The worked-out tax doesn't read the typed rate, so its sensitivity compares a flat rate with one a point higher.
+  const flat = { ...plan, assumptions: { ...plan.assumptions, withdrawalTaxAuto: false } };
   const out: Partial<Record<Key, Sensitivity>> = {};
   for (const f of FIELDS) {
     if (f.worse === null) continue;
-    const s = snap({ ...plan, assumptions: { ...plan.assumptions, [f.key]: plan.assumptions[f.key] + f.worse } });
+    const from = f.key === "withdrawalTax" ? flat : plan;
+    const b = f.key === "withdrawalTax" ? snap(flat) : base;
+    const s = snap({ ...from, assumptions: { ...from.assumptions, [f.key]: from.assumptions[f.key] + f.worse } });
     out[f.key] = {
-      funded: (s.funded - base.funded) * 100,
-      lasts: (s.lasts - base.lasts) * 100,
-      monthly: s.monthly !== null && base.monthly !== null ? s.monthly - base.monthly : null,
+      funded: (s.funded - b.funded) * 100,
+      lasts: (s.lasts - b.lasts) * 100,
+      monthly: s.monthly !== null && b.monthly !== null ? s.monthly - b.monthly : null,
     };
   }
   return out;
@@ -386,7 +390,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           <div>
             <dt>The steady projection</dt>
             <dd>
-              Month by month, your savings grow at the average return less fees, you add your monthly saving until freedom, and pay for each goal and built-in cost when it falls due. Everything is in today's dollars,
+              Month by month, your savings grow at the typical (median) return less fees, you add your monthly saving until freedom, and pay for each goal and built-in cost, and the tax on what you withdraw, when it falls due. Everything is in today's dollars,
               so a figure for 2050 means what it would buy today. This path gives the funded percentage, the nest egg needed and the saving needed.
             </dd>
           </div>

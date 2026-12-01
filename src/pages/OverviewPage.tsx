@@ -212,7 +212,8 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
   };
   grouped("income", "Social Security", r.events.filter((e) => e.kind === "income"));
   grouped("health", "Medicare", r.events.filter((e) => e.kind === "milestone" && /Medicare/.test(e.label)));
-  const legacy = plan.legacy.mode === "spend" ? "Plan ends" : plan.legacy.mode === "preserve" ? `${moneyShort(r.requirement.nestEgg)} passes on` : `${moneyShort(plan.legacy.target)} passes on`;
+  // What actually passes on along the steady path, after heirs' tax: the same figure Decisions compares.
+  const legacy = r.toHeirs >= 1 ? `${moneyShort(r.toHeirs)} to heirs, after tax` : "Plan ends";
   stops.push({ month: t.end - 1, label: legacy, detail: agesAt(t.end - 1), kind: "end" });
   stops.sort((a, b) => a.month - b.month);
   // Greedy lanes: above, below, higher above, lower below; a label claims ~15% of the width.
@@ -404,7 +405,8 @@ export function OverviewPage(props: PageProps) {
     return p;
   }, [plan, ages, saving, picked, levers]);
   const deferredDraft = useDeferredValue(draft);
-  const draftResult = useMemo(() => (dirty ? project(deferredDraft, { runs: 500 }) : result), [dirty, deferredDraft, result]);
+  // The same 1,000 histories as the plan's own result, so the comparison is like for like.
+  const draftResult = useMemo(() => (dirty ? project(deferredDraft) : result), [dirty, deferredDraft, result]);
   const r = draftResult;
   const reset = () => {
     setAges(planAges);

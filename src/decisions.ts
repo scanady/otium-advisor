@@ -12,14 +12,13 @@ import {
   socialSecurityFactor,
   SURVIVOR_SPENDING,
   type Advisor,
-  type Result,
 } from "./engine";
 import { blocking, checkFigures, isoDay, listFigures, materiality, type Check, type FigureKind } from "./figures";
 import { ageLabel, duration, money, moneyShort, monthLabel, percent } from "./format";
 import { limitsFor } from "./limits";
 import { federalTax, rmdAge, standardDeduction, type FilingStatus } from "./tax";
 import { EQUITY_PREMIUM, freedomMarkets } from "./investing";
-import { HEIRS_TAX, startingBalances, taxPlan, type TaxPlan } from "./taxplan";
+import { startingBalances, taxPlan } from "./taxplan";
 import { STATES, stateAt, stateMarginal, stateName, stateRules } from "./states";
 import {
   ACCOUNT_KINDS,
@@ -122,29 +121,10 @@ export interface Decision {
 
 /* ------------------------------------------------------------- metrics */
 
-/**
- * What's left at the end for heirs after their tax, steady path, today's dollars: savings, with
- * pre-tax accounts (in the share the tax plan ends with) taxed at `HEIRS_TAX`, plus what the
- * assets and life insurance leave.
- */
-export function legacyAfterTax(plan: Plan, r: Result, tax: TaxPlan, today: Date): number {
-  const end = Math.max(0, r.years.at(-1)?.endBalance ?? 0);
-  const ledger = tax.end.preTax.reduce((a, x) => a + x, 0) + tax.end.roth + tax.end.taxable + tax.end.cash + tax.end.hsa;
-  const preTax = ledger > 0 ? tax.end.preTax.reduce((a, x) => a + x, 0) / ledger : 1;
-  const estate = end + r.assetsLeft + r.insuranceLeft;
-  // Estate or inheritance tax of the state that's home at the last death.
-  const last = r.timeline.end - 1;
-  const death = stateRules(stateAt(plan, last), plan).estateTax(estate, Math.floor(last / 12), today.getFullYear(), plan.assumptions.inflation);
-  return end * (1 - preTax * HEIRS_TAX) + r.assetsLeft + r.insuranceLeft - death;
-}
-
-/** An option's figures, with its own tax worked out (when that's automatic). */
-export function decisionMetrics(input: Plan, today: Date = new Date(), runs = LEVER_RUNS): DecisionMetrics {
-  // The tax plan doesn't depend on the withdrawal tax, so one run serves both.
-  const tax = taxPlan(input, today);
-  const plan = input.assumptions.withdrawalTaxAuto ? { ...input, assumptions: { ...input.assumptions, withdrawalTax: Math.round(tax.effectiveRate * 1000) / 1000 } } : input;
+/** An option's figures: the projection charges its own worked-out tax and says what heirs receive. */
+export function decisionMetrics(plan: Plan, today: Date = new Date(), runs = LEVER_RUNS): DecisionMetrics {
   const r = project(plan, { today, runs, skipEarliest: true });
-  return { fundedRatio: r.fundedRatio, lasts: r.odds.lasts, needsLast: r.odds.needsLast, freedom: r.timeline.freedom, legacy: legacyAfterTax(plan, r, tax, today), cutShare: r.odds.cutShare, taxRate: tax.effectiveRate };
+  return { fundedRatio: r.fundedRatio, lasts: r.odds.lasts, needsLast: r.odds.needsLast, freedom: r.timeline.freedom, legacy: r.toHeirs, cutShare: r.odds.cutShare, taxRate: r.taxRate };
 }
 
 /* ----------------------------------------------------------- the objective */
@@ -155,6 +135,13 @@ const safe = (m: DecisionMetrics, obj: Objective) => m.needsLast >= obj.needsSaf
 const funded = (m: DecisionMetrics) => Math.min(1, m.fundedRatio);
 
 /**
+ * Shares are compared in whole-point bands, so near-ties count as ties and the order stays
+ * transitive (a pairwise "within a point" test isn't: a≈b and b≈c while a≠c).
+ */
+const band = (x: number) => Math.round(x / SAME_SHARE);
+const differs = (x: number, y: number) => band(x) !== band(y);
+
+/**
  * Negative when `a` is better: needs safe in at least the objective's share of market histories;
  * then (if neither is) the higher chance needs last; then the most of everything funded; then the
  * earliest freedom; then the money lasting more often; then the most left for heirs after tax.
@@ -163,10 +150,10 @@ export function compareMetrics(a: DecisionMetrics, b: DecisionMetrics, obj: Obje
   const sa = safe(a, obj);
   const sb = safe(b, obj);
   if (sa !== sb) return sa ? -1 : 1;
-  if (!sa && Math.abs(a.needsLast - b.needsLast) >= SAME_SHARE) return b.needsLast - a.needsLast;
-  if (Math.abs(funded(a) - funded(b)) >= SAME_SHARE) return funded(b) - funded(a);
+  if (!sa && differs(a.needsLast, b.needsLast)) return band(b.needsLast) - band(a.needsLast);
+  if (differs(funded(a), funded(b))) return band(funded(b)) - band(funded(a));
   if (a.freedom !== b.freedom) return a.freedom - b.freedom;
-  if (Math.abs(a.lasts - b.lasts) >= SAME_SHARE) return b.lasts - a.lasts;
+  if (differs(a.lasts, b.lasts)) return band(b.lasts) - band(a.lasts);
   return b.legacy - a.legacy;
 }
 
@@ -181,10 +168,10 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   const name = `"${next.option.label}"`;
   let reason: string;
   if (safe(b, obj) && !safe(n, obj)) reason = `It keeps needs safe in ${percent(b.needsLast)} of market histories, above your ${target}; ${name} manages ${percent(n.needsLast)}.`;
-  else if (!safe(b, obj) && Math.abs(b.needsLast - n.needsLast) >= SAME_SHARE) reason = `Nothing here keeps needs safe in ${target} of market histories. This comes closest, at ${percent(b.needsLast)}.`;
-  else if (Math.abs(funded(b) - funded(n)) >= SAME_SHARE) reason = `${safe(b, obj) ? "Needs are safe either way. " : ""}It pays for ${pct(funded(b))} of your goals, against ${pct(funded(n))} for ${name}.`;
+  else if (!safe(b, obj) && differs(b.needsLast, n.needsLast)) reason = `Nothing here keeps needs safe in ${target} of market histories. This comes closest, at ${percent(b.needsLast)}.`;
+  else if (differs(funded(b), funded(n))) reason = `${safe(b, obj) ? "Needs are safe either way. " : ""}It pays for ${pct(funded(b))} of your goals, against ${pct(funded(n))} for ${name}.`;
   else if (b.freedom !== n.freedom) reason = `It funds as much as ${name}, with freedom ${duration(n.freedom - b.freedom)} sooner, in ${monthLabel(b.freedom)}.`;
-  else if (Math.abs(b.lasts - n.lasts) >= SAME_SHARE) reason = `It funds as much, on the same date, and the money lasts in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
+  else if (differs(b.lasts, n.lasts)) reason = `It funds as much, on the same date, and the money lasts in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
   else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${moneyShort(b.legacy)} after their tax, against ${moneyShort(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
 
   let flip: string | null = null;

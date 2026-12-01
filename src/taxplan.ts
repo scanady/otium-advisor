@@ -5,26 +5,31 @@ import { stateAt, stateRules } from "./states";
 import { freedomMarkets } from "./investing";
 
 /*
- * The plan year by year with savings kept by how they're taxed: pre-tax (each person's own),
- * Roth, brokerage, cash and HSA. Each year it works out what has to come out to pay for the
- * plan, takes required withdrawals, converts to Roth if the household chose to, draws the rest
- * in the chosen order, and charges federal tax, state tax, Medicare's income-related premiums
- * and the 10% early-withdrawal penalty, paying those too. Steady returns, today's dollars.
+ * The plan month by month with savings kept by how they're taxed: pre-tax (each person's own),
+ * Roth, brokerage, cash and HSA. Savings move on the projection's own timing and returns, so the
+ * two agree. Each calendar year it works out what has to come out to pay for the plan, takes
+ * required withdrawals (from the prior year-end balance), converts to Roth if the household chose
+ * to (only into room the year's withdrawals leave in the bracket), draws the rest in the chosen
+ * order, and charges federal tax, state tax, Medicare's income-related premiums and penalties
+ * (10% on pre-tax money before 59½, 20% on HSA money not spent on health before 65), paying those
+ * too, through the year.
  *
- * What it gives the rest of the app: the share of every dollar withdrawn that goes to tax
- * (the projection's withdrawal tax, when that's automatic), lifetime tax for comparing
- * strategies, and what's left in each kind of account for heirs.
+ * What it gives the rest of the app: the tax each month for the projection to charge (taxCost),
+ * the share of every dollar withdrawn that goes to tax, and what's left in each kind of account.
  *
- * Simplified: brokerage is half gain when sold (no record of what you paid); dividends and
- * interest aren't taxed as they're earned; Roth money is reachable any time; the rule of 55 isn't
- * applied (see the bridge decision); take-home pay stands in for wages when filling brackets.
+ * Simplified: brokerage is half gain when sold (no record of what you paid), and what you paid is
+ * kept in today's dollars so inflation gains are taxed; dividends and interest aren't taxed as
+ * they're earned; Roth money is reachable any time; the rule of 55 isn't applied (see the bridge
+ * decision); take-home pay stands in for wages when filling brackets.
  */
 
-/** What heirs pay on inherited pre-tax accounts, emptied within 10 years: an assumed ordinary rate. */
+/** What heirs pay on inherited pre-tax accounts and HSAs, emptied within 10 years: an assumed ordinary rate. */
 export const HEIRS_TAX = 0.2;
 /** Brokerage withdrawals: the share that's gain, without a record of what you paid. */
 const GAIN_SHARE = 0.5;
 const EARLY_PENALTY = 0.1;
+/** IRC §223(f)(4): HSA money not spent on health before 65 is taxed and charged 20%. */
+const HSA_PENALTY = 0.2;
 
 export interface Balances {
   preTax: number[];
@@ -44,6 +49,10 @@ export interface TaxYearRow {
   home: string;
   /** Social Security, pensions and other income, and pay. */
   income: number;
+  /** What savings had to pay this year before tax. */
+  need: number;
+  /** Tax actually paid this year: federal, state, income-related Medicare premiums and penalties. */
+  cost: number;
   /** Taken from each kind of account to pay for the year, tax included. */
   fromPreTax: number;
   fromRoth: number;
@@ -68,14 +77,21 @@ export interface TaxYearRow {
 
 export interface TaxPlan {
   years: TaxYearRow[];
-  /** Federal and state tax, income-related Medicare premiums and penalties from freedom on, today's dollars. */
+  /** Tax paid over the whole plan, from today, today's dollars. */
   lifetimeTax: number;
-  /** Of every dollar withdrawn in freedom, the share that goes to those. */
+  /** Of every dollar withdrawn, the share that goes to tax. */
   effectiveRate: number;
   converted: number;
   end: Balances;
-  /** What the savings leave heirs after the tax they'd pay on pre-tax accounts. */
+  /** What the savings leave heirs after the tax they'd pay on pre-tax accounts and HSAs. */
   heirs: number;
+  /** First month (months since year 0) of `taxCost`. */
+  start: number;
+  /**
+   * Tax for the projection to charge each month, aligned with its timeline: what the ledger paid,
+   * and for months savings couldn't cover, the last fully paid year's rate on what was needed.
+   */
+  taxCost: Float64Array;
 }
 
 const total = (b: Balances) => b.preTax.reduce((a, x) => a + x, 0) + b.roth + b.taxable + b.cash + b.hsa;
@@ -126,52 +142,89 @@ function savingMix(plan: Plan): { preTax: number[]; roth: number; taxable: numbe
   return mix;
 }
 
-interface Year {
-  year: number;
-  /** Months of the year before freedom. */
-  saving: boolean;
-  spending: number;
+/** One month's flows, as the projection sees them. */
+interface MonthFlow {
+  /** Month index (months since year 0). */
+  m: number;
+  before: boolean;
+  /** Spending less income: what savings pay this month (negative: a surplus that's saved). */
+  need: number;
   socialSecurity: number;
   ordinary: number;
+  rental: number;
   pay: number;
+  health: number;
   lumpPreTax: number;
   lumpAfterTax: number;
-  /** Saving that goes in this year. */
-  contributions: number;
+  contribution: number;
 }
 
-function yearsOf(plan: Plan, today: Date): Year[] {
+interface Year {
+  year: number;
+  months: MonthFlow[];
+}
+
+function yearsOf(plan: Plan, today: Date): { years: Year[]; start: number; end: number } {
   const f = taxFlows(plan, today);
   const { t } = f;
   const out = new Map<number, Year>();
   for (let k = 0; k < t.end - t.start; k++) {
     const m = t.start + k;
-    const year = Math.floor(m / 12);
-    let y = out.get(year);
-    if (!y) {
-      y = { year, saving: m < t.freedom, spending: 0, socialSecurity: 0, ordinary: 0, pay: 0, lumpPreTax: 0, lumpAfterTax: 0, contributions: 0 };
-      out.set(year, y);
-    }
     const before = m < t.freedom;
-    y.spending += f.spending[k];
     // Income counts from freedom, as in the projection; before then pay covers life.
-    if (!before) {
-      y.socialSecurity += f.socialSecurity[k];
-      y.ordinary += f.ordinary[k];
-      y.pay += f.pay[k];
-    }
-    y.lumpPreTax += f.lumpPreTax[k];
-    y.lumpAfterTax += f.lumpAfterTax[k];
-    y.contributions += plan.savings.monthlyContribution * (before ? 1 : f.carry[k]);
+    const ss = before ? 0 : f.socialSecurity[k];
+    const ordinary = before ? 0 : f.ordinary[k];
+    const pay = before ? 0 : f.pay[k];
+    const flow: MonthFlow = {
+      m,
+      before,
+      need: f.spending[k] - ss - ordinary - pay,
+      socialSecurity: ss,
+      ordinary,
+      rental: before ? 0 : f.rental[k],
+      pay,
+      health: f.health[k],
+      lumpPreTax: f.lumpPreTax[k],
+      lumpAfterTax: f.lumpAfterTax[k],
+      contribution: plan.savings.monthlyContribution * (before ? 1 : f.carry[k]),
+    };
+    const year = Math.floor(m / 12);
+    const y = out.get(year) ?? { year, months: [] };
+    y.months.push(flow);
+    out.set(year, y);
   }
-  return [...out.values()];
+  return { years: [...out.values()], start: t.start, end: t.end };
 }
 
-/** The plan's tax, year by year, under its own strategy (plan.tax). */
+/** What one year takes from each kind of account, before it's spread over the months. */
+interface Draw {
+  /** Required withdrawals spent on the year's needs. */
+  rmd: number;
+  /** HSA money spent on health costs: tax-free. */
+  hsaMedical: number;
+  cash: number;
+  taxable: number;
+  preTax: number[];
+  roth: number;
+  /** HSA money spent on anything else: taxed as income. */
+  hsaOther: number;
+  short: number;
+}
+
+const drawTotal = (d: Draw) => d.rmd + d.hsaMedical + d.cash + d.taxable + d.preTax.reduce((s, x) => s + x, 0) + d.roth + d.hsaOther;
+
+/**
+ * The plan's tax, year by year, under its own strategy (plan.tax). Savings move month by month on
+ * the projection's own timing and returns, so the two agree; tax is worked out for each calendar
+ * year and paid through the year with the withdrawals.
+ */
 export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
-  const years = yearsOf(plan, today);
+  const { years, start, end } = yearsOf(plan, today);
   const a = plan.assumptions;
   const fees = a.fees ?? 0;
+  const rBefore = Math.pow(1 + a.returnBefore - fees, 1 / 12) - 1;
+  const rAfter = Math.pow(1 + freedomMarkets(plan).ret - fees, 1 / 12) - 1;
+  const deflateBasis = Math.pow(1 + a.inflation, 1 / 12);
   const baseYear = today.getFullYear();
   const mix = savingMix(plan);
   const b = startingBalances(plan);
@@ -179,14 +232,18 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
   const { order, convertTo, taxableNow } = plan.tax;
   const rows: TaxYearRow[] = [];
   const magiHistory: number[] = [];
+  const paidCost = new Float64Array(Math.max(0, end - start));
+  const shortNeed = new Float64Array(Math.max(0, end - start));
   let lifetimeTax = 0;
-  let netNeedTotal = 0;
+  let needPaid = 0;
   let converted = 0;
 
   for (const y of years) {
+    const n = y.months.length;
     const endMonth = monthOf(y.year, 12);
     const alive = people.map((p) => deathMonth(p) > monthOf(y.year, 1));
     const living = alive.filter(Boolean).length;
+    const firstAlive = Math.max(0, alive.findIndex(Boolean));
     // A spouse's pre-tax savings roll to the survivor.
     people.forEach((_, i) => {
       if (!alive[i] && b.preTax[i] > 0) {
@@ -199,188 +256,302 @@ export function taxPlan(plan: Plan, today: Date = new Date()): TaxPlan {
     const status: FilingStatus = living >= 2 ? "joint" : "single";
     const ages = people.map((p) => Math.floor(ageAt(p, endMonth)));
     const aged = people.filter((p, i) => alive[i] && ageAt(p, endMonth) >= 65).length;
-    const r = (y.saving ? a.returnBefore : freedomMarkets(plan).ret) - fees;
     const home = stateAt(plan, monthOf(y.year, 7));
     const rules = stateRules(home, plan);
     const livingAges = people.filter((_, i) => alive[i]).map((p) => ageAt(p, endMonth));
     const stateBase = { year: y.year, baseYear, inflation: a.inflation, status, ages: livingAges, taxableSocialSecurity: 0, gains: 0, retirement: 0, pensions: 0 };
+    // Share of the year's withdrawals made while each person is under 59½, and while anyone is under 65 (penalties).
+    const spendTotal = y.months.reduce((s, f) => s + Math.max(0, f.need), 0);
+    const whileUnder = (test: (m: number) => boolean) => (spendTotal > 0 ? y.months.reduce((s, f) => s + (test(f.m) ? Math.max(0, f.need) : 0), 0) / spendTotal : 0);
+    const under59 = people.map((p) => whileUnder((m) => ageAt(p, m) < 59.5));
+    const under65 = whileUnder((m) => people.some((p, i) => alive[i] && ageAt(p, m) < 65));
 
-    // Money in: saving, lump sums.
-    mix.preTax.forEach((share, i) => (b.preTax[alive[i] ? i : Math.max(0, alive.findIndex(Boolean))] += share * y.contributions));
-    b.roth += mix.roth * y.contributions;
-    b.taxable += mix.taxable * y.contributions;
-    b.basis += mix.taxable * y.contributions;
-    b.cash += mix.cash * y.contributions;
-    b.hsa += mix.hsa * y.contributions;
-    b.preTax[Math.max(0, alive.findIndex(Boolean))] += y.lumpPreTax;
-    b.taxable += y.lumpAfterTax;
-    b.basis += y.lumpAfterTax;
+    const sum = (key: keyof MonthFlow) => y.months.reduce((s, f) => s + (f[key] as number), 0);
+    const ss = sum("socialSecurity");
+    const ordinaryIncome = sum("ordinary");
+    const rental = sum("rental");
+    const pay = sum("pay");
+    const health = sum("health");
+    const need = y.months.reduce((s, f) => s + Math.max(0, f.need), 0);
+    const contributions = sum("contribution");
+    const saving = y.months.every((f) => f.before);
 
-    // Before freedom, pay is unknown but fills the brackets: use this year's taxable income if given.
-    const wages = y.saving ? (taxableNow ?? 0) + standardDeduction(status, aged, baseYear) : y.pay;
-    const baseOrdinary = y.ordinary + wages;
-    const baseTax = federalTax({ status, year: y.year, baseYear, inflation: a.inflation, ordinary: wages, socialSecurity: 0, gains: 0, aged });
-    const need = y.spending - y.socialSecurity - y.ordinary - y.pay;
-
-    // Required withdrawals, and Roth conversion up to the chosen bracket.
+    // Required withdrawals come from the prior year-end balance.
     const rmds = people.map((p, i) => (alive[i] && ages[i] >= rmdAge(p.birthYear) && b.preTax[i] > 0 ? b.preTax[i] / (rmdDivisor(ages[i]) || 1) : 0));
     const rmd = rmds.reduce((s, x) => s + x, 0);
 
-    const takeFrom = (draw: number, budget: Balances) => {
-      // Order: cash, brokerage, pre-tax (oldest first: no penalty past 59½), HSA, Roth; or in proportion.
-      const out = { cash: 0, taxable: 0, preTax: people.map(() => 0), hsa: 0, roth: 0 };
-      let left = draw;
-      const avail = {
-        cash: budget.cash,
-        taxable: budget.taxable,
-        preTax: budget.preTax.map((x, i) => x - rmds[i]),
-        hsa: budget.hsa,
-        roth: budget.roth,
-      };
-      if (order === "proportional") {
-        const pool = avail.cash + avail.taxable + avail.preTax.reduce((s, x) => s + Math.max(0, x), 0) + avail.hsa + avail.roth;
-        if (pool <= 0) return { out, short: left };
-        const f = Math.min(1, left / pool);
-        out.cash = avail.cash * f;
-        out.taxable = avail.taxable * f;
-        out.preTax = avail.preTax.map((x) => Math.max(0, x) * f);
-        out.hsa = avail.hsa * f;
-        out.roth = avail.roth * f;
-        return { out, short: Math.max(0, left - pool) };
-      }
+    // What can be drawn this year: start-of-year balances plus this year's money in.
+    const avail = {
+      preTax: b.preTax.map((x, i) => x - rmds[i] + mix.preTax[i] * contributions + (i === firstAlive ? sum("lumpPreTax") : 0)),
+      roth: b.roth + mix.roth * contributions,
+      taxable: b.taxable + mix.taxable * contributions + sum("lumpAfterTax"),
+      cash: b.cash + mix.cash * contributions,
+      hsa: b.hsa + mix.hsa * contributions,
+    };
+
+    // Before freedom, pay is unknown but fills the brackets: use this year's taxable income if given.
+    const wages = saving ? (taxableNow ?? 0) + standardDeduction(status, aged, baseYear) : pay;
+    const baseOrdinary = ordinaryIncome + wages;
+    const fedInput = { status, year: y.year, baseYear, inflation: a.inflation, aged };
+    const baseTax = federalTax({ ...fedInput, ordinary: wages, socialSecurity: 0, gains: 0 });
+
+    const takeFrom = (amount: number, conversion: number): Draw => {
+      const d: Draw = { rmd: 0, hsaMedical: 0, cash: 0, taxable: 0, preTax: people.map(() => 0), roth: 0, hsaOther: 0, short: 0 };
+      let left = amount;
       const take = (have: number) => {
         const x = Math.max(0, Math.min(have, left));
         left -= x;
         return x;
       };
-      out.cash = take(avail.cash);
-      out.taxable = take(avail.taxable);
-      const byAge = people.map((_, i) => i).sort((i, j) => ages[j] - ages[i]);
-      for (const i of byAge) out.preTax[i] = take(avail.preTax[i]);
-      out.hsa = take(avail.hsa);
-      out.roth = take(avail.roth);
-      return { out, short: left };
+      // Conversions leave pre-tax in proportion to what each of you holds.
+      const preTotal = avail.preTax.reduce((s, x) => s + Math.max(0, x), 0);
+      const pre = avail.preTax.map((x) => Math.max(0, x) - (preTotal > 0 ? (conversion * Math.max(0, x)) / preTotal : 0));
+      d.rmd = take(rmd);
+      d.hsaMedical = take(Math.min(avail.hsa, health));
+      const hsaLeft = avail.hsa - d.hsaMedical;
+      if (order === "proportional") {
+        const pool = avail.cash + avail.taxable + pre.reduce((s, x) => s + x, 0) + avail.roth + hsaLeft;
+        const f = pool > 0 ? Math.min(1, left / pool) : 0;
+        d.cash = avail.cash * f;
+        d.taxable = avail.taxable * f;
+        d.preTax = pre.map((x) => x * f);
+        d.roth = avail.roth * f;
+        d.hsaOther = hsaLeft * f;
+        left = Math.max(0, left - pool * f);
+      } else {
+        // Cash, brokerage, pre-tax (oldest first: no penalty past 59½), Roth, then HSA for anything else.
+        d.cash = take(avail.cash);
+        d.taxable = take(avail.taxable);
+        for (const i of people.map((_, k) => k).sort((p, q) => ages[q] - ages[p])) d.preTax[i] = take(pre[i]);
+        d.roth = take(avail.roth);
+        d.hsaOther = take(hsaLeft);
+      }
+      d.short = left;
+      return d;
     };
 
-    const taxesOn = (draw: ReturnType<typeof takeFrom>["out"], conversion: number) => {
-      const fromPre = draw.preTax.reduce((s, x) => s + x, 0);
-      const gains = draw.taxable * (1 - (b.taxable > 0 ? b.basis / b.taxable : 1));
-      const ordinary = baseOrdinary + rmd + fromPre + conversion;
-      const fed = federalTax({ status, year: y.year, baseYear, inflation: a.inflation, ordinary, socialSecurity: y.socialSecurity, gains, aged });
+    const gainShare = (taxable: number) => (avail.taxable > 0 ? taxable * Math.max(0, 1 - b.basis / Math.max(b.taxable, 1)) : 0);
+    const incomeOf = (d: Draw, conversion: number) => baseOrdinary + rmd + d.preTax.reduce((s, x) => s + x, 0) + conversion + d.hsaOther;
+    const taxesOn = (d: Draw, conversion: number) => {
+      const fromPre = d.preTax.reduce((s, x) => s + x, 0);
+      const gains = gainShare(d.taxable);
+      const fed = federalTax({ ...fedInput, ordinary: incomeOf(d, conversion), socialSecurity: ss, gains, investmentIncome: rental });
       const federal = Math.max(0, fed.tax - baseTax.tax);
       const wagesOnly = rules.incomeTax({ ...stateBase, agi: wages, wages });
-      const state = Math.max(0, rules.incomeTax({ ...stateBase, agi: fed.agi, taxableSocialSecurity: fed.taxableSocialSecurity, gains, retirement: rmd + fromPre + conversion, pensions: y.ordinary, wages }) - wagesOnly);
-      const penalty = draw.preTax.reduce((s, x, i) => s + (ageAt(people[i], endMonth) < 59.5 ? x * EARLY_PENALTY : 0), 0);
+      const state = Math.max(0, rules.incomeTax({ ...stateBase, agi: fed.agi, taxableSocialSecurity: fed.taxableSocialSecurity, gains, retirement: rmd + fromPre + conversion + d.hsaOther, pensions: ordinaryIncome, wages }) - wagesOnly);
+      const penalty = d.preTax.reduce((s, x, i) => s + x * EARLY_PENALTY * under59[i], 0) + d.hsaOther * HSA_PENALTY * under65;
       const onMedicare = people.filter((p, i) => alive[i] && ageAt(p, endMonth) >= 65).length;
       const medicare = irmaa(magiHistory[magiHistory.length - 2] ?? 0, status, onMedicare, baseYear);
-      return { federal, state, penalty, irmaa: medicare, agi: fed.agi, bracket: fed.bracket, cost: federal + state + penalty + medicare };
+      return { federal, state, penalty, irmaa: medicare, agi: fed.agi, bracket: fed.bracket, ordinaryTaxable: fed.ordinaryTaxable, cost: federal + state + penalty + medicare };
     };
 
-    // How much to convert: fill ordinary taxable income to the top of the chosen bracket.
+    // The year's withdrawals pay for its needs and their own tax; a conversion fills only the room
+    // left in the chosen bracket after those withdrawals. Solved together by iterating.
     let conversion = 0;
-    const convertible = b.preTax.reduce((s, x) => s + x, 0) - rmd;
-    if (convertTo !== null && !y.saving && convertible > 0) {
+    let cost = 0;
+    let draw = takeFrom(need, 0);
+    for (let outer = 0; outer < 8; outer++) {
+      for (let inner = 0; inner < 8; inner++) {
+        draw = takeFrom(need + cost, conversion);
+        const next = taxesOn(draw, conversion).cost;
+        if (Math.abs(next - cost) < 1) break;
+        cost = next;
+      }
+      if (convertTo === null || saving) break;
       const top = bracketTop(convertTo, status, baseYear);
+      const room = Math.max(0, avail.preTax.reduce((s, x) => s + Math.max(0, x), 0) - draw.preTax.reduce((s, x) => s + x, 0));
       let lo = 0;
-      let hi = convertible;
-      for (let i = 0; i < 24; i++) {
+      let hi = room;
+      for (let i = 0; i < 30; i++) {
         const mid = (lo + hi) / 2;
-        const fed = federalTax({ status, year: y.year, baseYear, inflation: a.inflation, ordinary: baseOrdinary + rmd + mid, socialSecurity: y.socialSecurity, gains: 0, aged });
-        if (fed.taxableIncome <= top) lo = mid;
+        if (federalTax({ ...fedInput, ordinary: incomeOf(draw, mid), socialSecurity: ss, gains: gainShare(draw.taxable), investmentIncome: rental }).ordinaryTaxable <= top) lo = mid;
         else hi = mid;
+      }
+      if (Math.abs(lo - conversion) < 1) {
+        conversion = lo;
+        break;
       }
       conversion = lo;
     }
+    const taxes = taxesOn(draw, conversion);
+    cost = taxes.cost;
 
-    // What has to come out: the year's net need, plus its own tax, solved by iterating.
-    let cost = 0;
-    let draw = takeFrom(0, b);
-    let taxes = taxesOn(draw.out, conversion);
-    for (let i = 0; i < 8; i++) {
-      const want = Math.max(0, need - rmd) + cost;
-      draw = takeFrom(want, b);
-      taxes = taxesOn(draw.out, conversion);
-      if (Math.abs(taxes.cost - cost) < 1) break;
-      cost = taxes.cost;
-    }
-
-    // Apply: required withdrawals beyond the need go to brokerage after tax; conversions move to Roth.
-    const fromPre = draw.out.preTax.reduce((s, x) => s + x, 0);
-    const gainShare = b.taxable > 0 ? b.basis / b.taxable : 1;
-    b.cash -= draw.out.cash;
-    b.basis -= draw.out.taxable * gainShare;
-    b.taxable -= draw.out.taxable;
-    b.hsa -= draw.out.hsa;
-    b.roth -= draw.out.roth;
-    draw.out.preTax.forEach((x, i) => (b.preTax[i] -= x + rmds[i]));
-    const spareRmd = Math.max(0, rmd - Math.max(0, need));
-    b.taxable += spareRmd;
-    b.basis += spareRmd;
-    const preTotal = b.preTax.reduce((s, x) => s + x, 0);
-    if (conversion > 0 && preTotal > 0) {
-      b.preTax = b.preTax.map((x) => x - conversion * (x / preTotal));
+    // Year-start moves: required withdrawals out of pre-tax into a pool spent first, conversions to Roth.
+    let pool = 0;
+    rmds.forEach((x, i) => {
+      b.preTax[i] -= x;
+      pool += x;
+    });
+    if (conversion > 0) {
+      const preTotal = b.preTax.reduce((s, x) => s + Math.max(0, x), 0);
+      if (preTotal > 0) b.preTax = b.preTax.map((x) => x - (conversion * Math.max(0, x)) / preTotal);
       b.roth += conversion;
       converted += conversion;
     }
-    // A surplus year: what's left over goes to brokerage.
-    if (need < 0) {
-      b.taxable += -need;
-      b.basis += -need;
+
+    // Spread the year over its months, on the projection's timing.
+    const drawn = drawTotal(draw);
+    const grossUp = need > 0 ? (need + cost) / need : 0;
+    const extra = need > 0 ? 0 : cost / n;
+    const shares = {
+      pool: drawn > 0 ? draw.rmd / drawn : 0,
+      hsa: drawn > 0 ? (draw.hsaMedical + draw.hsaOther) / drawn : 0,
+      cash: drawn > 0 ? draw.cash / drawn : 0,
+      taxable: drawn > 0 ? draw.taxable / drawn : 0,
+      preTax: draw.preTax.map((x) => (drawn > 0 ? x / drawn : 0)),
+      roth: drawn > 0 ? draw.roth / drawn : 0,
+    };
+    const out = { pool: 0, hsa: 0, cash: 0, taxable: 0, preTax: people.map(() => 0), roth: 0 };
+    let yearShort = 0;
+    let yearCost = 0;
+    const withdraw = (amount: number): number => {
+      // By the year's shares first, then whatever is left, in order.
+      let left = amount;
+      const upTo = (have: number, want: number) => Math.max(0, Math.min(have, want, left));
+      const byShare = (key: "pool" | "hsa" | "cash" | "taxable" | "roth") => {
+        const x = upTo(key === "pool" ? pool : b[key], amount * shares[key]);
+        if (key === "pool") pool -= x;
+        else if (key === "taxable") {
+          b.basis -= b.taxable > 0 ? (x * b.basis) / b.taxable : 0;
+          b.taxable -= x;
+        } else b[key] -= x;
+        out[key] += x;
+        left -= x;
+      };
+      (["pool", "hsa", "cash", "taxable", "roth"] as const).forEach(byShare);
+      shares.preTax.forEach((s, i) => {
+        const x = upTo(b.preTax[i], amount * s);
+        b.preTax[i] -= x;
+        out.preTax[i] += x;
+        left -= x;
+      });
+      for (const key of ["pool", "cash", "taxable", "preTax", "roth", "hsa"] as const) {
+        if (left <= 1e-9) break;
+        if (key === "preTax") {
+          b.preTax.forEach((x, i) => {
+            const t = Math.max(0, Math.min(x, left));
+            b.preTax[i] -= t;
+            out.preTax[i] += t;
+            left -= t;
+          });
+        } else {
+          const have = key === "pool" ? pool : b[key];
+          const t = Math.max(0, Math.min(have, left));
+          if (key === "pool") pool -= t;
+          else if (key === "taxable") {
+            b.basis -= b.taxable > 0 ? (t * b.basis) / b.taxable : 0;
+            b.taxable -= t;
+          } else b[key] -= t;
+          out[key] += t;
+          left -= t;
+        }
+      }
+      return Math.max(0, left);
+    };
+    const grow = (r: number) => {
+      b.preTax = b.preTax.map((x) => x * (1 + r));
+      b.roth *= 1 + r;
+      b.taxable *= 1 + r;
+      b.cash *= 1 + r;
+      b.hsa *= 1 + r;
+      pool *= 1 + r;
+      b.basis /= deflateBasis;
+    };
+    for (const f of y.months) {
+      const k = f.m - start;
+      // Before freedom the projection grows first and then adds the month's flows; from freedom, the reverse.
+      if (f.before) grow(rBefore);
+      mix.preTax.forEach((s, i) => (b.preTax[alive[i] ? i : firstAlive] += s * f.contribution));
+      b.roth += mix.roth * f.contribution;
+      b.taxable += mix.taxable * f.contribution + f.lumpAfterTax;
+      b.basis += mix.taxable * f.contribution + f.lumpAfterTax;
+      b.cash += mix.cash * f.contribution;
+      b.hsa += mix.hsa * f.contribution;
+      b.preTax[firstAlive] += f.lumpPreTax;
+      const spend = Math.max(0, f.need);
+      const owed = spend * grossUp + extra;
+      const short = withdraw(owed);
+      const paid = owed - short;
+      // Unpaid money comes off the spending first; the tax is only owed on what was withdrawn.
+      const paidSpend = Math.min(spend, paid / (grossUp || 1));
+      paidCost[k] = Math.max(0, paid - paidSpend);
+      shortNeed[k] = Math.max(0, spend - paidSpend);
+      yearShort += shortNeed[k];
+      yearCost += paidCost[k];
+      needPaid += paidSpend;
+      if (f.need < 0) {
+        b.taxable += -f.need;
+        b.basis += -f.need;
+      }
+      if (!f.before) grow(rAfter);
     }
+    // Required withdrawals not spent are reinvested in brokerage.
+    b.taxable += pool;
+    b.basis += pool;
     magiHistory.push(taxes.agi);
+    lifetimeTax += yearCost;
 
-    // Growth.
-    for (let i = 0; i < b.preTax.length; i++) b.preTax[i] = Math.max(0, b.preTax[i]) * (1 + r);
-    b.roth = Math.max(0, b.roth) * (1 + r);
-    b.taxable = Math.max(0, b.taxable) * (1 + r);
-    b.basis = Math.max(0, Math.min(b.basis, b.taxable));
-    b.cash = Math.max(0, b.cash);
-    b.hsa = Math.max(0, b.hsa) * (1 + r);
-
-    if (!y.saving) {
-      lifetimeTax += taxes.cost;
-      netNeedTotal += Math.max(0, Math.max(0, need) - draw.short);
-    }
+    const paidShare = cost > 0 ? yearCost / cost : 0;
     rows.push({
       year: y.year,
       ages,
       status,
       home,
-      income: y.socialSecurity + y.ordinary + y.pay,
-      fromPreTax: fromPre + Math.min(rmd, Math.max(0, need)),
-      fromRoth: draw.out.roth,
-      fromTaxable: draw.out.taxable,
-      fromCash: draw.out.cash,
-      fromHsa: draw.out.hsa,
+      income: ss + ordinaryIncome + pay,
+      need,
+      cost: yearCost,
+      fromPreTax: out.preTax.reduce((s, x) => s + x, 0) + out.pool,
+      fromRoth: out.roth,
+      fromTaxable: out.taxable,
+      fromCash: out.cash,
+      fromHsa: out.hsa,
       rmd,
       converted: conversion,
-      federal: taxes.federal,
-      state: taxes.state,
-      irmaa: taxes.irmaa,
-      penalty: taxes.penalty,
+      federal: taxes.federal * paidShare,
+      state: taxes.state * paidShare,
+      irmaa: taxes.irmaa * paidShare,
+      penalty: taxes.penalty * paidShare,
       bracket: taxes.bracket,
       agi: taxes.agi,
       balance: total(b),
-      short: draw.short,
+      short: yearShort,
     });
   }
 
-  const end = { ...b, preTax: [...b.preTax] };
-  const preTaxEnd = end.preTax.reduce((s, x) => s + x, 0);
+  // The tax each month as the projection should charge it: what was paid, and for months the money
+  // didn't stretch to, the last fully paid year's rate on what was needed (so the nest egg that
+  // would pay for everything includes its tax).
+  const taxCost = new Float64Array(paidCost.length);
+  let rate = 0;
+  for (const row of rows) if (row.need > 0 && row.short === 0) {
+    rate = row.cost / (row.need + row.cost);
+    break;
+  }
+  for (const row of rows) {
+    if (row.need > 0 && row.short === 0) rate = row.cost / (row.need + row.cost);
+    for (let m = Math.max(start, row.year * 12); m < Math.min(end, row.year * 12 + 12); m++) {
+      const k = m - start;
+      taxCost[k] = paidCost[k] + (shortNeed[k] > 0 && rate < 1 ? (shortNeed[k] * rate) / (1 - rate) : 0);
+    }
+  }
+
+  const endBalances = { ...b, preTax: [...b.preTax] };
+  const preTaxEnd = endBalances.preTax.reduce((s, x) => s + x, 0);
   return {
     years: rows,
     lifetimeTax,
-    effectiveRate: netNeedTotal + lifetimeTax > 0 ? lifetimeTax / (netNeedTotal + lifetimeTax) : 0,
+    effectiveRate: needPaid + lifetimeTax > 0 ? lifetimeTax / (needPaid + lifetimeTax) : 0,
     converted,
-    end,
-    heirs: total(end) - preTaxEnd * HEIRS_TAX,
+    end: endBalances,
+    heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * HEIRS_TAX,
+    start,
+    taxCost,
   };
 }
 
-/** The plan with its withdrawal tax worked out by the tax plan, when that's automatic. */
+/** The plan with its displayed withdrawal tax worked out by the tax plan, when that's automatic. */
 export function withAutoTax(plan: Plan, today: Date = new Date()): Plan {
   if (!plan.assumptions.withdrawalTaxAuto) return plan;
   const rate = Math.round(taxPlan(plan, today).effectiveRate * 1000) / 1000;
   return rate === plan.assumptions.withdrawalTax ? plan : { ...plan, assumptions: { ...plan.assumptions, withdrawalTax: rate } };
 }
-
