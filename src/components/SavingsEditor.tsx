@@ -70,6 +70,13 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
             <NumberField label="Saved each month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
             <small>Together, including any employer match.</small>
           </label>
+          <p className="sav__prompt note" role="note">
+            One total counts as all pre-tax: every dollar withdrawn is taxed as ordinary income, which overstates tax if some of it is Roth, brokerage or cash.{" "}
+            <button type="button" className="link" onClick={() => set((x) => switchDetail(x, "accounts"))}>
+              Add account detail
+            </button>{" "}
+            for a truer tax picture; what you've entered carries over.
+          </p>
         </div>
       )}
 

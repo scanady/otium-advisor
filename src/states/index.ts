@@ -10,6 +10,9 @@ export type { StateIncome, StateRules } from "./types";
 /** States with full rules. To add one, write its module and list it here. */
 export const STATES: StateRules[] = [FL, NC];
 
+/** What to pick from when asking where someone lives: states with full rules, then a flat rate for any other. */
+export const STATE_CHOICES: { code: string; name: string }[] = [...STATES.map((s) => ({ code: s.code, name: s.name })), { code: "other", name: "Another state (flat rate)" }];
+
 /** A state without full rules: a flat rate on federal AGI less Social Security, no estate tax. */
 export function flatState(flat: number): StateRules {
   return {

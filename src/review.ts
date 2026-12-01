@@ -35,8 +35,9 @@ export type ReviewState =
   | { state: "ok"; due: Date; last: ReviewRecord };
 
 export function reviewState(plan: Plan, today: Date = new Date()): ReviewState {
-  if (!plan.setupDone) return { state: "setup" };
   const last = lastReview(plan);
+  // Setup is offered until it's done, unless a check-in has already given the plan a history.
+  if (!plan.setupDone && !last) return { state: "setup" };
   if (!last) return { state: "due", due: today, last };
   const due = addMonths(new Date(last.date), plan.reviews.cadenceMonths);
   const days = (due.getTime() - today.getTime()) / 86_400_000;
@@ -66,5 +67,5 @@ export function expectedBalance(s: Snapshot, since: Date, today: Date = new Date
 /** Records a finished setup or check-in on the plan. */
 export function completeReview(plan: Plan, r: Result, entry: { kind: ReviewRecord["kind"]; changes: string[]; notes: string }, today: Date = new Date()): Plan {
   const record: ReviewRecord = { id: newId(), date: today.toISOString(), snapshot: snapshotOf(plan, r), ...entry };
-  return { ...plan, synthetic: false, setupDone: true, reviews: { ...plan.reviews, history: [...plan.reviews.history, record] } };
+  return { ...plan, synthetic: false, setupDone: plan.setupDone || entry.kind === "setup", reviews: { ...plan.reviews, history: [...plan.reviews.history, record] } };
 }

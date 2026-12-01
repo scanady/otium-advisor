@@ -1,11 +1,15 @@
 import { taxPlan } from "../taxplan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
-import { NumberField } from "../components/fields";
+import { NumberField, Segmented } from "../components/fields";
 import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
 import { count, money, percent, points, rate, signed } from "../format";
-import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, type Assumptions, type LegacyMode, type Plan } from "../plan";
+import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type LegacyMode, type Plan } from "../plan";
 import type { PageProps } from "./types";
+import { setSavings, switchDetail } from "../accounts";
+import { HeirsRateField, HomeStateField } from "../components/TaxBasics";
+import { suggestedMaxSaving } from "../derive";
+import { BASE_STOCKS, freedomMarkets } from "../investing";
 import "./AssumptionsPage.css";
 
 type Key = Exclude<keyof Assumptions, "withdrawalTaxAuto">;
@@ -176,6 +180,8 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
+  const mix = freedomMarkets(plan);
+  const suggestedMax = useMemo(() => suggestedMaxSaving(plan), [plan]);
 
   const deferred = useDeferredValue(plan);
   const sens = useMemo(() => sensitivities(deferred), [deferred]);
@@ -318,6 +324,138 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         </div>
       </section>
 
+      <section className="sec" aria-labelledby="as-choices">
+        <div className="sec__head">
+          <h2 className="sec__title" id="as-choices">
+            Choices beside the numbers
+          </h2>
+          <span className="sec__aside">Each one changes your results; say so if the plan has it wrong</span>
+        </div>
+        <div className="as-rows">
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>Stocks and bonds in freedom</h3>
+              <p className="comment">
+                The share held in stocks once you've stopped working, the rest in bonds. The freedom return and swings above describe {percent(BASE_STOCKS)} stocks; another mix moves them by the stock premium.
+              </p>
+            </div>
+            <div className="as-row__input">
+              <NumberField kind="percent" label="Share in stocks in freedom" value={plan.investing.stocksAfter} min={0} max={1} onChange={(stocksAfter) => update((p) => ({ ...p, investing: { ...p.investing, stocksAfter } }))} width="8rem" />
+              <span className="note">
+                {percent(1 - plan.investing.stocksAfter)} bonds. About {rate(mix.ret)} a year after inflation, swinging about {rate(mix.swing)} in a typical year.
+              </span>
+              {!same(plan.investing.stocksAfter, DEFAULT_INVESTING.stocksAfter) && (
+                <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, investing: { ...p.investing, stocksAfter: DEFAULT_INVESTING.stocksAfter } }))}>
+                  Use {percent(DEFAULT_INVESTING.stocksAfter)} stocks
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>Where you live</h3>
+              <p className="comment">State income tax and estate tax follow the state you live in. Your home's state under Assets answers it; otherwise choose it here.</p>
+            </div>
+            <div className="as-row__input">
+              <HomeStateField plan={plan} update={update} />
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>Spending after a bad run</h3>
+              <p className="comment">A guardrail: in a year that starts with savings well behind where the plan expected, wants and wishes are trimmed until they recover. Needs are never touched.</p>
+            </div>
+            <div className="as-row__input">
+              <Segmented
+                label="Spending guardrail"
+                value={plan.investing.guardrail ? "on" : "off"}
+                options={[
+                  { value: "off", label: "Spend as planned" },
+                  { value: "on", label: "Trim after a bad run" },
+                ]}
+                onChange={(v) => update((p) => ({ ...p, investing: { ...p.investing, guardrail: v === "on" ? (p.investing.guardrail ?? { behind: 0.2, cut: 0.1 }) : null } }))}
+              />
+              {plan.investing.guardrail && (
+                <>
+                  <label className="as-inline">
+                    <span>Trim when savings are behind by more than</span>
+                    <NumberField kind="percent" label="Guardrail: behind the plan by" value={plan.investing.guardrail.behind} min={0.05} max={0.6} width="6rem" onChange={(behind) => update((p) => ({ ...p, investing: { ...p.investing, guardrail: p.investing.guardrail && { ...p.investing.guardrail, behind } } }))} />
+                  </label>
+                  <label className="as-inline">
+                    <span>Trim wants and wishes by</span>
+                    <NumberField kind="percent" label="Guardrail: cut" value={plan.investing.guardrail.cut} min={0.05} max={0.5} width="6rem" onChange={(cut) => update((p) => ({ ...p, investing: { ...p.investing, guardrail: p.investing.guardrail && { ...p.investing.guardrail, cut } } }))} />
+                  </label>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>What your heirs pay</h3>
+              <p className="comment">This decides whether Roth conversions help them, and what inherited pre-tax accounts are worth after tax.</p>
+            </div>
+            <div className="as-row__input">
+              <HeirsRateField plan={plan} update={update} />
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>The most you could save a month</h3>
+              <p className="comment">The advisor won't recommend saving more than this. Without your own figure it's your saving today plus a fifth of your take-home pay.</p>
+            </div>
+            <div className="as-row__input">
+              {plan.objective.maxMonthlySaving === null ? (
+                <span className="note">Not known yet: add each person's take-home pay on Money, or set an amount.</span>
+              ) : (
+                <NumberField kind="money" label="Most you could save a month" value={plan.objective.maxMonthlySaving} min={0} width="9rem" onChange={(n) => update((p) => ({ ...p, objective: { ...p.objective, maxMonthlySaving: n } }))} />
+              )}
+              {plan.objective.maxMonthlySavingAuto ? (
+                plan.objective.maxMonthlySaving !== null && <span className="as-same">Worked out from take-home pay</span>
+              ) : suggestedMax !== null ? (
+                <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, objective: { ...p.objective, maxMonthlySavingAuto: true } }))}>
+                  Use {money(suggestedMax)} from take-home pay
+                </button>
+              ) : (
+                <span className="as-same">Set by you</span>
+              )}
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>How your savings are taxed</h3>
+              <p className="comment">
+                {plan.savings.detail === "total"
+                  ? "Your savings are one total, so the plan counts all of it as pre-tax: every dollar withdrawn is taxed as ordinary income. That overstates the tax if some is Roth, brokerage or cash."
+                  : plan.savings.detail === "groups"
+                    ? "Three groups: retirement accounts count as pre-tax, brokerage as taxable and cash as cash. Roth money can't be told apart, so it's counted as pre-tax."
+                    : "Each account is taxed by its type: pre-tax, Roth, taxable, cash or HSA."}
+              </p>
+            </div>
+            <div className="as-row__input">
+              {plan.savings.detail !== "accounts" ? (
+                <button
+                  type="button"
+                  className="btn btn--line btn--sm"
+                  onClick={() => {
+                    update((p) => setSavings(p, (s) => switchDetail(s, "accounts")));
+                    go("money", "assets");
+                  }}
+                >
+                  Add account detail
+                </button>
+              ) : (
+                <span className="as-same">Entered account by account</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section className="sec" aria-labelledby="as-legacy">
         <div className="sec__head">
           <h2 className="sec__title" id="as-legacy">
@@ -358,13 +496,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
             </label>
           </div>
         )}
-        <div className="as-target">
-          <label className="as-target__field">
-            <span>Your heirs' income tax rate on inherited pre-tax accounts and HSAs</span>
-            <NumberField kind="percent" label="Heirs' tax rate" value={plan.tax.heirsRate} min={0} max={0.5} onChange={(n) => update((p) => ({ ...p, tax: { ...p.tax, heirsRate: n } }))} width="6rem" />
-          </label>
-          <p className="note">They must empty those accounts within 10 years, taxed at their own bracket. Roth money passes tax-free. This decides whether Roth conversions help them.</p>
-        </div>
+        <p className="note as-note">The tax your heirs pay on inherited pre-tax accounts is under "Choices beside the numbers" above.</p>
         <p className="comment as-legacy-comment">
           {plan.legacy.mode === "spend" ? (
             <>

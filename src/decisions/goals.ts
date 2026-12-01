@@ -1,0 +1,72 @@
+import { removeGoal } from "../assets";
+import { percent } from "../format";
+import { PRIORITY_LABEL, type Priority, type Vote } from "../plan";
+import { r2, PRIORITY_RANK } from "./helpers";
+import { safe, funded, pct } from "./objective";
+import type { Decision, DecisionContext, Option, StageModule } from "./types";
+
+function decide(ctx: DecisionContext): Decision[] {
+  const { plan, couple } = ctx;
+  const out: Decision[] = [];
+
+  /* --- goals */
+
+  if (couple) {
+    for (const g of plan.goals) {
+      const [a, b] = g.votes;
+      if (!a || !b || a === b) continue;
+      const votes = [a, b] as Vote[];
+      const given = votes.filter((v): v is Priority => v !== "skip");
+      const options: Option[] = (["need", "want", "wish"] as Priority[]).map((p) => ({
+        id: p,
+        label: PRIORITY_LABEL[p],
+        detail: votes.map((v, k) => (v === p ? plan.people[k].name : null)).filter(Boolean).join(" and ") + (votes.includes(p) ? "'s view" : "Neither of you said this"),
+        apply: (q) => ({ ...q, goals: q.goals.map((x) => (x.id === g.id ? { ...x, priority: p, votes: x.votes.map(() => p) } : x)) }),
+        current: g.priority === p,
+      }));
+      options.push({ id: "skip", label: "Leave it out", detail: votes.includes("skip") ? `${plan.people[votes.indexOf("skip")].name}'s view` : "Neither of you said this", apply: (q) => removeGoal(q, g.id) });
+      // The two views, higher priority first; "skip" last.
+      const order = [...given.sort((x, y) => PRIORITY_RANK[x] - PRIORITY_RANK[y]), ...(votes.includes("skip") ? ["skip"] : [])];
+      out.push({
+        key: `goal-priority:${g.id}`,
+        stage: "goals",
+        question: `What is "${g.name}" to the plan?`,
+        why: `${plan.people[0].name} sees it as ${PRIORITY_LABEL[a].toLowerCase()}, ${plan.people[1].name} as ${PRIORITY_LABEL[b].toLowerCase()}. The plan uses one priority; a need is paid before anything else.`,
+        advisor: "you",
+        needs: ["spending"],
+        after: [],
+        provisional: null,
+        priced: true,
+        options,
+        advise: (ev, obj) => {
+          // Moving a goal down a tier makes needs look safer without paying for anything more, so the
+          // advice never trades a view for a better needs figure: it keeps the more cautious view and
+          // says what that costs.
+          const first = ev.find((x) => x.option.id === order[0]);
+          const m = first?.metrics;
+          if (!first || !m) return { recommended: null, reason: "Working out the figures…", flip: null };
+          const lower = order[1] ? ev.find((x) => x.option.id === order[1])?.metrics : undefined;
+          const reason = safe(m, obj)
+            ? `The higher of your two views, and needs still last in ${percent(m.needsLast)} of market histories.`
+            : `The higher of your two views. Needs last in ${percent(m.needsLast)} of market histories, short of your ${percent(obj.needsSafe)}; calling it something lower would raise that figure without paying for anything more, so close the gap with the freedom date or saving instead.`;
+          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan pays for ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
+          return { recommended: first.option.id, reason, flip };
+        },
+        urgency: "soon",
+        questions: ["What would we each give up to keep this?", "Is the difference about the goal itself, or about its size or timing?"],
+        basisOf: ({ plan: q }) => {
+          const x = q.goals.find((y) => y.id === g.id);
+          return JSON.stringify(x ? [r2(x.amount * x.count), x.frequency, x.everyYears, x.start, x.end] : null);
+        },
+        revisitMonths: null,
+      });
+    }
+  }
+
+  return out;
+}
+
+export const goals: StageModule = {
+  id: "goals", title: "Goals", heading: "Agree what the plan pays for", lead: "Where you see a goal differently, settle the priority the plan should use. Each choice shows what it does to the rest.",
+  decide,
+};

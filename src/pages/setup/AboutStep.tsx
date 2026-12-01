@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { Field, NumberField } from "../../components/fields";
+import { type Person, type Plan } from "../../plan";
+import type { UpdatePlan } from "../types";
+import { Avatar, MONTHS, MIN_BIRTH_YEAR, MAX_BIRTH_YEAR, nameOf } from "./shared";
+
+export function AboutStep({
+  plan,
+  update,
+  yearText,
+  setYearText,
+  yearOk,
+  missing,
+}: {
+  plan: Plan;
+  update: UpdatePlan;
+  yearText: string[];
+  setYearText: (f: (t: string[]) => string[]) => void;
+  yearOk: (i: number) => boolean;
+  missing: string[];
+}) {
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const setPerson = (i: number, patch: Partial<Person>) => update((p) => ({ ...p, people: p.people.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
+  const couple = plan.people.length > 1;
+  const blur = (key: string) => setSeen((s) => ({ ...s, [key]: true }));
+  return (
+    <>
+      <div className="su-people">
+        {plan.people.map((person, i) => (
+          <fieldset key={i} className="su-group su-person">
+            <legend className="sr-only">Person {i + 1}</legend>
+            <div className="su-person__head">
+              <Avatar i={i} name={person.name} />
+              <b>{person.name.trim() || (couple ? `Person ${i + 1}` : "You")}</b>
+            </div>
+            <Field label="First name">
+              <input
+                className="text-input"
+                value={person.name}
+                autoComplete="given-name"
+                aria-invalid={seen[`n${i}`] && !person.name.trim() ? true : undefined}
+                onBlur={() => blur(`n${i}`)}
+                onChange={(e) => setPerson(i, { name: e.target.value })}
+              />
+            </Field>
+            {seen[`n${i}`] && !person.name.trim() && <p className="su-hint">Add a name so the plan can talk to you by it.</p>}
+            <div className="su-row">
+              <Field label="Born, month">
+                <select value={person.birthMonth} onChange={(e) => setPerson(i, { birthMonth: Number(e.target.value) })}>
+                  {MONTHS.map((m, k) => (
+                    <option key={m} value={k + 1}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Born, year">
+                <input
+                  className="text-input su-year"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="1980"
+                  value={yearText[i] ?? ""}
+                  aria-invalid={seen[`y${i}`] && !yearOk(i) ? true : undefined}
+                  onBlur={() => blur(`y${i}`)}
+                  onChange={(e) => {
+                    const t = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    setYearText((all) => Array.from({ length: plan.people.length }, (_, k) => (k === i ? t : (all[k] ?? ""))));
+                    const y = Number(t);
+                    if (t.length === 4 && y >= MIN_BIRTH_YEAR && y <= MAX_BIRTH_YEAR) setPerson(i, { birthYear: y });
+                  }}
+                />
+              </Field>
+            </div>
+            {seen[`y${i}`] && !yearOk(i) && <p className="su-hint">Enter a four-digit year, such as 1981.</p>}
+            <Field
+              label="Plan through age"
+              hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95."
+            >
+              <NumberField label={`${nameOf(person, i)} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
+            </Field>
+            <Field
+              label="Take-home pay a year"
+              hint={
+                couple
+                  ? "After tax and what you save. It sets the most you could save a month, covers a stretch where one of you works on after the other stops, and checks life cover. Leave it at zero if you'd rather not say."
+                  : "After tax and what you save. It sets the most you could save a month. Leave it at zero if you'd rather not say."
+              }
+            >
+              <NumberField kind="money" label={`${nameOf(person, i)} take-home pay a year`} value={person.workIncome} min={0} width="8.5rem" onChange={(workIncome) => setPerson(i, { workIncome })} />
+            </Field>
+          </fieldset>
+        ))}
+      </div>
+      {missing.length > 0 && (
+        <p className="su-need" role="status">
+          {couple ? "To continue, add a name and a four-digit birth year for each of you." : "To continue, add your name and a four-digit birth year."}
+        </p>
+      )}
+    </>
+  );
+}

@@ -28,8 +28,9 @@ export interface Person {
   /** The age this person stops working; quarter years allowed. */
   retireAge: number;
   /**
-   * Take-home pay a year, today's dollars, while this person still works after the other
-   * has stopped. Only matters for a couple who retire at different times.
+   * Take-home pay a year, today's dollars: what lands in the bank after tax and what you save.
+   * It drives the default for the most you could save, and counts as income while this person
+   * still works after the other has stopped.
    */
   workIncome: number;
 }
@@ -315,6 +316,8 @@ export interface Asset {
   name: string;
   kind: AssetKind;
   owner: PersonIndex | "joint";
+  /** The state it's in: a code from src/states, "other" for a state without full rules, or "" when not said. A home's state is where you live for tax. */
+  state: string;
   /** Today's estimated value. Unused for one bought later: its price is the purchase goal's. */
   value: number;
   /** What you paid plus improvements; the gain on a sale is measured from here. */
@@ -377,7 +380,7 @@ export interface Policy {
 }
 
 export interface Plan {
-  version: 2;
+  version: 3;
   /** True while the plan still holds the made-up sample household. */
   synthetic: boolean;
   people: Person[];
@@ -424,11 +427,13 @@ export interface FigureSource {
 export interface Objective {
   /** 0–1 */
   needsSafe: number;
-  /** The most you could save a month until you stop working; null when you haven't said. */
+  /** The most you could save a month until you stop working; null when unknown. */
   maxMonthlySaving: number | null;
+  /** True while the figure follows take-home pay (see derive.ts); typing your own turns it off. */
+  maxMonthlySavingAuto: boolean;
 }
 
-export const DEFAULT_OBJECTIVE: Objective = { needsSafe: 0.85, maxMonthlySaving: null };
+export const DEFAULT_OBJECTIVE: Objective = { needsSafe: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: true };
 
 /**
  * conventional: cash, then brokerage, then pre-tax accounts, then HSA, then Roth.
@@ -449,8 +454,10 @@ export interface Residence {
 export interface TaxSettings {
   /** Where you live for tax, in order; see Residence. */
   homes: Residence[];
-  /** Flat income tax rate for a home of "other": on what's federally taxed, other than Social Security. */
+  /** Flat income tax rate for a home of "other": on what's federally taxed, other than Social Security. Say 0% if the state doesn't tax income. */
   stateRate: number;
+  /** False until the household has said, or a home's state has told us, where they live: "other" at 0% is then a guess, not an answer. */
+  homeSaid: boolean;
   /** Taxable income this year (Form 1040, line 15, last year as a guide); null when not given. */
   taxableNow: number | null;
   order: DrawOrder;
@@ -463,7 +470,7 @@ export interface TaxSettings {
   heirsRate: number;
 }
 
-export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, taxableNow: null, order: "conventional", convertTo: null, heirsRate: 0.2 };
+export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, homeSaid: false, taxableNow: null, order: "conventional", convertTo: null, heirsRate: 0.2 };
 
 /**
  * A spending guardrail: in a year that starts with savings more than `behind` short of where the
@@ -626,9 +633,20 @@ export function normalizePlan(input: Plan): Plan {
   const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
   const income = p.income as OldIncome[];
   const { assets, goals } = migrateAssets(p, income);
+  const tax: TaxSettings = { ...DEFAULT_TAX, ...p.tax };
+  // Before version 3 nobody said whether the home state was given: a named state or a rate counts as an answer.
+  const homeSaid = p.tax?.homeSaid ?? (tax.homes[0]?.state !== "other" || tax.stateRate > 0);
+  const maxSaving = p.objective?.maxMonthlySaving ?? null;
   return {
     ...p,
-    assets: assets.map((a) => ({ ...a, depreciated: a.depreciated ?? 0, depreciation: a.depreciation ?? 0, borrow: a.borrow ?? null })),
+    version: 3,
+    assets: assets.map((a) => ({
+      ...a,
+      depreciated: a.depreciated ?? 0,
+      depreciation: a.depreciation ?? 0,
+      borrow: a.borrow ?? null,
+      state: a.state ?? (a.kind === "home" && !a.purchaseGoal && homeSaid ? (tax.homes[0]?.state ?? "") : ""),
+    })),
     policies: p.policies ?? [],
     goals,
     legacy: { ...p.legacy, countAssets: p.legacy.countAssets ?? true },
@@ -647,9 +665,9 @@ export function normalizePlan(input: Plan): Plan {
     setupDone: p.setupDone ?? false,
     reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
     sources: p.sources ?? {},
-    objective: { ...DEFAULT_OBJECTIVE, ...p.objective },
+    objective: { ...DEFAULT_OBJECTIVE, ...p.objective, maxMonthlySavingAuto: p.objective?.maxMonthlySavingAuto ?? maxSaving === null },
     decisions: p.decisions ?? [],
-    tax: { ...DEFAULT_TAX, ...p.tax },
+    tax: { ...tax, homeSaid },
     investing: { ...DEFAULT_INVESTING, ...p.investing },
     savings: {
       ...emptySavings(),
@@ -763,7 +781,7 @@ const goal = (g: Omit<Goal, "note"> & { note?: string }): Goal => ({ note: "", .
 /** A made-up household. Every figure is synthetic. */
 export function samplePlan(): Plan {
   return {
-    version: 2,
+    version: 3,
     synthetic: true,
     people: [
       { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 0, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
@@ -771,7 +789,7 @@ export function samplePlan(): Plan {
     ],
     savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },
     assets: [
-      { ...newAsset("home"), id: "a-tampa", name: "Tampa residence", owner: "joint", value: 780_000, basis: 410_000, loan: { balance: 240_000, rate: 0.0325, monthlyPayment: 2_150 } },
+      { ...newAsset("home"), id: "a-tampa", name: "Tampa residence", owner: "joint", state: "FL", value: 780_000, basis: 410_000, loan: { balance: 240_000, rate: 0.0325, monthlyPayment: 2_150 } },
       { ...newAsset("property"), id: "a-nc", name: "NC mountain retreat", owner: "joint", purchaseGoal: "g-nc-buy" },
     ],
     policies: [
@@ -794,7 +812,7 @@ export function samplePlan(): Plan {
     sources: {},
     objective: { ...DEFAULT_OBJECTIVE },
     decisions: [],
-    tax: { ...DEFAULT_TAX },
+    tax: { ...DEFAULT_TAX, homes: [{ state: "FL", from: null }], homeSaid: true },
     investing: { ...DEFAULT_INVESTING },
     income: [
       { id: "i-ss-a", kind: "social-security", name: "", person: 0, amount: 36_000, claimAge: 67 },
@@ -819,6 +837,9 @@ export function blankPlan(): Plan {
     baseline: defaultBaseline(),
     setupDone: false,
     income: [],
+    objective: { ...DEFAULT_OBJECTIVE },
+    tax: { ...DEFAULT_TAX, homes: [{ state: "other", from: null }] },
+    investing: { ...DEFAULT_INVESTING },
   };
 }
 
@@ -845,6 +866,7 @@ export function newAsset(kind: AssetKind): Asset {
     name: "",
     kind,
     owner: "joint",
+    state: "",
     value: 0,
     basis: 0,
     growth: info.growth,

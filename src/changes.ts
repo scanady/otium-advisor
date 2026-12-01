@@ -153,7 +153,9 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     if (now && was) out.push(`${now.label} market assumptions instead of ${was.label}.`);
     else for (const k of marketKeys) out.push(`${FIELD_LABEL[k]} ${rate(s.assumptions[k])} instead of ${rate(plan.assumptions[k])}.`);
   }
-  if (!same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
+  // A rate the plan works out for itself moves whenever the accounts do: only a rate someone chose is a change.
+  const autoTax = plan.assumptions.withdrawalTaxAuto && s.assumptions.withdrawalTaxAuto;
+  if (!autoTax && !same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
     out.push(`Tax on withdrawals ${rate(s.assumptions.withdrawalTax)} instead of ${rate(plan.assumptions.withdrawalTax)}.`);
   }
   if (!same(s.assumptions.gainsTax, plan.assumptions.gainsTax)) {

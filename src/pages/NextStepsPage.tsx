@@ -137,7 +137,7 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
     <div className={`next${printing ? " next--printing" : ""}`}>
       <header className="page-head no-print">
         <h1>Next steps</h1>
-        <p>What would make this plan stronger, who can help, and what to ask them. Each item comes from your own numbers.</p>
+        <p>What would make this plan stronger, who can help, and what to ask them. The choices are the same ones as on Decisions; each item comes from your own numbers.</p>
       </header>
 
       <section className="next__hero no-print" aria-label="Summary">
@@ -187,6 +187,14 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
                       {impactPills(impact)}
                       <button type="button" className="btn" onClick={() => go("whatif")}>
                         See it in What if
+                      </button>
+                    </div>
+                  )}
+                  {rec.decision && (
+                    <div className="next__card-try">
+                      {rec.decision.recommended && <span className="note">The advisor suggests: {rec.decision.recommended}.</span>}
+                      <button type="button" className="btn" onClick={() => go("decide", rec.decision!.stage)}>
+                        Decide it
                       </button>
                     </div>
                   )}
@@ -243,6 +251,14 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
                                 {impactPills(impact)}
                                 <button type="button" className="btn btn--line btn--sm" onClick={() => go("whatif")}>
                                   See it in What if
+                                </button>
+                              </div>
+                            )}
+                            {rec.decision && (
+                              <div className="next__rec-try">
+                                {rec.decision.recommended && <span className="note">The advisor suggests: {rec.decision.recommended}.</span>}
+                                <button type="button" className="btn btn--line btn--sm" onClick={() => go("decide", rec.decision!.stage)}>
+                                  Decide it
                                 </button>
                               </div>
                             )}

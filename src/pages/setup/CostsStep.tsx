@@ -1,0 +1,83 @@
+import { HandHeart, HeartPulse, Stethoscope, Umbrella, type LucideIcon } from "lucide-react";
+import { AnnualAmount, Field, NumberField } from "../../components/fields";
+import { type Result } from "../../engine";
+import { money } from "../../format";
+import { BASELINE_INFO, BASELINE_ORDER, defaultBaseline, type BaselineCost, type BaselineId, type Plan } from "../../plan";
+import type { UpdatePlan } from "../types";
+import { Switch } from "./shared";
+
+const BASELINE_ICON: Record<BaselineId, LucideIcon> = {
+  "health-before-medicare": Stethoscope,
+  "health-medicare": HeartPulse,
+  "long-term-care": HandHeart,
+  unplanned: Umbrella,
+};
+
+export function CostsStep({ plan, result, update }: { plan: Plan; result: Result; update: UpdatePlan }) {
+  const defaults = new Map(defaultBaseline().map((b) => [b.id, b]));
+  const lines = new Map(result.costs.map((c) => [c.id, c]));
+  const n = plan.people.length;
+  const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
+  const patch = (id: BaselineId, change: Partial<BaselineCost>) => update((p) => ({ ...p, baseline: p.baseline.map((b) => (b.id === id ? { ...b, ...change } : b)) }));
+  return (
+    <ul className="su-costs">
+      {items.map((b) => {
+        const info = BASELINE_INFO[b.id];
+        const d = defaults.get(b.id) as BaselineCost;
+        const Icon = BASELINE_ICON[b.id];
+        const changed = b.enabled !== d.enabled || b.amount !== d.amount || (b.startAge ?? null) !== (d.startAge ?? null) || (b.years ?? null) !== (d.years ?? null);
+        const avg = lines.get(b.id)?.averageAnnual ?? 0;
+        return (
+          <li key={b.id} className={`su-cost${b.enabled ? "" : " is-off"}`}>
+            <div className="su-cost__top">
+              <span className="su-cost__icon" aria-hidden>
+                <Icon size={20} strokeWidth={1.75} />
+              </span>
+              <h4 className="su-cost__label">{info.label}</h4>
+              <Switch checked={b.enabled} onChange={(enabled) => patch(b.id, { enabled })} label={`Include ${info.label}`} />
+            </div>
+            <p className="su-cost__explain">{info.explain}</p>
+            {b.enabled ? (
+              <div className="su-cost__fields">
+                {info.unit === "share" ? (
+                  <Field label="Share of recurring goals">
+                    <NumberField label="Share of recurring goals" kind="percent" min={0} max={1} width="6rem" value={b.amount} onChange={(amount) => patch(b.id, { amount })} />
+                  </Field>
+                ) : (
+                  <Field label={n > 1 ? "Per person" : "Amount"}>
+                    <AnnualAmount label={`${info.label}${n > 1 ? ", per person" : ""}`} value={b.amount} onChange={(amount) => patch(b.id, { amount })} />
+                  </Field>
+                )}
+                {b.id === "long-term-care" && (
+                  <>
+                    <Field label="Care starts at age">
+                      <NumberField label="Care starts at age" min={50} max={110} width="4.5rem" value={b.startAge ?? 85} onChange={(startAge) => patch(b.id, { startAge })} />
+                    </Field>
+                    <Field label="Years of care">
+                      <NumberField label="Years of care" min={0} max={20} width="4.5rem" value={b.years ?? 2} onChange={(years) => patch(b.id, { years })} />
+                    </Field>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="su-cost__off">Left out. The plan won't count this.</p>
+            )}
+            <div className="su-cost__foot">
+              {b.enabled && avg > 0 && <span className="su-cost__avg">about {money(avg)} a year on average</span>}
+              <span className={`tag${changed ? " tag--soon" : ""}`}>{changed ? "Changed by you" : "Kept as suggested"}</span>
+              {changed && (
+                <button type="button" className="link" onClick={() => patch(b.id, { enabled: d.enabled, amount: d.amount, startAge: d.startAge, years: d.years })}>
+                  Use suggested
+                </button>
+              )}
+            </div>
+            <details className="su-why">
+              <summary>Why this amount</summary>
+              <p>{info.basis}</p>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

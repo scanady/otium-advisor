@@ -143,6 +143,18 @@
   margin-top: 14px;
 }
 
+/* ---- Choices that aren't one percentage: the same card, with room for the control */
+.as-row.as-row--setting {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.as-inline {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--grey);
+}
+
 /* ---- One row card per assumption: what it is, the value, what it is worth */
 .as-rows {
   display: grid;

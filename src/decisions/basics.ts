@@ -1,0 +1,175 @@
+import { bucketTotals } from "../accounts";
+import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING } from "../engine";
+import { ageLabel, money, percent } from "../format";
+import { newId, type PersonIndex, type Plan } from "../plan";
+import { r2, setBaseline } from "./helpers";
+import { pct, safe } from "./objective";
+import type { Decision, DecisionContext, StageModule } from "./types";
+
+/** Six months of everyday living, to the nearest thousand. */
+const cushionOf = (plan: Plan) => {
+  const living = plan.goals.filter((g) => g.category === "living" && g.frequency === "recurring").reduce((a, g) => a + (g.amount * g.count) / Math.max(1, g.everyYears), 0);
+  return Math.round(living / 2 / 1_000) * 1_000;
+};
+
+function decide(ctx: DecisionContext): Decision[] {
+  const { plan, today, nowMonth: nowM, couple, working, latest } = ctx;
+  const out: Decision[] = [];
+
+  /* --- basics */
+
+  const mix = plan.savings.detail === "total" ? null : bucketTotals(plan.savings);
+  const cushion = cushionOf(plan);
+  if (working.length && mix && cushion > 0 && mix.cash < cushion) {
+    out.push({
+      key: "emergency-cash",
+      stage: "basics",
+      question: "Keep six months of living costs in cash?",
+      why: `While you're working, a job loss or a big repair shouldn't force a sale in a bad market. Six months of everyday living is about ${money(cushion)}; cash and savings accounts hold ${money(mix.cash)}.`,
+      advisor: "you",
+      needs: ["savings", "spending"],
+      after: [],
+      provisional: null,
+      priced: false,
+      options: [
+        { id: "build", label: `Build cash to ${money(cushion)}`, detail: `Move ${money(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
+        { id: "keep", label: "Keep it as it is", detail: "Rely on brokerage or credit for surprises.", current: true },
+      ],
+      advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${money(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
+      basisOf: ({ plan: p }) => JSON.stringify([r2(bucketTotals(p.savings).cash), r2(cushionOf(p))]),
+      revisitMonths: 12,
+    });
+  }
+
+  if (couple) {
+    plan.people.forEach((p, i) => {
+      if (retireMonth(p) <= nowM || p.workIncome <= 0) return;
+      const other = plan.people[i === 0 ? 1 : 0];
+      const age = Math.floor(ageAt(p, nowM)) + 1;
+      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
+      if (check.coverNeeded <= 0) return;
+      const cover = check.coverNeeded;
+      out.push({
+        key: `life-cover:${i}`,
+        stage: "basics",
+        question: `Protect ${other.name} if ${p.name} dies while working?`,
+        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${money(cover)} more cover until ${p.name} stops working closes the gap.`,
+        advisor: "insurance",
+        needs: ["pay", "policy", "savings", "spending"],
+        after: [],
+        provisional: null,
+        priced: false,
+        options: [
+          {
+            id: "term",
+            label: `About ${money(cover)} of term cover to ${ageLabel(p.retireAge)}`,
+            detail: "Level term, ending when they'd stop working. Enter the premium once you have quotes.",
+            apply: (q) => ({ ...q, policies: [...q.policies, { id: newId(), name: "", insured: i as PersonIndex, kind: "term", benefit: cover, premium: 0, ends: { type: "age", person: i as PersonIndex, age: Math.ceil(p.retireAge) } }] }),
+            actions: [
+              { text: `Get quotes for ${money(cover)} of level term life on ${p.name} to ${Math.ceil(p.retireAge)}, from an independent broker`, who: "insurance", dueDays: 60 },
+              { text: `Enter the premium on Money → Protection once you've chosen a policy`, who: "you", dueDays: 90 },
+            ],
+          },
+          { id: "none", label: "Rely on what we have", detail: `${other.name} would manage on savings, Social Security and a lower lifestyle.`, current: true },
+        ],
+        advise: () => ({
+          recommended: "term",
+          reason: `Term cover is cheap while you're working and in good health, and it's the only thing that replaces pay that stops. It ends when ${p.name} would stop working, when the risk ends too.`,
+          flip: `If ${other.name} would rather work longer or spend less than pay premiums, or ${p.name} has enough cover through work that continues after leaving, skip it.`,
+        }),
+        urgency: "soon",
+        questions: [
+          "How long should the term run: until we stop working, or until the plan is fully funded?",
+          "Would two smaller policies with different end dates (a ladder) cost less?",
+          "How much do we already have through work, and is it portable?",
+        ],
+        basisOf: ({ plan: q }) => JSON.stringify([r2(q.people[i].workIncome), q.people[i].retireAge, q.policies.filter((x) => x.insured === i).map((x) => r2(x.benefit))]),
+        revisitMonths: 24,
+      });
+    });
+  }
+
+  if (plan.people.some((p) => p.lifeExpectancy >= 85)) {
+    const ltc = plan.baseline.find((b) => b.id === "long-term-care");
+    const on = !!ltc?.enabled && ltc.amount > 0;
+    const insuring = latest("long-term-care")?.choice === "insure";
+    out.push({
+      key: "long-term-care",
+      stage: "basics",
+      question: "How will you pay for care late in life?",
+      why: `The plan runs into your 90s. Care at home or in a facility often runs ${money(ltc?.amount ?? 80_000)} a year or more, and Medicare doesn't pay for ongoing care.`,
+      advisor: "insurance",
+      needs: ["savings", "spending"],
+      after: [],
+      provisional: null,
+      priced: true,
+      options: [
+        { id: "self", label: "Pay from savings", detail: `Keep the built-in care cost: ${money(ltc?.amount ?? 0)} a year for ${ltc?.years ?? 2} years each, from ${ltc?.startAge ?? 85}.`, apply: (p) => setBaseline(p, "long-term-care", true), current: on && !insuring },
+        {
+          id: "insure",
+          label: "Insure part of it",
+          detail: "Keep the cost in the plan while you price a traditional or hybrid policy.",
+          apply: (p) => setBaseline(p, "long-term-care", true),
+          current: on && insuring,
+          actions: [{ text: "Get quotes for a traditional and a hybrid long-term care policy from an independent broker", who: "insurance", dueDays: 90 }],
+        },
+        { id: "off", label: "Leave care out of the plan", detail: "Family will help, or the home pays for it.", apply: (p) => setBaseline(p, "long-term-care", false), current: !on },
+      ],
+      advise: (ev, obj) => {
+        const self = ev.find((e) => e.option.id === "self")?.metrics;
+        const off = ev.find((e) => e.option.id === "off")?.metrics;
+        if (!self || !off) return { recommended: null, reason: "Working out the figures…", flip: null };
+        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs still last in ${percent(self.needsLast)} of market histories. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
+        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs last in ${percent(self.needsLast)} of market histories; without it, ${percent(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
+        return { recommended: "self", reason: `Needs aren't safe in ${percent(obj.needsSafe)} of market histories even without care (${percent(off.needsLast)}), so insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once needs are safe, look again: insurance may then be what keeps them safe with care." };
+      },
+      urgency: on ? "later" : "soon",
+      questions: ["Self-fund, traditional long-term care policy, or a hybrid life policy: what fits us?"],
+      basisOf: ({ plan: p }) => JSON.stringify([p.baseline.find((b) => b.id === "long-term-care"), p.people.map((x) => x.lifeExpectancy)]),
+      revisitMonths: 36,
+    });
+  }
+
+  out.push({
+    key: "estate-documents",
+    stage: "basics",
+    question: "Are your wills, powers of attorney and beneficiaries up to date?",
+    why:
+      "Without them, state law and old beneficiary forms decide who inherits, and who makes decisions if one of you can't." +
+      (plan.legacy.mode !== "spend" ? " Your plan intends to leave money, which makes this matter more." : ""),
+    advisor: "estate",
+    needs: [],
+    after: [],
+    provisional: null,
+    priced: false,
+    options: [
+      { id: "current", label: "Done, and reviewed in the last five years", detail: "Wills or a trust, financial and health-care powers of attorney, and every account's beneficiary." },
+      {
+        id: "update",
+        label: "Make them, or bring them up to date",
+        detail: "Missing, older than five years, or written before a move, a marriage, a birth or a death.",
+        actions: [
+          { text: "Book an estate planning attorney in your home state: wills or a trust, powers of attorney, health-care directives", who: "estate", dueDays: 90 },
+          { text: "Check the beneficiary on every retirement account and life policy", who: "you", dueDays: 30 },
+        ],
+      },
+    ],
+    advise: () => ({ recommended: null, reason: "Only you know whether they're done. If you're not sure, they need a look.", flip: null }),
+    urgency: plan.legacy.mode !== "spend" ? "soon" : undefined,
+    questions: [
+      "Do we need a revocable living trust, or are wills enough?",
+      "Are beneficiary designations on every retirement account and policy current?",
+      "Most heirs must empty an inherited retirement account within 10 years. Which accounts are best to leave, and which to spend?",
+      "Powers of attorney and health care directives for both of us: are they done?",
+    ],
+    basisOf: ({ plan: p }) => JSON.stringify([p.people.length, p.legacy.mode]),
+    revisitMonths: 60,
+  });
+
+  return out;
+}
+
+export const basics: StageModule = {
+  id: "basics", title: "The basics", heading: "Cover the basics first", lead: "Cash for surprises, protection if one of you dies early, care late in life, and the documents that say what you want. None of it is exciting; all of it comes first.",
+  decide,
+};

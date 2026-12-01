@@ -2,7 +2,7 @@ import { Check as CheckIcon, CircleAlert, Info, Lock, RotateCcw } from "lucide-r
 import { useMemo, useState, type ReactNode } from "react";
 import { NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
-import { advisorView, canRecord, recordDecision, setActionDone, STAGES, standingActions, type DecisionView, type StageId } from "../decisions";
+import { advisorView, heldUp, recordDecision, setActionDone, STAGES, standingActions, type DecisionView, type StageId } from "../decisions";
 import type { Advisor } from "../engine";
 import { FIGURE_KIND_LABEL, figureStatus, isoDay, listFigures, MATERIAL_POINTS, type Check, type Figure } from "../figures";
 import { ADVISORS } from "../guidance";
@@ -15,7 +15,6 @@ import type { PageProps } from "./types";
 import "./DecidePage.css";
 
 type StepId = "choose" | "figures" | StageId | "journal";
-const STEP_IDS: StepId[] = ["choose", "figures", ...STAGES.map((s) => s.id), "journal"];
 
 const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
@@ -393,7 +392,9 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
   const picked = choice ?? advice.recommended ?? current?.id ?? null;
   const [agreed, setAgreed] = useState<boolean[]>(() => plan.people.map(() => false));
   const [note, setNote] = useState("");
-  const ready = canRecord(status);
+  const held = heldUp(status);
+  // Options the projection prices show no figures until the worker has them for this plan.
+  const pending = d.priced && evaluated.some((e) => !e.metrics);
   const base = evaluated.find((e) => e.option.current)?.metrics ?? null;
   const pickedOption = d.options.find((o) => o.id === picked);
   const allAgree = agreed.length === plan.people.length && agreed.every(Boolean);
@@ -409,7 +410,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
     setNote("");
   };
 
-  const state = !record ? (ready ? "open" : "waiting") : status.revisit.length ? "revisit" : "decided";
+  const state = !record ? (held ? "waiting" : "open") : status.revisit.length ? "revisit" : "decided";
   const STATE_TEXT = { open: "To decide", waiting: "Waiting", revisit: "Worth another look", decided: `Decided ${record ? dateText(record.date) : ""}` };
 
   return (
@@ -458,29 +459,6 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
 
       {open && (
         <>
-          {!ready && (
-            <div className="dc-blocked">
-              <Lock size={15} aria-hidden />
-              <div>
-                <b>{record ? "Before deciding again" : "Before this one"}</b>
-                <ul>
-                  {status.waitingOn.map((w) => (
-                    <li key={w.key}>
-                      Decide first: <button type="button" className="link" onClick={() => go("decide", w.stage)}>{w.question}</button>
-                    </li>
-                  ))}
-                  {status.checks.map((c) => (
-                    <li key={c.id}>
-                      {c.title}{" "}
-                      <button type="button" className="link" onClick={() => go("decide", "figures")}>
-                        Check the figures
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
 
           <fieldset className="dc-options">
             <legend className="sr-only">Options</legend>
@@ -539,6 +517,30 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
               ))}
             </div>
             <textarea rows={2} placeholder="Why you chose it, in your words (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+            {held && (
+              <div className="dc-blocked">
+                <Lock size={15} aria-hidden />
+                <div>
+                  <b>{record ? "Better settled before deciding again" : "Better settled first"}</b>
+                  <span className="note"> You can still record it now.</span>
+                  <ul>
+                    {status.waitingOn.map((w) => (
+                      <li key={w.key}>
+                        Not decided yet: <button type="button" className="link" onClick={() => go("decide", w.stage)}>{w.question}</button>
+                      </li>
+                    ))}
+                    {status.checks.map((c) => (
+                      <li key={c.id}>
+                        {c.title}{" "}
+                        <button type="button" className="link" onClick={() => go("decide", "figures")}>
+                          Check the figures
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
             <div className="dc-sign__actions">
               {record && (
                 <button type="button" className="btn btn--line" onClick={() => setEditing(false)} disabled={status.revisit.length > 0}>
@@ -549,7 +551,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
                 <button
                   type="button"
                   className="btn btn--line"
-                  disabled={!ready || !allAgree}
+                  disabled={pending || !allAgree}
                   title="Record that you've looked again and are keeping what the plan does now"
                   onClick={() => {
                     setChoice(current.id);
@@ -561,11 +563,12 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
                   Keep what we have
                 </button>
               )}
-              <button type="button" className="btn" disabled={!ready || !allAgree || !pickedOption} onClick={record_}>
+              <button type="button" className="btn" disabled={pending || !allAgree || !pickedOption} onClick={record_}>
                 Record this decision
               </button>
             </div>
-            {ready && !allAgree && <p className="note">{couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}</p>}
+            {pending && <p className="note">Working out the figures. You can record it once they're in.</p>}
+            {!pending && !allAgree && <p className="note">{couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}</p>}
           </div>
         </>
       )}
@@ -573,8 +576,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
   );
 }
 
-function StageStep({ items, plan, update, go, empty }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; empty: string }) {
-  if (!items.length) return <p className="comment">{empty}</p>;
+function StageStep({ items, plan, update, go }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"] }) {
   return (
     <div className="dc-cards">
       {items.map((v) => (
@@ -583,18 +585,6 @@ function StageStep({ items, plan, update, go, empty }: { items: DecisionView[]; 
     </div>
   );
 }
-
-const EMPTY: Record<StageId, string> = {
-  basics: "Nothing to decide here.",
-  goals: "You see every goal the same way, so there's nothing to settle. Priorities can still be changed on Goals.",
-  freedom: "Nothing to decide here.",
-  bridge: "Both of you will be 59½ or older at freedom and working to 65, so there's no gap to bridge.",
-  saving: "Enter savings account by account, and the advisor can say where new saving should go.",
-  "social-security": "No Social Security left to claim.",
-  withdrawals: "Nothing is in pre-tax accounts, so there's no withdrawal order or Roth conversion to choose. Roth, brokerage and cash come out with little or no tax.",
-  investing: "Nothing to decide here.",
-  legacy: "Nothing to decide here.",
-};
 
 /* -------------------------------------------------------------- journal */
 
@@ -667,12 +657,16 @@ function JournalStep({ plan, update }: { plan: Plan; update: PageProps["update"]
 export function DecidePage({ plan, result, update, go, section, advisor }: PageProps) {
   const [today] = useState(() => new Date());
   const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
-  const view = useMemo(() => advisorView(plan, advisor?.priced ?? null, material, today), [plan, advisor, material, today]);
-  const step = Math.max(0, STEP_IDS.indexOf((section ?? "choose") as StepId));
-  const goStep = (i: number) => go("decide", STEP_IDS[Math.max(0, Math.min(STEP_IDS.length - 1, i))]);
-
+  // Prices belong to the plan they were worked out for: while a newer plan is being priced, show none rather than stale ones.
+  const priced = advisor && !advisor.updating ? advisor.priced : null;
+  const view = useMemo(() => advisorView(plan, priced, material, today), [plan, priced, material, today]);
   const unchecked = view.checks.filter((c) => c.severity !== "note").length;
   const stageItems = (id: StageId) => view.items.filter((i) => i.decision.stage === id);
+  // A stage with nothing to decide for this plan doesn't appear.
+  const stages = STAGES.filter((s) => stageItems(s.id).length > 0);
+  const stepIds: StepId[] = ["choose", "figures", ...stages.map((s) => s.id), "journal"];
+  const step = Math.max(0, stepIds.indexOf((section ?? "choose") as StepId));
+  const goStep = (i: number) => go("decide", stepIds[Math.max(0, Math.min(stepIds.length - 1, i))]);
   const openTodos = standingActions(plan).filter((t) => !t.action.done).length;
 
   const steps: (WizardStep & { heading: string; lead: ReactNode })[] = [
@@ -684,16 +678,16 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
       heading: "Are the figures right?",
       lead: "Advice is only as good as what it rests on. Anything that doesn't add up, or moves the answer and hasn't been checked in the last year, holds up the decisions that rest on it.",
     },
-    ...STAGES.map((s) => {
+    ...stages.map((s) => {
       const items = stageItems(s.id);
       const decided = items.filter((i) => i.status.record && !i.status.revisit.length).length;
-      return { id: s.id, title: s.title, summary: items.length ? `${decided} of ${items.length} decided` : "Nothing to decide", heading: s.heading, lead: s.lead };
+      return { id: s.id, title: s.title, summary: `${decided} of ${items.length} decided`, heading: s.heading, lead: s.lead };
     }),
     { id: "journal", title: "Decisions and to-dos", summary: `${openTodos} open`, heading: "What you decided, and what to do", lead: "Tick things off as you do them. Check-ins bring back anything still open, and any decision worth another look." },
   ];
 
   const s = steps[step];
-  const id = STEP_IDS[step];
+  const id = stepIds[step];
   let body: ReactNode;
   if (id === "choose") body = <ChooseStep plan={plan} update={update} needsNow={result.odds.needsLast} />;
   else if (id === "figures") body = <FiguresStep plan={plan} update={update} go={go} checks={view.checks} material={material} today={today} />;
@@ -701,10 +695,20 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
   else
     body = (
       <>
-        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} empty={EMPTY[id]} />
+        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} />
         {id === "withdrawals" && <TaxYears plan={plan} today={today} />}
       </>
     );
+  if (id !== "choose" && id !== "journal" && (!advisor || advisor.updating)) {
+    body = (
+      <>
+        <p className="note" role="status">
+          Updating the figures…
+        </p>
+        {body}
+      </>
+    );
+  }
 
   return (
     <div className="dc">

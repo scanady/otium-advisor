@@ -91,7 +91,7 @@ describe("the tax plan", () => {
   });
 
   it("adds the state's rate on top", () => {
-    const plan = withAccounts(samplePlan());
+    const plan = withAccounts({ ...samplePlan(), tax: { ...samplePlan().tax, homes: [{ state: "other", from: null }] } });
     expect(taxPlan({ ...plan, tax: { ...plan.tax, stateRate: 0.05 } }, today).lifetimeTax).toBeGreaterThan(taxPlan(plan, today).lifetimeTax);
   });
 });

@@ -5,6 +5,7 @@ import { Slider } from "../components/fields";
 import { Donut, Ring } from "../components/viz";
 import { Futures, PlanFlow } from "../components/PlanFlow";
 import { ageAt, monthAtAge, project, TIER_LABEL, withContribution, yearOfMonth, type Advisor, type LeverImpact, type Month, type Result, type Tier } from "../engine";
+import { nextDecision } from "../decisions";
 import { ageLabel, duration, money, monthLabel, monthLabelLong, percent, points } from "../format";
 import { ADVISORS } from "../guidance";
 import { tierSentence, type Segment } from "../narrative";
@@ -329,7 +330,8 @@ function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
   );
 }
 
-function Steps({ recs, go }: Pick<PageProps, "recs" | "go">) {
+function Steps({ recs, go, advisor }: Pick<PageProps, "recs" | "go" | "advisor">) {
+  const next = nextDecision(advisor);
   return (
     <section className="sec ov-steps" aria-labelledby="ov-steps-title">
       <div className="sec__head">
@@ -340,6 +342,14 @@ function Steps({ recs, go }: Pick<PageProps, "recs" | "go">) {
           All {recs.length}
         </button>
       </div>
+      {next && (
+        <p className="note">
+          Next decision:{" "}
+          <button type="button" className="link" onClick={() => go("decide", next.stage)}>
+            {next.question}
+          </button>
+        </p>
+      )}
       <ul className="ov-steps__list">
         {recs.slice(0, 4).map((r) => (
           <li key={r.id}>
@@ -383,7 +393,7 @@ function SessionPrompt({ plan }: { plan: Plan }) {
 }
 
 export function OverviewPage(props: PageProps) {
-  const { plan, result, update, levers, recs, go, openWhatIf } = props;
+  const { plan, result, update, levers, recs, advisor, go, openWhatIf } = props;
 
   // A local draft driven by the sliders and quick moves.
   const planAges = plan.people.map((p) => p.retireAge);
@@ -529,7 +539,7 @@ export function OverviewPage(props: PageProps) {
 
       <div className="grid ov-mid">
         <YearCost r={r} go={go} />
-        <Steps recs={recs} go={go} />
+        <Steps recs={recs} go={go} advisor={advisor} />
       </div>
 
       <section className="sec" aria-labelledby="ov-chart">

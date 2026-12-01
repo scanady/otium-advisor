@@ -24,6 +24,7 @@ import {
   type Priority,
 } from "../plan";
 import type { WhatIfProps } from "./types";
+import { nextDecision } from "../decisions";
 import { Ring } from "../components/viz";
 import "./WhatIfPage.css";
 import { describeChanges } from "../changes";
@@ -260,7 +261,8 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
 
 /* ------------------------------------------------------------ page */
 
-export function WhatIfPage({ plan, result, update, levers, go, scenario, scenarioBase, setScenario }: WhatIfProps) {
+export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario, scenarioBase, setScenario }: WhatIfProps) {
+  const nextOpen = nextDecision(advisor);
   const draft = scenario ?? plan;
   const active = scenario !== null;
   const edit = (fn: (p: Plan) => Plan) => setScenario(fn(draft));
@@ -881,8 +883,8 @@ export function WhatIfPage({ plan, result, update, levers, go, scenario, scenari
               <>
                 <p className="note wi-moves__note">
                   Each move is measured against your plan. Try it adds it to the scenario on top of whatever you've already changed.{" "}
-                  <button type="button" className="link" onClick={() => go("next")}>
-                    Who to involve
+                  <button type="button" className="link" onClick={() => go(nextOpen ? "decide" : "next", nextOpen?.stage)}>
+                    {nextOpen ? `Next decision: ${nextOpen.question}` : "Who to involve"}
                   </button>
                 </p>
                 <ul className="wi-moves">

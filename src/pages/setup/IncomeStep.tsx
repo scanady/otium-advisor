@@ -1,0 +1,127 @@
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { OtherIncomeFields } from "../../components/OtherIncomeFields";
+import { AutoName, Field, NumberField, Segmented, Slider } from "../../components/fields";
+import { monthAtAge, socialSecurityFactor } from "../../engine";
+import { ageLabel, money, monthLabel, percent } from "../../format";
+import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "../../plan";
+import type { UpdatePlan } from "../types";
+import { Avatar, Q, nameOf, isOther, isSocialSecurity, type OtherIncome, type SocialSecurity } from "./shared";
+
+const OTHER_SOURCES: IncomeSource[] = ["pension", "work", "annuity", "other"];
+
+export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+  const { people } = plan;
+  const [unit, setUnit] = useState<"month" | "year">("month");
+  const others = plan.income.filter(isOther);
+
+  const setSS = (i: number, change: Partial<SocialSecurity>) =>
+    update((p) => {
+      const existing = p.income.find((s): s is SocialSecurity => isSocialSecurity(s) && s.person === i);
+      if (existing) return { ...p, income: p.income.map((s) => (s === existing ? { ...existing, ...change } : s)) };
+      const created: SocialSecurity = {
+        id: newId(),
+        kind: "social-security",
+        name: `${nameOf(p.people[i], i)}: Social Security`,
+        person: i as PersonIndex,
+        amount: 0,
+        claimAge: 67,
+        ...change,
+      };
+      return { ...p, income: [...p.income, created] };
+    });
+  const setOther = (id: string, change: Partial<OtherIncome>) => update((p) => ({ ...p, income: p.income.map((s) => (s.id === id && isOther(s) ? { ...s, ...change } : s)) }));
+  const removeIncome = (id: string) => update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }));
+  const addOther = (source: IncomeSource) => update((p) => ({ ...p, income: [...p.income, newIncome(source)] }));
+
+  return (
+    <>
+      <div className="su-group">
+        <div className="su-group__head">
+          <h3 className="su-h3">Social Security</h3>
+          <Segmented
+            label="Enter benefits"
+            size="sm"
+            value={unit}
+            options={[
+              { value: "month", label: "Per month" },
+              { value: "year", label: "Per year" },
+            ]}
+            onChange={setUnit}
+          />
+        </div>
+        <p className="comment">
+          Each of you has your own record. Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown per month, in today's dollars.
+        </p>
+        <div className="su-people">
+          {people.map((person, i) => {
+            const s = plan.income.find((x): x is SocialSecurity => isSocialSecurity(x) && x.person === i);
+            const amount = s?.amount ?? 0;
+            const claimAge = s?.claimAge ?? 67;
+            const factor = socialSecurityFactor(claimAge);
+            const claimed = amount * factor;
+            return (
+              <div key={i} className="su-ss">
+                <div className="su-person__head">
+                  <Avatar i={i} name={person.name} />
+                  <b>{nameOf(person, i)}</b>
+                </div>
+                <Field label={unit === "month" ? "Benefit at 67, per month" : "Benefit at 67, per year"}>
+                  <NumberField
+                    label={`${nameOf(person, i)}: benefit at 67`}
+                    kind="money"
+                    min={0}
+                    width="9rem"
+                    value={unit === "month" ? Math.round(amount / 12) : amount}
+                    onChange={(n) => setSS(i, { amount: unit === "month" ? n * 12 : n })}
+                  />
+                </Field>
+                <Q label="Start claiming at">
+                  <Slider label={`${nameOf(person, i)}: claim age`} value={claimAge} min={62} max={70} step={0.25} mark={67} onChange={(a) => setSS(i, { claimAge: a })} format={(n) => `age ${ageLabel(n)}`} />
+                </Q>
+                {amount > 0 ? (
+                  <p className="su-ss__out">
+                    <b className="num">{money(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
+                    <span className="tag">{percent(factor)} of the age-67 benefit</span>
+                  </p>
+                ) : (
+                  <p className="note">Nothing counted yet. No statement handy? Leave it at $0; the plan then counts no Social Security, the cautious choice. Add it at a later check-in.</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="note">
+          Each year you wait past 67, up to 70, raises the benefit by about 8%, and it is adjusted for inflation for life. Claiming at 62 cuts it by roughly 30%. When one of you dies, the survivor keeps the larger of the two benefits.
+        </p>
+      </div>
+
+      <div className="su-group">
+        <h3 className="su-h3">Anything else that comes in?</h3>
+        <p className="comment">A pension, rent, part-time work, an annuity. Skip this if nothing applies.</p>
+        {others.length > 0 && (
+          <ul className="su-others">
+            {others.map((s) => (
+              <li key={s.id} className="su-other">
+                <span className="income-name">
+                  <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setOther(s.id, { name })} />
+                </span>
+                <OtherIncomeFields income={s} people={people} onChange={(patch) => setOther(s.id, patch)} />
+                <button type="button" className="icon-btn su-other__remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
+                  <Trash2 size={16} strokeWidth={1.75} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="su-chips">
+          {OTHER_SOURCES.map((k) => (
+            <button key={k} type="button" className="su-chip" onClick={() => addOther(k)}>
+              <Plus size={13} strokeWidth={2.2} aria-hidden /> {INCOME_SOURCES[k].label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}

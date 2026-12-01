@@ -6,6 +6,7 @@ import { money, monthLabelLong, rate } from "../format";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { STATE_CHOICES } from "../states";
 import "./AssetsEditor.css";
 
 const KIND_ICON: Record<AssetKind, LucideIcon> = { home: Home, property: Building2, business: Landmark, other: Package };
@@ -187,6 +188,18 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
             ))}
           </select>
         </Field>
+        {a.kind === "home" && !later && (
+          <Field label="State" hint={a.state ? "Where you live for tax follows this." : "Say which state, and the plan uses it for state tax."}>
+            <select aria-label={`${label} state`} value={a.state} onChange={(e) => patch({ state: e.target.value })}>
+              {!a.state && <option value="">Choose a state</option>}
+              {STATE_CHOICES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         {later ? (
           <div className="ast__bought">

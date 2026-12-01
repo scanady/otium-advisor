@@ -28,6 +28,11 @@
   gap: 16px;
 }
 
+.sav__prompt {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .sav__field {
   display: grid;
   gap: 6px;

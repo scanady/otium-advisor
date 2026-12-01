@@ -1,7 +1,7 @@
-import type { AdvisorSnapshot } from "../decisions";
 import type { LeverImpact, Result } from "../engine";
 import type { Recommendation } from "../guidance";
 import type { Plan } from "../plan";
+import type { AdvisorState } from "../useAdvisor";
 
 export type UpdatePlan = (fn: (p: Plan) => Plan) => void;
 
@@ -29,7 +29,7 @@ export interface PageProps {
   levers: LeverImpact[];
   recs: Recommendation[];
   /** Every decision priced and every figure weighed, from a worker; null until the first run. */
-  advisor: AdvisorSnapshot | null;
+  advisor: AdvisorState | null;
   /** Navigate to another page, optionally to one of its sections (e.g. a Money tab). */
   go: (page: PageId, section?: string) => void;
   /** Open What if with this draft already applied (e.g. moves picked on Overview). */
