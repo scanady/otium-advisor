@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Field, NumberField, Segmented } from "../../components/fields";
+import { RadioGroup } from "../../components/RadioGroup";
+import { Switch } from "../../components/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
 import { type Result } from "../../engine";
 import { money, rate } from "../../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, type Plan } from "../../plan";
+import { matchingPreset } from "../../presets";
 import type { UpdatePlan } from "../types";
-import { Q, Switch, FUND_FEES } from "./shared";
+import { Q, FUND_FEES } from "./shared";
 import { HeirsRateField, HomeStateField, TaxableNowField } from "../../components/TaxBasics";
-import { matchingPreset } from "./plan-edits";
 
 const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   { mode: "preserve", title: "Live off the returns", text: "Spend what the money earns and leave the nest egg you retire with untouched. Safest for your heirs, most expensive for you." },
@@ -36,7 +38,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
     <>
       <div className="su-group">
         <h3 className="su-h3">How the markets might behave</h3>
-        <div className="su-choices su-choices--3" role="radiogroup" aria-label="Assumptions">
+        <RadioGroup className="su-choices su-choices--3" label="Assumptions">
           {ASSUMPTION_PRESETS.map((pr) => (
             <button key={pr.id} type="button" role="radio" aria-checked={preset?.id === pr.id} className="su-choice su-choice--stack" onClick={() => applyPreset(pr.id)}>
               <span className="su-choice__row">
@@ -49,7 +51,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               </span>
             </button>
           ))}
-        </div>
+        </RadioGroup>
         {!preset && <p className="note">Your assumptions are set by hand. Picking a card replaces them (fees and tax stay as they are).</p>}
         {preset?.id === "middle" && <p className="note">Middle is a sensible place to plan from.</p>}
       </div>
@@ -105,7 +107,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
 
       <div className="su-group">
         <h3 className="su-h3">What do you want left at the end?</h3>
-        <div className="su-choices su-choices--3" role="radiogroup" aria-label="What to leave behind">
+        <RadioGroup className="su-choices su-choices--3" label="What to leave behind">
           {LEGACY.map((l) => (
             <button
               key={l.mode}
@@ -122,7 +124,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               <span className="su-choice__sub">{l.text}</span>
             </button>
           ))}
-        </div>
+        </RadioGroup>
         {plan.legacy.mode === "target" && (
           <Field label="Amount to leave, in today's dollars">
             <NumberField label="Amount to leave" kind="money" min={0} width="11rem" value={plan.legacy.target} onChange={(target) => update((p) => ({ ...p, legacy: { ...p.legacy, target } }))} />

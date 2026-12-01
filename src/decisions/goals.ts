@@ -47,8 +47,8 @@ function decide(ctx: DecisionContext): Decision[] {
           if (!first || !m) return { recommended: null, reason: "Working out the figures…", flip: null };
           const lower = order[1] ? ev.find((x) => x.option.id === order[1])?.metrics : undefined;
           const reason = safe(m, obj)
-            ? `The higher of your two views, and needs still last in ${percent(m.needsLast)} of market histories.`
-            : `The higher of your two views. Needs last in ${percent(m.needsLast)} of market histories, short of your ${percent(obj.needsSafe)}; calling it something lower would raise that figure without paying for anything more, so close the gap with the freedom date or saving instead.`;
+            ? `The higher of your two views, and needs are still safe in ${percent(m.needsLast)} of market histories.`
+            : `The higher of your two views. Needs are safe in only ${percent(m.needsLast)} of market histories, short of your ${percent(obj.needsSafe)}; calling it something lower would raise that figure without paying for anything more, so close the gap with the freedom date or saving instead.`;
           const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan pays for ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
           return { recommended: first.option.id, reason, flip };
         },

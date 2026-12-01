@@ -144,7 +144,7 @@ function decide(ctx: DecisionContext): Decision[] {
     advise: (ev, obj) => {
       const current = ev.find((e) => e.option.current);
       if (!current?.metrics) return { recommended: null, reason: "Working out the figures…", flip: null };
-      const advice = firstSafe(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax and needs last in ${percent(current.metrics!.needsLast)} of market histories.`);
+      const advice = firstSafe(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax and needs are safe in ${percent(current.metrics!.needsLast)} of market histories.`);
       const cheapest = ev.filter((e) => e.metrics?.taxRate !== undefined).sort((a, b) => a.metrics!.taxRate! - b.metrics!.taxRate!)[0];
       const gap = (current.metrics.taxRate ?? 0) - (cheapest?.metrics?.taxRate ?? 0);
       return gap >= 0.005 && cheapest !== current

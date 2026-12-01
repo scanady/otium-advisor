@@ -2,6 +2,7 @@ import { taxPlan } from "../taxplan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField, Segmented } from "../components/fields";
+import { RadioGroup } from "../components/RadioGroup";
 import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
 import { count, money, percent, points, rate, signed } from "../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type LegacyMode, type Plan } from "../plan";
@@ -10,15 +11,10 @@ import { setSavings, switchDetail } from "../accounts";
 import { HeirsRateField, HomeStateField } from "../components/TaxBasics";
 import { suggestedMaxSaving } from "../derive";
 import { BASE_STOCKS, freedomMarkets } from "../investing";
+import { matchingPreset, sameNumber } from "../presets";
 import "./AssumptionsPage.css";
 
 type Key = Exclude<keyof Assumptions, "withdrawalTaxAuto">;
-
-const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-
-function matchingPreset(a: Assumptions) {
-  return ASSUMPTION_PRESETS.find((p) => (Object.keys(p.values) as (keyof typeof p.values)[]).every((k) => same(p.values[k], a[k])));
-}
 
 interface FieldSpec {
   key: Key;
@@ -49,7 +45,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "volatilityBefore":
       return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady projection; it widens the range of outcomes.`;
     case "volatilityAfter":
-      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "money lasts" into a percentage.`;
+      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "everything funded" into a share of market histories.`;
     case "inflation":
       return "Only converts between today's dollars and future dollars. Every figure in the plan is in today's dollars, so changing it doesn't change what you can afford.";
     case "withdrawalTax":
@@ -67,8 +63,8 @@ interface Snap {
   monthly: number | null;
 }
 
-const snap = (p: Plan): Snap => {
-  const r = project(p, { runs: LEVER_RUNS, skipEarliest: true });
+const snap = (p: Plan, today: Date): Snap => {
+  const r = project(p, { runs: LEVER_RUNS, skipEarliest: true, today });
   return { funded: r.fundedRatio, lasts: r.odds.lasts, monthly: r.requiredMonthly };
 };
 
@@ -79,16 +75,16 @@ interface Sensitivity {
 }
 
 /** How much each assumption moves the answers if it turns out one point worse. */
-function sensitivities(plan: Plan): Partial<Record<Key, Sensitivity>> {
-  const base = snap(plan);
+function sensitivities(plan: Plan, today: Date): Partial<Record<Key, Sensitivity>> {
+  const base = snap(plan, today);
   // The worked-out tax doesn't read the typed rate, so its sensitivity compares a flat rate with one a point higher.
   const flat = { ...plan, assumptions: { ...plan.assumptions, withdrawalTaxAuto: false } };
   const out: Partial<Record<Key, Sensitivity>> = {};
   for (const f of FIELDS) {
     if (f.worse === null) continue;
     const from = f.key === "withdrawalTax" ? flat : plan;
-    const b = f.key === "withdrawalTax" ? snap(flat) : base;
-    const s = snap({ ...from, assumptions: { ...from.assumptions, [f.key]: from.assumptions[f.key] + f.worse } });
+    const b = f.key === "withdrawalTax" ? snap(flat, today) : base;
+    const s = snap({ ...from, assumptions: { ...from.assumptions, [f.key]: from.assumptions[f.key] + f.worse } }, today);
     out[f.key] = {
       funded: (s.funded - b.funded) * 100,
       lasts: (s.lasts - b.lasts) * 100,
@@ -120,7 +116,7 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
     pills.push(
       <span className="as-pill">
         <Delta value={s.lasts} format={points} better="up" />
-        <small>chance it lasts</small>
+        <small>everything funded</small>
       </span>,
     );
   }
@@ -174,25 +170,25 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   },
 ];
 
-export function AssumptionsPage({ plan, result, update, go }: PageProps) {
+export function AssumptionsPage({ plan, result, update, go, today }: PageProps) {
   const a = plan.assumptions;
-  const taxEstimate = useMemo(() => taxPlan(plan).effectiveRate, [plan]);
+  const taxEstimate = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
   const mix = freedomMarkets(plan);
-  const suggestedMax = useMemo(() => suggestedMaxSaving(plan), [plan]);
+  const suggestedMax = useMemo(() => suggestedMaxSaving(plan, today), [plan, today]);
 
   const deferred = useDeferredValue(plan);
-  const sens = useMemo(() => sensitivities(deferred), [deferred]);
+  const sens = useMemo(() => sensitivities(deferred, today), [deferred, today]);
   const stale = deferred !== plan;
 
   // What each legacy choice asks of the nest egg, on today's other assumptions.
   const needed = useMemo(() => {
     const out = {} as Record<LegacyMode, number>;
-    for (const l of LEGACY) out[l.mode] = project({ ...deferred, legacy: { ...deferred.legacy, mode: l.mode } }, { runs: 0, skipEarliest: true }).requirement.nestEgg;
+    for (const l of LEGACY) out[l.mode] = project({ ...deferred, legacy: { ...deferred.legacy, mode: l.mode } }, { runs: 0, skipEarliest: true, today }).requirement.nestEgg;
     return out;
-  }, [deferred]);
+  }, [deferred, today]);
   // The biggest swing in funding, so each row's meter reads against the others.
   const scale = Math.max(1, ...Object.values(sens).map((s) => Math.abs(s.funded)));
 
@@ -236,7 +232,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           </h2>
           <span className="sec__aside">{preset ? `Your plan is on ${preset.label}` : "Your plan is on Custom numbers"}</span>
         </div>
-        <div className="as-cards" role="radiogroup" aria-label="Assumption preset">
+        <RadioGroup className="as-cards" label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
             <button
               key={pr.id}
@@ -265,7 +261,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
               {rowOf(a)}
             </button>
           )}
-        </div>
+        </RadioGroup>
         <p className="note as-note">Swings are shown as while saving / in freedom. Returns are after inflation and before fees; fees and tax on withdrawals are set separately below.</p>
       </section>
 
@@ -292,7 +288,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
                 </div>
                 <div className="as-row__input">
                   <NumberField kind="percent" label={`${f.label}, percent`} value={a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
-                  {dflt !== null && !same(dflt, a[f.key]) ? (
+                  {dflt !== null && !sameNumber(dflt, a[f.key]) ? (
                     <button type="button" className="link as-row__reset" onClick={() => setAssumption(f.key, dflt)}>
                       {f.key === "fees" || f.key === "gainsTax" ? `Use the default ${rate(dflt)}` : `Use Middle’s ${rate(dflt)}`}
                     </button>
@@ -344,7 +340,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
               <span className="note">
                 {percent(1 - plan.investing.stocksAfter)} bonds. About {rate(mix.ret)} a year after inflation, swinging about {rate(mix.swing)} in a typical year.
               </span>
-              {!same(plan.investing.stocksAfter, DEFAULT_INVESTING.stocksAfter) && (
+              {!sameNumber(plan.investing.stocksAfter, DEFAULT_INVESTING.stocksAfter) && (
                 <button type="button" className="link as-row__reset" onClick={() => update((p) => ({ ...p, investing: { ...p.investing, stocksAfter: DEFAULT_INVESTING.stocksAfter } }))}>
                   Use {percent(DEFAULT_INVESTING.stocksAfter)} stocks
                 </button>
@@ -463,7 +459,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           </h2>
           <span className="sec__aside">Plan runs to age {lastAge}, the later of your two life expectancies</span>
         </div>
-        <div className="as-cards" role="radiogroup" aria-label="What to leave behind">
+        <RadioGroup className="as-cards" label="What to leave behind">
           {LEGACY.map((l) => {
             const on = plan.legacy.mode === l.mode;
             return (
@@ -487,7 +483,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
               </button>
             );
           })}
-        </div>
+        </RadioGroup>
         {plan.legacy.mode === "target" && (
           <div className="as-target">
             <label className="as-target__field">
@@ -500,7 +496,7 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
         <p className="comment as-legacy-comment">
           {plan.legacy.mode === "spend" ? (
             <>
-              You're planning to end at zero. In <b>{percent(result.odds.lasts)}</b> of the {count(MAX_RUNS)} market histories the money lasts, but anything left is incidental.
+              You're planning to end at zero. Everything is funded in <b>{percent(result.odds.lasts)}</b> of the {count(MAX_RUNS)} market histories, but anything left is incidental.
             </>
           ) : (
             <>
@@ -529,15 +525,15 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
           <div>
             <dt>Market histories</dt>
             <dd>
-              Real markets don't move in a straight line. The chance the money lasts comes from replaying your plan through {count(MAX_RUNS)} made-up market histories: each month's return is drawn at
+              Real markets don't move in a straight line. "Everything funded" comes from replaying your plan through {count(MAX_RUNS)} made-up market histories: each month's return is drawn at
               random around your average, with the swings you chose. Every plan, and every what-if, is run through the same histories, so a difference between two plans comes from the plans and not from luck.
             </dd>
           </div>
           <div>
             <dt>Built-in costs, needs, wants and wishes</dt>
             <dd>
-              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers today's path pays for, and the odds are checked for needs alone as
-              well as for everything.
+              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers today's path pays for, and the odds are checked for needs alone ("Needs safe") as
+              well as for everything ("Everything funded").
             </dd>
           </div>
           <div>

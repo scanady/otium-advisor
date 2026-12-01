@@ -1,7 +1,10 @@
 import { type ReactNode, useState } from "react";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "../engine";
-import { ageLabel, money, monthLabel, rate } from "../format";
+import { ageLabel, money, monthLabel, plural, rate } from "../format";
+import { nameOf } from "../people";
+import { placeholderBirthYear } from "../plan";
+import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import type { PageProps } from "./types";
 import { AboutStep } from "./setup/AboutStep";
@@ -13,8 +16,8 @@ import { IncomeStep } from "./setup/IncomeStep";
 import { MoneyStep } from "./setup/MoneyStep";
 import { PlanStep } from "./setup/PlanStep";
 import { WelcomeStep } from "./setup/WelcomeStep";
-import { blankFor, matchingPreset, summaryLines, withPartner, withoutPartner } from "./setup/plan-edits";
-import { MAX_BIRTH_YEAR, MIN_BIRTH_YEAR, PLACEHOLDER_YEAR, isOther, isSocialSecurity, nameOf, plural } from "./setup/shared";
+import { blankFor, summaryLines, withPartner, withoutPartner } from "./setup/plan-edits";
+import { birthYearOk, isOther, isSocialSecurity } from "./setup/shared";
 import "./SetupPage.css";
 
 const STEP_COUNT = 9;
@@ -31,23 +34,20 @@ const savedStep = (max: number): number => {
 
 /* ---------------------------------------------------------------- the page */
 
-export function SetupPage({ plan, result, update, levers, recs, go, advisor }: PageProps) {
+export function SetupPage({ plan, result, update, levers, recs, go, advisor, today }: PageProps) {
   const [start] = useState(() => ({ plan: structuredClone(plan), rerun: plan.setupDone && !plan.synthetic }));
   const [step, setStep] = useState(() => (plan.synthetic ? 0 : savedStep(STEP_COUNT - 1)));
   const [reached, setReached] = useState(() => (plan.setupDone ? STEP_COUNT - 1 : step));
   const [who, setWho] = useState<"one" | "two">(plan.people.length === 1 ? "one" : "two");
   const [yearText, setYearText] = useState<string[]>(() =>
-    plan.people.map((p) => (plan.setupDone || p.birthYear !== PLACEHOLDER_YEAR || step > 1 ? String(p.birthYear) : "")),
+    plan.people.map((p) => (plan.setupDone || p.birthYear !== placeholderBirthYear(today) || step > 1 ? String(p.birthYear) : "")),
   );
   const [notes, setNotes] = useState("");
 
   const people = plan.people;
   const couple = people.length > 1;
 
-  const yearOk = (i: number) => {
-    const t = yearText[i] ?? "";
-    return /^\d{4}$/.test(t) && Number(t) >= MIN_BIRTH_YEAR && Number(t) <= MAX_BIRTH_YEAR;
-  };
+  const yearOk = (i: number) => birthYearOk(yearText[i] ?? "", today);
   const missing: string[] = [];
   people.forEach((p, i) => {
     if (!p.name.trim()) missing.push(`name ${i}`);
@@ -57,7 +57,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor }: P
   const commitWelcome = () => {
     const n = who === "one" ? 1 : 2;
     if (plan.synthetic) {
-      update(() => blankFor(n));
+      update(() => blankFor(n, today));
       setYearText(Array.from({ length: n }, () => ""));
     } else if (people.length !== n) {
       update(n === 1 ? withoutPartner : withPartner);
@@ -77,7 +77,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor }: P
   };
 
   const finish = () => {
-    update((p) => completeReview(p, project(p), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }));
+    update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today));
     try {
       localStorage.removeItem(STEP_KEY);
     } catch {
@@ -124,7 +124,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor }: P
         return {
           heading: couple ? "Tell us about each of you" : "Tell us about you",
           lead: "Names and birthdays set the timeline: when freedom can start, when Medicare begins at 65, when Social Security can begin.",
-          content: <AboutStep plan={plan} update={update} yearText={yearText} setYearText={setYearText} yearOk={yearOk} missing={missing} />,
+          content: <AboutStep plan={plan} update={update} today={today} yearText={yearText} setYearText={setYearText} yearOk={yearOk} missing={missing} />,
           next: "Next",
           disabled: missing.length > 0,
         };
@@ -174,7 +174,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor }: P
         return {
           heading: "Here's your plan",
           lead: couple ? "This is where the two of you stand today. Look it over together before you finish." : "This is where you stand today. Look it over before you finish.",
-          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} go={go} advisor={advisor} notes={notes} setNotes={setNotes} />,
+          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} go={go} advisor={advisor} today={today} notes={notes} setNotes={setNotes} />,
           next: "Finish setup",
         };
     }

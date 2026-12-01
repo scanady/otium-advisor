@@ -1,13 +1,15 @@
 import { describeChanges } from "../../changes";
-import { ageLabel, money, rate } from "../../format";
-import { blankPlan, ASSUMPTION_PRESETS, type Assumptions, type Plan, type Until, type When } from "../../plan";
-import { PLACEHOLDER_YEAR, isOther, isSocialSecurity, nameOf, plural } from "./shared";
+import { ageLabel, money, plural, rate } from "../../format";
+import { nameOf } from "../../people";
+import { blankPlan, type Plan, type Until, type When } from "../../plan";
+import { matchingPreset } from "../../presets";
 import { stateName } from "../../states";
+import { isOther, isSocialSecurity } from "./shared";
 
 /** A blank plan for one or two people, with no names yet. */
-export function blankFor(n: 1 | 2): Plan {
-  const b = blankPlan();
-  const people = b.people.slice(0, n).map((p) => ({ ...p, name: "", birthYear: PLACEHOLDER_YEAR }));
+export function blankFor(n: 1 | 2, today: Date): Plan {
+  const b = blankPlan(today);
+  const people = b.people.slice(0, n).map((p) => ({ ...p, name: "" }));
   return {
     ...b,
     people,
@@ -42,9 +44,6 @@ export function withoutPartner(p: Plan): Plan {
     policies: p.policies.filter((x) => x.insured !== 1).map((x) => (x.insured === "both" ? { ...x, insured: 0 as const, ends: x.ends && demote(x.ends) } : x)),
   };
 }
-
-const PRESET_KEYS = ["returnBefore", "returnAfter", "volatilityBefore", "volatilityAfter", "inflation"] as const;
-export const matchingPreset = (a: Assumptions) => ASSUMPTION_PRESETS.find((p) => PRESET_KEYS.every((k) => Math.abs(p.values[k] - a[k]) < 1e-9));
 
 /** What the plan holds, for the step list and for the review record. */
 export function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): string[] {

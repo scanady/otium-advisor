@@ -215,6 +215,32 @@
   color: var(--text);
 }
 
+.yr-cols {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.yr-cols legend {
+  float: left;
+  margin-right: 12px;
+  padding: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.yr-cols__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
 /* The table scrolls inside its own frame so the header and year column can stay put. */
 .yr-scroll {
   overflow: auto;
@@ -224,14 +250,19 @@
 }
 
 .yr-table {
-  min-width: 1360px;
+  min-width: 0;
+  width: 100%;
   font-size: 14px;
 }
 
 .yr-table td,
 .yr-table tbody th {
-  padding-top: 7px;
-  padding-bottom: 7px;
+  padding: 7px 9px;
+}
+
+.yr-table thead th {
+  padding-left: 9px;
+  padding-right: 9px;
 }
 
 .yr-table thead th {
@@ -284,7 +315,7 @@
 
 .yr-age {
   color: var(--grey);
-  width: 4.5rem;
+  width: 3.5rem;
 }
 
 .yr-table thead .yr-age {
@@ -292,7 +323,7 @@
 }
 
 .yr-why {
-  min-width: 24rem;
+  min-width: 14rem;
   width: 100%;
   font-size: 13.5px;
   line-height: 1.5;

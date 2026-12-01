@@ -1,6 +1,6 @@
-import { percent } from "../../format";
+import { percent, plural } from "../../format";
 import { type ReviewRecord } from "../../plan";
-import { dateShort, fundedText, plural } from "./shared";
+import { dateShort, fundedText } from "./shared";
 
 export function History({ history }: { history: ReviewRecord[] }) {
   if (history.length === 0) return null;
@@ -28,7 +28,7 @@ export function History({ history }: { history: ReviewRecord[] }) {
                   <b className="num">{fundedText(r.snapshot.fundedRatio)}</b> funded
                 </span>
                 <span className="ci-timeline__fig">
-                  <b className="num">{percent(r.snapshot.lasts)}</b> chance
+                  <b className="num">{percent(r.snapshot.lasts)}</b> everything funded
                 </span>
                 <span className="ci-timeline__fig">
                   <b className="num">{n}</b> {plural(n, "change", "changes")}

@@ -89,7 +89,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
   return (
     <section className="outcome" aria-label={label} aria-live="polite">
       <div className="outcome__item">
-        <span className="outcome__label">Chance the money lasts</span>
+        <span className="outcome__label">Everything funded, across markets</span>
         <span className="outcome__value">
           {percent(result.odds.lasts)} <small>{oddsWord(result.odds.lasts)}</small>
         </span>

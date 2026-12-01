@@ -7,6 +7,8 @@ export interface WizardStep {
   title: string;
   /** Shown under the title in the step list once the step is done, e.g. "2 people". */
   summary?: string;
+  /** Show the summary before the step is reached too (a running count rather than a result). */
+  summaryAlways?: boolean;
 }
 
 interface Props {
@@ -73,7 +75,7 @@ export function Wizard({ title, intro, steps, current, reached, onStep, onExit, 
                     </span>
                     <span className="wiz__step-text">
                       <b>{s.title}</b>
-                      {s.summary && i < current && <small>{s.summary}</small>}
+                      {s.summary && (i < current || s.summaryAlways) && <small>{s.summary}</small>}
                     </span>
                   </button>
                 </li>

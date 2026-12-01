@@ -638,41 +638,6 @@
   font-size: 12px;
 }
 
-.ov-avatar {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  font-size: 11.5px;
-  font-weight: 750;
-}
-
-.ov-avatar--you {
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-}
-
-.ov-avatar--planner {
-  background: var(--green-soft);
-  color: #0b6b39;
-}
-
-.ov-avatar--tax {
-  background: #fdf0d2;
-  color: #7a4d00;
-}
-
-.ov-avatar--estate {
-  background: #efe7fd;
-  color: #5b34b0;
-}
-
-.ov-avatar--insurance {
-  background: #fde7f0;
-  color: #a3245b;
-}
-
 @media (max-width: 1180px) {
   .ov-hero {
     grid-column: 1 / -1;
@@ -784,3 +749,15 @@
   background: var(--tier-tax);
 }
 
+
+/* ---- Empty plan */
+.ov-empty {
+  max-width: 40rem;
+}
+
+.ov-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}

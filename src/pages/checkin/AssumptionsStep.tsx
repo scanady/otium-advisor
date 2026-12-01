@@ -1,8 +1,11 @@
 import { NumberField } from "../../components/fields";
+import { RadioGroup } from "../../components/RadioGroup";
+import { Switch } from "../../components/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
 import { money, rate } from "../../format";
 import { ASSUMPTION_PRESETS, BASELINE_INFO, BASELINE_ORDER, DEFAULT_FEES, type BaselineCost } from "../../plan";
-import { type Ctx, Switch, baselineWords, matchingPreset, same } from "./shared";
+import { matchingPreset, sameNumber } from "../../presets";
+import { type Ctx, baselineWords } from "./shared";
 
 export function AssumptionsStep({ plan, result, update, go }: Ctx) {
   const a = plan.assumptions;
@@ -17,7 +20,7 @@ export function AssumptionsStep({ plan, result, update, go }: Ctx) {
           <h3 className="ci-group__title">Your set of assumptions</h3>
           <span className="ci-group__aside">{preset ? `On ${preset.label}` : "On Custom numbers"}</span>
         </div>
-        <div className="ci-presets" role="radiogroup" aria-label="Assumption preset">
+        <RadioGroup className="ci-presets" label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
             <button
               key={pr.id}
@@ -43,7 +46,7 @@ export function AssumptionsStep({ plan, result, update, go }: Ctx) {
               </small>
             </button>
           )}
-        </div>
+        </RadioGroup>
         <p className="note">
           Change these only if the outlook has changed, not because of a good or bad year. Chasing recent results usually means assuming the most after the best run and the least after the worst.{" "}
           <button type="button" className="link" onClick={() => go("assumptions")}>
@@ -64,7 +67,7 @@ export function AssumptionsStep({ plan, result, update, go }: Ctx) {
           </span>
           <span className="ci-ask__control">
             <NumberField kind="percent" label="Fees, percent" min={0} max={0.05} width="7rem" value={a.fees} onChange={(n) => set("fees", n)} />
-            {!same(a.fees, DEFAULT_FEES) && (
+            {!sameNumber(a.fees, DEFAULT_FEES) && (
               <button type="button" className="link" onClick={() => set("fees", DEFAULT_FEES)}>
                 Use the default {rate(DEFAULT_FEES)}
               </button>
@@ -88,8 +91,7 @@ export function AssumptionsStep({ plan, result, update, go }: Ctx) {
                   <b>{BASELINE_INFO[b.id].label}</b>
                   <small>{b.enabled ? baselineWords(b, plan.people.length) : "Off: the plan isn't counting it"}</small>
                 </span>
-                <Switch checked={b.enabled} onChange={(enabled) => update((p) => ({ ...p, baseline: p.baseline.map((x) => (x.id === b.id ? { ...x, enabled } : x)) }))} />
-                <span className="sr-only">{BASELINE_INFO[b.id].label}</span>
+                <Switch checked={b.enabled} label={BASELINE_INFO[b.id].label} onChange={(enabled) => update((p) => ({ ...p, baseline: p.baseline.map((x) => (x.id === b.id ? { ...x, enabled } : x)) }))} />
               </label>
             </li>
           ))}

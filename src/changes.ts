@@ -2,8 +2,8 @@ import { accountLabel } from "./accounts";
 import { downsizeOf } from "./assets";
 import { monthAtAge, socialSecurityFactor } from "./engine";
 import { ageLabel, money, monthLabel, percent, rate } from "./format";
+import { PRESET_KEYS, matchingPreset, sameNumber } from "./presets";
 import {
-  ASSUMPTION_PRESETS,
   BASELINE_INFO,
   PRIORITIES,
   PRIORITY_LABEL,
@@ -11,7 +11,6 @@ import {
   incomeLabel,
   policyLabel,
   type Asset,
-  type Assumptions,
   type BaselineCost,
   type BaselineId,
   type Goal,
@@ -29,19 +28,10 @@ const HEALTH: BaselineId[] = ["health-before-medicare", "health-medicare"];
 function baselineAmount(b: BaselineCost): string {
   return BASELINE_INFO[b.id].unit === "share" ? `${rate(b.amount)} of spending` : `${money(b.amount)} a person`;
 }
-const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
 const isSocialSecurity = (i: IncomeStream): i is SocialSecurity => i.kind === "social-security";
-
-const PRESET_KEYS = ["returnBefore", "returnAfter", "volatilityBefore", "volatilityAfter", "inflation"] as const;
-
-function matchingPreset(a: Assumptions) {
-  return ASSUMPTION_PRESETS.find((p) => PRESET_KEYS.every((k) => same(p.values[k], a[k])));
-}
-
 
 const FIELD_LABEL: Record<(typeof PRESET_KEYS)[number], string> = {
   returnBefore: "Return while saving",
@@ -146,7 +136,7 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     }
   }
 
-  const marketKeys = PRESET_KEYS.filter((k) => !same(s.assumptions[k], plan.assumptions[k]));
+  const marketKeys = PRESET_KEYS.filter((k) => !sameNumber(s.assumptions[k], plan.assumptions[k]));
   if (marketKeys.length) {
     const now = matchingPreset(s.assumptions);
     const was = matchingPreset(plan.assumptions);
@@ -155,13 +145,13 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   }
   // A rate the plan works out for itself moves whenever the accounts do: only a rate someone chose is a change.
   const autoTax = plan.assumptions.withdrawalTaxAuto && s.assumptions.withdrawalTaxAuto;
-  if (!autoTax && !same(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
+  if (!autoTax && !sameNumber(s.assumptions.withdrawalTax, plan.assumptions.withdrawalTax)) {
     out.push(`Tax on withdrawals ${rate(s.assumptions.withdrawalTax)} instead of ${rate(plan.assumptions.withdrawalTax)}.`);
   }
-  if (!same(s.assumptions.gainsTax, plan.assumptions.gainsTax)) {
+  if (!sameNumber(s.assumptions.gainsTax, plan.assumptions.gainsTax)) {
     out.push(`Tax on gains when you sell ${rate(s.assumptions.gainsTax)} instead of ${rate(plan.assumptions.gainsTax)}.`);
   }
-  if (!same(s.assumptions.fees, plan.assumptions.fees)) {
+  if (!sameNumber(s.assumptions.fees, plan.assumptions.fees)) {
     out.push(`Fees ${rate(s.assumptions.fees)} a year instead of ${rate(plan.assumptions.fees)}.`);
   }
 

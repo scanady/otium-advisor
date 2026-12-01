@@ -1,10 +1,10 @@
 import { HandHeart, HeartPulse, Stethoscope, Umbrella, type LucideIcon } from "lucide-react";
 import { AnnualAmount, Field, NumberField } from "../../components/fields";
+import { Switch } from "../../components/Switch";
 import { type Result } from "../../engine";
 import { money } from "../../format";
 import { BASELINE_INFO, BASELINE_ORDER, defaultBaseline, type BaselineCost, type BaselineId, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
-import { Switch } from "./shared";
 
 const BASELINE_ICON: Record<BaselineId, LucideIcon> = {
   "health-before-medicare": Stethoscope,

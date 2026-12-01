@@ -1,11 +1,13 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "../../components/Avatar";
 import { NumberField, Slider } from "../../components/fields";
+import { Switch } from "../../components/Switch";
 import { retireMonth } from "../../engine";
 import { ageLabel, money, monthLabel } from "../../format";
 import type { UpdatePlan } from "../types";
 import { type LifeId, type LifeState } from "./draft";
-import { AddedGoals, Avatar, Chips, type Ctx, Switch, addGoalFrom } from "./shared";
+import { AddedGoals, Chips, type Ctx, addGoalFrom } from "./shared";
 
 export interface LifeItem {
   id: LifeId;
@@ -193,7 +195,7 @@ export function LifeStep({ ctx, life, setLife }: { ctx: Ctx; life: LifeState; se
                   <span className="ci-life__yes" aria-hidden>
                     {on ? "Yes" : "No"}
                   </span>
-                  <Switch checked={on} onChange={(v) => set(item.id, { on: v })} />
+                  <Switch checked={on} label={item.title} onChange={(v) => set(item.id, { on: v })} />
                 </span>
               </label>
               {on && (

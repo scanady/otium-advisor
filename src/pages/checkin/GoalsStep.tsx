@@ -1,8 +1,11 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "../../components/Avatar";
 import { Segmented } from "../../components/fields";
+import { plural } from "../../format";
 import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "../../plan";
-import { Avatar, Chips, type Ctx, NewGoalFields, PRIORITY_OPTIONS, TIER_TITLE, VOTE_OPTIONS, addGoalFrom, alignment, patchGoalIn, plural, prompt, removeGoalFrom, votesOf, yearlyWords } from "./shared";
+import { PRIORITY_OPTIONS, TIER_TITLE, VOTE_OPTIONS, alignment, votePrompt, votesOf } from "../../votes";
+import { Chips, type Ctx, NewGoalFields, addGoalFrom, patchGoalIn, removeGoalFrom, yearlyWords } from "./shared";
 
 export function GoalsStep({ plan, before, update }: Ctx) {
   const people = plan.people;
@@ -102,7 +105,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
                       {showEach && state === "differ" && a !== null && b !== null && (
                         <div className="ci-talk">
                           <p className="comment">
-                            {names[0]}: <b>{PRIORITY_LABEL[a]}</b> · {names[1]}: <b>{PRIORITY_LABEL[b]}</b>. {prompt(a, b, names)}
+                            {names[0]}: <b>{PRIORITY_LABEL[a]}</b> · {names[1]}: <b>{PRIORITY_LABEL[b]}</b>. {votePrompt(a, b, names)}
                           </p>
                           <span className="ci-talk__actions">
                             <span>Agree on</span>

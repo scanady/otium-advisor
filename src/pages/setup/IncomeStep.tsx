@@ -1,12 +1,14 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "../../components/Avatar";
 import { OtherIncomeFields } from "../../components/OtherIncomeFields";
 import { AutoName, Field, NumberField, Segmented, Slider } from "../../components/fields";
 import { monthAtAge, socialSecurityFactor } from "../../engine";
 import { ageLabel, money, monthLabel, percent } from "../../format";
+import { nameOf } from "../../people";
 import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "../../plan";
 import type { UpdatePlan } from "../types";
-import { Avatar, Q, nameOf, isOther, isSocialSecurity, type OtherIncome, type SocialSecurity } from "./shared";
+import { Q, isOther, isSocialSecurity, type OtherIncome, type SocialSecurity } from "./shared";
 
 const OTHER_SOURCES: IncomeSource[] = ["pension", "work", "annuity", "other"];
 
@@ -63,7 +65,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
             return (
               <div key={i} className="su-ss">
                 <div className="su-person__head">
-                  <Avatar i={i} name={person.name} />
+                  <Avatar index={i} name={person.name} size={40} />
                   <b>{nameOf(person, i)}</b>
                 </div>
                 <Field label={unit === "month" ? "Benefit at 67, per month" : "Benefit at 67, per year"}>

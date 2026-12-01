@@ -45,7 +45,7 @@ export const pct = (n: number) => percent(Math.max(0, Math.min(n, 9.99)));
 export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objective): Omit<Advice, "recommended"> {
   const b = best.metrics!;
   const target = percent(obj.needsSafe);
-  if (!next?.metrics) return { reason: safe(b, obj) ? `Needs last in ${percent(b.needsLast)} of market histories, above your ${target}.` : `Needs last in only ${percent(b.needsLast)} of market histories, short of your ${target}.`, flip: null };
+  if (!next?.metrics) return { reason: safe(b, obj) ? `Needs are safe in ${percent(b.needsLast)} of market histories, above your ${target}.` : `Needs are safe in only ${percent(b.needsLast)} of market histories, short of your ${target}.`, flip: null };
   const n = next.metrics;
   const name = `"${next.option.label}"`;
   let reason: string;
@@ -53,7 +53,7 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   else if (!safe(b, obj) && differs(b.needsLast, n.needsLast)) reason = `Nothing here keeps needs safe in ${target} of market histories. This comes closest, at ${percent(b.needsLast)}.`;
   else if (differs(funded(b), funded(n))) reason = `${safe(b, obj) ? "Needs are safe either way. " : ""}It pays for ${pct(funded(b))} of your goals, against ${pct(funded(n))} for ${name}.`;
   else if (b.freedom !== n.freedom) reason = `It funds as much as ${name}, with freedom ${duration(n.freedom - b.freedom)} sooner, in ${monthLabel(b.freedom)}.`;
-  else if (differs(b.lasts, n.lasts)) reason = `It funds as much, on the same date, and the money lasts in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
+  else if (differs(b.lasts, n.lasts)) reason = `It funds as much, on the same date, and everything is funded in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
   else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${money(b.legacy)} after their tax, against ${money(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
 
   let flip: string | null = null;

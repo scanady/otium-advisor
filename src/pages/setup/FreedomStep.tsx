@@ -1,8 +1,9 @@
 import { useRef } from "react";
+import { Avatar } from "../../components/Avatar";
 import { RetirementDates } from "../../components/RetirementDates";
+import { nameOf } from "../../people";
 import { type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
-import { Avatar, nameOf } from "./shared";
 
 const PROMPTS = [
   { label: "Where are you?", phrase: "I wake up in " },
@@ -33,7 +34,7 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
         {people.map((person, i) => (
           <div key={i} className="su-group su-vision">
             <label className="su-vision__head" htmlFor={`su-vision-${i}`}>
-              <Avatar i={i} name={person.name} />
+              <Avatar index={i} name={person.name} size={40} />
               <b>{couple ? `${nameOf(person, i)}'s freedom` : "Your freedom"}</b>
             </label>
             <textarea

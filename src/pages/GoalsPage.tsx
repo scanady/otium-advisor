@@ -1,9 +1,13 @@
 import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
-import { ageLabel, money, percent, rate } from "../format";
+import { money, percent, plural, rate } from "../format";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
+import { Avatar } from "../components/Avatar";
+import { Switch } from "../components/Switch";
 import { Ring } from "../components/viz";
+import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
+import { costWords } from "../goaltext";
 import {
   BASELINE_INFO,
   BASELINE_ORDER,
@@ -23,74 +27,13 @@ import {
   type Plan,
   type Priority,
   type Vote,
-  type When,
 } from "../plan";
 import { addFromTemplate, removeGoal as removeGoalAndAsset } from "../assets";
 import type { PageProps, UpdatePlan } from "./types";
 import "./GoalsPage.css";
 
 type Mode = "together" | "each";
-type Alignment = "agree" | "differ" | "open";
-
-const TIER_TITLE: Record<Priority, string> = { need: "Needs", want: "Wants", wish: "Wishes" };
-
-const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] }));
-const VOTE_OPTIONS: { value: Vote; label: string; title: string }[] = [
-  ...PRIORITIES.map((p) => ({ value: p as Vote, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] })),
-  { value: "skip", label: "Skip", title: "Leave this out of the plan" },
-];
-
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as GoalCategory[];
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
-/** "when Alex is 65", "in 2031", "at freedom". */
-function whenWords(w: When, people: Person[]): string {
-  if (w.type === "freedom") return "freedom";
-  if (w.type === "year") return String(w.year);
-  if (w.type === "all-retired") return "you've both stopped working";
-  if (w.type === "retire") return `${people[w.person]?.name || "they"} stops working`;
-  return `${people[w.person]?.name ?? "someone"} is ${ageLabel(w.age)}`;
-}
-
-/** The goal in one line of plain words, e.g. "$12,500 × 2 a year from freedom until Alex is 85". */
-function costWords(g: Goal, people: Person[]): string {
-  const units = `${money(g.amount)}${g.count > 1 ? ` × ${g.count}` : ""}`;
-  if (g.frequency === "once") {
-    const at = g.start.type === "freedom" ? "at freedom" : g.start.type === "year" ? `in ${g.start.year}` : `when ${whenWords(g.start, people)}`;
-    return `${units}, once, ${at}`;
-  }
-  const every = Math.max(1, Math.round(g.everyYears));
-  const rate = every === 1 ? "a year" : `every ${every} years`;
-  const from = g.start.type === "freedom" ? "from freedom" : g.start.type === "year" ? `from ${g.start.year}` : `from when ${whenWords(g.start, people)}`;
-  const to = g.end.type === "end" ? ", for life" : g.end.type === "freedom" ? " until freedom" : g.end.type === "year" ? ` until ${g.end.year}` : ` until ${whenWords(g.end, people)}`;
-  return `${units} ${rate} ${from}${to}`;
-}
-
-const votesOf = (g: Goal, n: number): (Vote | null)[] => Array.from({ length: n }, (_, i) => g.votes[i] ?? null);
-
-function alignment(g: Goal, paired: boolean): Alignment {
-  if (!paired) return "open";
-  const a = g.votes[0] ?? null;
-  const b = g.votes[1] ?? null;
-  if (a === null || b === null) return "open";
-  return a === b ? "agree" : "differ";
-}
-
-/** One line to start the conversation, from the two answers. */
-function prompt(a: Vote, b: Vote, names: [string, string]): string {
-  const [x, y] = names;
-  if (a === "skip" || b === "skip") {
-    const [leaver, keeper, kept] = a === "skip" ? [x, y, b] : [y, x, a];
-    return `${leaver} would leave this out and ${keeper} calls it a ${PRIORITY_LABEL[kept as Vote].toLowerCase()}. What does ${keeper} get from it that ${leaver} doesn't see yet?`;
-  }
-  if (a === "need" || b === "need") {
-    const [needer, other] = a === "need" ? [x, y] : [y, x];
-    return `For ${needer} this is a need. What is it protecting, and could ${other} protect that another way?`;
-  }
-  const [higher, lower] = a === "want" ? [x, y] : [y, x];
-  return `${higher} would pay for this before ${lower} would. What would make it worth moving up, or down?`;
-}
 
 /** "Buys NC mountain retreat" / "While you own Tampa residence": the asset a goal is tied to. */
 function tieNote(plan: Plan, g: Goal): string | null {
@@ -127,7 +70,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
     if (!p) return;
     pendingFocus.current = null;
     const scope = root.current?.querySelector(`[data-goal="${p.id}"] [data-ctl="${p.ctl}"]`);
-    const target = scope?.querySelector<HTMLElement>('[aria-checked="true"]') ?? scope?.querySelector<HTMLElement>("button");
+    const target = scope?.querySelector<HTMLElement>('[aria-checked="true"], input:checked') ?? scope?.querySelector<HTMLElement>("button, input");
     target?.focus();
   }, [plan.goals]);
 
@@ -276,9 +219,7 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
             return (
               <div key={i} className="ge-vision">
                 <div className="ge-vision__who">
-                  <span className={`ge-avatar ge-avatar--${i}`} aria-hidden>
-                    {(name.trim()[0] ?? "?").toUpperCase()}
-                  </span>
+                  <Avatar index={i} name={name} size={36} />
                   <span className="ge-vision__name">{name}</span>
                 </div>
                 <textarea
@@ -594,7 +535,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
 
       {talk && state === "differ" && a !== null && b !== null && (
         <div className="ge-split" id={talkId} role="group" aria-label={`Talking through ${label}`}>
-          <p className="comment">{prompt(a, b, names)}</p>
+          <p className="comment">{votePrompt(a, b, names)}</p>
           <p className="ge-split__stake">
             {impact && g.amount > 0 ? (
               <>
@@ -853,11 +794,7 @@ function BaselineCard({ cost: b, people, line, nestEgg, open, editorId, onToggle
         <span className="ge-bl__icon" aria-hidden>
           <Icon size={20} strokeWidth={1.75} />
         </span>
-        <label className="ge-switch">
-          <input type="checkbox" role="switch" checked={b.enabled} onChange={(e) => onPatch({ enabled: e.target.checked })} />
-          <span className="ge-switch__track" aria-hidden />
-          <span className="sr-only">{info.label}</span>
-        </label>
+        <Switch checked={b.enabled} onChange={(enabled) => onPatch({ enabled })} label={info.label} />
       </div>
       <h3 className="ge-bl__label">{info.label}</h3>
       <div className="ge-bl__fig">

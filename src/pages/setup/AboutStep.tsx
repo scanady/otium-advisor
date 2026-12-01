@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { Avatar } from "../../components/Avatar";
 import { Field, NumberField } from "../../components/fields";
+import { nameOf } from "../../people";
 import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
-import { Avatar, MONTHS, MIN_BIRTH_YEAR, MAX_BIRTH_YEAR, nameOf } from "./shared";
+import { MONTHS, birthYearOk } from "./shared";
 
 export function AboutStep({
   plan,
   update,
+  today,
   yearText,
   setYearText,
   yearOk,
@@ -14,6 +17,7 @@ export function AboutStep({
 }: {
   plan: Plan;
   update: UpdatePlan;
+  today: Date;
   yearText: string[];
   setYearText: (f: (t: string[]) => string[]) => void;
   yearOk: (i: number) => boolean;
@@ -30,7 +34,7 @@ export function AboutStep({
           <fieldset key={i} className="su-group su-person">
             <legend className="sr-only">Person {i + 1}</legend>
             <div className="su-person__head">
-              <Avatar i={i} name={person.name} />
+              <Avatar index={i} name={person.name} size={40} />
               <b>{person.name.trim() || (couple ? `Person ${i + 1}` : "You")}</b>
             </div>
             <Field label="First name">
@@ -66,8 +70,7 @@ export function AboutStep({
                   onChange={(e) => {
                     const t = e.target.value.replace(/\D/g, "").slice(0, 4);
                     setYearText((all) => Array.from({ length: plan.people.length }, (_, k) => (k === i ? t : (all[k] ?? ""))));
-                    const y = Number(t);
-                    if (t.length === 4 && y >= MIN_BIRTH_YEAR && y <= MAX_BIRTH_YEAR) setPerson(i, { birthYear: y });
+                    if (birthYearOk(t, today)) setPerson(i, { birthYear: Number(t) });
                   }}
                 />
               </Field>

@@ -1,15 +1,15 @@
 import { ageAt, firstRetiree, monthOf, retireMonth, type Month } from "../engine";
 import { ageLabel, duration, monthLabel, monthLabelLong } from "../format";
+import { nameOf } from "../people";
 import type { Person, Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
+import { Avatar } from "./Avatar";
 import { Slider } from "./fields";
 import "./RetirementDates.css";
 
 const MIN_AGE = 50;
 const MAX_AGE = 75;
 
-const nameOf = (p: Person, i: number) => p.name.trim() || `Person ${i + 1}`;
-const initial = (p: Person, i: number) => (p.name.trim()[0] ?? String(i + 1)).toUpperCase();
 const thisMonth = (): Month => {
   const now = new Date();
   return monthOf(now.getFullYear(), now.getMonth() + 1);
@@ -51,9 +51,7 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
         {people.map((p, i) => (
           <div key={i} className="rd-person">
             <div className="rd-person__head">
-              <span className={`rd-avatar rd-avatar--${i}`} aria-hidden>
-                {initial(p, i)}
-              </span>
+              <Avatar index={i} name={p.name} size={36} className="rd-avatar" />
               <span className="rd-person__name">{couple ? `${nameOf(p, i)} stops working` : "You stop working"}</span>
               <span className="rd-person__when">
                 <b>{monthLabel(months[i])}</b> · {fromNow(months[i], now)}

@@ -5,8 +5,8 @@ import { AssetsEditor } from "../../components/AssetsEditor";
 import { PoliciesEditor } from "../../components/PoliciesEditor";
 import { setSavings, switchDetail } from "../../accounts";
 import { NumberField } from "../../components/fields";
-import { money, rate, signed } from "../../format";
-import { type Ctx, health, plural } from "./shared";
+import { money, plural, rate, signed } from "../../format";
+import { type Ctx, health } from "./shared";
 
 export function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: Ctx & { sameOk: boolean; setSameOk: (v: boolean) => void }) {
   const h = health(plan, last, today);
@@ -66,7 +66,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
             <>
               <div className="ci-health__top">
                 <b className={`ci-health__figure ci-health__figure--${h.state} num`}>
-                  {h.state === "on" ? "On track" : `${h.state === "ahead" ? "Ahead" : "Behind"} by ${money(Math.abs(h.diff))}`}
+                  {h.state === "on" ? "As planned" : `${h.state === "ahead" ? "Ahead" : "Behind"} by ${money(Math.abs(h.diff))}`}
                 </b>
                 {h.state !== "on" && (
                   <>

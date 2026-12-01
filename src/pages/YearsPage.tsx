@@ -7,6 +7,15 @@ import type { PageProps } from "./types";
 import "./YearsPage.css";
 
 type Filter = "all" | "events";
+type Column = "builtIn" | "assets" | "bad" | "nominal";
+
+/** Columns that can be shown or hidden. The rest are always there. */
+const COLUMN_OPTIONS: { id: Column; label: string }[] = [
+  { id: "builtIn", label: "Built-in costs" },
+  { id: "assets", label: "Home and assets" },
+  { id: "bad", label: "Bad markets" },
+  { id: "nominal", label: "That year's dollars" },
+];
 
 const FILTER_OPTIONS: { value: Filter; label: string }[] = [
   { value: "all", label: "Every year" },
@@ -51,10 +60,19 @@ const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "f
 
 export function YearsPage({ plan, result }: PageProps) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [shown, setShown] = useState<Set<Column>>(() => new Set());
+  const toggle = (c: Column, on: boolean) =>
+    setShown((s) => {
+      const next = new Set(s);
+      if (on) next.add(c);
+      else next.delete(c);
+      return next;
+    });
   const t = result.timeline;
   const hasP10 = result.odds.p10.length === result.years.length;
   const lastYear = yearOfMonth(t.end - 1);
-  const columns = 11 + plan.people.length;
+  const showBad = shown.has("bad") && hasP10;
+  const columns = 7 + plan.people.length + (shown.has("builtIn") ? 1 : 0) + (shown.has("assets") ? 1 : 0) + (showBad ? 1 : 0) + (shown.has("nominal") ? 1 : 0);
 
   /** Built-in costs by year: the full plan's spending minus the same plan with every built-in cost switched off. Baseline flows are additive, so this is exact. */
   const builtInByYear = useMemo(() => {
@@ -103,7 +121,7 @@ export function YearsPage({ plan, result }: PageProps) {
         <div className={`yr-hero__verdict${result.depletion === null ? "" : " is-out"}`}>
           {result.depletion === null ? (
             <>
-              On steady returns the money <b>lasts through {lastYear}</b>.
+              On steady returns everything stays funded <b>through {lastYear}</b>.
             </>
           ) : (
             <>
@@ -145,6 +163,14 @@ export function YearsPage({ plan, result }: PageProps) {
           </h2>
           <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
         </div>
+        <fieldset className="yr-cols">
+          <legend>More columns</legend>
+          {COLUMN_OPTIONS.filter((c) => c.id !== "bad" || hasP10).map((c) => (
+            <label key={c.id} className="yr-cols__item">
+              <input type="checkbox" checked={shown.has(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} /> {c.label}
+            </label>
+          ))}
+        </fieldset>
         <ul className="yr-legend" aria-label="What the dots mean">
           {(["freedom", "purchase", "sale", "income", "health", "out"] as Kind[]).map((k) => (
             <li key={k} className={`yr-kind--${k}`}>
@@ -173,10 +199,12 @@ export function YearsPage({ plan, result }: PageProps) {
                   Goals
                   <span className="yr-sub">your goals</span>
                 </th>
-                <th scope="col" className="num" title="Health, long-term care and the cushion for the unplanned">
-                  Built-in costs
-                  <span className="yr-sub">health, care, unplanned</span>
-                </th>
+                {shown.has("builtIn") && (
+                  <th scope="col" className="num" title="Health, long-term care and the cushion for the unplanned">
+                    Built-in costs
+                    <span className="yr-sub">health, care, unplanned</span>
+                  </th>
+                )}
                 <th scope="col" className="num">
                   Income
                   <span className="yr-sub">Social Security etc.</span>
@@ -189,18 +217,24 @@ export function YearsPage({ plan, result }: PageProps) {
                   Balance
                   <span className="yr-sub">steady, today's $</span>
                 </th>
-                <th scope="col" className="num" title="What your home and other assets are worth, less what you owe on them">
-                  Home and assets
-                  <span className="yr-sub">value less loans</span>
-                </th>
-                <th scope="col" className="num" title="The balance that nine in ten simulated market histories beat">
-                  Bad markets
-                  <span className="yr-sub">1 in 10 do worse</span>
-                </th>
-                <th scope="col" className="num">
-                  Balance
-                  <span className="yr-sub">that year's $</span>
-                </th>
+                {shown.has("assets") && (
+                  <th scope="col" className="num" title="What your home and other assets are worth, less what you owe on them">
+                    Home and assets
+                    <span className="yr-sub">value less loans</span>
+                  </th>
+                )}
+                {showBad && (
+                  <th scope="col" className="num" title="The balance that nine in ten simulated market histories beat">
+                    Bad markets
+                    <span className="yr-sub">1 in 10 do worse</span>
+                  </th>
+                )}
+                {shown.has("nominal") && (
+                  <th scope="col" className="num">
+                    Balance
+                    <span className="yr-sub">that year's $</span>
+                  </th>
+                )}
                 <th scope="col" className="yr-why">
                   What's happening
                 </th>
@@ -240,13 +274,13 @@ export function YearsPage({ plan, result }: PageProps) {
                       ))}
                       <td className="num">{dash(row.contributions)}</td>
                       <td className="num">{dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0))}</td>
-                      <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>
+                      {shown.has("builtIn") && <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>}
                       <td className="num">{dash(row.income)}</td>
                       <td className="num">{dash(row.withdrawals)}</td>
                       <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{money(row.endBalance)}</td>
-                      <td className="num">{dash(row.assets)}</td>
-                      <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : money(Math.max(0, p10))}</td>
-                      <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{money(row.endBalanceNominal)}</td>
+                      {shown.has("assets") && <td className="num">{dash(row.assets)}</td>}
+                      {showBad && <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : money(Math.max(0, p10))}</td>}
+                      {shown.has("nominal") && <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{money(row.endBalanceNominal)}</td>}
                       <td className="yr-why">
                         {row.events.length > 0 && (
                           <ul className="yr-events">

@@ -73,7 +73,7 @@ export function advise(plan: Plan, r: Result): Recommendation[] {
       id: "needs-short",
       advisor: "you",
       urgency: "now",
-      title: "Your needs aren't fully funded yet",
+      title: "Your needs aren't covered yet",
       why: `Built-in costs and needs alone take ${money(needs.cumulativeNestEgg)} at freedom; today's path reaches ${money(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
       questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
       leverId: "work-longer",
@@ -87,7 +87,7 @@ export function advise(plan: Plan, r: Result): Recommendation[] {
       advisor: "planner",
       urgency: r.odds.needsLast < 0.8 ? "now" : "soon",
       title: "Protect against bad markets early in freedom",
-      why: `In ${percent(1 - r.odds.lasts)} of simulated market histories the money runs out. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
+      why: `In ${percent(1 - r.odds.lasts)} of simulated market histories, everything isn't funded. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
       questions: [
         "Should we hold one to two years of withdrawals in cash or short bonds at the freedom date?",
         "What spending would we cut, and by how much, after a bad year?",

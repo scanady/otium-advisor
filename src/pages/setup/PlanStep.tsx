@@ -1,11 +1,12 @@
 import { useEffect } from "react";
+import { RadioGroup } from "../../components/RadioGroup";
 import { Gauge, Ring } from "../../components/viz";
 import { nextDecision } from "../../decisions";
 import { ageAt } from "../../engine";
 import { ageLabel, duration, money, monthLabelLong, percent, points } from "../../format";
 import { oddsSentence } from "../../narrative";
 import type { PageProps } from "../types";
-import { nameOf } from "./shared";
+import { nameOf } from "../../people";
 import { HomeStateField } from "../../components/TaxBasics";
 
 const CADENCES: { months: 3 | 6 | 12; title: string; text: string }[] = [
@@ -24,9 +25,10 @@ export function PlanStep({
   update,
   go,
   advisor,
+  today,
   notes,
   setNotes,
-}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "go" | "advisor"> & { notes: string; setNotes: (s: string) => void }) {
+}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "go" | "advisor" | "today"> & { notes: string; setNotes: (s: string) => void }) {
   const next = nextDecision(advisor);
   const t = r.timeline;
   const away = t.freedom - t.start;
@@ -42,7 +44,7 @@ export function PlanStep({
     if (firstSetup) update((p) => (p.reviews.cadenceMonths === recommended ? p : { ...p, reviews: { ...p.reviews, cadenceMonths: recommended } }));
     // Once, when the reveal opens.
   }, []);
-  const nextDate = new Date();
+  const nextDate = new Date(today);
   nextDate.setMonth(nextDate.getMonth() + cadence);
 
   return (
@@ -62,7 +64,7 @@ export function PlanStep({
             <p className="su-reveal__status">
               {r.gap <= 0 ? (
                 <>
-                  You're on track: fully funded, with <b>{money(-r.gap)}</b> to spare.
+                  Everything funded, with <b>{money(-r.gap)}</b> to spare.
                 </>
               ) : (
                 <>
@@ -88,14 +90,14 @@ export function PlanStep({
 
       <div className="su-two">
         <div className="su-group">
-          <h3 className="su-h3">Will the money last?</h3>
+          <h3 className="su-h3">Everything funded in markets</h3>
           {lasts !== null ? (
             <>
               <div className="su-lasts">
-                <Gauge value={lasts} label={`The money lasts in ${percent(lasts)} of simulated markets`} />
+                <Gauge value={lasts} label={`Everything funded in ${percent(lasts)} of simulated markets`} />
                 <p>
                   <b className="su-big">{percent(lasts)}</b>
-                  <span>chance the money lasts</span>
+                  <span>of simulated markets</span>
                 </p>
               </div>
               <p className="note">{oddsSentence(r)}</p>
@@ -176,7 +178,7 @@ export function PlanStep({
         <p className="comment">
           Plans drift. A short sitting every few months keeps this one honest: update what you have, what changed, and whether you're still heading where you meant to.
         </p>
-        <div className="su-choices su-choices--3" role="radiogroup" aria-label="How often to check in">
+        <RadioGroup className="su-choices su-choices--3" label="How often to check in">
           {CADENCES.map((c) => (
             <button
               key={c.months}
@@ -194,7 +196,7 @@ export function PlanStep({
               <span className="su-choice__sub">{c.text}</span>
             </button>
           ))}
-        </div>
+        </RadioGroup>
         <p className="note">
           {soon ? "Freedom is within three years, so every 3 months is recommended. " : "Every 6 months is recommended. "}Your first check-in would be around{" "}
           <b>{nextDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>.

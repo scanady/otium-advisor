@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { describeChanges } from "../changes";
 import { project } from "../engine";
-import { money } from "../format";
+import { money, plural } from "../format";
+import { matchingPreset } from "../presets";
 import { completeReview, lastReview } from "../review";
+import { alignment } from "../votes";
 import type { PageProps } from "./types";
 import { DRAFT_KEY, type Draft, LAST_STEP, type LifeState, STEP_KEY, clearDraft, loadDraft } from "./checkin/draft";
-import { type Ctx, alignment, assumptionChanges, dateShort, goalChanges, health, matchingPreset, plural, spendingAdjusted } from "./checkin/shared";
+import { type Ctx, assumptionChanges, dateShort, goalChanges, health, spendingAdjusted } from "./checkin/shared";
 import { SinceStep } from "./checkin/SinceStep";
 import { SavingsStep } from "./checkin/SavingsStep";
 import { LIFE, LifeStep } from "./checkin/LifeStep";
@@ -23,7 +25,7 @@ export function CheckInPage(props: PageProps) {
   const { plan, result, update, recs, go, advisor } = props;
   const [draft] = useState(() => loadDraft(plan));
   const before = draft.before;
-  const [today] = useState(() => new Date());
+  const { today } = props;
   const [step, setStep] = useState(draft.step);
   const [reached, setReached] = useState(draft.step);
   const [life, setLifeState] = useState<LifeState>(draft.life);
@@ -52,7 +54,7 @@ export function CheckInPage(props: PageProps) {
 
   const reachedWrap = reached >= LAST_STEP;
   // Where this check-in began, worked out once, on the same market histories as `result` so the odds compare fairly.
-  const start = useMemo(() => (reachedWrap ? project(before, { skipEarliest: true }) : null), [before, reachedWrap]);
+  const start = useMemo(() => (reachedWrap ? project(before, { skipEarliest: true, today }) : null), [before, reachedWrap, today]);
 
   const ctx: Ctx = { plan, before, result, update, go, goStep, last, today, advisor };
 
@@ -60,7 +62,7 @@ export function CheckInPage(props: PageProps) {
     finished.current = true;
     const lifeLines = LIFE.filter((l) => life[l.id]?.on).map((l) => `${l.short}: ${life[l.id]?.note.trim() || "yes"}`);
     const text = [...lifeLines, notes.trim()].filter(Boolean).join("\n");
-    update((p) => completeReview(p, project(p), { kind: "check-in", changes: describeChanges(before, p), notes: text }));
+    update((p) => completeReview(p, project(p, { today }), { kind: "check-in", changes: describeChanges(before, p), notes: text }, today));
     clearDraft();
     go("overview");
   };
@@ -78,7 +80,7 @@ export function CheckInPage(props: PageProps) {
     : h.months >= 1 && h.untouched && !sameOk
       ? `${money(plan.savings.balance)}, not updated`
       : h.state === "on"
-        ? `${money(plan.savings.balance)}, on track`
+        ? `${money(plan.savings.balance)}, as planned`
         : `${money(plan.savings.balance)}, ${h.state === "ahead" ? "ahead" : "behind"} ${money(Math.abs(h.diff))}`;
 
   const steps: (WizardStep & { heading: string; lead: ReactNode })[] = [

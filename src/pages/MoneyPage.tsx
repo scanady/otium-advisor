@@ -2,6 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabelLong, percent } from "../format";
 import { ImportExport } from "../components/ImportExport";
+import { Avatar } from "../components/Avatar";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates } from "../components/RetirementDates";
 import { AssetsEditor } from "../components/AssetsEditor";
@@ -24,8 +25,6 @@ function demoteWhen<T extends When | Until>(w: T): T {
   if (w.type === "retire" || w.type === "all-retired") return { type: "freedom" } as T;
   return w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
 }
-
-const initial = (name: string, i: number) => (name.trim()[0] ?? String(i + 1)).toUpperCase();
 
 /** Yearly benefit at 62, 67 and 70, with the chosen claim age raised and coloured. */
 function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: number; name: string }) {
@@ -63,7 +62,7 @@ export const MONEY_TABS = [
 
 export type MoneyTab = (typeof MONEY_TABS)[number]["id"];
 
-export function MoneyPage({ plan, result, update, go, section }: PageProps) {
+export function MoneyPage({ plan, result, update, go, section, today }: PageProps) {
   const tab: MoneyTab = MONEY_TABS.find((t) => t.id === section)?.id ?? "people";
   const { people } = plan;
   const couple = people.length > 1;
@@ -182,7 +181,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
           {tab === "income" && (
             <div className="mn-hero__text">
               <h2 id="mn-hero-title" className="mn-hero__title">
-                <span className="mn-hero__lead">Coming in at freedom</span>
+                <span className="mn-hero__lead">Coming in at freedom, before tax</span>
                 <span className="mn-hero__figure num">{money(result.incomeAtFreedom)} a year</span>
               </h2>
               {share === null ? (
@@ -249,7 +248,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
           <div className="mn-stat">
             <span className="mn-stat__label">Share covered by income</span>
             <b className="mn-stat__value mn-stat__value--green num">{share === null ? "–" : percent(share)}</b>
-            <span className="mn-stat__note">Social Security and other income, against those goals.</span>
+            <span className="mn-stat__note">Social Security and other income, before tax, against those goals.</span>
           </div>
           <div className="mn-stat">
             <span className="mn-stat__label">Worth today</span>
@@ -289,9 +288,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
               <fieldset key={i} className="mn-person">
                 <legend className="sr-only">Person {i + 1}</legend>
                 <div className="mn-person__head">
-                  <span className={`mn-avatar mn-avatar--${i}`} aria-hidden>
-                    {initial(person.name, i)}
-                  </span>
+                  <Avatar index={i} name={person.name} size={44} />
                   <div className="mn-person__who">
                     <span className="mn-person__name">{person.name || `Person ${i + 1}`}</span>
                     <span className="mn-person__meta">
@@ -313,18 +310,38 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
                     </select>
                   </Field>
                   <Field label="Born, year">
-                    <NumberField label={`${person.name} birth year`} value={person.birthYear} min={1900} max={new Date().getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
+                    <NumberField label={`${person.name} birth year`} value={person.birthYear} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
                   </Field>
                 </div>
                 <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
                   <NumberField label={`${person.name} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
-                <Field label="Take-home pay a year" hint="Used if one of you stops working before the other, and to check life cover">
+                <Field label="Take-home pay a year" hint="After tax and before what you save. Used if one of you stops working before the other, and to check life cover">
                   <AnnualAmount label={`${person.name || `Person ${i + 1}`} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
                 </Field>
               </fieldset>
             ))}
           </div>
+          {people.some((p) => p.workIncome > 0) && (
+            <p className="note mn-income-sum">
+              Income today, after tax:{" "}
+              {people
+                .filter((p) => p.workIncome > 0)
+                .map((p, k, all) => (
+                  <span key={k}>
+                    <b className="num">{money(p.workIncome)}</b> {p.name || "pay"}
+                    {k < all.length - 1 ? " + " : ""}
+                  </span>
+                ))}
+              {plan.savings.monthlyContribution > 0 && (
+                <>
+                  {" "}
+                  + <b className="num">{money(plan.savings.monthlyContribution * 12)}</b> a year you save
+                </>
+              )}{" "}
+              = <b className="num">{money(people.reduce((s, p) => s + p.workIncome, 0) + plan.savings.monthlyContribution * 12)}</b> a year in all.
+            </p>
+          )}
           <div className="mn-actions">
             {couple ? (
               <button type="button" className="btn btn--line btn--sm" onClick={removePartner}>
@@ -404,9 +421,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
                 return (
                   <div key={i} className="mn-ss-item">
                     <div className="mn-ss-head">
-                      <span className={`mn-avatar mn-avatar--${i}`} aria-hidden>
-                        {initial(person.name, i)}
-                      </span>
+                      <Avatar index={i} name={person.name} size={44} />
                       <h3 className="mn-h3">{person.name}</h3>
                     </div>
                     <p className="comment">Not counted yet. Add it if {person.name} has worked long enough to qualify; your statement at ssa.gov shows the figure.</p>
@@ -422,15 +437,13 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
               return (
                 <div key={i} className="mn-ss-item">
                   <div className="mn-ss-head">
-                    <span className={`mn-avatar mn-avatar--${i}`} aria-hidden>
-                      {initial(person.name, i)}
-                    </span>
+                    <Avatar index={i} name={person.name} size={44} />
                     <h3 className="mn-h3">{person.name}</h3>
                     <button type="button" className="icon-btn mn-ss-remove" aria-label={`Remove Social Security for ${person.name}`} onClick={() => removeIncome(s.id)}>
                       <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                     </button>
                   </div>
-                  <Field label="Benefit at 67" hint="From your Social Security statement, in today's dollars: the line for full retirement age.">
+                  <Field label="Benefit at 67, before tax" hint="From your Social Security statement, in today's dollars: the line for full retirement age. Tax and Medicare premiums come off it in the plan.">
                     <AnnualAmount label={`${person.name} benefit at 67`} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   <div className="field">

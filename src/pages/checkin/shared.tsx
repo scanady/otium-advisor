@@ -3,14 +3,13 @@ import { type ReactNode } from "react";
 import { Delta } from "../../components/answer";
 import { addFromTemplate, removeGoal } from "../../assets";
 import { AnnualAmount, NumberField } from "../../components/fields";
-import { type Advisor, type Result } from "../../engine";
+import { type Result } from "../../engine";
 import { duration, money, monthLabel, percent, points, rate, signed } from "../../format";
-import { ASSUMPTION_PRESETS, BASELINE_INFO, GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, newId, type Assumptions, type BaselineCost, type Goal, type GoalTemplate, type Plan, type Priority, type ReviewRecord, type Snapshot, type Vote } from "../../plan";
+import { sameNumber } from "../../presets";
+import { BASELINE_INFO, GOAL_TEMPLATES, newId, type Assumptions, type BaselineCost, type Goal, type GoalTemplate, type Plan, type ReviewRecord, type Snapshot } from "../../plan";
 import { expectedBalance, monthsBetween } from "../../review";
 import type { PageProps, UpdatePlan } from "../types";
 
-export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-export const initial = (name: string, i: number) => (name.trim()[0] ?? String(i + 1)).toUpperCase();
 export const dateLong = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 export const dateShort = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -29,12 +28,6 @@ export function ago(from: Date, to: Date): string {
   if (months < 24) return `${Math.round(months)} months ago`;
   return `${Math.round(months / 12)} years ago`;
 }
-
-export const PRESET_KEYS = ["returnBefore", "returnAfter", "volatilityBefore", "volatilityAfter", "inflation"] as const;
-export const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-export const matchingPreset = (a: Assumptions) => ASSUMPTION_PRESETS.find((p) => PRESET_KEYS.every((k) => same(p.values[k], a[k])));
-
-export const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
 export type Figs = Pick<Snapshot, "fundedRatio" | "lasts" | "nestEgg" | "projectedAtFreedom" | "requiredMonthly" | "freedomMonth" | "averageAnnualCost">;
 
@@ -89,42 +82,10 @@ export const goalChanges = (before: Plan, plan: Plan) => {
 
 export const assumptionChanges = (before: Plan, plan: Plan) => {
   let n = 0;
-  for (const k of Object.keys(plan.assumptions) as Exclude<keyof Assumptions, "withdrawalTaxAuto">[]) if (k !== ("withdrawalTaxAuto" as string) && !same(before.assumptions[k] ?? 0, plan.assumptions[k])) n++;
+  for (const k of Object.keys(plan.assumptions) as Exclude<keyof Assumptions, "withdrawalTaxAuto">[]) if (k !== ("withdrawalTaxAuto" as string) && !sameNumber(before.assumptions[k] ?? 0, plan.assumptions[k])) n++;
   for (const c of plan.baseline) if (before.baseline.find((x) => x.id === c.id)?.enabled !== c.enabled) n++;
   return n;
 };
-
-export const votesOf = (g: Goal, n: number): (Vote | null)[] => Array.from({ length: n }, (_, i) => g.votes[i] ?? null);
-
-export function alignment(g: Goal, paired: boolean): "agree" | "differ" | "open" {
-  if (!paired) return "open";
-  const a = g.votes[0] ?? null;
-  const b = g.votes[1] ?? null;
-  if (a === null || b === null) return "open";
-  return a === b ? "agree" : "differ";
-}
-
-/** One line to start the conversation, from the two answers. */
-export function prompt(a: Vote, b: Vote, names: [string, string]): string {
-  const [x, y] = names;
-  if (a === "skip" || b === "skip") {
-    const [leaver, keeper, kept] = a === "skip" ? [x, y, b] : [y, x, a];
-    return `${leaver} would leave this out and ${keeper} calls it a ${PRIORITY_LABEL[kept as Vote].toLowerCase()}. What does ${keeper} get from it that ${leaver} doesn't see yet?`;
-  }
-  if (a === "need" || b === "need") {
-    const [needer, other] = a === "need" ? [x, y] : [y, x];
-    return `For ${needer} this is a need. What is it protecting, and could ${other} protect that another way?`;
-  }
-  const [higher, lower] = a === "want" ? [x, y] : [y, x];
-  return `${higher} would pay for this before ${lower} would. What would make it worth moving up, or down?`;
-}
-
-export const VOTE_OPTIONS: { value: Vote; label: string; title: string }[] = [
-  ...PRIORITIES.map((p) => ({ value: p as Vote, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] })),
-  { value: "skip", label: "Skip", title: "Leave this out of the plan" },
-];
-export const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] }));
-export const TIER_TITLE: Record<Priority, string> = { need: "Needs", want: "Wants", wish: "Wishes" };
 
 export function yearlyWords(g: Goal): string {
   const yearly = (g.amount * g.count) / g.everyYears;
@@ -157,23 +118,6 @@ export interface Ctx {
 }
 
 /* ------------------------------------------------------------ small pieces */
-
-export function Avatar({ index, name }: { index: number; name: string }) {
-  return (
-    <span className={`ci-avatar ci-avatar--${index}`} aria-hidden>
-      {initial(name, index)}
-    </span>
-  );
-}
-
-export function Switch({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <span className="ci-switch">
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="ci-switch__track" aria-hidden />
-    </span>
-  );
-}
 
 export function Chips({ templates, onAdd, label }: { templates: string[]; onAdd: (t: GoalTemplate) => void; label: string }) {
   const list = GOAL_TEMPLATES.filter((t) => templates.includes(t.label));
@@ -239,7 +183,7 @@ export function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; t
     },
     {
       id: "lasts",
-      label: "Chance your money lasts",
+      label: "Everything funded in markets",
       big: percent(now.lasts),
       was: then ? percent(then.lasts) : undefined,
       delta: then && <Delta value={(now.lasts - then.lasts) * 100} format={points} better="up" />,

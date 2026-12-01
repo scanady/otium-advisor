@@ -41,7 +41,7 @@ const SOURCE_LABEL: Record<SourceId, string> = {
   shortfall: "Not yet funded",
 };
 
-const USE_LABEL: Record<UseId, string> = { ...TIER_LABEL, legacy: "What you leave", cushion: "Room to spare" };
+const USE_LABEL: Record<UseId, string> = { ...TIER_LABEL, legacy: "Set aside to leave", cushion: "Room to spare" };
 const USE_ORDER: UseId[] = ["base", "need", "want", "wish", "legacy", "cushion"];
 
 export function buildFlow(plan: Plan, r: Result) {
@@ -202,7 +202,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
             .map((n) => n.label.toLowerCase())
             .join(", ") || "the last layers"
         }.`
-      : "Everything is funded, with room to spare.";
+      : "Everything funded, with room to spare.";
 
   return (
     <div className="pflow" ref={wrap}>
@@ -288,26 +288,26 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
   );
 }
 
-/** One hundred possible futures as dots: the chance the money lasts, made countable. */
+/** One hundred possible futures as dots: how often everything is funded, made countable. */
 export function Futures({ lasts, needsLast }: { lasts: number; needsLast: number }) {
   const green = Math.round(Math.max(0, Math.min(1, lasts)) * 100);
   const amber = Math.max(0, Math.round(Math.max(0, Math.min(1, needsLast)) * 100) - green);
   return (
     <div className="futures">
-      <div className="futures__grid" role="img" aria-label={`Of 100 possible futures: ${green} the whole plan lasts, ${amber} only needs last, ${100 - green - amber} even needs run short.`}>
+      <div className="futures__grid" role="img" aria-label={`Of 100 possible futures: ${green} fund everything, ${amber} keep needs safe but cut wants, ${100 - green - amber} leave needs short.`}>
         {Array.from({ length: 100 }, (_, i) => (
           <i key={i} className={`futures__dot ${i < green ? "is-lasts" : i < green + amber ? "is-needs" : "is-short"}`} style={{ transitionDelay: `${i * 4}ms` }} />
         ))}
       </div>
       <ul className="futures__key">
         <li>
-          <i className="futures__dot is-lasts" /> <b>{green}</b> everything lasts
+          <i className="futures__dot is-lasts" /> <b>{green}</b> everything funded
         </li>
         <li>
-          <i className="futures__dot is-needs" /> <b>{amber}</b> needs last, wants get cut
+          <i className="futures__dot is-needs" /> <b>{amber}</b> needs safe, wants cut
         </li>
         <li>
-          <i className="futures__dot is-short" /> <b>{100 - green - amber}</b> even needs run short
+          <i className="futures__dot is-short" /> <b>{100 - green - amber}</b> needs not safe
         </li>
       </ul>
     </div>

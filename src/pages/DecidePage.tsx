@@ -1,5 +1,6 @@
 import { Check as CheckIcon, CircleAlert, Info, Lock, RotateCcw } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { AdvisorAvatar } from "../components/Avatar";
 import { NumberField, Segmented, Slider, WhenPicker } from "../components/fields";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { advisorView, heldUp, recordDecision, setActionDone, STAGES, standingActions, type DecisionView, type StageId } from "../decisions";
@@ -16,18 +17,12 @@ import "./DecidePage.css";
 
 type StepId = "choose" | "figures" | StageId | "journal";
 
-const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
-
 const dateText = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const pct = (n: number) => percent(Math.max(0, Math.min(n, 9.99)));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function AdvisorChip({ who }: { who: Advisor }) {
-  return (
-    <span className={`dc-avatar dc-avatar--${who}`} title={ADVISORS[who].title}>
-      {ADVISOR_INITIALS[who]}
-    </span>
-  );
+function AdvisorChip({ who, size = 30 }: { who: Advisor; size?: 24 | 30 }) {
+  return <AdvisorAvatar who={who} size={size} title={ADVISORS[who].title} />;
 }
 
 /* ------------------------------------------------------------- choose */
@@ -62,7 +57,7 @@ function ChooseStep({ plan, update, needsNow }: { plan: Plan; update: PageProps[
         <div className="dc-ask">
           <Slider label="Needs safe in this share of market histories" value={obj.needsSafe} min={0.7} max={0.95} step={0.05} onChange={(v) => setObj({ needsSafe: Math.round(v * 100) / 100 })} format={percent} />
           <p className="note">
-            Today needs last in <b>{percent(needsNow)}</b> of 1,000 market histories. 85% is a common bar: high enough to sleep at night, without working years longer for the last few bad histories, where you'd cut back anyway.
+            Today needs are safe in <b>{percent(needsNow)}</b> of 1,000 market histories. 85% is a common bar: high enough to sleep at night, without working years longer for the last few bad histories, where you'd cut back anyway.
           </p>
         </div>
       </section>
@@ -348,11 +343,11 @@ function MetricsRow({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | n
         <b>{percent(m.needsLast)}</b>
       </span>
       <span>
-        <small>Everything lasts</small>
+        <small>Everything funded</small>
         <b>{percent(m.lasts)}</b>
       </span>
       <span>
-        <small>Funded</small>
+        <small>Goals paid for</small>
         <b>
           {pct(m.fundedRatio)}
           {d !== 0 && <i className={d > 0 ? "dc-up" : "dc-down"}>{d > 0 ? `+${d}` : `−${-d}`}</i>}
@@ -382,7 +377,7 @@ function MetricsRow({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | n
   );
 }
 
-function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Plan; update: PageProps["update"]; go: PageProps["go"] }) {
+function DecisionCard({ view, plan, update, go, onRecorded }: { view: DecisionView; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void }) {
   const { decision: d, evaluated, advice, status } = view;
   const record = status.record;
   const [editing, setEditing] = useState(!record);
@@ -392,6 +387,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
   const picked = choice ?? advice.recommended ?? current?.id ?? null;
   const [agreed, setAgreed] = useState<boolean[]>(() => plan.people.map(() => false));
   const [note, setNote] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const held = heldUp(status);
   // Options the projection prices show no figures until the worker has them for this plan.
   const pending = d.priced && evaluated.some((e) => !e.metrics);
@@ -400,10 +396,27 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
   const allAgree = agreed.length === plan.people.length && agreed.every(Boolean);
   const couple = plan.people.length > 1;
 
+  // Options that come out exactly alike on every figure are one choice: fold them into the first, unless
+  // you're on one, it's recommended or it's picked.
+  const mustShow = (e: (typeof evaluated)[number]) => !e.metrics || e.option.current || advice.recommended === e.option.id || picked === e.option.id;
+  const shown = evaluated.filter(mustShow);
+  const foldedInto = new Map<string, string[]>();
+  const visible = evaluated.filter((e) => {
+    if (mustShow(e)) return true;
+    const twin = shown.find((s) => JSON.stringify(s.metrics) === JSON.stringify(e.metrics));
+    if (twin) {
+      foldedInto.set(twin.option.id, [...(foldedInto.get(twin.option.id) ?? []), e.option.label]);
+      return false;
+    }
+    shown.push(e);
+    return true;
+  });
+
   const record_ = () => {
     if (!pickedOption) return;
     const metrics = evaluated.find((e) => e.option.id === pickedOption.id)?.metrics ?? null;
     update((p) => recordDecision(p, d, pickedOption, { agreed, note, advice, metrics }));
+    onRecorded(pickedOption.label);
     setEditing(false);
     setChoice(null);
     setAgreed(plan.people.map(() => false));
@@ -461,8 +474,8 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
         <>
 
           <fieldset className="dc-options">
-            <legend className="sr-only">Options</legend>
-            {evaluated.map(({ option: o, metrics }) => (
+            <legend className="sr-only">Options: {d.question}</legend>
+            {(showAll ? evaluated : visible).map(({ option: o, metrics }) => (
               <label key={o.id} className={`dc-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
                 <input type="radio" name={`dc-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
                 <span className="dc-opt__body">
@@ -472,12 +485,18 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
                     {advice.recommended === o.id && <span className="tag dc-tag--rec">Recommended</span>}
                   </span>
                   {o.detail && <span className="note">{o.detail}</span>}
+                  {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                   {o.ruledOut && <span className="note dc-opt__out">{o.ruledOut}</span>}
                   {d.priced && (metrics ? <MetricsRow m={metrics} base={o.current ? null : base} /> : <span className="note">Working out the figures…</span>)}
                 </span>
               </label>
             ))}
           </fieldset>
+          {foldedInto.size > 0 && (
+            <button type="button" className="link" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? "Fold the options that come out the same" : "Show the options that come out the same"}
+            </button>
+          )}
 
           <div className="dc-advice">
             <p>
@@ -499,7 +518,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
                 <ul>
                   {pickedOption.actions.map((a, i) => (
                     <li key={i}>
-                      <AdvisorChip who={a.who} /> {a.text}
+                      <AdvisorChip who={a.who} size={24} /> {a.text}
                     </li>
                   ))}
                 </ul>
@@ -556,6 +575,7 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
                   onClick={() => {
                     setChoice(current.id);
                     update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }));
+                    onRecorded(current.label);
                     setAgreed(plan.people.map(() => false));
                     setNote("");
                   }}
@@ -576,11 +596,11 @@ function DecisionCard({ view, plan, update, go }: { view: DecisionView; plan: Pl
   );
 }
 
-function StageStep({ items, plan, update, go }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"] }) {
+function StageStep({ items, plan, update, go, onRecorded }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void }) {
   return (
     <div className="dc-cards">
       {items.map((v) => (
-        <DecisionCard key={`${v.decision.key}:${v.status.record?.id ?? "new"}`} view={v} plan={plan} update={update} go={go} />
+        <DecisionCard key={`${v.decision.key}:${v.status.record?.id ?? "new"}`} view={v} plan={plan} update={update} go={go} onRecorded={onRecorded} />
       ))}
     </div>
   );
@@ -588,11 +608,11 @@ function StageStep({ items, plan, update, go }: { items: DecisionView[]; plan: P
 
 /* -------------------------------------------------------------- journal */
 
-function JournalStep({ plan, update }: { plan: Plan; update: PageProps["update"] }) {
+function JournalStep({ plan, update, today: now }: { plan: Plan; update: PageProps["update"]; today: Date }) {
   const todos = standingActions(plan);
   const open = todos.filter((t) => !t.action.done);
   const history = [...plan.decisions].reverse();
-  const today = isoDay(new Date());
+  const today = isoDay(now);
   return (
     <>
       <section className="dc-group" aria-labelledby="dc-todo">
@@ -654,8 +674,8 @@ function JournalStep({ plan, update }: { plan: Plan; update: PageProps["update"]
 
 /* ----------------------------------------------------------------- page */
 
-export function DecidePage({ plan, result, update, go, section, advisor }: PageProps) {
-  const [today] = useState(() => new Date());
+export function DecidePage({ plan, result, update, go, section, advisor, today }: PageProps) {
+  const [saved, setSaved] = useState<string | null>(null);
   const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
   // Prices belong to the plan they were worked out for: while a newer plan is being priced, show none rather than stale ones.
   const priced = advisor && !advisor.updating ? advisor.priced : null;
@@ -666,7 +686,10 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
   const stages = STAGES.filter((s) => stageItems(s.id).length > 0);
   const stepIds: StepId[] = ["choose", "figures", ...stages.map((s) => s.id), "journal"];
   const step = Math.max(0, stepIds.indexOf((section ?? "choose") as StepId));
-  const goStep = (i: number) => go("decide", stepIds[Math.max(0, Math.min(stepIds.length - 1, i))]);
+  const goStep = (i: number) => {
+    setSaved(null);
+    go("decide", stepIds[Math.max(0, Math.min(stepIds.length - 1, i))]);
+  };
   const openTodos = standingActions(plan).filter((t) => !t.action.done).length;
 
   const steps: (WizardStep & { heading: string; lead: ReactNode })[] = [
@@ -681,7 +704,7 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
     ...stages.map((s) => {
       const items = stageItems(s.id);
       const decided = items.filter((i) => i.status.record && !i.status.revisit.length).length;
-      return { id: s.id, title: s.title, summary: `${decided} of ${items.length} decided`, heading: s.heading, lead: s.lead };
+      return { id: s.id, title: s.title, summary: `${decided} of ${items.length} decided`, summaryAlways: true, heading: s.heading, lead: s.lead };
     }),
     { id: "journal", title: "Decisions and to-dos", summary: `${openTodos} open`, heading: "What you decided, and what to do", lead: "Tick things off as you do them. Check-ins bring back anything still open, and any decision worth another look." },
   ];
@@ -691,11 +714,11 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
   let body: ReactNode;
   if (id === "choose") body = <ChooseStep plan={plan} update={update} needsNow={result.odds.needsLast} />;
   else if (id === "figures") body = <FiguresStep plan={plan} update={update} go={go} checks={view.checks} material={material} today={today} />;
-  else if (id === "journal") body = <JournalStep plan={plan} update={update} />;
+  else if (id === "journal") body = <JournalStep plan={plan} update={update} today={today} />;
   else
     body = (
       <>
-        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} />
+        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} onRecorded={setSaved} />
         {id === "withdrawals" && <TaxYears plan={plan} today={today} />}
       </>
     );
@@ -725,6 +748,13 @@ export function DecidePage({ plan, result, update, go, section, advisor }: PageP
         lead={s.lead}
         next={step === steps.length - 1 ? { label: "Back to Overview", onClick: () => go("overview") } : { label: `Next: ${steps[step + 1].title}`, onClick: () => goStep(step + 1) }}
       >
+        <div role="status" aria-live="polite">
+          {saved && (
+            <p className="dc-saved">
+              <CheckIcon size={16} strokeWidth={2.6} aria-hidden /> Recorded: {saved}. It's in <button type="button" className="link" onClick={() => goStep(steps.length - 1)}>Decisions and to-dos</button> with anything that follows.
+            </p>
+          )}
+        </div>
         {body}
       </Wizard>
     </div>

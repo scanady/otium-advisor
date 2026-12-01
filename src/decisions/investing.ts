@@ -2,6 +2,7 @@ import { type Advisor } from "../engine";
 import { percent, rate } from "../format";
 import { EQUITY_PREMIUM, freedomMarkets } from "../investing";
 import { ASSUMPTION_PRESETS, type Guardrail, type Plan } from "../plan";
+import { matchingPreset } from "../presets";
 import { r2 } from "./helpers";
 import { safe, byObjective } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
@@ -12,7 +13,7 @@ function decide(ctx: DecisionContext): Decision[] {
 
   /* --- investing */
 
-  const presetOf = ASSUMPTION_PRESETS.find((pr) => (Object.keys(pr.values) as (keyof typeof pr.values)[]).every((k) => Math.abs(pr.values[k] - plan.assumptions[k]) < 1e-9))?.id;
+  const presetOf = matchingPreset(plan.assumptions)?.id;
   const optimistic = ASSUMPTION_PRESETS.find((pr) => pr.id === "optimistic")!.values;
   const optimisticReturns = plan.assumptions.returnBefore >= optimistic.returnBefore || plan.assumptions.returnAfter >= optimistic.returnAfter;
   out.push({
@@ -132,12 +133,12 @@ function decide(ctx: DecisionContext): Decision[] {
         const none = ev.find((e) => e.option.id === "none")?.metrics;
         if (!none) return { recommended: null, reason: "Working out the figures…", flip: null };
         const better = ev.filter((e) => e.option.id !== "none" && e.metrics && e.metrics.lasts - none.lasts >= 0.03);
-        if (!better.length) return { recommended: "none", reason: `A guardrail barely changes things here: the money lasts in ${percent(none.lasts)} of market histories either way.`, flip: null };
+        if (!better.length) return { recommended: "none", reason: `A guardrail barely changes things here: everything is funded in ${percent(none.lasts)} of market histories either way.`, flip: null };
         const pick = better[0];
         const m = pick.metrics!;
         return {
           recommended: pick.option.id,
-          reason: `The money lasts in ${percent(m.lasts)} of market histories instead of ${percent(none.lasts)}, and you'd be trimming in about ${percent(m.cutShare ?? 0)} of years.`,
+          reason: `Everything is funded in ${percent(m.lasts)} of market histories instead of ${percent(none.lasts)}, and you'd be trimming in about ${percent(m.cutShare ?? 0)} of years.`,
           flip: "If a cut would spoil plans you can't move, like a family trip booked years ahead, keep wants as they are and save a little more instead.",
         };
       },

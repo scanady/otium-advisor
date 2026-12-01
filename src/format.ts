@@ -52,6 +52,9 @@ export function percent(n: number): string {
 /** A count: 1,000. */
 export const count = (n: number) => Math.round(n).toLocaleString("en-US");
 
+/** The singular or plural word for a count: plural(2, "goal", "goals") is "goals". */
+export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
 /** A number for a spreadsheet cell: no symbol or grouping, always two decimals (1234567.89). */
 export const csvNumber = (n: number) => cents(n).toFixed(2);
 

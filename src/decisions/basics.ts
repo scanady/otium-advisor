@@ -79,7 +79,7 @@ function decide(ctx: DecisionContext): Decision[] {
         }),
         urgency: "soon",
         questions: [
-          "How long should the term run: until we stop working, or until the plan is fully funded?",
+          "How long should the term run: until we stop working, or until everything is funded?",
           "Would two smaller policies with different end dates (a ladder) cost less?",
           "How much do we already have through work, and is it portable?",
         ],
@@ -119,8 +119,8 @@ function decide(ctx: DecisionContext): Decision[] {
         const self = ev.find((e) => e.option.id === "self")?.metrics;
         const off = ev.find((e) => e.option.id === "off")?.metrics;
         if (!self || !off) return { recommended: null, reason: "Working out the figures…", flip: null };
-        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs still last in ${percent(self.needsLast)} of market histories. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
-        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs last in ${percent(self.needsLast)} of market histories; without it, ${percent(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
+        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs are still safe in ${percent(self.needsLast)} of market histories. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
+        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs are safe in ${percent(self.needsLast)} of market histories; without it, ${percent(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
         return { recommended: "self", reason: `Needs aren't safe in ${percent(obj.needsSafe)} of market histories even without care (${percent(off.needsLast)}), so insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once needs are safe, look again: insurance may then be what keeps them safe with care." };
       },
       urgency: on ? "later" : "soon",

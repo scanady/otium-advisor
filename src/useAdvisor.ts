@@ -22,7 +22,7 @@ export interface AdvisorState extends AdvisorSnapshot {
  * so stale runs never queue. Returns the last finished snapshot, marked `updating`, until the new
  * one lands.
  */
-export function useAdvisor(plan: Plan | null): AdvisorState | null {
+export function useAdvisor(plan: Plan | null, today: Date): AdvisorState | null {
   const [done, setDone] = useState<{ plan: Plan; snapshot: AdvisorSnapshot } | null>(null);
   const worker = useRef<Worker | null>(null);
   /** The request in flight, if any. */
@@ -58,10 +58,10 @@ export function useAdvisor(plan: Plan | null): AdvisorState | null {
         worker.current = w;
       }
       busy.current = { id, plan };
-      worker.current.postMessage({ id, plan, today: Date.now() });
+      worker.current.postMessage({ id, plan, today: today.getTime() });
     }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [plan]);
+  }, [plan, today]);
 
   return useMemo(() => (done ? { ...done.snapshot, updating: done.plan !== plan } : null), [done, plan]);
 }

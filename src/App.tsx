@@ -50,6 +50,9 @@ type SaveState = "loading" | "saved" | "saving" | "error";
 
 export function App() {
   const [plan, setPlan] = useState<Plan | null>(null);
+  // One "today" for everything on screen, fresh each day: the model takes its date from here.
+  const day = new Date().toDateString();
+  const today = useMemo(() => new Date(), [day]);
   const [route, setRoute] = useState(routeFromHash);
   const { page, section } = route;
   const [save, setSave] = useState<SaveState>("loading");
@@ -86,7 +89,7 @@ export function App() {
         return normalizePlan(p);
       })
       // Values the app works out (the tax rate) follow today's rules and figures from the start.
-      .then((p) => applyDerived(p, p))
+      .then((p) => applyDerived(p, p, today))
       .then((p) => {
         setPlan(p);
         setSave("saved");
@@ -116,10 +119,13 @@ export function App() {
     return () => clearTimeout(timer);
   }, [plan]);
 
-  const update: UpdatePlan = useCallback((fn) => {
-    dirty.current = true;
-    setPlan((p) => (p ? applyDerived(p, fn(p)) : p));
-  }, []);
+  const update: UpdatePlan = useCallback(
+    (fn) => {
+      dirty.current = true;
+      setPlan((p) => (p ? applyDerived(p, fn(p), today) : p));
+    },
+    [today],
+  );
 
   const go = useCallback((id: PageId, sub?: string) => {
     location.hash = sub ? `#/${id}/${sub}` : `#/${id}`;
@@ -135,9 +141,9 @@ export function App() {
 
   // Typing stays responsive: projections run on the deferred plan.
   const deferred = useDeferredValue(plan);
-  const result = useMemo(() => (deferred ? project(deferred) : null), [deferred]);
-  const levers = useLevers(deferred);
-  const advisor = useAdvisor(deferred);
+  const result = useMemo(() => (deferred ? project(deferred, { today }) : null), [deferred, today]);
+  const levers = useLevers(deferred, today);
+  const advisor = useAdvisor(deferred, today);
   const reminders = useMemo(() => (deferred && result ? advise(deferred, result) : []), [deferred, result]);
   const recs = useMemo(() => nextSteps(reminders, advisor?.open ?? [], levers), [reminders, advisor, levers]);
 
@@ -155,9 +161,9 @@ export function App() {
     );
   }
 
-  const props: PageProps = { plan, result, update, levers, recs, advisor, go, openWhatIf, section };
+  const props: PageProps = { plan, result, update, levers, recs, advisor, go, openWhatIf, section, today };
   const showBar = page !== "overview" && page !== "whatif" && page !== "setup";
-  const review = reviewState(plan);
+  const review = reviewState(plan, today);
 
   const nowCount = recs.filter((r) => r.urgency === "now").length;
   const navLink = (id: PageId) => {
@@ -190,6 +196,16 @@ export function App() {
 
   return (
     <div className="app">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <aside className="sidebar">
         <a className="brand" href="#/overview">
           <span className="brand__mark" aria-hidden>
@@ -277,7 +293,7 @@ export function App() {
           </div>
         )}
 
-      <main className="main" id="main">
+      <main className="main" id="main" tabIndex={-1}>
         {page === "overview" && <OverviewPage {...props} />}
         {page === "goals" && <GoalsPage {...props} />}
         {page === "whatif" && <WhatIfPage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
@@ -293,7 +309,7 @@ export function App() {
         <footer className="foot">
           <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
           <p>
-            Your plan is stored in <code>data/plan.json</code> in this folder.
+            Your plan is stored in <code>data/plan.json</code> in this folder, and also cached in this browser's localStorage.
           </p>
         </footer>
       </div>

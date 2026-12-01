@@ -32,7 +32,7 @@ function decide(ctx: DecisionContext): Decision[] {
     freedomOptions.push({
       id: "saving",
       label: `Save ${money(need)} a month, keep ${monthLabel(t.freedom)}`,
-      detail: more ? `${money(need - contribution)} more a month until you stop working.` : `${money(contribution - need)} less a month, and still fully funded.`,
+      detail: more ? `${money(need - contribution)} more a month until you stop working.` : `${money(contribution - need)} less a month, and everything is still funded.`,
       apply: (p) => withMonthlySaving(p, need),
       caveat: more && max === null ? `Only if you can find ${money(need - contribution)} more a month from pay without strain; say the most you could save under "How we'll choose".` : undefined,
       ruledOut:

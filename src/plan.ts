@@ -821,14 +821,17 @@ export function samplePlan(): Plan {
   };
 }
 
-export function blankPlan(): Plan {
-  const year = new Date().getFullYear();
+/** The birth year a blank plan gives everyone: a stand-in until someone types a real one. */
+export const placeholderBirthYear = (today: Date) => today.getFullYear() - 45;
+
+export function blankPlan(today: Date = new Date()): Plan {
+  const year = placeholderBirthYear(today);
   return {
     ...samplePlan(),
     synthetic: false,
     people: [
-      { name: "Person 1", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
-      { name: "Person 2", birthYear: year - 45, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
+      { name: "Person 1", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
+      { name: "Person 2", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
     ],
     savings: emptySavings(),
     assets: [],

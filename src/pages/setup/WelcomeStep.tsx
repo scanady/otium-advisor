@@ -1,4 +1,5 @@
 import { Clock, ListChecks, Lock, User, Users, type LucideIcon } from "lucide-react";
+import { RadioGroup } from "../../components/RadioGroup";
 import { type Plan } from "../../plan";
 
 export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "two"; setWho: (w: "one" | "two") => void }) {
@@ -27,7 +28,7 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
 
       <div className="su-group">
         <h3 className="su-h3">Who is this plan for?</h3>
-        <div className="su-choices su-choices--2" role="radiogroup" aria-label="Who is this plan for?">
+        <RadioGroup className="su-choices su-choices--2" label="Who is this plan for?">
           {(
             [
               { value: "one", label: "Just me", icon: User, text: "One person's plan." },
@@ -45,7 +46,7 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
               <i className="su-dot" aria-hidden />
             </button>
           ))}
-        </div>
+        </RadioGroup>
       </div>
 
       {plan.synthetic ? (

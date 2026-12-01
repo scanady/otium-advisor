@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
 import { money } from "../format";
 
@@ -149,24 +149,19 @@ interface SegmentedProps<V extends string> {
   size?: "sm" | "md";
 }
 
-/** A row of mutually exclusive buttons (radio group semantics). */
+/** A row of mutually exclusive choices: native radios in a fieldset, so arrow keys and legends work. */
 export function Segmented<V extends string>({ label, value, options, onChange, size = "md" }: SegmentedProps<V>) {
+  const name = useId();
   return (
-    <span className={`seg seg--${size}`} role="radiogroup" aria-label={label}>
+    <fieldset className={`seg seg--${size}`}>
+      <legend className="sr-only">{label}</legend>
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          title={o.title}
-          className={`seg__opt seg__opt--${o.value}`}
-          onClick={() => onChange(o.value)}
-        >
+        <label key={o.value} title={o.title} className={`seg__opt seg__opt--${o.value}`} data-checked={value === o.value}>
+          <input type="radio" className="sr-only" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
           {o.label}
-        </button>
+        </label>
       ))}
-    </span>
+    </fieldset>
   );
 }
 

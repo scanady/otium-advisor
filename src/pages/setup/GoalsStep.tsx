@@ -2,10 +2,14 @@ import { Building2, Car, GraduationCap, Gift, HandHeart, Home, MessageCircle, Pl
 import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "../../assets";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
-import { ageLabel, money } from "../../format";
-import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "../../plan";
+import { Avatar } from "../../components/Avatar";
+import { costWords } from "../../goaltext";
+import { money } from "../../format";
+import { GOAL_TEMPLATES, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "../../plan";
+import { nameOf } from "../../people";
+import { PRIORITY_OPTIONS, VOTE_OPTIONS, votePrompt, votesDiffer } from "../../votes";
 import type { UpdatePlan } from "../types";
-import { Avatar, Q, nameOf } from "./shared";
+import { Q } from "./shared";
 
 const TEMPLATE_ICON: Record<string, LucideIcon> = {
   "Everyday living": ShoppingBasket,
@@ -20,11 +24,6 @@ const TEMPLATE_ICON: Record<string, LucideIcon> = {
   "Something else": Sparkles,
 };
 
-const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] }));
-const VOTE_OPTIONS: { value: Vote; label: string; title: string }[] = [
-  ...PRIORITIES.map((p) => ({ value: p as Vote, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] })),
-  { value: "skip", label: "Skip", title: "Leave this out of the plan" },
-];
 const RANK: Record<Priority, number> = { need: 2, want: 1, wish: 0 };
 
 /** The household priority from each person's vote: the more important one wins; skips don't count. */
@@ -32,43 +31,6 @@ function agreedPriority(votes: (Vote | null)[], current: Priority): Priority {
   const given = votes.filter((v): v is Priority => v !== null && v !== "skip");
   return given.length === 0 ? current : given.reduce((best, v) => (RANK[v] > RANK[best] ? v : best));
 }
-
-function whenWords(w: Goal["start"], people: Person[]): string {
-  if (w.type === "freedom") return "freedom";
-  if (w.type === "year") return String(w.year);
-  if (w.type === "all-retired") return "you've both stopped working";
-  if (w.type === "retire") return `${people[w.person]?.name || "they"} stops working`;
-  return `${people[w.person]?.name || "someone"} is ${ageLabel(w.age)}`;
-}
-
-/** The goal in one line of plain words, e.g. "$12,500 × 2 a year from freedom until Alex is 85". */
-function costWords(g: Goal, people: Person[]): string {
-  const units = `${money(g.amount)}${g.count > 1 ? ` × ${g.count}` : ""}`;
-  if (g.frequency === "once") return `${units}, once, ${g.start.type === "freedom" ? "at freedom" : g.start.type === "year" ? `in ${g.start.year}` : `when ${whenWords(g.start, people)}`}`;
-  const every = Math.max(1, Math.round(g.everyYears));
-  const rate = every === 1 ? "a year" : `every ${every} years`;
-  const from = g.start.type === "freedom" ? "from freedom" : g.start.type === "year" ? `from ${g.start.year}` : `from when ${whenWords(g.start, people)}`;
-  const to = g.end.type === "end" ? ", for life" : g.end.type === "freedom" ? " until freedom" : g.end.type === "year" ? ` until ${g.end.year}` : ` until ${whenWords(g.end, people)}`;
-  return `${units} ${rate} ${from}${to}`;
-}
-
-/** One line to start the conversation, from two different answers. */
-function talkPrompt(a: Vote, b: Vote, names: [string, string]): string {
-  const [x, y] = names;
-  if (a === "skip" || b === "skip") {
-    const [leaver, keeper, kept] = a === "skip" ? [x, y, b] : [y, x, a];
-    return `${leaver} would leave this out and ${keeper} calls it a ${PRIORITY_LABEL[kept as Vote].toLowerCase()}. What does ${keeper} get from it that ${leaver} doesn't see yet?`;
-  }
-  if (a === "need" || b === "need") {
-    const [needer, other] = a === "need" ? [x, y] : [y, x];
-    return `For ${needer} this is a need. What is it protecting, and could ${other} protect that another way?`;
-  }
-  const [higher, lower] = a === "want" ? [x, y] : [y, x];
-  return `${higher} would pay for this before ${lower} would. What would make it worth moving up, or down?`;
-}
-
-/** Each of you has answered and the answers differ. */
-const votesDiffer = (g: Goal) => g.votes[0] != null && g.votes[1] != null && g.votes[0] !== g.votes[1];
 
 /** "$12,500 × 2 a year", "$650,000, once". */
 function briefCost(g: Goal): string {
@@ -234,7 +196,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
                 {people.map((p, i) => (
                   <th key={i} scope="col">
                     <span className="su-rate__who">
-                      <Avatar i={i} name={p.name} size="sm" />
+                      <Avatar index={i} name={p.name} size={24} />
                       {nameOf(p, i)}
                     </span>
                   </th>
@@ -261,7 +223,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
                       <tr key={`${g.id}-talk`} className="su-rate__talk">
                         <td colSpan={1 + people.length}>
                           <MessageCircle size={14} strokeWidth={1.75} aria-hidden />
-                          {differ ? talkPrompt(g.votes[0] as Vote, g.votes[1] as Vote, names) : "You'd both leave this out. Remove it, or keep it as a wish."}
+                          {differ ? votePrompt(g.votes[0] as Vote, g.votes[1] as Vote, names) : "You'd both leave this out. Remove it, or keep it as a wish."}
                         </td>
                       </tr>
                     ),

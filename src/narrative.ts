@@ -22,9 +22,9 @@ function headlineCore(plan: Plan, r: Result): Segment[] {
   const lead = plan.people[firstRetiree(plan.people)];
   if (r.gap <= 0) {
     const segs: Segment[] = [
-      { text: "You're on track. Freedom in " },
+      { text: "Everything funded. Freedom in " },
       { text: when, tone: "strong" },
-      { text: " is fully funded, with " },
+      { text: " is paid for, with " },
       { text: money(-r.gap), tone: "green" },
       { text: " to spare" },
     ];
@@ -89,7 +89,7 @@ export function oddsWord(p: number): string {
 export function oddsSentence(r: Result): string {
   const o = r.odds;
   if (!o.runs) return "";
-  return `Across ${count(o.runs)} simulated market histories, the whole plan's money lasts in ${percent(o.lasts)} of them; needs alone last in ${percent(o.needsLast)}.`;
+  return `Across ${count(o.runs)} simulated market histories, everything is funded in ${percent(o.lasts)} of them; needs are safe in ${percent(o.needsLast)}.`;
 }
 
 /** One line of commentary for a year in the year-by-year view. */

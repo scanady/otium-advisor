@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { Segmented } from "../../components/fields";
 import { Ring } from "../../components/viz";
 import { describeChanges } from "../../changes";
+import { AdvisorAvatar } from "../../components/Avatar";
 import { type Result } from "../../engine";
 import { ADVISORS } from "../../guidance";
 import type { PageProps } from "../types";
 import { type LifeState } from "./draft";
-import { ADVISOR_INITIALS, type Ctx, Stats, addMonths, dateLong, figsOf, fundedText } from "./shared";
+import { type Ctx, Stats, addMonths, dateLong, figsOf, fundedText } from "./shared";
 import { LIFE } from "./LifeStep";
 
 export function WrapStep({
@@ -73,9 +74,7 @@ export function WrapStep({
           <ul className="ci-recs">
             {recs.slice(0, 3).map((r) => (
               <li key={r.id}>
-                <span className={`ci-advisor ci-advisor--${r.advisor}`} aria-hidden>
-                  {ADVISOR_INITIALS[r.advisor]}
-                </span>
+                <AdvisorAvatar who={r.advisor} size={34} />
                 <span className="ci-recs__text">
                   <b>{r.title}</b>
                   <small>{ADVISORS[r.advisor].title}</small>

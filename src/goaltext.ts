@@ -1,0 +1,25 @@
+import { ageLabel, money } from "./format";
+import type { Goal, Person, When } from "./plan";
+
+/** "freedom", "2031", "Alex stops working", "Alex is 65": a moment in a goal's life, to follow "from", "until" or "when". */
+export function whenWords(w: When, people: Person[]): string {
+  if (w.type === "freedom") return "freedom";
+  if (w.type === "year") return String(w.year);
+  if (w.type === "all-retired") return "you've both stopped working";
+  if (w.type === "retire") return `${people[w.person]?.name || "they"} stops working`;
+  return `${people[w.person]?.name || "someone"} is ${ageLabel(w.age)}`;
+}
+
+/** The goal in one line of plain words, e.g. "$12,500 × 2 a year from freedom until Alex is 85". */
+export function costWords(g: Goal, people: Person[]): string {
+  const units = `${money(g.amount)}${g.count > 1 ? ` × ${g.count}` : ""}`;
+  if (g.frequency === "once") {
+    const at = g.start.type === "freedom" ? "at freedom" : g.start.type === "year" ? `in ${g.start.year}` : `when ${whenWords(g.start, people)}`;
+    return `${units}, once, ${at}`;
+  }
+  const every = Math.max(1, Math.round(g.everyYears));
+  const rate = every === 1 ? "a year" : `every ${every} years`;
+  const from = g.start.type === "freedom" ? "from freedom" : g.start.type === "year" ? `from ${g.start.year}` : `from when ${whenWords(g.start, people)}`;
+  const to = g.end.type === "end" ? ", for life" : g.end.type === "freedom" ? " until freedom" : g.end.type === "year" ? ` until ${g.end.year}` : ` until ${whenWords(g.end, people)}`;
+  return `${units} ${rate} ${from}${to}`;
+}

@@ -11,7 +11,7 @@ function decide(ctx: DecisionContext): Decision[] {
   /* --- home and legacy */
 
   const legacyOrder = plan.legacy.mode === "preserve" ? ["preserve", "half", "spend"] : plan.legacy.mode === "target" ? ["target", "spend"] : ["spend"];
-  const half = availableLevers({ ...plan, legacy: { ...plan.legacy, mode: "preserve" } }).find((l) => l.id === "legacy-half");
+  const half = availableLevers({ ...plan, legacy: { ...plan.legacy, mode: "preserve" } }, ctx.today).find((l) => l.id === "legacy-half");
   out.push({
     key: "legacy",
     stage: "legacy",
@@ -28,13 +28,13 @@ function decide(ctx: DecisionContext): Decision[] {
       ...(half ? [{ id: "half", label: "Leave half the principal", detail: "Still passes on wealth, and lets you spend part of it.", apply: half.apply }] : []),
       { id: "spend", label: "Spend it over your lives", detail: "Whatever's left, plus the home, passes on.", apply: (p) => ({ ...p, legacy: { ...p.legacy, mode: "spend" } }), current: plan.legacy.mode === "spend" },
     ],
-    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs still last in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${money(e.metrics!.legacy)} after their tax.`),
+    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs are still safe in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${money(e.metrics!.legacy)} after their tax.`),
     basisOf: ({ plan: p }) => JSON.stringify([p.legacy, r2(p.savings.balance)]),
     revisitMonths: 24,
   });
 
   const home = plan.assets.find((a) => a.kind === "home" && a.purchaseGoal === null && !a.sale && a.value > 0);
-  const downsizeLever = home ? availableLevers(plan).find((l) => l.id === "downsize") : undefined;
+  const downsizeLever = home ? availableLevers(plan, ctx.today).find((l) => l.id === "downsize") : undefined;
   if (home && downsizeLever) {
     out.push({
       key: "home",
@@ -63,7 +63,7 @@ function decide(ctx: DecisionContext): Decision[] {
     });
   }
 
-  const delay = availableLevers(plan).find((l) => l.id === "delay-purchase");
+  const delay = availableLevers(plan, ctx.today).find((l) => l.id === "delay-purchase");
   if (delay) {
     out.push({
       key: "purchase-timing",
@@ -83,8 +83,8 @@ function decide(ctx: DecisionContext): Decision[] {
         const planned = ev.find((e) => e.option.id === "planned")?.metrics;
         const later = ev.find((e) => e.option.id === "later")?.metrics;
         if (!planned || !later) return { recommended: null, reason: "Working out the figures…", flip: null };
-        if (safe(planned, obj) && planned.fundedRatio >= 1) return { recommended: "planned", reason: `Everything is funded and needs are safe (${percent(planned.needsLast)} of market histories) buying when you planned. Enjoy it sooner.`, flip: `Waiting raises the chance the money lasts from ${percent(planned.lasts)} to ${percent(later.lasts)}.` };
-        return { recommended: "later", reason: `Buying five years later takes funding from ${pct(planned.fundedRatio)} to ${pct(later.fundedRatio)}, and needs last in ${percent(later.needsLast)} of market histories.`, flip: "Renting there for a few summers first is a way to test the place before buying." };
+        if (safe(planned, obj) && planned.fundedRatio >= 1) return { recommended: "planned", reason: `Everything is funded and needs are safe (${percent(planned.needsLast)} of market histories) buying when you planned. Enjoy it sooner.`, flip: `Waiting raises the share of market histories with everything funded from ${percent(planned.lasts)} to ${percent(later.lasts)}.` };
+        return { recommended: "later", reason: `Buying five years later takes funding from ${pct(planned.fundedRatio)} to ${pct(later.fundedRatio)}, and needs are safe in ${percent(later.needsLast)} of market histories.`, flip: "Renting there for a few summers first is a way to test the place before buying." };
       },
       basisOf: ({ plan: p }) => JSON.stringify(p.goals.filter((g) => g.frequency === "once").map((g) => [g.id, r2(g.amount * g.count), g.start])),
       revisitMonths: 12,

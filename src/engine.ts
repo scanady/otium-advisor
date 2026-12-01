@@ -1671,7 +1671,7 @@ export function measure(plan: Plan, today?: Date): Metrics {
 }
 
 /** Decisions that are open to this household right now, ready to evaluate. */
-export function availableLevers(plan: Plan): Lever[] {
+export function availableLevers(plan: Plan, today: Date): Lever[] {
   const levers: Lever[] = [];
   levers.push({
     id: "work-longer",
@@ -1747,8 +1747,7 @@ export function availableLevers(plan: Plan): Lever[] {
   if (home) {
     const lead = firstRetiree(plan.people);
     const person = plan.people[lead];
-    const now = new Date();
-    const nowMonth = monthOf(now.getFullYear(), now.getMonth() + 1);
+    const nowMonth = monthOf(today.getFullYear(), today.getMonth() + 1);
     const age = Math.max(DOWNSIZE_AGE, Math.ceil(ageAt(person, nowMonth)) + 1);
     const when: When = { type: "age", person: lead, age };
     const years = (monthAtAge(person, age) - nowMonth) / 12;
@@ -1799,9 +1798,9 @@ export function availableLevers(plan: Plan): Lever[] {
   return levers;
 }
 
-export function evaluateLevers(plan: Plan, levers: Lever[] = availableLevers(plan), today?: Date): LeverImpact[] {
+export function evaluateLevers(plan: Plan, levers?: Lever[], today: Date = new Date()): LeverImpact[] {
   const base = measure(plan, today);
-  return levers
+  return (levers ?? availableLevers(plan, today))
     .map((lever) => {
       const m = measure(lever.apply(plan), today);
       return {

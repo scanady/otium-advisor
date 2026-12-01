@@ -36,6 +36,8 @@ export interface PageProps {
   openWhatIf: (draft: Plan) => void;
   /** The section of the page in the address (`#/money/have`), if any. */
   section: string | null;
+  /** The date the model works from: one value for the whole app, refreshed when the day changes. */
+  today: Date;
 }
 
 export interface WhatIfProps extends PageProps {

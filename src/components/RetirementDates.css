@@ -42,22 +42,6 @@
 
 .rd-avatar {
   grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 15px;
-  font-weight: 750;
-  color: #fff;
-}
-
-.rd-avatar--0 {
-  background: var(--primary);
-}
-
-.rd-avatar--1 {
-  background: #e0457b;
 }
 
 /* ---------------------------------------------------------------- lanes */

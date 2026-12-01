@@ -61,41 +61,6 @@
   gap: 10px 14px;
 }
 
-/* ---- Avatars: who helps */
-
-.dc-avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  font-size: 10.5px;
-  font-weight: 750;
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-}
-
-.dc-avatar--planner {
-  background: var(--green-soft);
-  color: #0b6b39;
-}
-
-.dc-avatar--tax {
-  background: #fdf0d2;
-  color: #7a4d00;
-}
-
-.dc-avatar--estate {
-  background: #efe7fd;
-  color: #5b34b0;
-}
-
-.dc-avatar--insurance {
-  background: #fde7f0;
-  color: #a3245b;
-}
-
 /* ---- Checks */
 
 .dc-checks {
@@ -575,12 +540,6 @@
   gap: 8px;
 }
 
-.dc-follow .dc-avatar {
-  width: 24px;
-  height: 24px;
-  font-size: 9px;
-}
-
 .dc-sign {
   display: grid;
   gap: 10px;
@@ -769,4 +728,18 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
+}
+
+/* Confirmation after Record. */
+.dc-saved {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: 14px;
 }

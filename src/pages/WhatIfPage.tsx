@@ -1,7 +1,9 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { Delta, OutcomeBar, Sentence, TierBar } from "../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
+import { AdvisorAvatar } from "../components/Avatar";
 import { NumberField, Segmented, Slider } from "../components/fields";
+import { matchingPreset, sameNumber } from "../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, yearOfMonth, type LeverImpact, type Result } from "../engine";
 import { ADVISORS } from "../guidance";
 import { ageLabel, duration, money, monthLabel, percent, points, rate, signed } from "../format";
@@ -12,7 +14,6 @@ import {
   BASELINE_INFO,
   PRIORITIES,
   PRIORITY_LABEL,
-  type Assumptions,
   type BaselineCost,
   type BaselineId,
   newPolicy,
@@ -37,19 +38,10 @@ const FEE_CHOICES = [0.0025, 0.005, 0.01, 0.015];
 function baselineAmount(b: BaselineCost): string {
   return BASELINE_INFO[b.id].unit === "share" ? `${rate(b.amount)} of spending` : `${money(b.amount)} a person`;
 }
-const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-
-const ADVISOR_INITIALS: Record<LeverImpact["lever"]["advisor"], string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
 const isSocialSecurity = (i: IncomeStream): i is SocialSecurity => i.kind === "social-security";
-
-const PRESET_KEYS = ["returnBefore", "returnAfter", "volatilityBefore", "volatilityAfter", "inflation"] as const;
-
-function matchingPreset(a: Assumptions) {
-  return ASSUMPTION_PRESETS.find((p) => PRESET_KEYS.every((k) => same(p.values[k], a[k])));
-}
 
 const LEGACY_OPTIONS: { value: LegacyMode; label: string; hint: string }[] = [
   { value: "preserve", label: "Live off returns", hint: "Spend what the money earns and keep the nest egg you retire with intact, in today's dollars." },
@@ -116,11 +108,11 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan) => Plan; piece: 
 ];
 
 /** Applies each changed decision alone to the plan to see which one does the work. Steady path only, so it's quick. */
-function drivers(plan: Plan, scenario: Plan, base: Result): Driver[] {
+function drivers(plan: Plan, scenario: Plan, base: Result, today: Date): Driver[] {
   const out: Driver[] = [];
   for (const d of DIMENSIONS) {
     if (!differs(d.piece(plan), d.piece(scenario))) continue;
-    const r = project(d.take(plan, scenario), { runs: 0, skipEarliest: true });
+    const r = project(d.take(plan, scenario), { runs: 0, skipEarliest: true, today });
     out.push({ label: d.label, funded: (r.fundedRatio - base.fundedRatio) * 100 });
   }
   return out.sort((a, b) => Math.abs(b.funded) - Math.abs(a.funded));
@@ -148,7 +140,7 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   const [top, second] = list;
   const needs = (
     <>
-      Your needs alone last in <b>{percent(now.odds.needsLast)}</b> of market histories{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${percent(base.odds.needsLast)} in your plan)` : ""}.
+      Needs are safe in <b>{percent(now.odds.needsLast)}</b> of market histories{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${percent(base.odds.needsLast)} in your plan)` : ""}.
     </>
   );
   if (Math.abs(dFunded) < 0.5 && Math.abs(dLasts) < 0.5) {
@@ -160,7 +152,7 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   }
   return (
     <p className="comment">
-      Funding goes from <b>{percent(Math.max(0, base.fundedRatio))}</b> to <b>{percent(Math.max(0, now.fundedRatio))}</b>, and the chance the money lasts from <b>{percent(base.odds.lasts)}</b> to{" "}
+      Funding goes from <b>{percent(Math.max(0, base.fundedRatio))}</b> to <b>{percent(Math.max(0, now.fundedRatio))}</b>, and everything funded in market histories from <b>{percent(base.odds.lasts)}</b> to{" "}
       <b>{percent(now.odds.lasts)}</b>.{" "}
       {list.length === 0 ? null : list.length === 1 ? (
         <>That is all {top.label}.</>
@@ -218,9 +210,7 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
   const advisor = lever.advisor === "you" ? "Just the two of you" : `Worth asking: ${ADVISORS[lever.advisor].title}`;
   return (
     <li className="wi-move">
-      <span className={`wi-avatar wi-avatar--${lever.advisor}`} aria-hidden>
-        {ADVISOR_INITIALS[lever.advisor]}
-      </span>
+      <AdvisorAvatar who={lever.advisor} size={38} />
       <div className="wi-move__main">
         <b>{lever.label}</b>
         <p className="note">{lever.detail}</p>
@@ -243,7 +233,7 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
           </dd>
         </div>
         <div>
-          <dt>Money lasts</dt>
+          <dt>Everything funded in markets</dt>
           <dd>
             <Effect value={impact.dLasts} format={points} better="up" />
           </dd>
@@ -261,7 +251,7 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
 
 /* ------------------------------------------------------------ page */
 
-export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario, scenarioBase, setScenario }: WhatIfProps) {
+export function WhatIfPage({ plan, result, update, levers, advisor, go, today, scenario, scenarioBase, setScenario }: WhatIfProps) {
   const nextOpen = nextDecision(advisor);
   const draft = scenario ?? plan;
   const active = scenario !== null;
@@ -269,10 +259,10 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario
 
   // The scenario is projected on a deferred copy so dragging a slider stays smooth.
   const deferredDraft = useDeferredValue(draft);
-  const projected = useMemo(() => (active ? project(deferredDraft) : null), [active, deferredDraft]);
+  const projected = useMemo(() => (active ? project(deferredDraft, { today }) : null), [active, deferredDraft, today]);
   const out = projected ?? result;
   const outPlan = active ? deferredDraft : plan;
-  const list = useMemo(() => (active ? drivers(plan, deferredDraft, result) : []), [active, plan, deferredDraft, result]);
+  const list = useMemo(() => (active ? drivers(plan, deferredDraft, result, today) : []), [active, plan, deferredDraft, result, today]);
   const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
 
 
@@ -280,7 +270,6 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario
   const couple = draft.people.length > 1;
   const [deathState, setDeathState] = useState<{ person: PersonIndex; age: number | null; spending: number }>({ person: 0, age: null, spending: SURVIVOR_SPENDING });
   const deathPerson: PersonIndex = couple && deathState.person < draft.people.length ? deathState.person : 0;
-  const today = useMemo(() => new Date(), []);
   const death = useMemo(() => {
     if (!couple) return null;
     const p = draft.people[deathPerson];
@@ -344,7 +333,7 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario
 
   /* Built-in costs and fees. */
   const fee = draft.assumptions.fees;
-  const feeChoices = FEE_CHOICES.some((f) => same(f, fee)) ? FEE_CHOICES.map((f) => (same(f, fee) ? fee : f)) : [...FEE_CHOICES, fee].sort((a, b) => a - b);
+  const feeChoices = FEE_CHOICES.some((f) => sameNumber(f, fee)) ? FEE_CHOICES.map((f) => (sameNumber(f, fee) ? fee : f)) : [...FEE_CHOICES, fee].sort((a, b) => a - b);
   const costOf = (ids: string[]) => out.costs.filter((c) => ids.includes(c.id)).reduce((n, c) => n + c.averageAnnual, 0);
   const feeCost = costOf(["fees"]);
   const healthCost = costOf(HEALTH);
@@ -898,7 +887,7 @@ export function WhatIfPage({ plan, result, update, levers, advisor, go, scenario
 
           <div className="wi-mini" aria-hidden>
             <span>
-              Money lasts <b>{percent(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={points} better="up" />}
+              Everything funded <b>{percent(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={points} better="up" />}
             </span>
             <span>
               Funded <b>{percent(Math.max(0, out.fundedRatio))}</b> {active && <Delta value={dFunded} format={points} better="up" />}

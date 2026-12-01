@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import type { Advisor, LeverImpact } from "../engine";
 import { ADVISORS, ADVISOR_ORDER, type Recommendation } from "../guidance";
+import { AdvisorAvatar } from "../components/Avatar";
 import { money, monthLabelLong, percent, points } from "../format";
 import type { PageProps } from "./types";
 import "./NextStepsPage.css";
@@ -11,8 +12,6 @@ const STORAGE_KEY = "haus-next-checked";
 const URGENCY_LABEL: Record<Recommendation["urgency"], string> = { now: "Now", soon: "Before freedom", later: "Worth doing" };
 
 const START_COUNT = 3;
-
-const ADVISOR_INITIALS: Record<Advisor, string> = { you: "You", planner: "FP", tax: "Tx", estate: "Es", insurance: "In" };
 
 /** The first sentence, enough to say why without the whole case. */
 const firstSentence = (text: string) => text.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? text;
@@ -75,7 +74,7 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
     ["Nest egg needed", money(result.requirement.nestEgg)],
     ["Projected at freedom", money(result.projectedAtFreedom)],
     ["Saving now", `${money(plan.savings.monthlyContribution)} a month`],
-    ["Chance the money lasts", percent(result.odds.lasts)],
+    ["Everything funded in markets", percent(result.odds.lasts)],
   ];
 
   const printable = groups.filter((g) => g.advisor !== "you" || g.items.some((r) => r.questions.length > 0));
@@ -121,15 +120,11 @@ export function NextStepsPage({ plan, result, recs, levers, go }: PageProps) {
   const impactPills = (impact: LeverImpact) => (
     <span className="next__impact">
       <span className={`tag ${impact.dFunded > 0.5 ? "next__pill--good" : impact.dFunded < -0.5 ? "next__pill--bad" : ""}`}>{points(impact.dFunded)} funded</span>
-      {Math.abs(impact.dLasts) >= 0.5 && <span className={`tag ${impact.dLasts > 0 ? "next__pill--good" : "next__pill--bad"}`}>{points(impact.dLasts)} chance it lasts</span>}
+      {Math.abs(impact.dLasts) >= 0.5 && <span className={`tag ${impact.dLasts > 0 ? "next__pill--good" : "next__pill--bad"}`}>{points(impact.dLasts)} everything funded</span>}
     </span>
   );
 
-  const avatar = (advisor: Advisor) => (
-    <span className={`next__avatar next__avatar--${advisor}`} aria-hidden>
-      {ADVISOR_INITIALS[advisor]}
-    </span>
-  );
+  const avatar = (advisor: Advisor) => <AdvisorAvatar who={advisor} size={34} />;
 
   const byUrgency = (u: Recommendation["urgency"]) => recs.filter((r) => r.urgency === u).length;
 

@@ -1,0 +1,104 @@
+/* ---- Person avatars */
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 750;
+  color: #fff;
+}
+
+.avatar--0 {
+  background: var(--primary);
+}
+
+.avatar--1 {
+  background: #e0457b;
+}
+
+.avatar--s24 {
+  width: 24px;
+  height: 24px;
+  font-size: 11.5px;
+}
+
+.avatar--s28 {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+
+.avatar--s36 {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+
+.avatar--s40 {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.avatar--s44 {
+  width: 44px;
+  height: 44px;
+  font-size: 17px;
+}
+
+/* ---- Advisor avatars: who a suggestion is for */
+
+.advisor-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 750;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.advisor-avatar--planner {
+  background: var(--green-soft);
+  color: #0b6b39;
+}
+
+.advisor-avatar--tax {
+  background: #fdf0d2;
+  color: #7a4d00;
+}
+
+.advisor-avatar--estate {
+  background: #efe7fd;
+  color: #5b34b0;
+}
+
+.advisor-avatar--insurance {
+  background: #fde7f0;
+  color: #a3245b;
+}
+
+.advisor-avatar--s24 {
+  width: 24px;
+  height: 24px;
+  font-size: 9px;
+}
+
+.advisor-avatar--s30 {
+  width: 30px;
+  height: 30px;
+  font-size: 10.5px;
+}
+
+.advisor-avatar--s34 {
+  width: 34px;
+  height: 34px;
+  font-size: 11.5px;
+}
+
+.advisor-avatar--s38 {
+  width: 38px;
+  height: 38px;
+  font-size: 12px;
+}
