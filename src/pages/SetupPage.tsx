@@ -266,10 +266,10 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
     { id: "about", title: "About you", summary: people.map((p, i) => nameOf(p, i)).join(" & ") },
     { id: "freedom", title: "Your freedom", summary: `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}` },
     { id: "goals", title: "What freedom holds", summary: `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}` },
-    { id: "money", title: "What you have", summary: `${moneyShort(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
+    { id: "money", title: "Assets", summary: `${moneyShort(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
     {
       id: "income",
-      title: "What comes in",
+      title: "Income",
       summary:
         income > 0 || lumpSums > 0
           ? [income > 0 && `${moneyShort(income)} a year`, lumpSums > 0 && `${moneyShort(lumpSums)} lump sum`].filter(Boolean).join(" + ")
@@ -314,14 +314,14 @@ export function SetupPage({ plan, result, update, levers, recs, go }: PageProps)
         };
       case 4:
         return {
-          heading: "What you have today",
+          heading: "Assets",
           lead: "Round numbers from your most recent statements are enough.",
           content: <MoneyStep plan={plan} update={update} />,
           next: "Next",
         };
       case 5:
         return {
-          heading: "What comes in",
+          heading: "Income",
           lead: "Money that arrives in freedom without touching your savings: Social Security first, then anything else.",
           content: <IncomeStep plan={plan} update={update} />,
           next: "Next",
