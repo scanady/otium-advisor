@@ -23,7 +23,7 @@ import { freedomMarkets } from "./investing";
  * decision); take-home pay stands in for wages when filling brackets.
  */
 
-/** What heirs pay on inherited pre-tax accounts and HSAs, emptied within 10 years: an assumed ordinary rate. */
+/** What heirs pay on inherited pre-tax accounts and HSAs by default (plan.tax.heirsRate overrides). */
 export const HEIRS_TAX = 0.2;
 /** Brokerage withdrawals: the share that's gain, without a record of what you paid. */
 const GAIN_SHARE = 0.5;
@@ -241,6 +241,8 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
   const people = plan.people;
   const hsaOwners = hsaOwnersOf(plan);
   const { order, convertTo, taxableNow } = plan.tax;
+  const heirsRate = plan.tax.heirsRate ?? HEIRS_TAX;
+  const marketplace = !!plan.baseline.find((x) => x.id === "health-before-medicare" && x.enabled && x.amount > 0);
   const rows: TaxYearRow[] = [];
   const magiHistory: number[] = [];
   const paidCost = new Float64Array(Math.max(0, end - start));
@@ -260,7 +262,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
       if (!alive[i] && b.preTax[i] > 0) {
         const heir = alive.findIndex(Boolean);
         if (heir >= 0) b.preTax[heir] += b.preTax[i];
-        else b.taxable += b.preTax[i] * (1 - HEIRS_TAX);
+        else b.taxable += b.preTax[i] * (1 - heirsRate);
         b.preTax[i] = 0;
       }
     });
@@ -287,6 +289,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
     const need = y.months.reduce((s, f) => s + Math.max(0, f.need), 0);
     const contributions = sum("contribution");
     const saving = y.months.every((f) => f.before);
+    const onMarketplace = marketplace && y.months.some((f) => !f.before && people.some((p, i) => alive[i] && ageAt(p, f.m) < 65));
 
     // Required withdrawals come from the prior year-end balance.
     const rmds = people.map((p, i) => (alive[i] && ages[i] >= rmdAge(p.birthYear) && b.preTax[i] > 0 ? b.preTax[i] / (rmdDivisor(ages[i]) || 1) : 0));
@@ -372,7 +375,9 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
         if (Math.abs(next - cost) < 1) break;
         cost = next;
       }
-      if (convertTo === null || saving) break;
+      // Conversions raise the income that sets marketplace premium help (IRC §36B), which can cost
+      // more than the conversion saves; the plan doesn't convert while anyone relies on that cover.
+      if (convertTo === null || saving || onMarketplace) break;
       const top = bracketTop(convertTo, status, baseYear);
       const room = Math.max(0, avail.preTax.reduce((s, x) => s + Math.max(0, x), 0) - draw.preTax.reduce((s, x) => s + x, 0));
       let lo = 0;
@@ -558,7 +563,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
     effectiveRate: needPaid + lifetimeTax > 0 ? lifetimeTax / (needPaid + lifetimeTax) : 0,
     converted,
     end: endBalances,
-    heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * HEIRS_TAX,
+    heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * heirsRate,
     start,
     taxCost,
   };

@@ -1109,7 +1109,7 @@ function toHeirs(plan: Plan, today: Date, t: Timeline, years: YearRow[], f: Flow
   const estate = end + f.assetsLeft + f.insuranceLeft;
   const last = t.end - 1;
   const death = stateRules(stateAt(plan, last), plan).estateTax(estate, Math.floor(last / 12), today.getFullYear(), plan.assumptions.inflation);
-  return end * (1 - taxedShare * HEIRS_TAX) + f.assetsLeft + f.insuranceLeft - death;
+  return end * (1 - taxedShare * (plan.tax.heirsRate ?? HEIRS_TAX)) + f.assetsLeft + f.insuranceLeft - death;
 }
 
 /**

@@ -358,6 +358,13 @@ export function AssumptionsPage({ plan, result, update, go }: PageProps) {
             </label>
           </div>
         )}
+        <div className="as-target">
+          <label className="as-target__field">
+            <span>Your heirs' income tax rate on inherited pre-tax accounts and HSAs</span>
+            <NumberField kind="percent" label="Heirs' tax rate" value={plan.tax.heirsRate} min={0} max={0.5} onChange={(n) => update((p) => ({ ...p, tax: { ...p.tax, heirsRate: n } }))} width="6rem" />
+          </label>
+          <p className="note">They must empty those accounts within 10 years, taxed at their own bracket. Roth money passes tax-free. This decides whether Roth conversions help them.</p>
+        </div>
         <p className="comment as-legacy-comment">
           {plan.legacy.mode === "spend" ? (
             <>

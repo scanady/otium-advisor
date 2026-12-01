@@ -456,9 +456,14 @@ export interface TaxSettings {
   order: DrawOrder;
   /** Convert pre-tax savings to Roth each year in freedom up to the top of this federal bracket; null for none. */
   convertTo: number | null;
+  /**
+   * Income tax rate your heirs pay on inherited pre-tax accounts and HSAs, which they must empty
+   * within 10 years. Their bracket, not yours: it decides whether Roth conversions help them.
+   */
+  heirsRate: number;
 }
 
-export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, taxableNow: null, order: "conventional", convertTo: null };
+export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, taxableNow: null, order: "conventional", convertTo: null, heirsRate: 0.2 };
 
 /**
  * A spending guardrail: in a year that starts with savings more than `behind` short of where the

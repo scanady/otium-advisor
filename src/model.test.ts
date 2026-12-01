@@ -27,6 +27,10 @@ function plain(plan: Plan): Plan {
   };
 }
 
+/** Retiree cover from an employer instead of the marketplace: conversions before 65 are allowed. */
+function noMarketplace(plan: Plan): Plan {
+  return { ...plan, baseline: plan.baseline.map((b) => (b.id === "health-before-medicare" ? { ...b, enabled: false } : b)) };
+}
 const sample = samplePlan();
 const rich = plain(withAccounts(sample, [newAccount("401k", 0, 1_800_000), newAccount("401k", 1, 900_000), newAccount("brokerage", "joint", 600_000), newAccount("roth-ira", 1, 200_000)]));
 const single: Plan = { ...plain(withAccounts(sample, [newAccount("401k", 0, 1_400_000), newAccount("brokerage", 0, 300_000)])), people: [sample.people[0]], income: sample.income.filter((i) => i.kind !== "social-security" || i.person === 0) };
@@ -70,9 +74,9 @@ describe.each(households)("%s", (_, plan) => {
 
   for (const top of [0.12, 0.22, 0.24]) {
     it(`converting "to ${top * 100}%" never goes past that bracket, and costs money the same year`, () => {
-      const conv: Plan = { ...auto, tax: { ...auto.tax, convertTo: top } };
+      const conv: Plan = noMarketplace({ ...auto, tax: { ...auto.tax, convertTo: top } });
       const tp = taxPlan(conv, today);
-      const none = taxPlan(auto, today);
+      const none = taxPlan(noMarketplace(auto), today);
       for (const y of tp.years.filter((x) => x.converted > 0)) expect(y.bracket).toBeLessThanOrEqual(top + 1e-9);
       const first = tp.years.find((x) => x.converted > 0);
       if (first) expect(first.balance).toBeLessThanOrEqual(none.years.find((x) => x.year === first.year)!.balance + 1);
@@ -125,7 +129,7 @@ describe("the freedom year", () => {
   it("counts the months of pay before freedom when filling a conversion bracket", () => {
     // Alex stops in September 2035: January–August pay already fills part of the 22% bracket.
     const converted = (taxableNow: number) => {
-      const plan: Plan = { ...rich, tax: { ...rich.tax, taxableNow, convertTo: 0.22 } };
+      const plan: Plan = noMarketplace({ ...rich, tax: { ...rich.tax, taxableNow, convertTo: 0.22 } });
       return taxPlan(plan, today).years.find((y) => y.year === 2035)!.converted;
     };
     expect(converted(0) - converted(150_000)).toBeGreaterThan(90_000);
@@ -141,5 +145,26 @@ describe("spending in proportion", () => {
     const early = (p: Plan) => taxPlan(p, today).years.filter((y) => y.year >= 2035 && y.year <= 2040);
     const hsa = (p: Plan) => early(p).reduce((s, y) => s + y.fromHsa, 0);
     expect(hsa(withHsa("proportional"))).toBeLessThanOrEqual(hsa(withHsa("conventional")) + 1);
+  });
+});
+
+describe("which drawdown strategy leaves heirs more", () => {
+  // Mostly pre-tax, no marketplace cover, spending its savings down.
+  const base = noMarketplace(rich);
+  const heirs = (heirsRate: number, convertTo: number | null) => project({ ...base, tax: { ...base.tax, heirsRate, convertTo } }, { today, runs: 0, skipEarliest: true }).toHeirs;
+
+  it("converting at 22% beats no conversions when heirs would pay 37%", () => {
+    expect(heirs(0.37, 0.22)).toBeGreaterThan(heirs(0.37, null));
+  });
+
+  it("no conversions beat converting at 24% when heirs would pay 10%", () => {
+    expect(heirs(0.1, null)).toBeGreaterThan(heirs(0.1, 0.24));
+  });
+
+  it("never converts while either of you relies on marketplace cover before 65", () => {
+    const tp = taxPlan({ ...rich, tax: { ...rich.tax, convertTo: 0.22 } }, today);
+    // Jordan, the younger, turns 65 in August 2043.
+    for (const y of tp.years.filter((x) => x.year < 2043)) expect(y.converted).toBe(0);
+    expect(tp.converted).toBeGreaterThan(0);
   });
 });

@@ -838,14 +838,14 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       advisor: "tax",
       needs: ["savings", "social-security", "income", "spending"],
       after: ["freedom-date", "social-security"],
-      provisional: "The year-by-year tax figures behind these options are being corrected: conversions are currently overstated. Until then the advisor shows the options without recommending one.",
+      provisional: plan.tax.taxableNow === null ? "Without this year's taxable income, the plan guesses how full your brackets are before freedom." : null,
       priced: true,
       options: strategies.map((s) => {
         const converted = s.tax.convertTo === null ? 0 : taxPlan({ ...plan, tax: s.tax }, today).converted;
         return {
           id: s.id,
           label: s.label,
-          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${money(converted)} in all. The tax is paid as you go.`,
+          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${money(converted)} in all, none while either of you relies on marketplace health cover. The tax is paid as you go.`,
           apply: (p: Plan) => ({ ...p, tax: { ...p.tax, order: s.tax.order, convertTo: s.tax.convertTo } }),
           current: plan.tax.order === s.tax.order && plan.tax.convertTo === s.tax.convertTo,
           actions:
@@ -854,12 +854,27 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
               : [{ text: `Each December from freedom, convert pre-tax savings to Roth up to the top of the ${percent(s.tax.convertTo)} bracket; ask a tax advisor to size it each year`, who: "tax" as Advisor, dueDays: null }],
         };
       }),
-      advise: () => ({
-        recommended: null,
-        reason: "No recommendation for now: the way conversions are counted overstates what they're worth, so ranking these options could point the wrong way. Talk this one through with a tax advisor.",
-        flip: null,
-      }),
-      basisOf: (p) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
+      advise: (ev) => {
+        // Strategies move tax between years, which the market histories can't see (the tax is worked
+        // out once, on the steady path). So: keep only options as safe and as funded as the best, to
+        // the point, then choose on what's left after every tax, including the heirs' at their rate.
+        const priced = ev.filter((e) => e.metrics);
+        if (!priced.length) return { recommended: null, reason: "Working out the figures…", flip: null };
+        const bestNeeds = Math.max(...priced.map((e) => band(e.metrics!.needsLast)));
+        const bestFunded = Math.max(...priced.map((e) => band(funded(e.metrics!))));
+        const close = priced.filter((e) => band(e.metrics!.needsLast) >= bestNeeds - 1 && band(funded(e.metrics!)) >= bestFunded - 1);
+        const ranked = [...close].sort((a, b) => b.metrics!.legacy - a.metrics!.legacy);
+        const best = ranked[0];
+        if (!best) return { recommended: null, reason: "Working out the figures…", flip: null };
+        const next = ranked[1];
+        const heirs = percent(plan.tax.heirsRate);
+        const reason = next
+          ? `Needs and funding come out within a point either way, and this leaves heirs ${money(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
+          : `It's the only option that keeps needs and funding as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
+        const flip = `If your heirs' tax rate is far from ${heirs} (set it on Assumptions), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
+        return { recommended: best.option.id, reason, flip };
+      },
+      basisOf: (p) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, p.tax.heirsRate, p.tax.taxableNow, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
       revisitMonths: 12,
     });
   }

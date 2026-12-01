@@ -69,7 +69,7 @@ describe("the tax plan", () => {
   });
 
   it("moves money to Roth when converting, and pays more tax up front for it", () => {
-    const plan = withAccounts(samplePlan());
+    const plan = { ...withAccounts(samplePlan()), baseline: samplePlan().baseline.map((b) => (b.id === "health-before-medicare" ? { ...b, enabled: false } : b)) };
     const none = taxPlan(plan, today);
     const conv = taxPlan({ ...plan, tax: { ...plan.tax, convertTo: 0.22 } }, today);
     expect(conv.converted).toBeGreaterThan(0);
