@@ -36,7 +36,7 @@ const NAV_GROUPS: { label: string; pages: PageId[] }[] = [
   { label: "Detail", pages: ["years", "assumptions"] },
 ];
 
-/** `#/money/have` → page "money", section "have". */
+/** `#/money/assets` → page "money", section "assets". */
 const routeFromHash = (): { page: PageId; section: string | null } => {
   const [id, section] = location.hash.replace(/^#\/?/, "").split("/");
   const page = PAGES.find((p) => p.id === id)?.id;

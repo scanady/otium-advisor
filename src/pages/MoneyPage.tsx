@@ -56,8 +56,8 @@ function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: numbe
 /** The Money page's tabs, in the order Set up asks about them. */
 export const MONEY_TABS = [
   { id: "people", label: "People" },
-  { id: "have", label: "What you have" },
-  { id: "income", label: "What comes in" },
+  { id: "assets", label: "Assets" },
+  { id: "income", label: "Income" },
   { id: "protection", label: "Protection" },
 ] as const;
 
@@ -148,7 +148,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
             </div>
           )}
 
-          {tab === "have" && (
+          {tab === "assets" && (
             <>
               <div className="mn-hero__text">
                 <h2 id="mn-hero-title" className="mn-hero__title">
@@ -350,7 +350,7 @@ export function MoneyPage({ plan, result, update, go, section }: PageProps) {
         </>
         )}
 
-        {tab === "have" && (
+        {tab === "assets" && (
         <>
         <section className="sec mn-span-12" aria-labelledby="m-savings">
           <div className="sec__head">
