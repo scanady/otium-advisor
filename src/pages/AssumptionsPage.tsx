@@ -2,7 +2,7 @@ import { taxPlan } from "../taxplan";
 import { useDeferredValue, useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField, Segmented } from "../components/fields";
-import { RadioGroup } from "../components/RadioGroup";
+import { RadioCard, RadioGroup } from "../components/RadioGroup";
 import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
 import { count, money, percent, points, rate, signed } from "../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type LegacyMode, type Plan } from "../plan";
@@ -234,13 +234,11 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
         </div>
         <RadioGroup className="as-cards" label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
-            <button
+            <RadioCard
               key={pr.id}
-              type="button"
-              role="radio"
-              aria-checked={preset?.id === pr.id}
               className="as-card"
-              onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
+              checked={preset?.id === pr.id}
+              onSelect={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
             >
               <span className="as-card__top">
                 <b className="as-card__title">{pr.label}</b>
@@ -249,17 +247,17 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
               </span>
               <span className="as-card__text">{pr.summary}</span>
               {rowOf(pr.values)}
-            </button>
+            </RadioCard>
           ))}
           {!preset && (
-            <button type="button" role="radio" aria-checked className="as-card as-card--custom" disabled>
+            <RadioCard className="as-card as-card--custom" checked disabled>
               <span className="as-card__top">
                 <b className="as-card__title">Custom</b>
                 <span className="as-dot" aria-hidden />
               </span>
               <span className="as-card__text">Your own numbers, set below. Choosing a preset replaces them (fees and tax on withdrawals stay as they are).</span>
               {rowOf(a)}
-            </button>
+            </RadioCard>
           )}
         </RadioGroup>
         <p className="note as-note">Swings are shown as while saving / in freedom. Returns are after inflation and before fees; fees and tax on withdrawals are set separately below.</p>
@@ -463,14 +461,7 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
           {LEGACY.map((l) => {
             const on = plan.legacy.mode === l.mode;
             return (
-              <button
-                key={l.mode}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                className="as-card as-card--legacy"
-                onClick={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}
-              >
+              <RadioCard key={l.mode} className="as-card as-card--legacy" checked={on} onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}>
                 <span className="as-card__top">
                   <b className="as-card__title">{l.title}</b>
                   <span className="as-dot" aria-hidden />
@@ -480,7 +471,7 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
                   <i>Nest egg needed at freedom</i>
                   <b className="num">{money(needed[l.mode])}</b>
                 </span>
-              </button>
+              </RadioCard>
             );
           })}
         </RadioGroup>

@@ -11,7 +11,7 @@ import type { Advice, Decision, Evaluated, StageId, Status, Urgency } from "./ty
 export type PricedOptions = Record<string, Record<string, DecisionMetrics>>;
 
 /** Prices every option that changes the plan. Heavy: run it in a worker. */
-export function priceDecisions(plan: Plan, today: Date = new Date()): PricedOptions {
+export function priceDecisions(plan: Plan, today: Date): PricedOptions {
   const out: PricedOptions = {};
   const base = decisionMetrics(plan, today);
   for (const d of decisionsFor(plan, today)) {
@@ -32,7 +32,7 @@ export interface DecisionView {
 export const isPriced = (v: DecisionView) => !v.decision.priced || v.evaluated.every((e) => e.metrics);
 
 /** Every decision with its options priced (where `priced` has them), its advice and its status. */
-export function advisorView(plan: Plan, priced: PricedOptions | null, material: Map<string, number> | null, today: Date = new Date()): { checks: Check[]; items: DecisionView[] } {
+export function advisorView(plan: Plan, priced: PricedOptions | null, material: Map<string, number> | null, today: Date): { checks: Check[]; items: DecisionView[] } {
   const ctx = buildContext(plan, today);
   const checks = checkFigures(plan, today, material ?? undefined);
   const decisions = decisionsIn(ctx);
@@ -72,7 +72,7 @@ export interface AdvisorSnapshot {
   open: OpenDecision[];
 }
 
-export function advisorSnapshot(plan: Plan, today: Date = new Date()): AdvisorSnapshot {
+export function advisorSnapshot(plan: Plan, today: Date): AdvisorSnapshot {
   const priced = priceDecisions(plan, today);
   const material = materiality(plan, listFigures(plan), today);
   const { items } = advisorView(plan, priced, material, today);

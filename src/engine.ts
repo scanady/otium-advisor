@@ -1169,7 +1169,7 @@ export interface EarlyDeathCheck {
 }
 
 /** How the plan holds up if one of you dies early, and the life cover that would close the gap. Steady path only. */
-export function earlyDeathCheck(plan: Plan, death: EarlyDeath, today?: Date): EarlyDeathCheck {
+export function earlyDeathCheck(plan: Plan, death: EarlyDeath, today: Date): EarlyDeathCheck {
   const opts = { today, runs: 0, skipEarliest: true };
   const base = project(plan, opts);
   const survivor = project(plan, { ...opts, earlyDeath: death });
@@ -1194,7 +1194,7 @@ export function earlyDeathCheck(plan: Plan, death: EarlyDeath, today?: Date): Ea
 }
 
 export interface ProjectOptions {
-  today?: Date;
+  today: Date;
   /** Random runs for the odds; 0 skips them. */
   runs?: number;
   /** Skip the earliest-freedom search (slow-ish). */
@@ -1242,7 +1242,7 @@ export interface Scenario {
   keep?: (tier: Tier) => boolean;
 }
 
-export function taxFlows(plan: Plan, today: Date = new Date(), scenario: Scenario = {}): TaxFlows {
+export function taxFlows(plan: Plan, today: Date, scenario: Scenario = {}): TaxFlows {
   const t = timelineFor(plan, today, freedomMonth(plan));
   const all = buildFlows(plan, t, scenario.death);
   const f = scenario.keep ? filterFlows(all, scenario.keep, null) : all;
@@ -1370,8 +1370,8 @@ function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perD
   return Math.max(0, b);
 }
 
-export function project(input: Plan, options: ProjectOptions = {}): Result {
-  const today = options.today ?? new Date();
+export function project(input: Plan, options: ProjectOptions): Result {
+  const today = options.today;
   const runs = options.runs ?? 1000;
   const death = options.earlyDeath;
   const plan = death ? withEarlyDeath(input, death) : input;
@@ -1684,7 +1684,7 @@ export interface LeverImpact {
  */
 export const LEVER_RUNS = 1000;
 
-export function measure(plan: Plan, today?: Date): Metrics {
+export function measure(plan: Plan, today: Date): Metrics {
   const r = project(plan, { today, runs: LEVER_RUNS });
   return {
     fundedRatio: r.fundedRatio,
@@ -1815,7 +1815,7 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
       advisor: "estate",
       apply: (p) => {
         // Savings leave half their principal; what the assets leave still counts on top when it counts.
-        const r = project(p, { runs: 0, skipEarliest: true });
+        const r = project(p, { today, runs: 0, skipEarliest: true });
         const target = r.requirement.nestEgg / 2 + (p.legacy.countAssets ? r.assetsLeft : 0);
         return { ...p, legacy: { ...p.legacy, mode: "target", target: Math.round(target / 10_000) * 10_000 } };
       },
@@ -1824,7 +1824,7 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
   return levers;
 }
 
-export function evaluateLevers(plan: Plan, levers?: Lever[], today: Date = new Date()): LeverImpact[] {
+export function evaluateLevers(plan: Plan, levers: Lever[] | undefined, today: Date): LeverImpact[] {
   const base = measure(plan, today);
   return (levers ?? availableLevers(plan, today))
     .map((lever) => {

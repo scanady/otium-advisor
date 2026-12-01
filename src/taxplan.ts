@@ -230,7 +230,7 @@ const drawTotal = (d: Draw) => d.rmd + d.hsaMedical + d.cash + d.taxable + d.pre
  * the projection's own timing and returns, so the two agree; tax is worked out for each calendar
  * year and paid through the year with the withdrawals.
  */
-export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario = {}): TaxPlan {
+export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPlan {
   const { years, start, end } = yearsOf(plan, today, scenario);
   const a = plan.assumptions;
   const fees = a.fees ?? 0;
@@ -578,7 +578,7 @@ export function taxPlan(plan: Plan, today: Date = new Date(), scenario: Scenario
 }
 
 /** The plan with its displayed withdrawal tax worked out by the tax plan, when that's automatic. */
-export function withAutoTax(plan: Plan, today: Date = new Date()): Plan {
+export function withAutoTax(plan: Plan, today: Date): Plan {
   if (!plan.assumptions.withdrawalTaxAuto) return plan;
   const rate = Math.round(taxPlan(plan, today).effectiveRate * 1000) / 1000;
   return rate === plan.assumptions.withdrawalTax ? plan : { ...plan, assumptions: { ...plan.assumptions, withdrawalTax: rate } };

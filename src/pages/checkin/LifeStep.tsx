@@ -5,6 +5,7 @@ import { NumberField, Slider } from "../../components/fields";
 import { Switch } from "../../components/Switch";
 import { retireMonth } from "../../engine";
 import { ageLabel, money, monthLabel } from "../../format";
+import { nameOf } from "../../people";
 import type { UpdatePlan } from "../types";
 import { type LifeId, type LifeState } from "./draft";
 import { AddedGoals, Chips, type Ctx, addGoalFrom } from "./shared";
@@ -86,7 +87,7 @@ export function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
                 <span key={i} className="ci-person">
                   <Avatar index={i} name={p.name} />
                   <NumberField
-                    label={`Plan ${p.name} through age`}
+                    label={`Plan ${nameOf(p, i)} through age`}
                     min={60}
                     max={120}
                     width="5rem"
@@ -118,7 +119,11 @@ export function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
         <>
           <Chips label="Add a home goal" templates={["Home upkeep", "Second home", "Something else"]} onAdd={(t) => addGoalFrom(update, t)} />
           <p className="note">
-            The plan doesn't model selling or downsizing a home. Price a big repair or purchase as a goal here, and bring a sale to your planner.
+            Selling or downsizing goes with the home itself: set when to sell, and what the next one costs, in{" "}
+            <button type="button" className="link" onClick={() => goStep(1)}>
+              your savings step
+            </button>
+            . Price a big repair or purchase as a goal here.
           </p>
         </>
       );
@@ -135,10 +140,10 @@ export function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
           {plan.people.map((person, i) => (
             <div key={i} className="ci-more__row ci-more__row--slider">
               <span className="ci-more__label">
-                When {person.name} stops working <b>{monthLabel(retireMonth(person))}</b>
+                When {nameOf(person, i)} stops working <b>{monthLabel(retireMonth(person))}</b>
               </span>
               <Slider
-                label={`${person.name}'s age when they stop working`}
+                label={`${nameOf(person, i)}'s age when they stop working`}
                 value={person.retireAge}
                 min={Math.min(50, Math.floor(person.retireAge))}
                 max={Math.max(75, Math.ceil(person.retireAge))}

@@ -58,7 +58,7 @@ const dash = (n: number, format: (n: number) => string = money) => (Math.round(n
 type Group = "saving" | "freedom";
 const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
 
-export function YearsPage({ plan, result }: PageProps) {
+export function YearsPage({ plan, result, today }: PageProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState<Set<Column>>(() => new Set());
   const toggle = (c: Column, on: boolean) =>
@@ -76,10 +76,10 @@ export function YearsPage({ plan, result }: PageProps) {
 
   /** Built-in costs by year: the full plan's spending minus the same plan with every built-in cost switched off. Baseline flows are additive, so this is exact. */
   const builtInByYear = useMemo(() => {
-    const bare = project({ ...plan, baseline: plan.baseline.map((b) => ({ ...b, enabled: false })) }, { runs: 0, skipEarliest: true });
+    const bare = project({ ...plan, baseline: plan.baseline.map((b) => ({ ...b, enabled: false })) }, { today, runs: 0, skipEarliest: true });
     const without = new Map(bare.years.map((r) => [r.year, r.goalSpending]));
     return new Map(result.years.map((r) => [r.year, Math.max(0, r.goalSpending - (without.get(r.year) ?? r.goalSpending))]));
-  }, [plan, result.years]);
+  }, [plan, result.years, today]);
 
   const upcoming = useMemo(() => result.events.filter((e) => e.month >= t.start).slice(0, 5), [result.events, t.start]);
 

@@ -5,15 +5,11 @@ import type { Person, Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { Avatar } from "./Avatar";
 import { Slider } from "./fields";
+import { useToday } from "./today";
 import "./RetirementDates.css";
 
 const MIN_AGE = 50;
 const MAX_AGE = 75;
-
-const thisMonth = (): Month => {
-  const now = new Date();
-  return monthOf(now.getFullYear(), now.getMonth() + 1);
-};
 
 /** "3 yr 2 mo from now" / "this month" / "2 yr ago". */
 function fromNow(m: Month, now: Month): string {
@@ -28,7 +24,8 @@ function fromNow(m: Month, now: Month): string {
 export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
   const couple = people.length > 1;
-  const now = thisMonth();
+  const today = useToday();
+  const now = monthOf(today.getFullYear(), today.getMonth() + 1);
   const months = people.map(retireMonth);
   const first = firstRetiree(people);
   const freedom = months[first];

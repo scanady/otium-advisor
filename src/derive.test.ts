@@ -4,23 +4,25 @@ import { describeChanges } from "./changes";
 import { applyDerived, estimateTaxableNow, setHomeState, suggestedMaxSaving } from "./derive";
 import { blankPlan, incomeLabel, newAsset, newIncome, normalizePlan, samplePlan, type Plan } from "./plan";
 
+const today = new Date(2026, 11, 1);
+
 const withAccounts = (p: Plan): Plan =>
   setSavings(p, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 500_000), newAccount("roth-ira", 1, 500_000)] }));
 
 describe("applyDerived", () => {
   it("works the tax out from the accounts while automatic: more Roth, less tax", () => {
     const before = samplePlan();
-    const mixed = applyDerived(before, withAccounts(before));
-    const allPreTax = applyDerived(before, setSavings(before, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 1_000_000)] })));
+    const mixed = applyDerived(before, withAccounts(before), today);
+    const allPreTax = applyDerived(before, setSavings(before, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 1_000_000)] })), today);
     expect(mixed.assumptions.withdrawalTaxAuto).toBe(true);
     expect(mixed.assumptions.withdrawalTax).toBeLessThan(allPreTax.assumptions.withdrawalTax);
   });
 
   it("keeps a rate you typed, and stops following the accounts", () => {
-    const auto = applyDerived(samplePlan(), withAccounts(samplePlan()));
-    const typed = applyDerived(auto, { ...auto, assumptions: { ...auto.assumptions, withdrawalTax: 0.18 } });
+    const auto = applyDerived(samplePlan(), withAccounts(samplePlan()), today);
+    const typed = applyDerived(auto, { ...auto, assumptions: { ...auto.assumptions, withdrawalTax: 0.18 } }, today);
     expect(typed.assumptions.withdrawalTaxAuto).toBe(false);
-    const moreAccounts = applyDerived(typed, setSavings(typed, (s) => ({ ...s, accounts: [...s.accounts, newAccount("401k", 1, 1_000_000)] })));
+    const moreAccounts = applyDerived(typed, setSavings(typed, (s) => ({ ...s, accounts: [...s.accounts, newAccount("401k", 1, 1_000_000)] })), today);
     expect(moreAccounts.assumptions.withdrawalTax).toBe(0.18);
   });
 });
@@ -34,11 +36,9 @@ describe("incomeLabel", () => {
   });
 });
 
-const today = new Date(2026, 11, 1);
-
 /** A couple who both still work, with the take-home pay given. */
 const earning = (pay: [number, number], saving = 2_000): Plan => {
-  const b = blankPlan();
+  const b = blankPlan(today);
   return { ...b, people: b.people.map((p, i) => ({ ...p, workIncome: pay[i] })), savings: { ...b.savings, detail: "total", monthlyContribution: saving } };
 };
 
@@ -71,7 +71,7 @@ describe("the most you could save", () => {
 
   it("keeps the automatic settings when the whole plan is replaced (start over, import)", () => {
     const sample = applyDerived(samplePlan(), withAccounts(samplePlan()), today);
-    const fresh = applyDerived(sample, { ...blankPlan(), assumptions: { ...blankPlan().assumptions, withdrawalTax: 0.15 } }, today);
+    const fresh = applyDerived(sample, { ...blankPlan(today), assumptions: { ...blankPlan(today).assumptions, withdrawalTax: 0.15 } }, today);
     expect(fresh.assumptions.withdrawalTaxAuto).toBe(true);
     expect(fresh.objective.maxMonthlySavingAuto).toBe(true);
   });
@@ -90,19 +90,19 @@ describe("where you live for tax", () => {
   const withHome = (p: Plan, state: string): Plan => ({ ...p, assets: [{ ...newAsset("home"), state, value: 400_000 }] });
 
   it("is never silently 'other' at 0%: a fresh plan hasn't said", () => {
-    const fresh = applyDerived(samplePlan(), blankPlan(), today);
+    const fresh = applyDerived(samplePlan(), blankPlan(today), today);
     expect(fresh.tax.homeSaid).toBe(false);
     expect(fresh.tax.homes[0].state).toBe("other");
   });
 
   it("is taken from the home asset's state", () => {
-    const before = blankPlan();
+    const before = blankPlan(today);
     const after = applyDerived(before, withHome(before, "NC"), today);
     expect(after.tax).toMatchObject({ homeSaid: true, homes: [{ state: "NC" }] });
   });
 
   it("moves the home with you, and the other way round", () => {
-    const before = applyDerived(blankPlan(), withHome(blankPlan(), "NC"), today);
+    const before = applyDerived(blankPlan(today), withHome(blankPlan(today), "NC"), today);
     const viaTax = applyDerived(before, { ...before, tax: { ...before.tax, homes: [{ state: "FL", from: null }] } }, today);
     expect(viaTax.assets[0].state).toBe("FL");
     const viaAsset = applyDerived(viaTax, { ...viaTax, assets: viaTax.assets.map((a) => ({ ...a, state: "NC" })) }, today);
@@ -110,13 +110,13 @@ describe("where you live for tax", () => {
   });
 
   it("counts a flat-rate state you pick as said, even though it is still 'other'", () => {
-    const after = setHomeState(blankPlan(), "other");
+    const after = setHomeState(blankPlan(today), "other");
     expect(after.tax).toMatchObject({ homeSaid: true, homes: [{ state: "other" }] });
-    expect(applyDerived(blankPlan(), after, today).tax.homeSaid).toBe(true);
+    expect(applyDerived(blankPlan(today), after, today).tax.homeSaid).toBe(true);
   });
 
   it("is asked, not guessed, for a renter", () => {
-    const renter = applyDerived(blankPlan(), blankPlan(), today);
+    const renter = applyDerived(blankPlan(today), blankPlan(today), today);
     expect(renter.assets).toHaveLength(0);
     expect(renter.tax.homeSaid).toBe(false);
   });

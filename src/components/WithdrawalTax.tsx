@@ -4,6 +4,7 @@ import type { Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { taxPlan } from "../taxplan";
 import { NumberField } from "./fields";
+import { useToday } from "./today";
 
 /**
  * The tax on withdrawals: worked out year by year by default, with your own rate as an override
@@ -11,7 +12,8 @@ import { NumberField } from "./fields";
  */
 export function WithdrawalTax({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const a = plan.assumptions;
-  const worked = useMemo(() => taxPlan(plan).effectiveRate, [plan]);
+  const today = useToday();
+  const worked = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
   const setAuto = (withdrawalTaxAuto: boolean) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto } }));
   return (
     <div className="wtax">

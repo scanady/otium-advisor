@@ -174,7 +174,7 @@ label.su-h3 {
   transform: translateY(-1px);
 }
 
-.su-choice[aria-checked="true"] {
+.su-choice[data-checked="true"] {
   background: var(--primary-soft);
   box-shadow: inset 0 0 0 2px var(--primary);
 }
@@ -259,14 +259,14 @@ label.su-h3 {
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
-[aria-checked="true"] > .su-dot,
-[aria-checked="true"] .su-dot {
+[aria-checked="true"] .su-dot,
+[data-checked="true"] .su-dot {
   border-color: var(--primary);
   background: var(--primary);
 }
 
-[aria-checked="true"] > .su-dot::after,
-[aria-checked="true"] .su-dot::after {
+[aria-checked="true"] .su-dot::after,
+[data-checked="true"] .su-dot::after {
   content: "";
   position: absolute;
   top: 3px;

@@ -377,7 +377,7 @@ function MetricsRow({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | n
   );
 }
 
-function DecisionCard({ view, plan, update, go, onRecorded }: { view: DecisionView; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void }) {
+function DecisionCard({ view, plan, update, go, onRecorded, today }: { view: DecisionView; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void; today: Date }) {
   const { decision: d, evaluated, advice, status } = view;
   const record = status.record;
   const [editing, setEditing] = useState(!record);
@@ -415,7 +415,7 @@ function DecisionCard({ view, plan, update, go, onRecorded }: { view: DecisionVi
   const record_ = () => {
     if (!pickedOption) return;
     const metrics = evaluated.find((e) => e.option.id === pickedOption.id)?.metrics ?? null;
-    update((p) => recordDecision(p, d, pickedOption, { agreed, note, advice, metrics }));
+    update((p) => recordDecision(p, d, pickedOption, { agreed, note, advice, metrics }, today));
     onRecorded(pickedOption.label);
     setEditing(false);
     setChoice(null);
@@ -574,7 +574,7 @@ function DecisionCard({ view, plan, update, go, onRecorded }: { view: DecisionVi
                   title="Record that you've looked again and are keeping what the plan does now"
                   onClick={() => {
                     setChoice(current.id);
-                    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }));
+                    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }, today));
                     onRecorded(current.label);
                     setAgreed(plan.people.map(() => false));
                     setNote("");
@@ -596,11 +596,11 @@ function DecisionCard({ view, plan, update, go, onRecorded }: { view: DecisionVi
   );
 }
 
-function StageStep({ items, plan, update, go, onRecorded }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void }) {
+function StageStep({ items, plan, update, go, onRecorded, today }: { items: DecisionView[]; plan: Plan; update: PageProps["update"]; go: PageProps["go"]; onRecorded: (label: string) => void; today: Date }) {
   return (
     <div className="dc-cards">
       {items.map((v) => (
-        <DecisionCard key={`${v.decision.key}:${v.status.record?.id ?? "new"}`} view={v} plan={plan} update={update} go={go} onRecorded={onRecorded} />
+        <DecisionCard key={`${v.decision.key}:${v.status.record?.id ?? "new"}`} view={v} plan={plan} update={update} go={go} onRecorded={onRecorded} today={today} />
       ))}
     </div>
   );
@@ -626,7 +626,7 @@ function JournalStep({ plan, update, today: now }: { plan: Plan; update: PagePro
           <ul className="dc-todos">
             {todos.map(({ action: a, record }) => (
               <li key={a.id} className={a.done ? "is-done" : a.due && a.due < today ? "is-late" : undefined}>
-                <input type="checkbox" checked={!!a.done} aria-label={a.text} onChange={(e) => update((p) => setActionDone(p, a.id, e.target.checked))} />
+                <input type="checkbox" checked={!!a.done} aria-label={a.text} onChange={(e) => update((p) => setActionDone(p, a.id, e.target.checked, now))} />
                 <AdvisorChip who={a.who} />
                 <span className="dc-todos__text">
                   <b>{a.text}</b>
@@ -718,7 +718,7 @@ export function DecidePage({ plan, result, update, go, section, advisor, today }
   else
     body = (
       <>
-        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} onRecorded={setSaved} />
+        <StageStep items={stageItems(id)} plan={plan} update={update} go={go} onRecorded={setSaved} today={today} />
         {id === "withdrawals" && <TaxYears plan={plan} today={today} />}
       </>
     );

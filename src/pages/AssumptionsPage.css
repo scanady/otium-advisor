@@ -25,16 +25,16 @@
   transition: background-color 160ms ease-out, box-shadow 160ms ease-out, transform 200ms var(--ease);
 }
 
-.as-card:hover:not(:disabled) {
+.as-card:hover:not([data-disabled="true"]) {
   background: var(--wash-2);
   transform: translateY(-1px);
 }
 
-.as-card:disabled {
+.as-card[data-disabled="true"] {
   cursor: default;
 }
 
-.as-card[aria-checked="true"] {
+.as-card[data-checked="true"] {
   background: var(--primary-soft);
   box-shadow: inset 0 0 0 2px var(--primary);
 }
@@ -68,12 +68,12 @@
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
-.as-card[aria-checked="true"] .as-dot {
+.as-card[data-checked="true"] .as-dot {
   border-color: var(--primary);
   background: var(--primary);
 }
 
-.as-card[aria-checked="true"] .as-dot::after {
+.as-card[data-checked="true"] .as-dot::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -105,7 +105,7 @@
 .as-vals > span {
   display: grid;
   gap: 1px;
-  padding: 9px 12px 10px;
+  padding: 9px 10px 10px;
   border-radius: 12px;
   background: #fff;
 }
@@ -119,9 +119,9 @@
 }
 
 .as-vals b {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 

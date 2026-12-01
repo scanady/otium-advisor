@@ -2,6 +2,7 @@ import { ChevronDown, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "../engine";
 import { money, monthLabelLong } from "../format";
+import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
@@ -21,7 +22,8 @@ interface Props {
  * freedom; a payout joins savings, or goes to your heirs when it's the last death.
  */
 export function PoliciesEditor({ plan, update, before, result }: Props) {
-  const computed = useMemo(() => (result ? null : project(plan, { runs: 0, skipEarliest: true })), [plan, result]);
+  const today = useToday();
+  const computed = useMemo(() => (result ? null : project(plan, { today, runs: 0, skipEarliest: true })), [plan, result, today]);
   const outlook = (result ?? computed)?.policies ?? [];
   const couple = plan.people.length > 1;
 

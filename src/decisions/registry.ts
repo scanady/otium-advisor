@@ -27,4 +27,4 @@ export const STAGES: { id: StageId; title: string; heading: string; lead: string
 export const decisionsIn = (ctx: DecisionContext): Decision[] => MODULES.flatMap((m) => m.decide(ctx));
 
 /** The decisions open to this household today, in the order to take them. */
-export const decisionsFor = (plan: Plan, today: Date = new Date()): Decision[] => decisionsIn(buildContext(plan, today));
+export const decisionsFor = (plan: Plan, today: Date): Decision[] => decisionsIn(buildContext(plan, today));

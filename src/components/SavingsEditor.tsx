@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { taxPlan } from "../taxplan";
 import { money, percent } from "../format";
+import { useToday } from "./today";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
@@ -157,6 +158,9 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                     ))}
                   </select>
                   <span className="sav__bal">
+                    <span className="sav__cap" aria-hidden>
+                      Balance
+                    </span>
                     <NumberField label={`${label} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
                     {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
                       <small className={a.balance >= was ? "is-up" : "is-down"}>
@@ -165,8 +169,18 @@ export function SavingsEditor({ plan, update, before, lockDetail }: Props) {
                       </small>
                     )}
                   </span>
-                  <NumberField label={`${label}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
-                  <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                  <span className="sav__bal">
+                    <span className="sav__cap" aria-hidden>
+                      You add /mo
+                    </span>
+                    <NumberField label={`${label}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
+                  </span>
+                  <span className="sav__bal">
+                    <span className="sav__cap" aria-hidden>
+                      Match /mo
+                    </span>
+                    <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                  </span>
                   <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => set((x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) }))}>
                     <Trash2 size={16} strokeWidth={1.8} />
                   </button>
@@ -219,7 +233,8 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const s = plan.savings;
   const by = bucketTotals(s);
   const total = TAX_BUCKETS.reduce((a, b) => a + by[b], 0);
-  const est = useMemo(() => (total > 0 ? taxPlan(plan).effectiveRate : null), [plan, total]);
+  const today = useToday();
+  const est = useMemo(() => (total > 0 ? taxPlan(plan, today).effectiveRate : null), [plan, total, today]);
   if (total <= 0) return null;
   const current = plan.assumptions.withdrawalTax;
   const shown = TAX_BUCKETS.filter((b) => by[b] > 0.5);

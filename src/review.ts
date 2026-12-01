@@ -34,7 +34,7 @@ export type ReviewState =
   | { state: "soon"; due: Date; last: ReviewRecord }
   | { state: "ok"; due: Date; last: ReviewRecord };
 
-export function reviewState(plan: Plan, today: Date = new Date()): ReviewState {
+export function reviewState(plan: Plan, today: Date): ReviewState {
   const last = lastReview(plan);
   // Setup is offered until it's done, unless a check-in has already given the plan a history.
   if (!plan.setupDone && !last) return { state: "setup" };
@@ -56,7 +56,7 @@ export function monthsBetween(from: Date, to: Date): number {
  * the balance then, grown at the assumed return, plus the planned monthly saving.
  * In today's dollars, so an actual balance should be entered in today's dollars too.
  */
-export function expectedBalance(s: Snapshot, since: Date, today: Date = new Date()): number {
+export function expectedBalance(s: Snapshot, since: Date, today: Date): number {
   const months = Math.max(0, monthsBetween(since, today));
   const r = Math.pow(1 + s.returnBefore, 1 / 12) - 1;
   const growth = Math.pow(1 + r, months);
@@ -65,7 +65,7 @@ export function expectedBalance(s: Snapshot, since: Date, today: Date = new Date
 }
 
 /** Records a finished setup or check-in on the plan. */
-export function completeReview(plan: Plan, r: Result, entry: { kind: ReviewRecord["kind"]; changes: string[]; notes: string }, today: Date = new Date()): Plan {
+export function completeReview(plan: Plan, r: Result, entry: { kind: ReviewRecord["kind"]; changes: string[]; notes: string }, today: Date): Plan {
   const record: ReviewRecord = { id: newId(), date: today.toISOString(), snapshot: snapshotOf(plan, r), ...entry };
   return { ...plan, synthetic: false, setupDone: plan.setupDone || entry.kind === "setup", reviews: { ...plan.reviews, history: [...plan.reviews.history, record] } };
 }

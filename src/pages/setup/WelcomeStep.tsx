@@ -1,5 +1,5 @@
 import { Clock, ListChecks, Lock, User, Users, type LucideIcon } from "lucide-react";
-import { RadioGroup } from "../../components/RadioGroup";
+import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { type Plan } from "../../plan";
 
 export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "two"; setWho: (w: "one" | "two") => void }) {
@@ -35,7 +35,7 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
               { value: "two", label: "The two of us", icon: Users, text: "A couple, planning together." },
             ] as const
           ).map(({ value, label, icon: Icon, text }) => (
-            <button key={value} type="button" role="radio" aria-checked={who === value} className="su-choice" onClick={() => setWho(value)}>
+            <RadioCard key={value} className="su-choice" checked={who === value} onSelect={() => setWho(value)}>
               <span className="su-choice__icon" aria-hidden>
                 <Icon size={20} strokeWidth={1.75} />
               </span>
@@ -44,7 +44,7 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
                 <span>{text}</span>
               </span>
               <i className="su-dot" aria-hidden />
-            </button>
+            </RadioCard>
           ))}
         </RadioGroup>
       </div>

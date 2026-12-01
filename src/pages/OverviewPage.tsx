@@ -9,6 +9,7 @@ import { ageAt, monthAtAge, project, TIER_LABEL, withContribution, yearOfMonth, 
 import { nextDecision } from "../decisions";
 import { ageLabel, duration, money, monthLabel, monthLabelLong, percent, points } from "../format";
 import { ADVISORS } from "../guidance";
+import { initial, nameOf } from "../people";
 import { tierSentence, type Segment } from "../narrative";
 import type { Plan } from "../plan";
 import { reviewState } from "../review";
@@ -27,7 +28,7 @@ function statusLine(r: Result): Segment[] {
 function Destination({ plan, r, dirty }: { plan: Plan; r: Result; dirty: boolean }) {
   const t = r.timeline;
   const away = t.freedom - t.start;
-  const visions = plan.people.filter((p) => p.vision.trim());
+  const visions = plan.people.map((p, i) => ({ p, i })).filter(({ p }) => p.vision.trim());
   return (
     <section className="ov-hero" aria-labelledby="ov-hero-title">
       <svg className="ov-hero__ridges" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden>
@@ -42,15 +43,15 @@ function Destination({ plan, r, dirty }: { plan: Plan; r: Result; dirty: boolean
             Freedom in {monthLabelLong(t.freedom)}
           </h1>
           <p className="ov-hero__sub">
-            {plan.people.map((p) => `${p.name} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")} · {away > 0 ? `${duration(away)} away` : "already here"}
+            {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")} · {away > 0 ? `${duration(away)} away` : "already here"}
           </p>
           <Sentence segments={statusLine(r)} className="ov-hero__status" />
           {visions.length > 0 && (
             <ul className="ov-hero__visions">
-              {visions.map((p) => (
-                <li key={p.name}>
+              {visions.map(({ p, i }) => (
+                <li key={i}>
                   <span className="ov-hero__avatar" aria-hidden>
-                    {p.name.slice(0, 1)}
+                    {initial(p.name, i)}
                   </span>
                   <q>{p.vision}</q>
                 </li>
@@ -118,11 +119,11 @@ function PlanIt({
       {plan.people.map((person, i) => (
         <div key={i} className="ov-plan__control">
           <div className="ov-plan__label">
-            <span>When {person.name} stops working</span>
+            <span>When {nameOf(person, i)} stops working</span>
             <b>{monthLabel(monthAtAge(person, ages[i]))}</b>
           </div>
           <Slider
-            label={`${person.name}'s age when they stop working`}
+            label={`${nameOf(person, i)}'s age when they stop working`}
             value={ages[i]}
             min={Math.min(50, Math.floor(person.retireAge))}
             max={Math.max(75, Math.ceil(person.retireAge))}
@@ -235,7 +236,7 @@ function Road({ plan, r }: { plan: Plan; r: Result }) {
           The road from here
         </h2>
         <span className="sec__aside">
-          {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {plan.people.map((p) => `${p.name} ${ageLabel(ageAt(p, t.start))} to ${p.lifeExpectancy}`).join(", ")}
+          {yearOfMonth(t.start)} to {yearOfMonth(t.end - 1)}, {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.start))} to ${p.lifeExpectancy}`).join(", ")}
         </span>
       </div>
       <div className="ov-road__track">
@@ -446,7 +447,7 @@ export function OverviewPage(props: PageProps) {
     if (r.depletion !== null) markers.push({ year: yearOfMonth(r.depletion), label: "Runs out", tone: "red" });
     const notes: Record<number, string[]> = {};
     for (const y of r.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
-    const ages = plan.people.map((p, i) => ({ name: p.name, ages: r.years.map((y) => y.ages[i]) }));
+    const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: r.years.map((y) => y.ages[i]) }));
     return { years, series, band, markers, notes, ages };
   }, [r, result, funded, required, o, plan.people, freedomYear, dirty]);
 

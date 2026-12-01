@@ -4,7 +4,7 @@ import type { DecisionMetrics, Objective, Plan } from "../plan";
 import type { Advice, Evaluated } from "./types";
 
 /** An option's figures: the projection charges its own worked-out tax and says what heirs receive. */
-export function decisionMetrics(plan: Plan, today: Date = new Date(), runs = LEVER_RUNS): DecisionMetrics {
+export function decisionMetrics(plan: Plan, today: Date, runs = LEVER_RUNS): DecisionMetrics {
   const r = project(plan, { today, runs, skipEarliest: true });
   return { fundedRatio: r.fundedRatio, lasts: r.odds.lasts, needsLast: r.odds.needsLast, freedom: r.timeline.freedom, legacy: r.toHeirs, cutShare: r.odds.cutShare, taxRate: r.taxRate };
 }

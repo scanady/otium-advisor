@@ -1,37 +1,40 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 
-const RADIOS = '[role="radio"]:not(:disabled)';
+const GroupName = createContext("");
 
 /**
- * A group of choice cards that behave as one radio group: a single tab stop (the chosen card, or the
- * first), arrow keys move the choice, Home and End jump to the ends. Each card is a
- * `<button role="radio" aria-checked>` that picks itself on click.
+ * A group of choice cards that behave as one native radio group: a fieldset with a (visually hidden)
+ * legend, so the browser supplies the single tab stop and the arrow keys. Fill it with `RadioCard`s.
  */
 export function RadioGroup({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  // Roving tabindex: the cards' own markup says what is checked; this sets which one Tab reaches.
-  useLayoutEffect(() => {
-    const radios = Array.from(ref.current?.querySelectorAll<HTMLElement>(RADIOS) ?? []);
-    const stop = radios.find((r) => r.getAttribute("aria-checked") === "true") ?? radios[0];
-    for (const r of radios) r.tabIndex = r === stop ? 0 : -1;
-  });
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const radios = Array.from(ref.current?.querySelectorAll<HTMLElement>(RADIOS) ?? []);
-    const at = radios.indexOf(document.activeElement as HTMLElement);
-    if (at < 0) return;
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    const to = e.key === "Home" ? 0 : e.key === "End" ? radios.length - 1 : step ? (at + step + radios.length) % radios.length : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    radios[to].focus();
-    radios[to].click();
-  };
-
+  const name = useId();
   return (
-    <div ref={ref} className={className} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    <GroupName.Provider value={name}>
+      <fieldset className={className ? `radio-group ${className}` : "radio-group"}>
+        <legend className="sr-only">{label}</legend>
+        {children}
+      </fieldset>
+    </GroupName.Provider>
+  );
+}
+
+interface RadioCardProps {
+  checked: boolean;
+  /** Called when the card becomes the chosen one (click, or arrow key landing on it). */
+  onSelect?: () => void;
+  disabled?: boolean;
+  /** The card's own look; the card is a label around a visually hidden native radio. */
+  className: string;
+  children: ReactNode;
+}
+
+/** One choice card in a `RadioGroup`. Style the chosen state with `[data-checked="true"]`. */
+export function RadioCard({ checked, onSelect, disabled, className, children }: RadioCardProps) {
+  const name = useContext(GroupName);
+  return (
+    <label className={`radio-card ${className}`} data-checked={checked} data-disabled={disabled === true}>
+      <input type="radio" className="sr-only" name={name} checked={checked} disabled={disabled} onChange={() => onSelect?.()} />
       {children}
-    </div>
+    </label>
   );
 }

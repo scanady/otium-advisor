@@ -174,7 +174,7 @@ export function listFigures(plan: Plan): Figure[] {
 
 export type FigureStatus = "checked" | "stale" | "unchecked";
 
-export function figureStatus(source: FigureSource | undefined, today: Date = new Date()): FigureStatus {
+export function figureStatus(source: FigureSource | undefined, today: Date): FigureStatus {
   if (!source) return "unchecked";
   const at = parseDay(source.asOf);
   const months = (today.getFullYear() - at.getFullYear()) * 12 + (today.getMonth() - at.getMonth());
@@ -185,7 +185,7 @@ export function figureStatus(source: FigureSource | undefined, today: Date = new
  * How many points of funding each figure moves when it's 10% higher or lower, whichever moves
  * more. Steady path only, so it's quick enough to run on every edit.
  */
-export function materiality(plan: Plan, figures: Figure[], today?: Date): Map<string, number> {
+export function materiality(plan: Plan, figures: Figure[], today: Date): Map<string, number> {
   const opts = { today, runs: 0, skipEarliest: true };
   const base = project(plan, opts).fundedRatio;
   const out = new Map<string, number>();
@@ -202,7 +202,7 @@ export function materiality(plan: Plan, figures: Figure[], today?: Date): Map<st
  * the same edit (a statement entered, an import), becomes your estimate as of today; sources for
  * things that no longer exist are dropped.
  */
-export function followSources(prev: Plan, next: Plan, today: Date = new Date()): Plan {
+export function followSources(prev: Plan, next: Plan, today: Date): Plan {
   const before = new Map(listFigures(prev).map((f) => [f.key, f.facts]));
   const figures = listFigures(next);
   const keys = new Set(figures.map((f) => f.key));
@@ -245,7 +245,7 @@ const IRA_KINDS: AccountKind[] = ["traditional-ira", "roth-ira"];
 const JOINTLESS: AccountKind[] = ["401k", "403b", "457b", "traditional-ira", "sep-ira", "roth-401k", "roth-ira", "hsa", "retirement-other"];
 
 /** Figures that are impossible, inconsistent or missing, then figures that matter and need checking. */
-export function checkFigures(plan: Plan, today: Date = new Date(), material?: Map<string, number>): Check[] {
+export function checkFigures(plan: Plan, today: Date, material?: Map<string, number>): Check[] {
   const out: Check[] = [];
   const year = today.getFullYear();
   const lim = limitsFor(year);

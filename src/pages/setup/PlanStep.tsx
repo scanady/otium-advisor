@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { RadioGroup } from "../../components/RadioGroup";
+import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { Gauge, Ring } from "../../components/viz";
 import { nextDecision } from "../../decisions";
 import { ageAt } from "../../engine";
@@ -180,13 +180,11 @@ export function PlanStep({
         </p>
         <RadioGroup className="su-choices su-choices--3" label="How often to check in">
           {CADENCES.map((c) => (
-            <button
+            <RadioCard
               key={c.months}
-              type="button"
-              role="radio"
-              aria-checked={cadence === c.months}
               className="su-choice su-choice--stack"
-              onClick={() => update((p) => ({ ...p, reviews: { ...p.reviews, cadenceMonths: c.months } }))}
+              checked={cadence === c.months}
+              onSelect={() => update((p) => ({ ...p, reviews: { ...p.reviews, cadenceMonths: c.months } }))}
             >
               <span className="su-choice__row">
                 <b>{c.title}</b>
@@ -194,7 +192,7 @@ export function PlanStep({
                 <i className="su-dot" aria-hidden />
               </span>
               <span className="su-choice__sub">{c.text}</span>
-            </button>
+            </RadioCard>
           ))}
         </RadioGroup>
         <p className="note">

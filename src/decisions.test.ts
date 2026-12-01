@@ -104,9 +104,9 @@ describe("decisions", () => {
     const all = decisionsFor(plan, today);
     expect(snap.open.length).toBe(all.length);
     expect(nextDecision(snap)?.key).toBe(snap.open.find((o) => !o.waiting)?.key);
-    const steps = nextSteps(advise(plan, project(plan, { today })), snap.open, []);
+    const steps = nextSteps(advise(plan, project(plan, { today }), today), snap.open, []);
     // A choice is a decision now, never also a reminder.
-    const reminderIds = advise(plan, project(plan, { today })).map((r) => r.id);
+    const reminderIds = advise(plan, project(plan, { today }), today).map((r) => r.id);
     expect(reminderIds).not.toContain("ss-timing");
     expect(reminderIds).not.toContain("close-gap");
     expect(steps.filter((s) => s.decision).every((s) => s.id === `decision:${s.decision!.key}` || s.id === "needs-short")).toBe(true);

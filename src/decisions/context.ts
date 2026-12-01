@@ -5,7 +5,7 @@ import { latestRecord } from "./records";
 import type { DecisionContext } from "./types";
 
 /** Works out once what every stage reads. The projection runs without market histories, so it's cheap. */
-export function buildContext(plan: Plan, today: Date = new Date()): DecisionContext {
+export function buildContext(plan: Plan, today: Date): DecisionContext {
   const result = project(plan, { today, runs: 0 });
   const nowMonth = nowMonthOf(today);
   return {

@@ -8,7 +8,7 @@ export function latestRecord(plan: Plan, key: string): DecisionRecord | null {
 }
 
 /** Marks an action done (today) or open again. */
-export function setActionDone(plan: Plan, actionId: string, done: boolean, today: Date = new Date()): Plan {
+export function setActionDone(plan: Plan, actionId: string, done: boolean, today: Date): Plan {
   return {
     ...plan,
     decisions: plan.decisions.map((r) => (r.actions.some((a) => a.id === actionId) ? { ...r, actions: r.actions.map((a) => (a.id === actionId ? { ...a, done: done ? isoDay(today) : null } : a)) } : r)),

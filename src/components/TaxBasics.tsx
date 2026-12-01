@@ -4,6 +4,7 @@ import { DEFAULT_TAX, type Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { STATES, STATE_CHOICES, stateRules } from "../states";
 import { Field, NumberField } from "./fields";
+import { useToday } from "./today";
 
 type Props = { plan: Plan; update: UpdatePlan };
 
@@ -57,7 +58,8 @@ export function HomeStateField({ plan, update }: Props) {
 /** This year's taxable income, with a rough guess from take-home pay for anyone without last year's return to hand. */
 export function TaxableNowField({ plan, update }: Props) {
   const given = plan.tax.taxableNow;
-  const guess = given === null ? estimateTaxableNow(plan) : null;
+  const today = useToday();
+  const guess = given === null ? estimateTaxableNow(plan, today) : null;
   return (
     <Field
       label="Taxable income this year"

@@ -69,7 +69,7 @@ export function recordDecision(
   d: Decision,
   choice: Option,
   entry: { agreed: boolean[]; note: string; advice: Advice; metrics: DecisionMetrics | null },
-  today: Date = new Date(),
+  today: Date,
 ): Plan {
   const next = choice.apply ? choice.apply(plan) : plan;
   const day = (days: number) => {

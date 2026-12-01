@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
 import { money } from "../format";
+import { nameOf } from "../people";
+import { useToday } from "./today";
 
 interface NumberFieldProps {
   value: number;
@@ -97,7 +99,7 @@ interface WhenPickerProps<T extends When | Until> {
 /** "At freedom" / "When {person} stops working" / "Once you've both stopped" / "In year …" / "At {person}'s age …" (/ "For life"). */
 export function WhenPicker<T extends When | Until>({ value, onChange, people, allowEnd, label }: WhenPickerProps<T>) {
   const key = value.type === "age" ? `age-${value.person}` : value.type === "retire" ? `retire-${value.person}` : value.type;
-  const thisYear = new Date().getFullYear();
+  const thisYear = useToday().getFullYear();
   const couple = people.length > 1;
   return (
     <span className="when">
@@ -119,7 +121,7 @@ export function WhenPicker<T extends When | Until>({ value, onChange, people, al
         {couple &&
           people.map((p, i) => (
             <option key={`r${i}`} value={`retire-${i}`}>
-              When {p.name} stops working
+              When {nameOf(p, i)} stops working
             </option>
           ))}
         {couple && <option value="all-retired">Once you've both stopped working</option>}
@@ -127,7 +129,7 @@ export function WhenPicker<T extends When | Until>({ value, onChange, people, al
         <option value="year">In year</option>
         {people.map((p, i) => (
           <option key={i} value={`age-${i}`}>
-            At {p.name}'s age
+            At {nameOf(p, i)}'s age
           </option>
         ))}
       </select>

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { project, type AssetOutlook, type Result } from "../engine";
 import { money, monthLabelLong, rate } from "../format";
+import { useToday } from "./today";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
@@ -42,7 +43,8 @@ interface Props {
  * home and buy a smaller one. The projection shows what each sale or ending would bring.
  */
 export function AssetsEditor({ plan, update, before, result }: Props) {
-  const computed = useMemo(() => (result ? null : project(plan, { runs: 0, skipEarliest: true })), [plan, result]);
+  const today = useToday();
+  const computed = useMemo(() => (result ? null : project(plan, { today, runs: 0, skipEarliest: true })), [plan, result, today]);
   const outlook = (result ?? computed)?.assets ?? [];
   const owners = [...plan.people.map((p, i) => ({ value: String(i), label: p.name || `Person ${i + 1}` })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
 

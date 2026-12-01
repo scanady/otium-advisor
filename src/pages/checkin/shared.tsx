@@ -5,8 +5,8 @@ import { addFromTemplate, removeGoal } from "../../assets";
 import { AnnualAmount, NumberField } from "../../components/fields";
 import { type Result } from "../../engine";
 import { duration, money, monthLabel, percent, points, rate, signed } from "../../format";
-import { sameNumber } from "../../presets";
-import { BASELINE_INFO, GOAL_TEMPLATES, newId, type Assumptions, type BaselineCost, type Goal, type GoalTemplate, type Plan, type ReviewRecord, type Snapshot } from "../../plan";
+import { PRESET_KEYS, matchingPreset, sameNumber } from "../../presets";
+import { BASELINE_INFO, GOAL_TEMPLATES, newId, type BaselineCost, type Goal, type GoalTemplate, type Plan, type ReviewRecord, type Snapshot } from "../../plan";
 import { expectedBalance, monthsBetween } from "../../review";
 import type { PageProps, UpdatePlan } from "../types";
 
@@ -80,9 +80,15 @@ export const goalChanges = (before: Plan, plan: Plan) => {
   return n;
 };
 
+/** Counted the way `describeChanges` lists them: a preset swap is one change, and a worked-out tax rate moving with the accounts is none. */
 export const assumptionChanges = (before: Plan, plan: Plan) => {
-  let n = 0;
-  for (const k of Object.keys(plan.assumptions) as Exclude<keyof Assumptions, "withdrawalTaxAuto">[]) if (k !== ("withdrawalTaxAuto" as string) && !sameNumber(before.assumptions[k] ?? 0, plan.assumptions[k])) n++;
+  const was = before.assumptions;
+  const now = plan.assumptions;
+  const market = PRESET_KEYS.filter((k) => !sameNumber(was[k], now[k])).length;
+  let n = market > 0 && matchingPreset(was) && matchingPreset(now) ? 1 : market;
+  if (!(was.withdrawalTaxAuto && now.withdrawalTaxAuto) && !sameNumber(was.withdrawalTax, now.withdrawalTax)) n++;
+  if (!sameNumber(was.gainsTax, now.gainsTax)) n++;
+  if (!sameNumber(was.fees, now.fees)) n++;
   for (const c of plan.baseline) if (before.baseline.find((x) => x.id === c.id)?.enabled !== c.enabled) n++;
   return n;
 };

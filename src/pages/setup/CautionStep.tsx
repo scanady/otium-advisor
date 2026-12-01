@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Field, NumberField, Segmented } from "../../components/fields";
-import { RadioGroup } from "../../components/RadioGroup";
+import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { Switch } from "../../components/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
 import { type Result } from "../../engine";
@@ -40,7 +40,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
         <h3 className="su-h3">How the markets might behave</h3>
         <RadioGroup className="su-choices su-choices--3" label="Assumptions">
           {ASSUMPTION_PRESETS.map((pr) => (
-            <button key={pr.id} type="button" role="radio" aria-checked={preset?.id === pr.id} className="su-choice su-choice--stack" onClick={() => applyPreset(pr.id)}>
+            <RadioCard key={pr.id} className="su-choice su-choice--stack" checked={preset?.id === pr.id} onSelect={() => applyPreset(pr.id)}>
               <span className="su-choice__row">
                 <b>{pr.label}</b>
                 <i className="su-dot" aria-hidden />
@@ -49,7 +49,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               <span className="su-choice__fig">
                 {rate(pr.values.returnBefore)} saving, {rate(pr.values.returnAfter)} in freedom, after inflation
               </span>
-            </button>
+            </RadioCard>
           ))}
         </RadioGroup>
         {!preset && <p className="note">Your assumptions are set by hand. Picking a card replaces them (fees and tax stay as they are).</p>}
@@ -109,20 +109,18 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
         <h3 className="su-h3">What do you want left at the end?</h3>
         <RadioGroup className="su-choices su-choices--3" label="What to leave behind">
           {LEGACY.map((l) => (
-            <button
+            <RadioCard
               key={l.mode}
-              type="button"
-              role="radio"
-              aria-checked={plan.legacy.mode === l.mode}
               className="su-choice su-choice--stack"
-              onClick={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode, target: l.mode === "target" && p.legacy.target <= 0 ? 250_000 : p.legacy.target } }))}
+              checked={plan.legacy.mode === l.mode}
+              onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode, target: l.mode === "target" && p.legacy.target <= 0 ? 250_000 : p.legacy.target } }))}
             >
               <span className="su-choice__row">
                 <b>{l.title}</b>
                 <i className="su-dot" aria-hidden />
               </span>
               <span className="su-choice__sub">{l.text}</span>
-            </button>
+            </RadioCard>
           ))}
         </RadioGroup>
         {plan.legacy.mode === "target" && (

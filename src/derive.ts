@@ -17,7 +17,7 @@ import { withAutoTax } from "./taxplan";
  * - A figure you change becomes your estimate as of today, unless the same edit says where it
  *   came from (see followSources).
  */
-export function applyDerived(prev: Plan, next: Plan, today: Date = new Date()): Plan {
+export function applyDerived(prev: Plan, next: Plan, today: Date): Plan {
   let a = next.assumptions;
   // Starting over or importing swaps the whole plan; its rates and caps aren't something someone typed.
   const replaced = next.goals !== prev.goals && next.people !== prev.people;
@@ -41,7 +41,7 @@ const working = (plan: Plan, today: Date) => plan.people.filter((p) => retireMon
  * The most you could save a month, from pay: what you save now plus a fifth of take-home pay,
  * to the nearest $50. Null unless every one of you still working has given take-home pay.
  */
-export function suggestedMaxSaving(plan: Plan, today: Date = new Date()): number | null {
+export function suggestedMaxSaving(plan: Plan, today: Date): number | null {
   const earners = working(plan, today);
   if (!earners.length || earners.some((p) => p.workIncome <= 0)) return null;
   const monthlyPay = earners.reduce((s, p) => s + p.workIncome, 0) / 12;
@@ -124,7 +124,7 @@ const KEPT_OF_GROSS = 0.78;
  * year's return to hand: pay before tax, less what's saved before tax and the standard
  * deduction. Null unless everyone still working has given take-home pay.
  */
-export function estimateTaxableNow(plan: Plan, today: Date = new Date()): number | null {
+export function estimateTaxableNow(plan: Plan, today: Date): number | null {
   const earners = working(plan, today);
   if (!earners.length || earners.some((p) => p.workIncome <= 0)) return null;
   const saved = plan.savings.monthlyContribution * 12;

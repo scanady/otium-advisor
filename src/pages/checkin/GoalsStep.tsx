@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
 import { Segmented } from "../../components/fields";
 import { plural } from "../../format";
+import { nameOf } from "../../people";
 import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "../../plan";
 import { PRIORITY_OPTIONS, TIER_TITLE, VOTE_OPTIONS, alignment, votePrompt, votesOf } from "../../votes";
 import { Chips, type Ctx, NewGoalFields, addGoalFrom, patchGoalIn, removeGoalFrom, yearlyWords } from "./shared";
@@ -11,7 +12,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
   const people = plan.people;
   const paired = people.length >= 2;
   const [mode, setMode] = useState<"together" | "each">(paired ? "each" : "together");
-  const names: [string, string] = [people[0]?.name ?? "One of you", people[1]?.name ?? "the other"];
+  const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
   const showEach = paired && mode === "each";
 
   const setVote = (id: string, person: number, vote: Vote) =>
@@ -91,7 +92,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
                             people.slice(0, 2).map((p, i) => (
                               <span className="ci-vote" key={i}>
                                 <Avatar index={i} name={p.name} />
-                                <Segmented size="sm" label={`${p.name}'s view of ${label}`} value={votes[i]} options={VOTE_OPTIONS} onChange={(v) => setVote(g.id, i, v)} />
+                                <Segmented size="sm" label={`${nameOf(p, i)}'s view of ${label}`} value={votes[i]} options={VOTE_OPTIONS} onChange={(v) => setVote(g.id, i, v)} />
                               </span>
                             ))
                           ) : (

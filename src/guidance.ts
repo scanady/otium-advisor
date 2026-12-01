@@ -63,7 +63,7 @@ const URGENCY_RANK: Record<Urgency, number> = { now: 0, soon: 1, later: 2 };
  * Reminders and tasks from the plan and its projection: things to check, ask or arrange that no
  * decision settles. Choices live in decisions (see `nextSteps`). Nothing leaves the machine.
  */
-export function advise(plan: Plan, r: Result): Recommendation[] {
+export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
   const recs: Recommendation[] = [];
   const t = r.timeline;
   const needs = r.tiers.find((x) => x.tier === "need");
@@ -203,7 +203,7 @@ export function advise(plan: Plan, r: Result): Recommendation[] {
         return;
       }
       const age = Math.floor(ageAt(p, t.start)) + 1;
-      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome });
+      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
       if (check.coverNeeded <= 0 && covered.some((x) => x.kind === "term" && x.premium > 0)) {
         recs.push({
           id: `life-cover-${i}`,

@@ -6,6 +6,7 @@ import { ACCOUNT_KINDS, ASSET_KINDS, assetLabel, incomeLabel, type Plan } from "
 import type { UpdatePlan } from "../pages/types";
 import { applyImport, exportRows, readImport, toCsv, type ImportPreview } from "../transfer";
 import { Segmented } from "./fields";
+import { useToday } from "./today";
 import "./ImportExport.css";
 
 /**
@@ -14,6 +15,7 @@ import "./ImportExport.css";
  * Files are written and read on this computer only.
  */
 export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+  const today = useToday();
   const [open, setOpen] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState("");
@@ -34,7 +36,7 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
 
   const read = (text: string) => {
     setDone(null);
-    setPreview(readImport(text, plan));
+    setPreview(readImport(text, plan, today));
   };
 
   const apply = () => {

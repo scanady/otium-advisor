@@ -1,6 +1,7 @@
 import { CalendarCheck, CalendarRange, Compass, Gauge, ListChecks, Lock, Milestone, Mountain, SlidersHorizontal, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { OutcomeBar } from "./components/answer";
+import { TodayProvider } from "./components/today";
 import { project } from "./engine";
 import { advise, nextSteps } from "./guidance";
 import { normalizePlan, samplePlan, type Plan } from "./plan";
@@ -144,7 +145,7 @@ export function App() {
   const result = useMemo(() => (deferred ? project(deferred, { today }) : null), [deferred, today]);
   const levers = useLevers(deferred, today);
   const advisor = useAdvisor(deferred, today);
-  const reminders = useMemo(() => (deferred && result ? advise(deferred, result) : []), [deferred, result]);
+  const reminders = useMemo(() => (deferred && result ? advise(deferred, result, today) : []), [deferred, result, today]);
   const recs = useMemo(() => nextSteps(reminders, advisor?.open ?? [], levers), [reminders, advisor, levers]);
 
   // The sticky outcome bar compares against the plan as it was when the page opened.
@@ -294,16 +295,18 @@ export function App() {
         )}
 
       <main className="main" id="main" tabIndex={-1}>
-        {page === "overview" && <OverviewPage {...props} />}
-        {page === "goals" && <GoalsPage {...props} />}
-        {page === "whatif" && <WhatIfPage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
-        {page === "money" && <MoneyPage {...props} />}
-        {page === "assumptions" && <AssumptionsPage {...props} />}
-        {page === "years" && <YearsPage {...props} />}
-        {page === "next" && <NextStepsPage {...props} />}
-        {page === "decide" && <DecidePage {...props} />}
-        {page === "setup" && <SetupPage {...props} />}
-        {page === "checkin" && <CheckInPage {...props} />}
+        <TodayProvider today={today}>
+          {page === "overview" && <OverviewPage {...props} />}
+          {page === "goals" && <GoalsPage {...props} />}
+          {page === "whatif" && <WhatIfPage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
+          {page === "money" && <MoneyPage {...props} />}
+          {page === "assumptions" && <AssumptionsPage {...props} />}
+          {page === "years" && <YearsPage {...props} />}
+          {page === "next" && <NextStepsPage {...props} />}
+          {page === "decide" && <DecidePage {...props} />}
+          {page === "setup" && <SetupPage {...props} />}
+          {page === "checkin" && <CheckInPage {...props} />}
+        </TodayProvider>
       </main>
 
         <footer className="foot">

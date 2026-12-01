@@ -824,7 +824,7 @@ export function samplePlan(): Plan {
 /** The birth year a blank plan gives everyone: a stand-in until someone types a real one. */
 export const placeholderBirthYear = (today: Date) => today.getFullYear() - 45;
 
-export function blankPlan(today: Date = new Date()): Plan {
+export function blankPlan(today: Date): Plan {
   const year = placeholderBirthYear(today);
   return {
     ...samplePlan(),

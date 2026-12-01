@@ -157,6 +157,23 @@ strong {
   white-space: nowrap;
 }
 
+/** Choice cards: a fieldset of labels around hidden native radios. The card shows the focus. */
+.radio-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio-card {
+  position: relative;
+}
+
+.radio-card:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: #cfd5df transparent;

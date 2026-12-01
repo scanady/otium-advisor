@@ -7,6 +7,7 @@ import { placeholderBirthYear } from "../plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import type { PageProps } from "./types";
+import { clearDraft } from "./checkin/draft";
 import { AboutStep } from "./setup/AboutStep";
 import { CautionStep } from "./setup/CautionStep";
 import { CostsStep } from "./setup/CostsStep";
@@ -58,6 +59,8 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
     const n = who === "one" ? 1 : 2;
     if (plan.synthetic) {
       update(() => blankFor(n, today));
+      // A check-in half done on the sample compares against the sample, not the plan that replaces it.
+      clearDraft();
       setYearText(Array.from({ length: n }, () => ""));
     } else if (people.length !== n) {
       update(n === 1 ? withoutPartner : withPartner);

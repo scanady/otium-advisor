@@ -1,5 +1,5 @@
 import { NumberField } from "../../components/fields";
-import { RadioGroup } from "../../components/RadioGroup";
+import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { Switch } from "../../components/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
 import { money, rate } from "../../format";
@@ -22,29 +22,27 @@ export function AssumptionsStep({ plan, result, update, go }: Ctx) {
         </div>
         <RadioGroup className="ci-presets" label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (
-            <button
+            <RadioCard
               key={pr.id}
-              type="button"
-              role="radio"
-              aria-checked={preset?.id === pr.id}
               className="ci-preset"
-              onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
+              checked={preset?.id === pr.id}
+              onSelect={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, ...pr.values } }))}
             >
               <b>{pr.label}</b>
               <span>{pr.summary}</span>
               <small>
                 {rate(pr.values.returnBefore)} saving · {rate(pr.values.returnAfter)} in freedom
               </small>
-            </button>
+            </RadioCard>
           ))}
           {!preset && (
-            <button type="button" role="radio" aria-checked className="ci-preset" disabled>
+            <RadioCard className="ci-preset" checked disabled>
               <b>Custom</b>
               <span>Your own numbers, set on the Assumptions page.</span>
               <small>
                 {rate(a.returnBefore)} saving · {rate(a.returnAfter)} in freedom
               </small>
-            </button>
+            </RadioCard>
           )}
         </RadioGroup>
         <p className="note">

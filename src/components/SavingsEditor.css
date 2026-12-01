@@ -98,7 +98,7 @@
 .sav__head,
 .sav__acct {
   display: grid;
-  grid-template-columns: minmax(7rem, 1fr) minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(8rem, 1fr) minmax(6.5rem, 0.8fr) minmax(6.5rem, 0.8fr) 34px;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(7.5rem, 1.3fr) minmax(5.5rem, 1fr) minmax(7rem, 1fr) minmax(6rem, 0.9fr) minmax(5.5rem, 0.8fr) 34px;
   gap: 8px;
   align-items: start;
 }
@@ -149,6 +149,14 @@
 
 
 
+
+/* Shown only where the column headings are not. */
+.sav__cap {
+  display: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--grey);
+}
 
 .sav__bal {
   display: grid;
@@ -301,16 +309,63 @@
     display: none;
   }
 
-  .sav__acct {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) 34px;
+  .sav__cap {
+    display: block;
   }
 
+  .sav__acct {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
+  .sav__name {
+    grid-column: 1 / span 2;
+  }
+
+  .sav__acct .icon-btn {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+
+/* Inside a wizard the sidebar and the step list take their share, so the single row needs a wide screen. */
+@media (max-width: 1500px) {
+  .wiz .sav__head {
+    display: none;
+  }
+
+  .wiz .sav__cap {
+    display: block;
+  }
+
+  .wiz .sav__acct {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wiz .sav__name {
+    grid-column: 1 / span 2;
+  }
+
+  .wiz .sav__acct .icon-btn {
+    grid-column: 3;
+    justify-self: end;
+  }
 }
 
 @media (max-width: 520px) {
-  .sav__acct {
+  .sav__acct,
+  .wiz .sav__acct {
     grid-template-columns: minmax(0, 1fr) 34px;
+  }
+
+  .sav__name,
+  .wiz .sav__name {
+    grid-column: 1 / -2;
+  }
+
+  .sav__acct .icon-btn,
+  .wiz .sav__acct .icon-btn {
+    grid-column: -2;
+    justify-self: auto;
   }
 
   .sav__acct > *:not(.icon-btn):not(.sav__name) {

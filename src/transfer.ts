@@ -330,7 +330,7 @@ export interface ImportPreview {
 }
 
 /** Reads a filled template (CSV or pasted rows). Rows with problems are skipped, not guessed. */
-export function readImport(text: string, plan: Plan, today: Date = new Date()): ImportPreview {
+export function readImport(text: string, plan: Plan, today: Date): ImportPreview {
   const table = parseTable(text.replace(/^\uFEFF/, ""));
   const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], assets: [], problems: [], read: 0, sources: {} };
   if (!table.length) return out;
