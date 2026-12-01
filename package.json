@@ -6,6 +6,7 @@
   "description": "Private, local-only goal-based retirement planner.",
   "scripts": {
     "start": "vite",
+    "sample": "PLAN_FILE=.sample/plan.json vite --port 5318 --strictPort --open false --bypass-lock",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

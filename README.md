@@ -5,6 +5,7 @@ A private, goal-first retirement ("freedom") planner that runs only on your comp
 ```sh
 npm install
 npm start          # opens http://127.0.0.1:5317
+npm run sample     # made-up household on http://127.0.0.1:5318, saved to .sample/ (for testing)
 ```
 
 ## Privacy
@@ -13,6 +14,7 @@ npm start          # opens http://127.0.0.1:5317
 - Your plan is saved to `data/plan.json` in this folder. `data/` is git-ignored.
 - No accounts, cloud, analytics, third-party fonts or scripts, and no LLM calls. A Content-Security-Policy blocks outside connections.
 - Back up or move your plan by copying `data/plan.json`.
+- Development and testing use `npm run sample`, never your plan. New fields reach your plan through migrations in `normalizePlan` (`src/plan.ts`) when the app loads it; nobody edits the file by hand.
 
 ## Pages
 

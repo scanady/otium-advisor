@@ -2,3 +2,6 @@ node_modules/
 dist/
 # Your real plan. Never commit it.
 data/
+
+# Made-up plan used by `npm run sample`
+.sample/

@@ -3,12 +3,13 @@ import { defineConfig } from "vite";
 import { planStore } from "./server/planStore.ts";
 
 export default defineConfig({
-  plugins: [react(), planStore("data/plan.json")],
+  // PLAN_FILE points the app at another plan; `npm run sample` uses a made-up household.
+  plugins: [react(), planStore(process.env.PLAN_FILE ?? "data/plan.json")],
   server: {
     // Bound to this machine only; nothing on the network can reach it.
     host: "127.0.0.1",
     port: 5317,
     open: true,
-    watch: { ignored: ["**/data/**"] },
+    watch: { ignored: ["**/data/**", "**/.sample/**"] },
   },
 });
