@@ -381,3 +381,36 @@ describe("one of you dying early", () => {
     expect(t.savingsLegacyTarget).toBeCloseTo(2_000_000 - t.insuranceLeft, 0);
   });
 });
+
+describe("spouse, survivor, mix and guardrail", () => {
+  it("reduces a spousal benefit taken at 62 to 65% and never raises it past 67", () => {
+    expect(spousalFactor(62)).toBeCloseTo(0.65, 6);
+    expect(spousalFactor(67)).toBe(1);
+    expect(spousalFactor(70)).toBe(1);
+  });
+
+  it("pays a spouse with no record of their own half the other's full-age benefit, from 67", () => {
+    const plan = samplePlan();
+    const oneEarner = { ...plan, income: plan.income.filter((i) => i.kind !== "social-security" || i.person === 0) };
+    const f = taxFlows(oneEarner, today);
+    // January 2046: Alex (claimed at 67) gets 36,000 a year; Jordan, 67 since 2045, half of it.
+    expect(f.socialSecurity[monthOf(2046, 1) - f.t.start] * 12).toBeCloseTo(36_000 + 18_000, 0);
+    // Before Jordan is 67 (claiming then by default), only Alex is paid.
+    expect(f.socialSecurity[monthOf(2044, 1) - f.t.start] * 12).toBeCloseTo(36_000, 0);
+  });
+
+  it("a guardrail makes the money last more often and never touches needs", () => {
+    const plan = { ...samplePlan(), savings: { ...samplePlan().savings, balance: 2_600_000 } };
+    const without = project(plan, { today, skipEarliest: true });
+    const withRule = project({ ...plan, investing: { ...plan.investing, guardrail: { behind: 0.2, cut: 0.25 } } }, { today, skipEarliest: true });
+    expect(withRule.odds.lasts).toBeGreaterThan(without.odds.lasts);
+    expect(withRule.odds.needsLast).toBe(without.odds.needsLast);
+    expect(withRule.odds.cutShare).toBeGreaterThan(0);
+  });
+
+  it("more stocks in freedom earns more on the steady path", () => {
+    const plan = samplePlan();
+    const more = { ...plan, investing: { ...plan.investing, stocksAfter: 0.8 } };
+    expect(run(more).fundedRatio).toBeGreaterThan(run(plan).fundedRatio);
+  });
+});

@@ -703,3 +703,70 @@
   font-weight: 600;
   color: var(--grey);
 }
+
+/* ---- Tax year by year */
+
+.dc-taxyears {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--wash);
+}
+
+.dc-taxyears__scroll {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+
+.dc-taxyears table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.dc-taxyears th {
+  padding: 6px 8px;
+  font-weight: 600;
+  color: var(--grey);
+  text-align: right;
+}
+
+.dc-taxyears td {
+  padding: 5px 8px;
+  text-align: right;
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+}
+
+.dc-taxyears th:first-child,
+.dc-taxyears td:first-child,
+.dc-taxyears th:nth-child(2),
+.dc-taxyears td:nth-child(2) {
+  text-align: left;
+}
+
+.dc-taxyears tr.is-short td {
+  color: var(--red);
+}
+
+.dc-taxyears .note {
+  margin-top: 10px;
+}
+
+/* ---- Home states */
+
+.dc-homes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-homes__when {
+  min-width: 8rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
