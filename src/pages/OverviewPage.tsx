@@ -344,7 +344,7 @@ function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
       </div>
       <p className="ov-cost__base">
         <b>Built in for you:</b> {base.map((c) => `${c.label} ${money(c.averageAnnual)}`).join(", ")}.{" "}
-        <button type="button" className="link" onClick={() => go("goals")}>
+        <button type="button" className="link" onClick={() => go("goals", "built-in")}>
           Adjust
         </button>
       </p>

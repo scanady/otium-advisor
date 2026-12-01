@@ -10,6 +10,7 @@ import { Ring } from "../components/viz";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
 import { costWords } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
+import { PageTabs } from "../components/PageTabs";
 import {
   BASELINE_INFO,
   BASELINE_ORDER,
@@ -56,7 +57,18 @@ function baselineWords(b: BaselineCost, people: number): string {
   return `${each} for ${years} ${plural(years, "year", "years")} from ${b.startAge ?? 85}${rise}`;
 }
 
-export function GoalsPage({ plan, result, update, go }: PageProps) {
+/** The Goals page's tabs: one kind of goal each. */
+export const GOALS_TABS = [
+  { id: "goals", label: "Needs, wants and wishes" },
+  { id: "built-in", label: "Built-in costs" },
+  { id: "legacy", label: "What you leave" },
+  { id: "words", label: "In your own words" },
+] as const;
+
+export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
+
+export function GoalsPage({ plan, result, update, go, section }: PageProps) {
+  const tab: GoalsTab = GOALS_TABS.find((t) => t.id === section)?.id ?? "goals";
   const people = plan.people;
   const paired = people.length >= 2;
   const [mode, setMode] = useState<Mode>("together");
@@ -175,6 +187,13 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
         </p>
       </header>
 
+      <PageTabs
+        page="goals"
+        label="Goals sections"
+        current={tab}
+        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: plan.goals.length } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
+      />
+
       <section className="ge-hero" aria-labelledby="ge-hero-title">
         <div className="ge-hero__body">
           <div className="ge-hero__text">
@@ -208,169 +227,174 @@ export function GoalsPage({ plan, result, update, go }: PageProps) {
         </div>
       </section>
 
-      <section className="sec" aria-labelledby="ge-words">
-        <div className="sec__head">
-          <h2 className="sec__title" id="ge-words">
-            In your own words
-          </h2>
-          <span className="sec__aside">{paired ? "Write these separately, then read each other's." : "A few lines, before the numbers."}</span>
-        </div>
-        <div className={`ge-visions${paired ? "" : " ge-visions--one"}`}>
-          {people.map((person, i) => {
-            const name = nameOf(person, i);
-            return (
-              <div key={i} className="ge-vision">
-                <div className="ge-vision__who">
-                  <Avatar index={i} name={name} size={36} />
-                  <span className="ge-vision__name">{name}</span>
-                </div>
-                <textarea
-                  rows={5}
-                  aria-label={`${name}: what freedom looks like`}
-                  placeholder="What does an ordinary good day look like? What would you want to have done by the end?"
-                  value={person.vision}
-                  onChange={(e) => setVision(i, e.target.value)}
-                />
-              </div>
-            );
-          })}
-        </div>
-        {paired && (
-          <p className="note ge-visions__note">
-            Differences here usually show up as differences in the goals below. That is useful to know before the figures get involved.
-          </p>
-        )}
-      </section>
-
-      <section className="sec" aria-labelledby="ge-goals">
-        <div className="sec__head">
-          <h2 className="sec__title" id="ge-goals">
-            Your goals <span className="tag ge-count">{total} {plural(total, "goal", "goals")}</span>
-          </h2>
-          <span className="sec__aside">Costs are in today's dollars.</span>
-        </div>
-
-        {paired && (
-          <div className="ge-align">
-            <Segmented
-              label="How you set priorities"
-              size="md"
-              value={mode}
-              options={[
-                { value: "together", label: "Decide together", title: "Set one agreed priority for each goal" },
-                { value: "each", label: "Each of you", title: "Each of you says how you see every goal" },
-              ]}
-              onChange={setMode}
-            />
-            <p className="comment ge-align__summary" aria-live="polite">
-              {summary()}
-            </p>
-            {showEach && (
-              <p className="note ge-align__help">
-                Take turns: {names[0]} answers every goal, then {names[1]}. Where you differ, talk it through and agree on one. The plan uses the agreed
-                priority.
-              </p>
-            )}
+      {tab === "words" && (
+        <section className="sec" aria-labelledby="ge-words">
+          <div className="sec__head">
+            <h2 className="sec__title" id="ge-words">
+              In your own words
+            </h2>
+            <span className="sec__aside">{paired ? "Write these separately, then read each other's." : "A few lines, before the numbers."}</span>
           </div>
-        )}
-
-        <div className="ge-add" role="group" aria-label="Add a goal">
-          <span className="ge-add__label">Add a goal</span>
-          {GOAL_TEMPLATES.map((t) => (
-            <button key={t.label} type="button" className="ge-chip" onClick={() => addGoal(t)}>
-              <Plus size={14} strokeWidth={2} aria-hidden />
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div className="ge-tiers">
-        <BuiltInCosts plan={plan} result={result} update={update} />
-
-        {PRIORITIES.map((priority) => {
-          const all = plan.goals.filter((g) => g.priority === priority);
-          const shown = all.filter(visible);
-          if (filtering && shown.length === 0) return null;
-          const tier = result.tiers.find((t) => t.tier === priority);
-          const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
-          const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
-          const covered = tier?.covered ?? 0;
-          return (
-            <section className={`sec ge-tier ge-tier--${priority}`} key={priority} aria-labelledby={`ge-tier-${priority}`}>
-              <div className="ge-tierhead">
-                <div className="ge-tierhead__title">
-                  <span className="ge-dot" aria-hidden />
-                  <h2 className="sec__title" id={`ge-tier-${priority}`}>
-                    {TIER_TITLE[priority]}
-                  </h2>
-                  <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
-                </div>
-                {all.length > 0 ? (
-                  <div className="ge-tierhead__sum">
-                    <span className="ge-stat">
-                      <b className="num">{money(yearly)}</b>
-                      <small>a year</small>
-                    </span>
-                    <span className="ge-stat">
-                      <b className="num">{money(share)}</b>
-                      <small>of the nest egg</small>
-                    </span>
+          <div className={`ge-visions${paired ? "" : " ge-visions--one"}`}>
+            {people.map((person, i) => {
+              const name = nameOf(person, i);
+              return (
+                <div key={i} className="ge-vision">
+                  <div className="ge-vision__who">
+                    <Avatar index={i} name={name} size={36} />
+                    <span className="ge-vision__name">{name}</span>
                   </div>
-                ) : (
-                  <span className="sec__aside">No goals</span>
+                  <textarea
+                    rows={5}
+                    aria-label={`${name}: what freedom looks like`}
+                    placeholder="What does an ordinary good day look like? What would you want to have done by the end?"
+                    value={person.vision}
+                    onChange={(e) => setVision(i, e.target.value)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {paired && (
+            <p className="note ge-visions__note">
+              Differences here usually show up as differences in your goals. That is useful to know before the figures get involved.
+            </p>
+          )}
+        </section>
+      )}
+
+      {tab === "goals" && (
+        <>
+          <section className="sec" aria-labelledby="ge-goals">
+            <div className="sec__head">
+              <h2 className="sec__title" id="ge-goals">
+                Your goals <span className="tag ge-count">{total} {plural(total, "goal", "goals")}</span>
+              </h2>
+              <span className="sec__aside">Costs are in today's dollars.</span>
+            </div>
+
+            {paired && (
+              <div className="ge-align">
+                <Segmented
+                  label="How you set priorities"
+                  size="md"
+                  value={mode}
+                  options={[
+                    { value: "together", label: "Decide together", title: "Set one agreed priority for each goal" },
+                    { value: "each", label: "Each of you", title: "Each of you says how you see every goal" },
+                  ]}
+                  onChange={setMode}
+                />
+                <p className="comment ge-align__summary" aria-live="polite">
+                  {summary()}
+                </p>
+                {showEach && (
+                  <p className="note ge-align__help">
+                    Take turns: {names[0]} answers every goal, then {names[1]}. Where you differ, talk it through and agree on one. The plan uses the agreed
+                    priority.
+                  </p>
                 )}
               </div>
-              {all.length > 0 && (
-                <div className="ge-tierhead__cover">
-                  <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} paid for by today's path`}>
-                    <i style={{ width: `${covered * 100}%` }} />
-                  </span>
-                  <span className="ge-tierhead__state">{coverWords(covered)}</span>
-                </div>
-              )}
+            )}
 
-              {shown.length === 0 ? (
-                <p className="note ge-empty">
-                  {all.length === 0
-                    ? `Nothing here yet. Add a goal above, or set another goal's priority to ${PRIORITY_LABEL[priority]}.`
-                    : "No goals here match."}
-                </p>
-              ) : (
-                <ul className="ge-list">
-                  {shown.map((g) => (
-                    <GoalRow
-                      key={g.id}
-                      goal={g}
-                      people={people}
-                      impact={impacts.get(g.id)}
-                      totalShare={totalShare}
-                      paired={paired}
-                      showEach={showEach}
-                      names={names}
-                      open={openId === g.id}
-                      autoFocus={focusNew === g.id}
-                      tie={tieNote(plan, g)}
-                      onMoney={() => go("money", "assets")}
-                      onToggle={() => {
-                        setFocusNew(null);
-                        setOpenId((o) => (o === g.id ? null : g.id));
-                      }}
-                      onPatch={(patch) => patchGoal(g.id, patch)}
-                      onPriority={(p) => setPriority(g, p)}
-                      onVote={(person, v) => setVote(g.id, person, v)}
-                      onAgree={(p) => agree(g, p)}
-                      onDelete={() => removeGoal(g.id)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
-      </div>
+            <div className="ge-add" role="group" aria-label="Add a goal">
+              <span className="ge-add__label">Add a goal</span>
+              {GOAL_TEMPLATES.map((t) => (
+                <button key={t.label} type="button" className="ge-chip" onClick={() => addGoal(t)}>
+                  <Plus size={14} strokeWidth={2} aria-hidden />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-      <LegacyGoal plan={plan} result={result} update={update} go={go} />
+          <div className="ge-tiers">
+            {PRIORITIES.map((priority) => {
+              const all = plan.goals.filter((g) => g.priority === priority);
+              const shown = all.filter(visible);
+              if (filtering && shown.length === 0) return null;
+              const tier = result.tiers.find((t) => t.tier === priority);
+              const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
+              const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
+              const covered = tier?.covered ?? 0;
+              return (
+                <section className={`sec ge-tier ge-tier--${priority}`} key={priority} aria-labelledby={`ge-tier-${priority}`}>
+                  <div className="ge-tierhead">
+                    <div className="ge-tierhead__title">
+                      <span className="ge-dot" aria-hidden />
+                      <h2 className="sec__title" id={`ge-tier-${priority}`}>
+                        {TIER_TITLE[priority]}
+                      </h2>
+                      <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
+                    </div>
+                    {all.length > 0 ? (
+                      <div className="ge-tierhead__sum">
+                        <span className="ge-stat">
+                          <b className="num">{money(yearly)}</b>
+                          <small>a year</small>
+                        </span>
+                        <span className="ge-stat">
+                          <b className="num">{money(share)}</b>
+                          <small>of the nest egg</small>
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="sec__aside">No goals</span>
+                    )}
+                  </div>
+                  {all.length > 0 && (
+                    <div className="ge-tierhead__cover">
+                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} paid for by today's path`}>
+                        <i style={{ width: `${covered * 100}%` }} />
+                      </span>
+                      <span className="ge-tierhead__state">{coverWords(covered)}</span>
+                    </div>
+                  )}
+
+                  {shown.length === 0 ? (
+                    <p className="note ge-empty">
+                      {all.length === 0
+                        ? `Nothing here yet. Add a goal above, or set another goal's priority to ${PRIORITY_LABEL[priority]}.`
+                        : "No goals here match."}
+                    </p>
+                  ) : (
+                    <ul className="ge-list">
+                      {shown.map((g) => (
+                        <GoalRow
+                          key={g.id}
+                          goal={g}
+                          people={people}
+                          impact={impacts.get(g.id)}
+                          totalShare={totalShare}
+                          paired={paired}
+                          showEach={showEach}
+                          names={names}
+                          open={openId === g.id}
+                          autoFocus={focusNew === g.id}
+                          tie={tieNote(plan, g)}
+                          onMoney={() => go("money", "assets")}
+                          onToggle={() => {
+                            setFocusNew(null);
+                            setOpenId((o) => (o === g.id ? null : g.id));
+                          }}
+                          onPatch={(patch) => patchGoal(g.id, patch)}
+                          onPriority={(p) => setPriority(g, p)}
+                          onVote={(person, v) => setVote(g.id, person, v)}
+                          onAgree={(p) => agree(g, p)}
+                          onDelete={() => removeGoal(g.id)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {tab === "built-in" && <BuiltInCosts plan={plan} result={result} update={update} />}
+      {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} go={go} />}
     </div>
   );
 }

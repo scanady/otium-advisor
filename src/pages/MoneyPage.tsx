@@ -12,6 +12,7 @@ import { SavingsEditor } from "../components/SavingsEditor";
 import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
 import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
 import type { PageProps } from "./types";
+import { PageTabs } from "../components/PageTabs";
 import "./MoneyPage.css";
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
@@ -122,13 +123,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
         <p>The people, the savings and the income that pay for freedom. Everything here stays on this machine.</p>
       </header>
 
-      <nav className="mn-tabs" aria-label="Money sections">
-        {MONEY_TABS.map((t) => (
-          <a key={t.id} href={`#/money/${t.id}`} className="mn-tab" aria-current={t.id === tab ? "page" : undefined}>
-            {t.label}
-          </a>
-        ))}
-      </nav>
+      <PageTabs page="money" tabs={MONEY_TABS} current={tab} label="Money sections" />
 
       <section className="mn-hero" aria-labelledby="mn-hero-title">
         <div className="mn-hero__body">
