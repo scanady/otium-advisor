@@ -5,6 +5,7 @@ import {
   availableLevers,
   earlyDeathCheck,
   LEVER_RUNS,
+  monthAtAge,
   monthOf,
   project,
   retireMonth,
@@ -431,7 +432,20 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         provisional: null,
         priced: true,
         options,
-        advise: (ev, obj) => firstSafe(ev, obj, order, (e) => `${e === ev.find((x) => x.option.id === order[0]) ? "The higher of your two views" : "Your view"}, and needs still last in ${percent(e.metrics!.needsLast)} of market histories.`),
+        advise: (ev, obj) => {
+          // Moving a goal down a tier makes needs look safer without paying for anything more, so the
+          // advice never trades a view for a better needs figure: it keeps the more cautious view and
+          // says what that costs.
+          const first = ev.find((x) => x.option.id === order[0]);
+          const m = first?.metrics;
+          if (!first || !m) return { recommended: null, reason: "Working out the figures…", flip: null };
+          const lower = order[1] ? ev.find((x) => x.option.id === order[1])?.metrics : undefined;
+          const reason = safe(m, obj)
+            ? `The higher of your two views, and needs still last in ${percent(m.needsLast)} of market histories.`
+            : `The higher of your two views. Needs last in ${percent(m.needsLast)} of market histories, short of your ${percent(obj.needsSafe)}; calling it something lower would raise that figure without paying for anything more, so close the gap with the freedom date or saving instead.`;
+          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan pays for ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
+          return { recommended: first.option.id, reason, flip };
+        },
         basisOf: (q) => {
           const x = q.goals.find((y) => y.id === g.id);
           return JSON.stringify(x ? [r2(x.amount * x.count), x.frequency, x.everyYears, x.start, x.end] : null);
@@ -571,6 +585,8 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
     const health = plan.baseline.find((b) => b.id === "health-before-medicare");
     const on = !!health?.enabled && health.amount > 0;
     const before = plan.people.filter((p) => p.retireAge < 65);
+    // A health goal of your own already pays for cover; the built-in estimate on top would count it twice.
+    const own = plan.goals.filter((g) => g.category === "health" && g.amount > 0);
     out.push({
       key: "health-bridge",
       stage: "bridge",
@@ -590,12 +606,23 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
           current: on,
           actions: [{ text: `Price marketplace cover at your expected income, six months before ${monthLabel(t.freedom)}`, who: "insurance", dueDays: Math.max(30, Math.round(((t.freedom - nowM - 6) * 30.4))) }],
         },
+        ...(own.length
+          ? [
+              {
+                id: "own-goal",
+                label: `Your own health goal${own.length > 1 ? "s" : ""}`,
+                detail: `${own.map((g) => `"${g.name}"`).join(" and ")} already pays for cover; the plan drops its own estimate so it isn't counted twice.`,
+                apply: (p: Plan) => setBaseline(p, "health-before-medicare", false),
+                current: !on,
+              },
+            ]
+          : []),
         {
           id: "employer",
           label: "Retiree cover from an employer",
           detail: "An employer keeps covering you after you leave; the plan drops its estimate.",
           apply: (p) => setBaseline(p, "health-before-medicare", false),
-          current: !on,
+          current: !on && !own.length,
           actions: [{ text: "Get the retiree health terms and cost in writing from the employer", who: "you", dueDays: 60 }],
         },
       ],
@@ -603,6 +630,12 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         const m = ev.find((e) => e.option.id === "employer")?.metrics;
         const k = ev.find((e) => e.option.id === "marketplace")?.metrics;
         const pts = m && k ? Math.round((m.fundedRatio - k.fundedRatio) * 100) : null;
+        if (own.length)
+          return {
+            recommended: "own-goal",
+            reason: `Your own health goal already pays for cover before Medicare, so the built-in estimate would count it twice. Check the goal covers ${before.length > 1 ? "both of you" : "you"} every year to 65.`,
+            flip: "If the goal covers something else (dental, care), keep the built-in estimate as well.",
+          };
         return {
           recommended: "marketplace",
           reason: "Unless an employer has promised retiree cover in writing, plan on buying it. It's one of the largest costs of stopping before 65.",
@@ -752,7 +785,9 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
       options.push({
         id,
         label,
-        detail: ss.map((s) => `${plan.people[s.person].name}: ${money((s.amount * socialSecurityFactor(c[s.id])) / 12)} a month`).join("; "),
+        detail:
+          ss.map((s) => `${plan.people[s.person].name}: ${money((s.amount * socialSecurityFactor(c[s.id])) / 12)} a month`).join("; ") +
+          (ss.some((s) => monthAtAge(plan.people[s.person], c[s.id]) < t.freedom) ? ". Claimed before freedom, so the plan counts it from freedom: while you work, the earnings test holds most of it back." : ""),
         apply: (p) => ({ ...p, income: p.income.map((i) => (i.kind === "social-security" && c[i.id] !== undefined ? { ...i, claimAge: c[i.id] } : i)) }),
         current: id === currentId,
         actions: id === currentId ? [] : [{ text: `Note the claiming plan: ${label}. Claim about three months before each date at ssa.gov`, who: "you", dueDays: null }],
@@ -978,8 +1013,8 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
   if (flexible) {
     const rules: { id: string; label: string; detail: string; rule: Guardrail | null }[] = [
       { id: "none", label: "Spend as planned, whatever markets do", detail: "", rule: null },
-      { id: "cut-10", label: "Trim wants and wishes 10% after a bad run", detail: "In any year that starts with savings more than 20% behind where the plan expected.", rule: { behind: 0.2, cut: 0.1 } },
-      { id: "cut-25", label: "Trim wants and wishes 25% after a bad run", detail: "Same trigger, a deeper cut.", rule: { behind: 0.2, cut: 0.25 } },
+      { id: "cut-10", label: "Trim yearly wants and wishes 10% after a bad run", detail: "In any year that starts with savings more than 20% behind where the plan expected. One-off purchases go ahead.", rule: { behind: 0.2, cut: 0.1 } },
+      { id: "cut-25", label: "Trim yearly wants and wishes 25% after a bad run", detail: "Same trigger, a deeper cut.", rule: { behind: 0.2, cut: 0.25 } },
     ];
     const same = (a: Guardrail | null, b: Guardrail | null) => (a === null || b === null ? a === b : a.behind === b.behind && a.cut === b.cut);
     out.push({
@@ -998,7 +1033,7 @@ export function decisionsFor(plan: Plan, today: Date = new Date()): Decision[] {
         detail: x.detail,
         apply: (p: Plan) => ({ ...p, investing: { ...p.investing, guardrail: x.rule } }),
         current: same(plan.investing.guardrail, x.rule),
-        actions: x.rule ? [{ text: `Each January in freedom, compare savings with the plan; if more than ${percent(x.rule.behind)} behind, trim wants and wishes by ${percent(x.rule.cut)} that year`, who: "you" as Advisor, dueDays: null }] : [],
+        actions: x.rule ? [{ text: `Each January in freedom, compare savings with the plan; if more than ${percent(x.rule.behind)} behind, trim recurring wants and wishes by ${percent(x.rule.cut)} that year`, who: "you" as Advisor, dueDays: null }] : [],
       })),
       advise: (ev) => {
         const none = ev.find((e) => e.option.id === "none")?.metrics;

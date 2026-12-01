@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
-import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, taxFlows, withContribution, type Result } from "./engine";
+import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, taxFlows, withContribution, type Result } from "./engine";
 import { newAsset, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
@@ -407,6 +407,24 @@ describe("spouse, survivor, mix and guardrail", () => {
     expect(f.socialSecurity[monthOf(2046, 1) - f.t.start] * 12).toBeCloseTo(36_000 + 18_000, 0);
     // Before Jordan is 67 (claiming then by default), only Alex is paid.
     expect(f.socialSecurity[monthOf(2044, 1) - f.t.start] * 12).toBeCloseTo(36_000, 0);
+  });
+
+  it("pays a survivor nothing before 60 and 71.5% at 60, rising to 100% at 67", () => {
+    expect(survivorFactor(60)).toBeCloseTo(0.715, 6);
+    expect(survivorFactor(67)).toBe(1);
+    const plan = samplePlan();
+    // Jordan has no record; Alex (36,000 a year from 67) lives to 60, dying in March 2037, before claiming.
+    const early = { ...plan, income: plan.income.filter((i) => i.kind !== "social-security" || i.person === 0), people: plan.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 60 } : p)) };
+    const f = taxFlows(early, today);
+    const at = (y: number, m: number) => f.socialSecurity[monthOf(y, m) - f.t.start] * 12;
+    // Jordan turns 60 in August 2038.
+    expect(at(2038, 7)).toBe(0);
+    expect(at(2038, 8)).toBeCloseTo(36_000 * 0.715, 0);
+    // Living to 64 (dying in March 2041, Jordan 62 and 7 months): paid at once, reduced for that age.
+    const later = { ...early, people: early.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 64 } : p)) };
+    const g = taxFlows(later, today);
+    expect(g.socialSecurity[monthOf(2041, 2) - g.t.start]).toBe(0);
+    expect(g.socialSecurity[monthOf(2041, 4) - g.t.start] * 12).toBeCloseTo(36_000 * (1 - (0.285 * (4 + 5 / 12)) / 7), 0);
   });
 
   it("a guardrail makes the money last more often and never touches needs", () => {

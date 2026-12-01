@@ -437,16 +437,30 @@ export function spousalFactor(age: number): number {
 
 /** Floor on a survivor benefit when the one who died had claimed early (the "RIB-LIM"). */
 const SURVIVOR_FLOOR = 0.825;
+/** Earliest age for a survivor benefit (not disabled): 60. */
+const SURVIVOR_EARLIEST = 60;
+
+/**
+ * Share of the survivor benefit paid when taken at `age`: 71.5% at 60 rising evenly to 100% at
+ * full retirement age, 67 for survivors born 1962 on (SSA, ssa.gov/benefits/survivors/1962s.html).
+ */
+export function survivorFactor(age: number): number {
+  const a = Math.min(SS_FULL_AGE, Math.max(SURVIVOR_EARLIEST, age));
+  return 1 - 0.285 * ((SS_FULL_AGE - a) / (SS_FULL_AGE - SURVIVOR_EARLIEST));
+}
 
 /**
  * Social Security for each of you, with the spouse and survivor rules for a couple.
  * - Your own benefit from your claiming age, adjusted for it.
  * - A spousal top-up once you have both claimed (someone with no record of their own claims at
- *   67): up to half the other's full-age benefit less your own, reduced if taken before 67.
- * - After the first death: the survivor keeps the larger of their own and the other's benefit as
- *   paid (or, had they not claimed, as it stood at death, delayed credits included), and at
- *   least 82.5% of the other's full-age benefit if they claimed early.
- * Not modelled: the reduction for a survivor who takes it before their own full age.
+ *   67): up to half the other's full-age benefit less your own, reduced by your age when the
+ *   top-up starts.
+ * - After the first death: the survivor takes the larger of their own and the other's benefit as
+ *   paid (or, had they not claimed, as it stood at death, delayed credits included; at least 82.5%
+ *   of the other's full-age benefit if they claimed early), from the later of the death, 60 and
+ *   their own claiming age, reduced if that's before full age.
+ * Benefits are counted from freedom: claimed while still working, the earnings test withholds
+ * most of them (see the claiming decision).
  */
 function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   const n = Math.max(0, t.end - t.start);
@@ -474,8 +488,9 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
     const myAge = mine?.claimAge ?? SS_FULL_AGE;
     const excess = Math.max(0, theirs.amount / 2 - (mine?.amount ?? 0));
     if (excess <= 0) return;
-    const monthly = (excess * spousalFactor(myAge)) / 12;
     const from = Math.max(monthAtAge(p, myAge), monthAtAge(other, theirs.claimAge), t.freedom, t.start);
+    // The reduction follows your age when the top-up actually starts, not when you claimed your own.
+    const monthly = (excess * spousalFactor(ageAt(p, from))) / 12;
     const to = Math.min(deathMonth(p), deathMonth(other), t.end);
     if (from >= to) return;
     const f = flowOf(i);
@@ -492,9 +507,12 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   const claimed = monthAtAge(plan.people[first], theirs.claimAge) <= died;
   const ageAtDeath = ageAt(plan.people[first], died);
   const factor = claimed ? Math.max(socialSecurityFactor(theirs.claimAge), theirs.claimAge < SS_FULL_AGE ? SURVIVOR_FLOOR : 0) : socialSecurityFactor(Math.max(SS_FULL_AGE, Math.min(ageAtDeath, 70)));
-  const monthly = (theirs.amount * factor) / 12;
+  const left = plan.people[survivor];
+  const myClaim = ss.find((i) => i.person === survivor)?.claimAge ?? SURVIVOR_EARLIEST;
+  const from = Math.max(died, monthAtAge(left, Math.max(SURVIVOR_EARLIEST, myClaim)), t.freedom, t.start);
+  const monthly = (theirs.amount * factor * survivorFactor(ageAt(left, from))) / 12;
   const target = flowOf(survivor);
-  for (let m = Math.max(died, t.freedom, t.start); m < t.end; m++) target[m - t.start] = Math.max(target[m - t.start], monthly);
+  for (let m = from; m < t.end; m++) target[m - t.start] = Math.max(target[m - t.start], monthly);
   return flows;
 }
 
@@ -898,7 +916,10 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
   const contribution = plan.savings.monthlyContribution;
   const rule = plan.investing?.guardrail ?? null;
   const n = Math.max(0, f.t.end - f.t.start);
-  const flex = rule ? { ...rule, flexible: sum(f.items.filter((i) => i.tier === "want" || i.tier === "wish").map((i) => i.flows), n) } : undefined;
+  // Only recurring wants and wishes can be trimmed in a bad year: one-off purchases, loan payments and premiums can't.
+  const recurring = new Set(plan.goals.filter((g) => g.frequency === "recurring").map((g) => g.id));
+  const trimmable = f.items.filter((i) => i.source === "goal" && recurring.has(i.id) && (i.tier === "want" || i.tier === "wish"));
+  const flex = rule ? { ...rule, flexible: sum(trimmable.map((i) => i.flows), n) } : undefined;
   const all = simulate(plan, f, contribution, runs, recordYears, flex);
   const needs = simulate(plan, filterFlows(f, (tier) => tier === "base" || tier === "need"), contribution, runs, false);
   const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? savingsLegacyTarget(plan, f) : 0;
