@@ -1,7 +1,7 @@
 import { describeChanges } from "../../changes";
 import { ageLabel, money, plural, rate } from "../../format";
 import { nameOf } from "../../people";
-import { blankPlan, type Plan, type Until, type When } from "../../plan";
+import { blankPlan, type Plan, type PersonIndex, type Until, type When } from "../../plan";
 import { matchingPreset } from "../../presets";
 import { stateName } from "../../states";
 import { isOther, isSocialSecurity } from "./shared";
@@ -32,16 +32,30 @@ export function withPartner(p: Plan): Plan {
 const demote = <T extends When | Until>(w: T): T =>
   w.type === "retire" || w.type === "all-retired" ? ({ type: "freedom" } as T) : w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
 
+/**
+ * Drops the second person. What they owned stays in the household, under the one who's left:
+ * nothing may keep pointing at person 1, who no longer exists.
+ */
 export function withoutPartner(p: Plan): Plan {
   if (p.people.length < 2) return p;
+  const owned = <T extends { owner: PersonIndex | "joint" }>(x: T): T => (x.owner === 1 ? { ...x, owner: 0 } : x);
   return {
     ...p,
     people: p.people.slice(0, 1),
+    savings: { ...p.savings, accounts: p.savings.accounts.map(owned) },
+    tax: { ...p.tax, homes: p.tax.homes.map((h) => ({ ...h, from: h.from && demote(h.from) })) },
+    assets: p.assets.map((a) => ({
+      ...owned(a),
+      sale: a.sale && { ...a.sale, when: demote(a.sale.when) },
+      borrow: a.borrow && { ...a.borrow, when: demote(a.borrow.when) },
+    })),
     goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demote(g.start), end: demote(g.end) })),
     income: p.income
       .filter((s) => !(isSocialSecurity(s) && s.person === 1))
       .map((s) => (isOther(s) ? { ...s, start: demote(s.start), end: demote(s.end) } : s)),
-    policies: p.policies.filter((x) => x.insured !== 1).map((x) => (x.insured === "both" ? { ...x, insured: 0 as const, ends: x.ends && demote(x.ends) } : x)),
+    policies: p.policies
+      .filter((x) => x.insured !== 1)
+      .map((x) => ({ ...x, insured: x.insured === "both" ? (0 as const) : x.insured, ends: x.ends && demote(x.ends) })),
   };
 }
 

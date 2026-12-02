@@ -22,7 +22,7 @@
   width: 40px;
   height: 22px;
   border-radius: 999px;
-  background: #cdd3de;
+  background: var(--switch-off);
   transition: background-color 160ms ease-out;
 }
 
@@ -34,8 +34,8 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.25);
+  background: var(--raised);
+  box-shadow: var(--shadow-knob-sm);
   transition: transform 200ms var(--ease);
 }
 
@@ -48,7 +48,7 @@
 }
 
 .switch input:focus-visible + .switch__track {
-  box-shadow: 0 0 0 3px rgb(36 82 241 / 0.3);
+  box-shadow: 0 0 0 3px var(--halo-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {

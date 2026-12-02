@@ -6,7 +6,7 @@
   place-items: center;
   border-radius: 50%;
   font-weight: 750;
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .avatar--0 {
@@ -14,7 +14,7 @@
 }
 
 .avatar--1 {
-  background: #e0457b;
+  background: var(--pink);
 }
 
 .avatar--s24 {
@@ -61,22 +61,22 @@
 
 .advisor-avatar--planner {
   background: var(--green-soft);
-  color: #0b6b39;
+  color: var(--green-ink);
 }
 
 .advisor-avatar--tax {
-  background: #fdf0d2;
-  color: #7a4d00;
+  background: var(--tier-want-soft);
+  color: var(--tier-want-ink);
 }
 
 .advisor-avatar--estate {
-  background: #efe7fd;
-  color: #5b34b0;
+  background: var(--tier-wish-soft);
+  color: var(--tier-wish-ink);
 }
 
 .advisor-avatar--insurance {
-  background: #fde7f0;
-  color: #a3245b;
+  background: var(--pink-soft);
+  color: var(--pink-ink);
 }
 
 .advisor-avatar--s24 {

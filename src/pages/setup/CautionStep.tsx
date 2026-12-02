@@ -4,7 +4,7 @@ import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { Switch } from "../../components/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
 import { type Result } from "../../engine";
-import { money, rate } from "../../format";
+import { estimate, rate } from "../../format";
 import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, type Plan } from "../../plan";
 import { matchingPreset } from "../../presets";
 import type { UpdatePlan } from "../types";
@@ -88,7 +88,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
         )}
         <p className="note">
           Fees in the plan: <b>{rate(a.fees)}</b> a year{advisor === "no" ? ", low-cost index funds" : ""}.
-          {feeCost !== undefined && Math.abs(feeCost) > 0 && <> That costs about {money(Math.abs(feeCost))} a year on average in freedom.</>}
+          {feeCost !== undefined && Math.abs(feeCost) > 0 && <> That costs about {estimate(Math.abs(feeCost))} a year on average in freedom.</>}
         </p>
       </div>
 

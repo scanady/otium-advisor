@@ -186,7 +186,7 @@ function Outlook({ policy, outlook }: { policy: Policy; outlook?: PolicyOutlook 
   if (outlook.pays === null) {
     return (
       <p className="pol__outlook">
-        Cover ends before it would pay in the plan as it stands; its job is protecting the other of you if one dies early (see What if).
+        Cover ends before it would pay in the plan as it stands; its job is protecting the other of you if one dies early (see Explore).
       </p>
     );
   }

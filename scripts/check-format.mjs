@@ -1,14 +1,15 @@
 // Fails when a source file turns numbers into text on its own instead of through src/format.ts,
-// so every money figure stays $1,234,567.89 and every rate 3.99%.
+// so a typed or checkable figure stays $1,234,567.89 (money), a figure the model works out reads $3.02M or
+// $256,500 (estimate), and every rate 3.99%.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const RULES = [
-  { re: /Intl\.NumberFormat/, why: "use money / rate / percent / count from format.ts" },
-  { re: /toLocaleString\(\s*"en-US"\s*,\s*\{/, why: "use money / rate / percent from format.ts" },
-  { re: /\bmoney(Short|Round)\b/, why: "removed: every money figure shows cents (money)" },
+  { re: /Intl\.NumberFormat/, why: "use money / estimate / rate / percent / count from format.ts" },
+  { re: /toLocaleString\(\s*"en-US"\s*,\s*\{/, why: "use money / estimate / rate / percent from format.ts" },
+  { re: /\bmoney(Short|Round|Compact|Approx)\b/, why: "removed: money is exact (cents), estimate is a projection (no cents); there is no third form" },
   { re: /\*\s*100\)?\s*\}\s*%/, why: "a hand-made percentage: use rate (two decimals) or percent (whole)" },
-  { re: /\.toFixed\(/, why: "use rate / money / csvNumber from format.ts" },
+  { re: /\.toFixed\(/, why: "use rate / money / estimate / csvNumber from format.ts" },
 ];
 
 /** Files allowed to break a rule, and why. */

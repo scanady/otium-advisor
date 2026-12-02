@@ -66,6 +66,8 @@ export interface Goal {
    * asset only run while you own it.
    */
   asset?: string;
+  /** Real growth per year above general inflation; absent = the rate for its kind in `assumptions.costGrowth`. */
+  growth?: number;
 }
 
 export type IncomeStream =
@@ -89,6 +91,11 @@ export type IncomeStream =
       payout: Payout;
       /** Per year; the whole sum when paid once. */
       amount: number;
+      /**
+       * True: rises with inflation, so `amount` is in today's dollars. False: a fixed dollar
+       * amount (most pensions and annuities), so it buys less each year.
+       */
+      indexed: boolean;
       start: When;
       /** Ignored when paid once. */
       end: Until;
@@ -106,13 +113,15 @@ export interface IncomeSourceInfo {
   /** Sensible defaults when added. */
   start: When;
   end: Until;
+  /** Whether payments usually rise with inflation. */
+  indexed: boolean;
 }
 
 export const INCOME_SOURCES: Record<IncomeSource, IncomeSourceInfo> = {
-  pension: { label: "Pension", start: { type: "freedom" }, end: { type: "end" } },
-  work: { label: "Part-time work", start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 } },
-  annuity: { label: "Annuity", start: { type: "freedom" }, end: { type: "end" } },
-  other: { label: "Other income", start: { type: "freedom" }, end: { type: "end" } },
+  pension: { label: "Pension", start: { type: "freedom" }, end: { type: "end" }, indexed: false },
+  work: { label: "Part-time work", start: { type: "freedom" }, end: { type: "age", person: 0, age: 65 }, indexed: true },
+  annuity: { label: "Annuity", start: { type: "freedom" }, end: { type: "end" }, indexed: false },
+  other: { label: "Other income", start: { type: "freedom" }, end: { type: "end" }, indexed: true },
 };
 
 export type LegacyMode = "spend" | "target" | "preserve";
@@ -135,6 +144,8 @@ export interface Assumptions {
   fees: number;
   /** When true, `withdrawalTax` follows the account mix (see accounts.ts) whenever one is known. */
   withdrawalTaxAuto: boolean;
+  /** Real growth per year above general inflation for each kind of goal; a goal can set its own. */
+  costGrowth: Record<GoalCategory, number>;
 }
 
 export type BaselineId = "health-before-medicare" | "health-medicare" | "long-term-care" | "unplanned";
@@ -436,8 +447,9 @@ export interface Objective {
 export const DEFAULT_OBJECTIVE: Objective = { needsSafe: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: true };
 
 /**
- * conventional: cash, then brokerage, then pre-tax accounts, then HSA, then Roth.
- * proportional: from every kind of account in proportion to what it holds.
+ * conventional: cash, then brokerage, then pre-tax accounts, then Roth, then HSA.
+ * proportional: from every kind of account except the HSA in proportion to what it holds, then the HSA.
+ * Either way the HSA pays health costs first and is drawn for anything else only once the rest is gone.
  */
 export type DrawOrder = "conventional" | "proportional";
 
@@ -581,40 +593,222 @@ export interface Reviews {
   history: ReviewRecord[];
 }
 
-/** Fills fields added after a plan file was first saved. */
-/** Plans saved before per-person retirement had one shared freedom date. */
-type LegacyPlan = Plan & { freedom?: { person: PersonIndex; age: number } };
+/* ------------------------------------------------------------------ loading */
 
-function migrateRetirement(p: LegacyPlan): Person[] {
-  const f = p.freedom;
-  return p.people.map((person, i) => {
-    if (person.retireAge !== undefined) return { ...person, workIncome: person.workIncome ?? 0 };
-    if (!f) return { ...person, retireAge: 60, workIncome: 0 };
-    const lead = p.people[f.person] ?? p.people[0];
+/*
+ * A saved file can be incomplete (written by an older version, or edited by hand) or hold null
+ * where the app had NaN or Infinity, which JSON can't store. `normalizePlan` brings it up to
+ * date and repairs what it can with neutral defaults, so one bad field never stops the plan from
+ * opening or turns a figure into NaN. It refuses only a file with no one in it, or no birth year to plan from.
+ * Something that points at a person who isn't in the plan points at the first person instead;
+ * what only that person could own (their Social Security, their life cover) is dropped, as it is
+ * when a partner is removed.
+ */
+
+/** The largest figure the app takes (see NumberField): beyond this a projection overflows to Infinity and NaN. */
+export const MAX_FIGURE = 1e13;
+
+type Raw = Record<string, unknown>;
+
+const isRaw = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** One figure or choice normalizePlan couldn't use as saved and changed. `was` is the value as saved; `now` is what it became. */
+export interface Repair {
+  /** In plain words: which figure, e.g. `Goal "Travel": amount`. */
+  what: string;
+  was: unknown;
+  now: unknown;
+  /** How to show a number: as dollars, a count, a rate, a plain number, or a person (0 is the first). Anything else is shown as it is. */
+  unit: "money" | "count" | "rate" | "number" | "person" | "text";
+}
+
+/*
+ * Every repair below is reported here while normalizePlanReporting runs. Filling what an older
+ * version didn't have (a field that is missing) is a migration, not a repair, and is never reported.
+ */
+let sink: Repair[] | null = null;
+const repaired = (what: string, was: unknown, now: unknown, unit: Repair["unit"] = "text") => void sink?.push({ what, was, now, unit });
+const fieldLabel = (key: string) => key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+
+/** The entries of a saved list that are objects; with `what`, an entry that isn't one is reported as left out. */
+function rawList(v: unknown, what?: string): Raw[] {
+  if (!Array.isArray(v)) return [];
+  const kept = v.filter(isRaw);
+  if (what && kept.length < v.length) repaired(`${what}: an entry that couldn't be read`, JSON.stringify(v.filter((x) => !isRaw(x))), "left out");
+  return kept;
+}
+
+/*
+ * The model runs month by month from birth to the last year lived, so a date or age far outside
+ * these means a damaged file, not a person or a plan: it would take the page forever to work out.
+ */
+const AGES: [number, number] = [0, 150];
+const YEARS: [number, number] = [1800, 2300];
+/** A yearly rate (return, inflation, fee, tax, growth): at −100% or 100% the arithmetic divides by zero. */
+const RATES: [number, number] = [-0.5, 0.95];
+/** A share of something: 0 to 1. */
+const UNIT: [number, number] = [0, 1];
+
+/** A number the model can use: a plain number, or one written as text, within the app's bounds (and `[low, high]`, when given); else null. */
+function figure(v: unknown, [low, high]: [number, number] = [-MAX_FIGURE, MAX_FIGURE]): number | null {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= low && n <= high ? n : null;
+}
+
+/** `figure`, or `fallback`; says nothing about which. */
+const finite = <F extends number | null>(v: unknown, fallback: F, range?: [number, number]): number | F => figure(v, range) ?? fallback;
+
+/** `r[key]` as a usable number, else `fallback`. Reported when something was saved there (null counts, unless null is the fallback). */
+function num<F extends number | null>(w: string, r: Raw, key: string, fallback: F, range?: [number, number]): number | F {
+  const v = r[key];
+  const n = figure(v, range);
+  if (n !== null) return n;
+  if (v !== undefined && !(v === null && fallback === null)) {
+    const unit = range === RATES || range === UNIT ? "rate" : range ? "number" : key === "count" || key === "everyYears" ? "count" : "money";
+    repaired(`${w}: ${fieldLabel(key)}`, v, fallback, unit);
+  }
+  return fallback;
+}
+
+/** `r[key]` when it is one of `allowed`, else `fallback`; reported when something was saved there. */
+function pick<T extends string>(w: string, r: Raw, key: string, allowed: readonly T[], fallback: T): T {
+  const v = r[key];
+  if (allowed.includes(v as T)) return v as T;
+  if (v !== undefined) repaired(`${w}: ${fieldLabel(key)}`, v, fallback);
+  return fallback;
+}
+
+/** Whoever the file names, or the first person when that one isn't in the plan. */
+const personIdx = (v: unknown, n: number): PersonIndex => (v === 1 && n > 1 ? 1 : 0);
+function whoIs(w: string, field: string, v: unknown, n: number): PersonIndex {
+  const out = personIdx(v, n);
+  if (v !== undefined && v !== null && v !== out) repaired(`${w}: ${field}`, v, out, "person");
+  return out;
+}
+const ownerOf = (w: string, field: string, v: unknown, n: number): PersonIndex | "joint" => (v === "joint" ? "joint" : whoIs(w, field, v, n));
+
+function parseWhen(w: string, field: string, v: unknown, n: number): When | null {
+  if (!isRaw(v)) return null;
+  if (v.type === "freedom" || v.type === "all-retired") return { type: v.type };
+  if (v.type === "retire") return { type: "retire", person: whoIs(w, `${field} (whose retirement)`, v.person, n) };
+  const year = v.type === "year" ? finite(v.year, null, YEARS) : null;
+  if (year !== null) return { type: "year", year };
+  const age = v.type === "age" ? finite(v.age, null, AGES) : null;
+  return age !== null ? { type: "age", person: whoIs(w, `${field} (whose age)`, v.person, n), age } : null;
+}
+
+const whenText = (v: unknown): string => {
+  if (!isRaw(v)) return JSON.stringify(v);
+  if (v.type === "freedom") return "when you reach freedom";
+  if (v.type === "all-retired") return "when everyone has retired";
+  if (v.type === "end") return "the end of the plan";
+  return JSON.stringify(v);
+};
+
+function cleanWhen(w: string, field: string, v: unknown, n: number, fallback: When = { type: "freedom" }): When {
+  const when = parseWhen(w, field, v, n);
+  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, JSON.stringify(v), whenText(fallback));
+  return when ?? fallback;
+}
+
+function cleanUntil(w: string, field: string, v: unknown, n: number, fallback: Until = { type: "end" }): Until {
+  if (isRaw(v) && v.type === "end") return { type: "end" };
+  const when = parseWhen(w, field, v, n);
+  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, JSON.stringify(v), whenText(fallback));
+  return when ?? fallback;
+}
+
+/** Gives anything without an id, or repeating one, a fresh id: edits find things by id. A repeated id is reported. */
+function uniqueIds<T extends { id: string }>(items: T[], label: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.map((x) => {
+    let id = x.id;
+    if (id && seen.has(id)) {
+      repaired(`${label(x)}: id`, id, "(a new id; another entry had the same one)");
+      id = "";
+    }
+    while (!id || seen.has(id)) id = newId();
+    seen.add(id);
+    return id === x.id ? x : { ...x, id };
+  });
+}
+
+/** Plans saved before per-person retirement had one shared freedom date. */
+function migrateRetirement(people: Raw[], freedom: unknown): Raw[] {
+  const lead = isRaw(freedom) ? { person: personIdx(freedom.person, people.length), age: finite(freedom.age, null, AGES) } : null;
+  return people.map((person, i) => {
+    if (finite(person.retireAge, null, AGES) !== null) return person;
+    if (lead === null || lead.age === null) {
+      if (person.retireAge !== undefined && person.retireAge !== null) repaired(`${text(person.name) ? `Person "${text(person.name)}"` : `Person ${i + 1}`}: retirement age`, person.retireAge, 60, "number");
+      return { ...person, retireAge: 60, workIncome: 0 };
+    }
+    const first = people[lead.person];
     // Everyone stopped together under the old model: their age at the lead's date, to the quarter.
-    const months = (lead.birthYear - person.birthYear) * 12 + (lead.birthMonth - person.birthMonth);
-    const age = i === f.person ? f.age : Math.round(((f.age * 12 + months) / 12) * 4) / 4;
+    const months = (Number(first.birthYear) - Number(person.birthYear)) * 12 + (Number(first.birthMonth) - Number(person.birthMonth));
+    const age = i === lead.person ? lead.age : Math.round(((lead.age * 12 + months) / 12) * 4) / 4;
     return { ...person, retireAge: age, workIncome: 0 };
   });
 }
 
-/** Plans saved before assets: rental income becomes a property, and a property bought by a goal becomes an asset. */
-type OldIncome = IncomeStream | (Omit<Extract<IncomeStream, { kind: "other" }>, "source"> & { source: "rental" });
+function cleanPerson(r: Raw, i: number): Person {
+  const w = text(r.name) ? `Person "${text(r.name)}"` : `Person ${i + 1}`;
+  const birthYear = num(w, r, "birthYear", null, YEARS);
+  if (birthYear === null) throw new Error(`Person ${i + 1} has no usable birth year.`);
+  return {
+    ...r,
+    name: text(r.name),
+    birthYear,
+    birthMonth: num(w, r, "birthMonth", 1, [1, 12]),
+    lifeExpectancy: num(w, r, "lifeExpectancy", 95, AGES),
+    vision: text(r.vision),
+    retireAge: num(w, r, "retireAge", 60, AGES),
+    workIncome: num(w, r, "workIncome", 0),
+  };
+}
 
-function migrateAssets(p: Plan, income: OldIncome[]): { assets: Asset[]; goals: Goal[] } {
-  const assets: Asset[] = [...(p.assets ?? [])];
-  let goals = p.goals;
+const VOTES: readonly Vote[] = ["need", "want", "wish", "skip"];
+
+function cleanVotes(w: string, v: unknown, n: number): (Vote | null)[] {
+  const votes = Array.from({ length: n }, (_, i) => (Array.isArray(v) && VOTES.includes(v[i] as Vote) ? (v[i] as Vote) : null));
+  const show = (list: unknown[]) => list.map((x) => x ?? "none").join(", ");
+  if (Array.isArray(v) && (v.length !== n || v.some((x, i) => x !== votes[i]))) repaired(`${w}: votes (one per person)`, show(v), show(votes));
+  return votes;
+}
+
+function cleanGoal(r: Raw, n: number): Goal {
+  const w = `Goal "${text(r.name) || "unnamed"}"`;
+  const { asset, growth, ...rest } = r;
+  const growthRate = finite(growth, null, RATES);
+  return {
+    ...rest,
+    id: text(r.id),
+    name: text(r.name),
+    category: pick(w, r, "category", CATEGORIES, "other"),
+    amount: num(w, r, "amount", 0),
+    count: num(w, r, "count", 1),
+    frequency: pick(w, r, "frequency", ["recurring", "once"], "recurring"),
+    everyYears: num(w, r, "everyYears", 1),
+    start: cleanWhen(w, "start", r.start, n),
+    end: cleanUntil(w, "end", r.end, n),
+    priority: pick(w, r, "priority", PRIORITIES, "want"),
+    // One vote per person: a missing one is not yet given, and an extra one has no one to speak for it.
+    votes: cleanVotes(w, r.votes, n),
+    note: text(r.note),
+    ...(typeof asset === "string" && asset ? { asset } : {}),
+    ...(growthRate !== null ? { growth: growthRate } : {}),
+  };
+}
+
+/** Plans saved before assets: rental income becomes a property, and a property bought by a goal becomes an asset. */
+function migrateAssets(saved: Raw[] | undefined, goals: Goal[], income: Raw[], n: number): { assets: Raw[]; goals: Goal[] } {
+  const assets: Raw[] = [...(saved ?? [])];
   for (const i of income) {
     if (i.kind !== "other" || i.source !== "rental") continue;
-    assets.push({
-      ...newAsset("property"),
-      id: i.id,
-      name: i.name || "Rental property",
-      income: i.amount,
-      sale: i.end.type === "end" ? null : { when: i.end },
-    });
+    const end = cleanUntil("Rental income", "end", i.end, n);
+    assets.push({ ...newAsset("property"), id: text(i.id), name: text(i.name) || "Rental property", income: finite(i.amount, 0), sale: end.type === "end" ? null : { when: end } });
   }
-  if (p.assets === undefined) {
+  if (saved === undefined) {
     const purchases = goals.filter((g) => g.category === "property" && g.frequency === "once" && !g.asset);
     for (const g of purchases) assets.push({ ...newAsset("property"), id: `a-${g.id}`, purchaseGoal: g.id });
     goals = goals.map((g) => {
@@ -627,57 +821,345 @@ function migrateAssets(p: Plan, income: OldIncome[]): { assets: Asset[]; goals: 
   return { assets, goals };
 }
 
-export function normalizePlan(input: Plan): Plan {
-  const legacy = input as LegacyPlan;
-  const { freedom: _old, ...p } = { ...legacy, people: migrateRetirement(legacy) };
-  const known = new Map((p.baseline ?? []).map((b) => [b.id, b]));
-  const income = p.income as OldIncome[];
-  const { assets, goals } = migrateAssets(p, income);
-  const tax: TaxSettings = { ...DEFAULT_TAX, ...p.tax };
-  // Before version 3 nobody said whether the home state was given: a named state or a rate counts as an answer.
-  const homeSaid = p.tax?.homeSaid ?? (tax.homes[0]?.state !== "other" || tax.stateRate > 0);
-  const maxSaving = p.objective?.maxMonthlySaving ?? null;
+function cleanAsset(r: Raw, n: number, homeState: string | null): Asset {
+  const w = `Asset "${text(r.name) || text(r.kind) || "unnamed"}"`;
+  const kind = pick(w, r, "kind", ASSET_KIND_ORDER, "other");
+  const info = ASSET_KINDS[kind];
+  const purchaseGoal = text(r.purchaseGoal) || null;
+  const loan = isRaw(r.loan) ? { ...r.loan, balance: num(w, r.loan, "balance", 0), rate: num(w, r.loan, "rate", 0, RATES), monthlyPayment: num(w, r.loan, "monthlyPayment", 0) } : null;
+  // A sale or a loan against the home with no readable date isn't planned: nothing is sold or drawn on a guess.
+  const saleWhen = isRaw(r.sale) ? parseWhen(w, "sale date", r.sale.when, n) : null;
+  const borrowWhen = isRaw(r.borrow) ? parseWhen(w, "borrowing date", r.borrow.when, n) : null;
+  if (isRaw(r.sale) && !saleWhen) repaired(`${w}: planned sale`, JSON.stringify(r.sale), "no sale planned");
+  if (isRaw(r.borrow) && !borrowWhen) repaired(`${w}: planned borrowing`, JSON.stringify(r.borrow), "no borrowing planned");
+  const borrow =
+    isRaw(r.borrow) && borrowWhen
+      ? { ...r.borrow, when: borrowWhen, amount: num(w, r.borrow, "amount", 0), payout: pick(w, r.borrow, "payout", ["once", "yearly"], "once"), years: num(w, r.borrow, "years", 0, AGES), rate: num(w, r.borrow, "rate", 0, RATES) }
+      : null;
   return {
-    ...p,
+    ...r,
+    id: text(r.id),
+    name: text(r.name),
+    kind,
+    owner: ownerOf(w, "owner", r.owner, n),
+    // Before version 3 a home's state wasn't kept: it's where the household said they live.
+    state: typeof r.state === "string" ? r.state : kind === "home" && !purchaseGoal && homeState !== null ? homeState : "",
+    value: num(w, r, "value", 0),
+    basis: num(w, r, "basis", 0),
+    growth: num(w, r, "growth", info.growth, RATES),
+    sellingCosts: num(w, r, "sellingCosts", info.sellingCosts, RATES),
+    loan: loan as Loan | null,
+    income: num(w, r, "income", 0),
+    purchaseGoal,
+    sale: isRaw(r.sale) && saleWhen ? { ...r.sale, when: saleWhen } : null,
+    replaces: text(r.replaces) || null,
+    depreciated: num(w, r, "depreciated", 0),
+    depreciation: num(w, r, "depreciation", 0),
+    borrow: borrow as Borrowing | null,
+  };
+}
+
+function cleanAccount(r: Raw, n: number): Account {
+  const w = `Account "${text(r.name) || text(r.provider) || "unnamed"}"`;
+  const kind = pick(w, r, "kind", Object.keys(ACCOUNT_KINDS) as AccountKind[], "retirement-other");
+  const name = text(r.name);
+  return {
+    ...r,
+    id: text(r.id),
+    // A name that only repeats the type is cleared, so it follows the type and owner as they change.
+    name: name === ACCOUNT_KINDS[kind].label || name === "Retirement accounts" ? "" : name,
+    provider: text(r.provider),
+    kind,
+    owner: ownerOf(w, "owner", r.owner, n),
+    balance: num(w, r, "balance", 0),
+    monthlyContribution: num(w, r, "monthlyContribution", 0),
+    employerMatch: num(w, r, "employerMatch", 0),
+  };
+}
+
+function cleanSavings(v: unknown, n: number): Savings {
+  const w = "Savings";
+  const r = isRaw(v) ? v : {};
+  const g = isRaw(r.groups) ? r.groups : {};
+  const accounts = uniqueIds(
+    rawList(r.accounts, "Savings accounts").map((a) => cleanAccount(a, n)),
+    (a) => `Account "${a.name || a.provider || ACCOUNT_KINDS[a.kind].label}"`,
+  );
+  const groups = { retirement: num(w, g, "retirement", 0), brokerage: num(w, g, "brokerage", 0), cash: num(w, g, "cash", 0) };
+  const detail = pick(w, r, "detail", ["total", "groups", "accounts"], accounts.length > 0 ? "accounts" : "total");
+  // The totals follow the groups or accounts, as accounts.ts keeps them after every edit; with none to add up, the file's own stand.
+  const balance = (detail === "groups" ? groups.retirement + groups.brokerage + groups.cash : detail === "accounts" ? accounts.reduce((a, x) => a + x.balance, 0) : 0) || num(w, r, "balance", 0);
+  const monthlyContribution = (detail === "accounts" ? accounts.reduce((a, x) => a + x.monthlyContribution + x.employerMatch, 0) : 0) || num(w, r, "monthlyContribution", 0);
+  return { ...r, detail, balance, monthlyContribution, groups, accounts };
+}
+
+function cleanIncome(r: Raw, n: number, people: Person[]): IncomeStream[] {
+  const w = `Income "${text(r.name) || text(r.source) || text(r.kind) || "unnamed"}"`;
+  if (r.kind === "social-security") {
+    // Their benefit goes with them when they aren't in the plan.
+    if (r.person === 1 && n < 2) {
+      repaired(w, "belongs to a person who isn't in the plan", "left out");
+      return [];
+    }
+    const person = whoIs(w, "person", r.person, n);
+    const name = text(r.name);
+    return [{ ...r, id: text(r.id), kind: "social-security", name: name === `${people[person]?.name}: Social Security` ? "" : name, person, amount: num(w, r, "amount", 0), claimAge: num(w, r, "claimAge", 67, AGES) }];
+  }
+  // An old rental became a property (see migrateAssets); a kind nobody knows can't be read.
+  if (r.source === "rental") return [];
+  if (r.kind !== undefined && r.kind !== "other") {
+    repaired(w, `income of kind ${JSON.stringify(r.kind)}`, "left out");
+    return [];
+  }
+  const source = pick(w, r, "source", Object.keys(INCOME_SOURCES) as IncomeSource[], "other");
+  const info = INCOME_SOURCES[source];
+  return [
+    {
+      ...r,
+      id: text(r.id),
+      kind: "other",
+      name: text(r.name),
+      source,
+      payout: pick(w, r, "payout", ["yearly", "once"], "yearly"),
+      amount: num(w, r, "amount", 0),
+      indexed: typeof r.indexed === "boolean" ? r.indexed : info.indexed,
+      start: cleanWhen(w, "start", r.start, n, info.start),
+      end: cleanUntil(w, "end", r.end, n, info.end),
+    },
+  ];
+}
+
+function cleanPolicy(r: Raw, n: number): Policy[] {
+  const w = `Policy "${text(r.name) || "life insurance"}"`;
+  if (r.insured === 1 && n < 2) {
+    repaired(w, "insures a person who isn't in the plan", "left out");
+    return [];
+  }
+  return [
+    {
+      ...r,
+      id: text(r.id),
+      name: text(r.name),
+      insured: r.insured === "both" && n > 1 ? "both" : whoIs(w, "insured", r.insured, n),
+      kind: pick(w, r, "kind", ["term", "permanent"], "term"),
+      benefit: num(w, r, "benefit", 0),
+      premium: num(w, r, "premium", 0),
+      ends: r.ends == null ? null : cleanWhen(w, "end date", r.ends, n),
+    },
+  ];
+}
+
+function cleanAssumptions(v: unknown): Assumptions {
+  const w = "Assumptions";
+  const r = isRaw(v) ? v : {};
+  const d = DEFAULT_ASSUMPTIONS;
+  const growth = isRaw(r.costGrowth) ? r.costGrowth : {};
+  return {
+    ...r,
+    returnBefore: num(w, r, "returnBefore", d.returnBefore, RATES),
+    returnAfter: num(w, r, "returnAfter", d.returnAfter, RATES),
+    volatilityBefore: num(w, r, "volatilityBefore", d.volatilityBefore, RATES),
+    volatilityAfter: num(w, r, "volatilityAfter", d.volatilityAfter, RATES),
+    inflation: num(w, r, "inflation", d.inflation, RATES),
+    withdrawalTax: num(w, r, "withdrawalTax", d.withdrawalTax, RATES),
+    gainsTax: num(w, r, "gainsTax", DEFAULT_GAINS_TAX, RATES),
+    fees: num(w, r, "fees", DEFAULT_FEES, RATES),
+    withdrawalTaxAuto: typeof r.withdrawalTaxAuto === "boolean" ? r.withdrawalTaxAuto : true,
+    costGrowth: Object.fromEntries(CATEGORIES.map((k) => [k, finite(growth[k], DEFAULT_COST_GROWTH[k], RATES)])) as Record<GoalCategory, number>,
+  };
+}
+
+function cleanTax(v: unknown, n: number): TaxSettings {
+  const w = "Taxes";
+  const r = isRaw(v) ? v : {};
+  const homes = rawList(r.homes).map((h, i) => ({ state: text(h.state) || "other", from: i === 0 || h.from == null ? null : cleanWhen(w, "date of moving to a home state", h.from, n) }));
+  const stateRate = num(w, r, "stateRate", 0, RATES);
+  return {
+    ...r,
+    homes: homes.length > 0 ? homes : DEFAULT_TAX.homes,
+    stateRate,
+    // Before version 3 nobody said whether the home state was given: a named state or a rate counts as an answer.
+    homeSaid: typeof r.homeSaid === "boolean" ? r.homeSaid : (homes[0]?.state ?? "other") !== "other" || stateRate > 0,
+    taxableNow: num(w, r, "taxableNow", null),
+    order: pick(w, r, "order", ["conventional", "proportional"], DEFAULT_TAX.order),
+    convertTo: num(w, r, "convertTo", null),
+    heirsRate: num(w, r, "heirsRate", DEFAULT_TAX.heirsRate, RATES),
+  };
+}
+
+function cleanObjective(v: unknown): Objective {
+  const w = "Savings objective";
+  const r = isRaw(v) ? v : {};
+  const maxMonthlySaving = num(w, r, "maxMonthlySaving", null);
+  return {
+    ...r,
+    needsSafe: num(w, r, "needsSafe", DEFAULT_OBJECTIVE.needsSafe, UNIT),
+    maxMonthlySaving,
+    maxMonthlySavingAuto: typeof r.maxMonthlySavingAuto === "boolean" ? r.maxMonthlySavingAuto : maxMonthlySaving === null,
+  };
+}
+
+function cleanInvesting(v: unknown): InvestingSettings {
+  const w = "Investing";
+  const r = isRaw(v) ? v : {};
+  const behind = isRaw(r.guardrail) ? num(w, r.guardrail, "behind", null, UNIT) : null;
+  const cut = isRaw(r.guardrail) ? num(w, r.guardrail, "cut", null, UNIT) : null;
+  return { ...r, stocksAfter: num(w, r, "stocksAfter", DEFAULT_INVESTING.stocksAfter, UNIT), guardrail: behind !== null && cut !== null ? { behind, cut } : null };
+}
+
+/** Built-in costs: every one there is, each as the file has it (or the default when it has none or a bad figure). */
+function cleanBaseline(v: unknown): BaselineCost[] {
+  const saved = rawList(v);
+  return defaultBaseline().map((d) => {
+    const b = saved.find((x) => x.id === d.id);
+    if (!b) return d;
+    const w = `Built-in cost "${d.id}"`;
+    return {
+      ...b,
+      id: d.id,
+      enabled: typeof b.enabled === "boolean" ? b.enabled : d.enabled,
+      amount: num(w, b, "amount", d.amount),
+      growth: num(w, b, "growth", d.growth, RATES),
+      ...(d.startAge !== undefined && d.years !== undefined ? { startAge: num(w, b, "startAge", d.startAge, AGES), years: num(w, b, "years", d.years, AGES) } : {}),
+    };
+  });
+}
+
+const checkIn = (h: { date?: unknown }) => `Check-in ${text(h.date).slice(0, 10) || "record"}`;
+
+function cleanSnapshot(v: unknown, w: string): Snapshot {
+  const r = isRaw(v) ? v : {};
+  return {
+    ...r,
+    balance: num(w, r, "balance", 0),
+    monthlyContribution: num(w, r, "monthlyContribution", 0),
+    returnBefore: num(w, r, "returnBefore", 0),
+    fundedRatio: num(w, r, "fundedRatio", 0),
+    lasts: num(w, r, "lasts", 0),
+    nestEgg: num(w, r, "nestEgg", 0),
+    projectedAtFreedom: num(w, r, "projectedAtFreedom", 0),
+    requiredMonthly: num(w, r, "requiredMonthly", null),
+    freedomMonth: num(w, r, "freedomMonth", 0),
+    averageAnnualCost: num(w, r, "averageAnnualCost", 0),
+  };
+}
+
+function cleanReviews(v: unknown): Reviews {
+  const r = isRaw(v) ? v : {};
+  const cadence = r.cadenceMonths === 3 || r.cadenceMonths === 6 || r.cadenceMonths === 12 ? r.cadenceMonths : 6;
+  if (r.cadenceMonths !== undefined && r.cadenceMonths !== cadence) repaired("Check-ins: how often (months)", r.cadenceMonths, cadence, "number");
+  return {
+    ...r,
+    cadenceMonths: cadence,
+    history: uniqueIds(rawList(r.history, "Check-ins").map(
+      (h): ReviewRecord => ({
+        ...h,
+        id: text(h.id),
+        date: text(h.date),
+        kind: pick(checkIn(h), h, "kind", ["setup", "check-in"], "check-in"),
+        changes: Array.isArray(h.changes) ? h.changes.filter((c): c is string => typeof c === "string") : [],
+        notes: text(h.notes),
+        snapshot: cleanSnapshot(h.snapshot, checkIn(h)),
+      }),
+    ), checkIn),
+  };
+}
+
+function cleanDecision(r: Raw): DecisionRecord {
+  const w = `Decision "${text(r.question) || text(r.date) || "unnamed"}"`;
+  const m = isRaw(r.metrics) ? r.metrics : null;
+  return {
+    ...r,
+    id: text(r.id),
+    key: text(r.key),
+    date: text(r.date),
+    question: text(r.question),
+    choice: text(r.choice),
+    choiceLabel: text(r.choiceLabel),
+    recommended: typeof r.recommended === "string" ? r.recommended : null,
+    reason: text(r.reason),
+    provisional: r.provisional === true,
+    agreed: Array.isArray(r.agreed) ? r.agreed.map(Boolean) : [],
+    note: text(r.note),
+    metrics: m && { ...m, fundedRatio: num(w, m, "fundedRatio", 0), lasts: num(w, m, "lasts", 0), needsLast: num(w, m, "needsLast", 0), freedom: num(w, m, "freedom", 0), legacy: num(w, m, "legacy", 0) },
+    basis: text(r.basis),
+    actions: uniqueIds(
+      rawList(r.actions, `${w}: actions`).map(
+        (a): ActionItem => ({ ...a, id: text(a.id), text: text(a.text), who: pick(w, a, "who", ["you", "planner", "tax", "estate", "insurance"], "you"), due: typeof a.due === "string" ? a.due : null, done: typeof a.done === "string" ? a.done : null }),
+      ),
+      (a) => `${w}: action "${a.text}"`,
+    ),
+  };
+}
+
+function cleanSources(v: unknown): Record<string, FigureSource> {
+  const out: Record<string, FigureSource> = {};
+  if (isRaw(v)) for (const [key, s] of Object.entries(v)) if (isRaw(s) && typeof s.asOf === "string" && (s.kind === "statement" || s.kind === "estimate")) out[key] = { kind: s.kind, asOf: s.asOf };
+  return out;
+}
+
+/**
+ * Brings a saved plan up to date and repairs what can be repaired (see the notes above).
+ * Throws, saying why, only for a file that can't be a plan at all. Normalizing a normalized plan changes nothing.
+ */
+export function normalizePlan(input: unknown): Plan {
+  return normalizePlanReporting(input).plan;
+}
+
+/** `normalizePlan`, and what it had to repair: figures and choices that couldn't be used as saved. Filling what an older version lacked is not a repair. */
+export function normalizePlanReporting(input: unknown): { plan: Plan; repairs: Repair[] } {
+  const outer = sink;
+  const repairs: Repair[] = [];
+  sink = repairs;
+  try {
+    return { plan: buildPlan(input), repairs };
+  } finally {
+    sink = outer;
+  }
+}
+
+function buildPlan(input: unknown): Plan {
+  if (!isRaw(input)) throw new Error("The file isn't a plan.");
+  const { freedom, ...saved } = input;
+  const rawPeople = rawList(saved.people, "People");
+  if (rawPeople.length === 0) throw new Error("The plan has no one in it.");
+  const people = migrateRetirement(rawPeople, freedom).map(cleanPerson);
+  const n = people.length;
+  const tax = cleanTax(saved.tax, n);
+  const rawIncome = rawList(saved.income, "Income");
+  const migrated = migrateAssets(
+    Array.isArray(saved.assets) ? rawList(saved.assets, "Assets") : undefined,
+    uniqueIds(rawList(saved.goals, "Goals").map((g) => cleanGoal(g, n)), (g) => `Goal "${g.name}"`),
+    rawIncome,
+    n,
+  );
+  const legacy: Raw = isRaw(saved.legacy) ? saved.legacy : {};
+  const homeState = tax.homeSaid ? (tax.homes[0]?.state ?? "") : null;
+  return {
+    ...saved,
     version: 3,
-    assets: assets.map((a) => ({
-      ...a,
-      depreciated: a.depreciated ?? 0,
-      depreciation: a.depreciation ?? 0,
-      borrow: a.borrow ?? null,
-      state: a.state ?? (a.kind === "home" && !a.purchaseGoal && homeSaid ? (tax.homes[0]?.state ?? "") : ""),
-    })),
-    policies: p.policies ?? [],
-    goals,
-    legacy: { ...p.legacy, countAssets: p.legacy.countAssets ?? true },
-    assumptions: {
-      ...p.assumptions,
-      fees: p.assumptions.fees ?? DEFAULT_FEES,
-      gainsTax: p.assumptions.gainsTax ?? DEFAULT_GAINS_TAX,
-      withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto ?? true,
+    synthetic: saved.synthetic === true,
+    people,
+    savings: cleanSavings(saved.savings, n),
+    assets: uniqueIds(migrated.assets.map((a) => cleanAsset(a, n, homeState)), (a) => `Asset "${a.name || a.kind}"`),
+    policies: uniqueIds(rawList(saved.policies, "Policies").flatMap((p) => cleanPolicy(p, n)), (p) => `Policy "${p.name || p.kind}"`),
+    assumptions: cleanAssumptions(saved.assumptions),
+    legacy: {
+      ...legacy,
+      mode: pick("Legacy", legacy, "mode", ["spend", "target", "preserve"], "preserve"),
+      target: num("Legacy", legacy, "target", 0),
+      countAssets: typeof legacy.countAssets === "boolean" ? legacy.countAssets : true,
     },
-    income: income.flatMap((i): IncomeStream[] => {
-      if (i.kind === "social-security") return [i.name === `${p.people[i.person]?.name}: Social Security` ? { ...i, name: "" } : i];
-      if (i.source === "rental") return [];
-      return [{ ...i, source: i.source ?? "other", payout: i.payout ?? "yearly" }];
-    }),
-    baseline: defaultBaseline().map((d) => known.get(d.id) ?? d),
-    setupDone: p.setupDone ?? false,
-    reviews: p.reviews ?? { cadenceMonths: 6, history: [] },
-    sources: p.sources ?? {},
-    objective: { ...DEFAULT_OBJECTIVE, ...p.objective, maxMonthlySavingAuto: p.objective?.maxMonthlySavingAuto ?? maxSaving === null },
-    decisions: p.decisions ?? [],
-    tax: { ...tax, homeSaid },
-    investing: { ...DEFAULT_INVESTING, ...p.investing },
-    savings: {
-      ...emptySavings(),
-      ...p.savings,
-      accounts: (p.savings.accounts ?? []).map((a) => ({
-        ...a,
-        provider: a.provider ?? "",
-        name: a.name === ACCOUNT_KINDS[a.kind]?.label || a.name === "Retirement accounts" ? "" : a.name,
-      })),
-    },
+    goals: migrated.goals,
+    baseline: cleanBaseline(saved.baseline),
+    income: uniqueIds(rawIncome.flatMap((i) => cleanIncome(i, n, people)), (i) => `Income "${i.name || i.id}"`),
+    setupDone: saved.setupDone === true,
+    reviews: cleanReviews(saved.reviews),
+    sources: cleanSources(saved.sources),
+    objective: cleanObjective(saved.objective),
+    decisions: uniqueIds(rawList(saved.decisions, "Decisions").map(cleanDecision), (d) => `Decision "${d.question}"`),
+    tax,
+    investing: cleanInvesting(saved.investing),
   };
 }
 
@@ -707,11 +1189,13 @@ export const CATEGORY_LABEL: Record<GoalCategory, string> = {
   other: "Other",
 };
 
+const CATEGORIES = Object.keys(CATEGORY_LABEL) as GoalCategory[];
+
 export interface AssumptionPreset {
   id: "cautious" | "middle" | "optimistic";
   label: string;
   summary: string;
-  values: Omit<Assumptions, "withdrawalTax" | "gainsTax" | "fees" | "withdrawalTaxAuto">;
+  values: Omit<Assumptions, "withdrawalTax" | "gainsTax" | "fees" | "withdrawalTaxAuto" | "costGrowth">;
 }
 
 /**
@@ -742,7 +1226,17 @@ export const ASSUMPTION_PRESETS: AssumptionPreset[] = [
 /** Long-term capital gains: 15% federal for most households; add your state's rate. */
 export const DEFAULT_GAINS_TAX = 0.15;
 
-export const DEFAULT_ASSUMPTIONS: Assumptions = { ...ASSUMPTION_PRESETS[1].values, withdrawalTax: 0.15, gainsTax: DEFAULT_GAINS_TAX, fees: DEFAULT_FEES, withdrawalTaxAuto: true };
+/** Health care has outpaced general inflation (the built-in health costs use the same rate); the rest keep pace. */
+export const DEFAULT_COST_GROWTH: Record<GoalCategory, number> = { living: 0, home: 0, property: 0, travel: 0, health: 0.015, family: 0, giving: 0, other: 0 };
+
+export const DEFAULT_ASSUMPTIONS: Assumptions = {
+  ...ASSUMPTION_PRESETS[1].values,
+  withdrawalTax: 0.15,
+  gainsTax: DEFAULT_GAINS_TAX,
+  fees: DEFAULT_FEES,
+  withdrawalTaxAuto: true,
+  costGrowth: DEFAULT_COST_GROWTH,
+};
 
 export function newId(): string {
   return crypto.randomUUID().slice(0, 8);
@@ -862,7 +1356,7 @@ export function incomeLabel(i: IncomeStream, people: Person[]): string {
 
 export function newIncome(source: IncomeSource): Extract<IncomeStream, { kind: "other" }> {
   const info = INCOME_SOURCES[source];
-  return { id: newId(), kind: "other", name: "", source, payout: "yearly", amount: 0, start: info.start, end: info.end };
+  return { id: newId(), kind: "other", name: "", source, payout: "yearly", amount: 0, indexed: info.indexed, start: info.start, end: info.end };
 }
 
 /** An asset of this kind with sensible defaults, owned today and kept. */

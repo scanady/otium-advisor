@@ -7,7 +7,7 @@ import { placeholderBirthYear } from "../plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import type { PageProps } from "./types";
-import { clearDraft } from "./checkin/draft";
+import { clearDraft } from "./decide/checkin/draft";
 import { AboutStep } from "./setup/AboutStep";
 import { CautionStep } from "./setup/CautionStep";
 import { CostsStep } from "./setup/CostsStep";
@@ -22,7 +22,7 @@ import { birthYearOk, isOther, isSocialSecurity } from "./setup/shared";
 import "./SetupPage.css";
 
 const STEP_COUNT = 9;
-const STEP_KEY = "haus-setup-step";
+const STEP_KEY = "otium-setup-step";
 
 const savedStep = (max: number): number => {
   try {
@@ -69,6 +69,8 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
 
   const goStep = (i: number) => {
     const next = Math.max(0, Math.min(STEP_COUNT - 1, i));
+    // The step list can jump ahead too; About holds the facts the timeline needs, so it can't be left without them.
+    if (step === 1 && next > 1 && missing.length > 0) return;
     if (step === 0 && next > 0) commitWelcome();
     setStep(next);
     setReached((r) => Math.max(r, next));

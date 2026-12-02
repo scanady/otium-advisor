@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
-import { earlyDeathCheck, evaluateLevers, freedomMonth, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, taxFlows, withContribution, type Result } from "./engine";
+import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, SURVIVOR_SPENDING, taxFlows, withContribution, type Result } from "./engine";
 import { newAsset, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
@@ -72,7 +72,7 @@ describe("project", () => {
   it("income only counts from the freedom date", () => {
     const withEarlyIncome: Plan = {
       ...together(samplePlan()),
-      income: [{ id: "x", kind: "other", name: "Consulting", source: "work", payout: "yearly", amount: 50_000, start: { type: "year", year: 2026 }, end: { type: "end" } }],
+      income: [{ id: "x", kind: "other", name: "Consulting", source: "work", payout: "yearly", amount: 50_000, indexed: true, start: { type: "year", year: 2026 }, end: { type: "end" } }],
     };
     const r = run(withEarlyIncome);
     expect(r.years.filter((y) => y.phase === "saving").every((y) => y.income === 0)).toBe(true);
@@ -114,6 +114,35 @@ describe("project", () => {
     const b = run(spread).requirement.nestEgg;
     expect(Math.abs(a - b) / b).toBeLessThan(0.02);
   });
+
+  it("a pension fixed in dollars buys less each year; one that rises with inflation doesn't", () => {
+    const withPension = (indexed: boolean): Plan => ({
+      ...together(samplePlan()),
+      income: [{ id: "p", kind: "other", name: "", source: "pension", payout: "yearly", amount: 30_000, indexed, start: { type: "freedom" }, end: { type: "end" } }],
+    });
+    const paid = (r: Result) => r.years.filter((y) => y.phase !== "saving" && y.income > 0).map((y) => y.income);
+    const indexed = paid(run(withPension(true)));
+    expect(indexed[10]).toBeCloseTo(indexed[1], 6);
+    const fixed = paid(run(withPension(false)));
+    const inflation = samplePlan().assumptions.inflation;
+    expect(fixed[0]).toBeLessThan(30_000);
+    expect(fixed[11] / fixed[1]).toBeCloseTo(Math.pow(1 + inflation, -10), 6);
+    expect(run(withPension(false)).requirement.nestEgg).toBeGreaterThan(run(withPension(true)).requirement.nestEgg);
+  });
+
+  it("a goal grows at its kind's rate above inflation unless it sets its own", () => {
+    const base = samplePlan();
+    const withCare = (growth?: number): Plan => ({
+      ...base,
+      goals: [...base.goals, { ...base.goals[0], id: "care", name: "Dental and vision", category: "health", amount: 10_000, growth }],
+    });
+    const byKind = run(withCare()).requirement.nestEgg;
+    const flat = run(withCare(0)).requirement.nestEgg;
+    expect(byKind).toBeGreaterThan(flat);
+    expect(run(withCare(base.assumptions.costGrowth.health)).requirement.nestEgg).toBeCloseTo(byKind, 6);
+    const kindAtZero: Plan = { ...withCare(), assumptions: { ...base.assumptions, costGrowth: { ...base.assumptions.costGrowth, health: 0 } } };
+    expect(run(kindAtZero).requirement.nestEgg).toBeCloseTo(flat, 6);
+  });
 });
 
 describe("lump sums", () => {
@@ -124,6 +153,7 @@ describe("lump sums", () => {
     source: "pension",
     payout: "once",
     amount: 300_000,
+    indexed: false,
     start,
     end: { type: "end" },
   });
@@ -475,5 +505,229 @@ describe("spouse, survivor, mix and guardrail", () => {
     const plan = samplePlan();
     const more = { ...plan, investing: { ...plan.investing, stocksAfter: 0.8 } };
     expect(run(more).fundedRatio).toBeGreaterThan(run(plan).fundedRatio);
+  });
+});
+
+describe("hostile figures", () => {
+  /** One person, no income, built-in costs off, 0% return, no tax: every figure can be worked by hand. */
+  function bare(): Plan {
+    const p = samplePlan();
+    return {
+      ...p,
+      people: [{ ...p.people[0], birthYear: 1966, birthMonth: 11, lifeExpectancy: 95, retireAge: 60, workIncome: 0 }],
+      savings: { ...p.savings, balance: 1_000_000, monthlyContribution: 0 },
+      assets: [],
+      policies: [],
+      income: [],
+      baseline: p.baseline.map((b) => ({ ...b, enabled: false })),
+      assumptions: { ...p.assumptions, returnBefore: 0, returnAfter: 0, withdrawalTax: 0, withdrawalTaxAuto: false, fees: 0 },
+      legacy: { mode: "spend", target: 0, countAssets: false },
+      goals: [{ ...p.goals[0], amount: 60_000, count: 1, start: { type: "freedom" }, end: { type: "end" }, asset: undefined, frequency: "recurring", everyYears: 1 }],
+    };
+  }
+
+  it("runs the money out in the month hand arithmetic says", () => {
+    const r = run(bare());
+    // $1,000,000 at $5,000 a month lasts 200 months from today.
+    expect(r.depletion).toBe(r.timeline.start + 200);
+    expect(r.requirement.nestEgg).toBeCloseTo((60_000 * (r.timeline.end - r.timeline.freedom)) / 12, 4);
+  });
+
+  it("starts Social Security at 62 at the earliest, however the claim age was typed", () => {
+    const claim = (claimAge: number): Plan => {
+      const p = samplePlan();
+      return { ...p, income: p.income.map((i) => (i.kind === "social-security" ? { ...i, claimAge } : i)) };
+    };
+    const early = taxFlows(claim(50), today).socialSecurity;
+    const at62 = taxFlows(claim(62), today).socialSecurity;
+    expect(Array.from(early)).toEqual(Array.from(at62));
+    const late = taxFlows(claim(80), today).socialSecurity;
+    expect(Array.from(late)).toEqual(Array.from(taxFlows(claim(70), today).socialSecurity));
+  });
+
+  it("keeps a flat withdrawal tax of 100% finite", () => {
+    const p = samplePlan();
+    const r = run({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: false, withdrawalTax: 1 } });
+    for (const x of [r.requirement.nestEgg, r.requirement.legacyPV, r.incomePV, r.requiredMonthly!, ...r.goals.map((g) => g.nestEggShare), ...r.tiers.map((t) => t.slice)]) {
+      expect(Number.isFinite(x)).toBe(true);
+    }
+  });
+
+  it("counts an every-N-years goal at freedom only while it is running", () => {
+    const base = bare();
+    const car = { ...base.goals[0], id: "car", amount: 80_000, everyYears: 8 };
+    const r = run({
+      ...base,
+      goals: [
+        { ...car, id: "later", start: { type: "age", person: 0, age: 80 } },
+        { ...car, id: "over", start: { type: "year", year: 2000 }, end: { type: "year", year: 2020 } },
+        { ...car, id: "now" },
+      ],
+    });
+    const at = (id: string) => r.goals.find((g) => g.id === id)!.annualAtFreedom;
+    expect(at("later")).toBe(0);
+    expect(at("over")).toBe(0);
+    expect(at("now")).toBeCloseTo(10_000, 6);
+  });
+
+  it("is not funded when nothing is needed but savings are below zero", () => {
+    const base = bare();
+    const r = run({ ...base, savings: { ...base.savings, balance: -50_000 }, goals: [{ ...base.goals[0], amount: 0 }] });
+    expect(r.requirement.nestEgg).toBe(0);
+    expect(r.fundedRatio).toBeLessThan(1);
+  });
+
+  it("offers no earliest freedom date that isn't funded when pushing it out outlives the first to stop", () => {
+    const p = samplePlan();
+    const plan: Plan = {
+      ...p,
+      savings: { ...p.savings, balance: 400_000, monthlyContribution: 3_000 },
+      people: [{ ...p.people[0], lifeExpectancy: 62 }, { ...p.people[1], lifeExpectancy: 95, retireAge: 65 }],
+      assumptions: { ...p.assumptions, withdrawalTaxAuto: false },
+    };
+    const early = run(plan).earliestFreedom;
+    if (early !== null) {
+      const at = project(shiftRetirement(plan, early - freedomMonth(plan), today), { today, runs: 0, skipEarliest: true });
+      expect(at.fundedRatio).toBeGreaterThanOrEqual(1);
+    }
+    expect(early).toBeNull();
+  });
+  it("ignores negative goal amounts and counts", () => {
+    const base = bare();
+    const r = run({ ...base, goals: [{ ...base.goals[0], amount: -60_000 }, { ...base.goals[0], id: "n", count: -2 }] });
+    expect(r.requirement.nestEgg).toBe(0);
+    for (const g of r.goals) expect(g.nestEggShare).toBe(0);
+  });
+
+  it("keeps market histories varying past 100 years instead of freezing the last month's shock", () => {
+    const base = bare();
+    const plan: Plan = {
+      ...base,
+      people: [{ ...base.people[0], birthYear: 2012, lifeExpectancy: 119, retireAge: 30 }],
+      savings: { ...base.savings, balance: 1_000_000 },
+      goals: [],
+      assumptions: { ...base.assumptions, returnAfter: 0.04, volatilityAfter: 0.15 },
+    };
+    const r = project(plan, { today, runs: 400 });
+    expect(r.years.length).toBeGreaterThan(100);
+    const spread = (y: number) => Math.log(r.odds.p90[y] / r.odds.p10[y]);
+    // Independent yearly shocks: the spread grows with the square root of the years, not twelve times faster.
+    expect(spread(r.years.length - 1) / spread(95)).toBeLessThan(1.5);
+  });
+  it("saves the required monthly amount that really funds the plan when the tax is worked out", () => {
+    for (const balance of [300_000, 1_400_000, 3_000_000]) {
+      const p = basePlan();
+      const plan: Plan = { ...p, savings: { ...p.savings, balance } };
+      expect(plan.assumptions.withdrawalTaxAuto).toBe(true);
+      const needed = run(plan).requiredMonthly!;
+      const funded = run(withContribution(plan, needed));
+      expect(Math.abs(funded.fundedRatio - 1)).toBeLessThan(0.005);
+    }
+  });
+  it("moves only people still working when retirement shifts, and finds no date once freedom has begun", () => {
+    const p = samplePlan();
+    const plan: Plan = { ...p, people: [{ ...p.people[0], retireAge: 40, workIncome: 0 }, { ...p.people[1], retireAge: 60 }] };
+    const shifted = shiftRetirement(plan, 12, today);
+    expect(shifted.people[0].retireAge).toBe(40);
+    expect(shifted.people[1].retireAge).toBe(61);
+    expect(retireMonth(shifted.people[0])).toBe(retireMonth(plan.people[0]));
+    expect(run(plan).earliestFreedom).toBeNull();
+    const nobody: Plan = { ...plan, people: plan.people.map((x) => ({ ...x, retireAge: 40 })) };
+    expect(shiftRetirement(nobody, 12, today)).toEqual(nobody);
+  });
+
+  it("treats a claim age that isn't a number as full retirement age", () => {
+    const claim = (claimAge: number): Plan => {
+      const p = samplePlan();
+      return { ...p, income: p.income.map((i) => (i.kind === "social-security" ? { ...i, claimAge } : i)) };
+    };
+    expect(socialSecurityFactor(NaN)).toBe(1);
+    expect(Array.from(taxFlows(claim(NaN), today).socialSecurity)).toEqual(Array.from(taxFlows(claim(67), today).socialSecurity));
+  });
+  it("offers to work longer only to people still working", () => {
+    const p = samplePlan();
+    const ids = (plan: Plan) => availableLevers(plan, today).map((l) => l.id);
+    expect(ids(p)).toContain("work-longer");
+    const oneRetired: Plan = { ...p, people: [{ ...p.people[0], retireAge: 40 }, p.people[1]] };
+    const lever = availableLevers(oneRetired, today).find((l) => l.id === "work-longer")!;
+    expect(lever.detail).toBe(`${p.people[1].name} stops at ${p.people[1].retireAge + 1}.`);
+    expect(ids({ ...p, people: p.people.map((x) => ({ ...x, retireAge: 40 })) })).not.toContain("work-longer");
+  });
+});
+
+describe("after the first planned death", () => {
+  /** Living and travel only, plus Medicare as the one built-in cost: nothing else moves the spending. */
+  function bare(): Plan {
+    const plan = samplePlan();
+    const goals = plan.goals.filter((g) => g.id === "g-living" || g.id === "g-small");
+    const baseline = (plan.baseline ?? []).map((b) => ({ ...b, enabled: b.id === "health-medicare", growth: 0 }));
+    return { ...plan, goals, baseline, assets: [], policies: [] };
+  }
+
+  it("cuts living and travel to the survivor's share from the month after, and the deceased's health costs end", () => {
+    const plan = bare();
+    const first = Math.min(...plan.people.map(deathMonth));
+    const f = taxFlows(plan, today);
+    const at = (m: number) => f.spending[m - f.t.start];
+    const medicare = plan.baseline!.find((b) => b.id === "health-medicare")!.amount / 12;
+    const goals = (90_000 + 5 * 2_000) / 12;
+    expect(at(first - 1)).toBeCloseTo(goals + 2 * medicare, 4);
+    expect(at(first)).toBeCloseTo(goals * SURVIVOR_SPENDING + medicare, 4);
+    expect(at(first + 12)).toBeCloseTo(goals * SURVIVOR_SPENDING + medicare, 4);
+  });
+
+  it("charges the projection less than the same plan with the cut taken away", () => {
+    const plan = bare();
+    const cut = project(plan, { today, runs: 0 });
+    const noCut = project(plan, { today, runs: 0, earlyDeath: { person: 0, age: plan.people[0].lifeExpectancy, spending: 1, pay: 0 } });
+    expect(cut.requirement.nestEgg).toBeLessThan(noCut.requirement.nestEgg);
+  });
+
+  it("stops premiums on a policy insuring only the one who died", () => {
+    const plan = bare();
+    const first = Math.min(...plan.people.map(deathMonth));
+    const withPolicy: Plan = { ...plan, policies: [{ ...newPolicy(), id: "p", insured: 0, kind: "permanent", benefit: 100_000, premium: 1_200, ends: null }] };
+    const f = taxFlows(withPolicy, today);
+    const base = taxFlows(plan, today);
+    const extra = (m: number) => f.spending[m - f.t.start] - base.spending[m - base.t.start];
+    expect(extra(first - 1)).toBeGreaterThan(0);
+    expect(extra(first)).toBeCloseTo(0, 6);
+  });
+
+  it("leaves a single person's costs alone", () => {
+    const plan = bare();
+    const solo: Plan = { ...plan, people: [plan.people[0]], income: plan.income.filter((i) => i.kind !== "social-security" || i.person === 0) };
+    const f = taxFlows(solo, today);
+    const last = f.t.end - 1;
+    expect(f.spending[last - 1 - f.t.start]).toBeCloseTo((90_000 + 10_000) / 12 + plan.baseline!.find((b) => b.id === "health-medicare")!.amount / 12, 4);
+  });
+});
+
+describe("assets that cost money", () => {
+  const warn = (a: Partial<Asset>, extra: Partial<Plan> = {}) => {
+    const plan: Plan = { ...samplePlan(), assets: [{ ...newAsset("property"), id: "lake", name: "Lake house", value: 300_000, basis: 300_000, growth: 0, sellingCosts: 0.06, ...a }], ...extra };
+    return { plan, result: run(plan), warnings: assetWarnings(plan, run(plan).assets) };
+  };
+
+  it("names an asset that leaves less than zero and what it takes from heirs", () => {
+    const { result, warnings } = warn({ loan: { balance: 400_000, rate: 0.05, monthlyPayment: 100 } });
+    const left = result.assets[0].leaves!;
+    expect(left).toBeLessThan(0);
+    const w = warnings.find((x) => x.heirs)!;
+    expect(w.text).toContain("Lake house");
+    expect(w.text).toContain("takes $");
+    expect(w.text).toContain("heirs");
+    // The same loan that never amortizes is called out as well.
+    expect(warnings.some((x) => !x.heirs && x.text.includes("never gets paid off"))).toBe(true);
+  });
+
+  it("warns about a sale that brings in less than zero", () => {
+    const { result, warnings } = warn({ loan: { balance: 400_000, rate: 0.04, monthlyPayment: 1_400 }, sale: { when: { type: "freedom" } } });
+    expect(result.assets[0].sale!.net).toBeLessThan(0);
+    expect(warnings.some((x) => x.text.startsWith("Selling Lake house costs you"))).toBe(true);
+  });
+
+  it("says nothing about an asset worth more than its loan", () => {
+    expect(warn({ loan: { balance: 100_000, rate: 0.05, monthlyPayment: 2_000 } }).warnings).toEqual([]);
   });
 });

@@ -1,41 +1,48 @@
 import { taxPlan } from "../taxplan";
-import { useDeferredValue, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { NumberField, Segmented } from "../components/fields";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
-import { LEVER_RUNS, MAX_RUNS, project } from "../engine";
-import { count, money, percent, points, rate, signed } from "../format";
-import { ASSUMPTION_PRESETS, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type Plan } from "../plan";
+import { LEVER_RUNS, MAX_RUNS } from "../engine";
+import { count, estimate, money, percent, points, rate, signed } from "../format";
+import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type GoalCategory } from "../plan";
 import type { PageProps } from "./types";
+import { decideAt } from "../routes";
 import { setSavings, switchDetail } from "../accounts";
 import { HomeStateField } from "../components/TaxBasics";
 import "../components/choice-cards.css";
 import { suggestedMaxSaving } from "../derive";
 import { BASE_STOCKS, freedomMarkets } from "../investing";
 import { matchingPreset, sameNumber } from "../presets";
+import { WORSE, type AssumptionKey, type Sensitivity } from "../sensitivities";
+import { useSensitivities } from "../useSensitivities";
 import "./AssumptionsPage.css";
 
-type Key = Exclude<keyof Assumptions, "withdrawalTaxAuto">;
+type Key = AssumptionKey;
+
+const COST_CATEGORIES = Object.keys(CATEGORY_LABEL) as GoalCategory[];
 
 interface FieldSpec {
   key: Key;
   label: string;
-  /** Change that makes this number worse, in fraction points. Null when the number doesn't touch any result. */
-  worse: number | null;
+  /** The change the sensitivity tests, in fraction points (see WORSE). */
+  worse: number;
   min: number;
   max: number;
 }
 
-const FIELDS: FieldSpec[] = [
-  { key: "returnBefore", label: "Return while saving", worse: -0.01, min: -0.05, max: 0.15 },
-  { key: "returnAfter", label: "Return in freedom", worse: -0.01, min: -0.05, max: 0.15 },
-  { key: "volatilityBefore", label: "Swings while saving", worse: 0.01, min: 0, max: 0.5 },
-  { key: "volatilityAfter", label: "Swings in freedom", worse: 0.01, min: 0, max: 0.5 },
-  { key: "inflation", label: "Inflation", worse: null, min: 0, max: 0.15 },
-  { key: "withdrawalTax", label: "Tax on withdrawals", worse: 0.01, min: 0, max: 0.6 },
-  { key: "gainsTax", label: "Tax on gains when you sell", worse: 0.05, min: 0, max: 0.5 },
-  { key: "fees", label: "Investment and advice fees", worse: 0.0075, min: 0, max: 0.05 },
-];
+const FIELDS: FieldSpec[] = (
+  [
+    { key: "returnBefore", label: "Return while saving", min: -0.05, max: 0.15 },
+    { key: "returnAfter", label: "Return in freedom", min: -0.05, max: 0.15 },
+    { key: "volatilityBefore", label: "Swings while saving", min: 0, max: 0.5 },
+    { key: "volatilityAfter", label: "Swings in freedom", min: 0, max: 0.5 },
+    { key: "inflation", label: "Inflation", min: 0, max: 0.15 },
+    { key: "withdrawalTax", label: "Tax on withdrawals", min: 0, max: 0.6 },
+    { key: "gainsTax", label: "Tax on gains when you sell", min: 0, max: 0.5 },
+    { key: "fees", label: "Investment and advice fees", min: 0, max: 0.05 },
+  ] satisfies Omit<FieldSpec, "worse">[]
+).map((f) => ({ ...f, worse: WORSE[f.key] }));
 
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
@@ -48,7 +55,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "volatilityAfter":
       return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "everything funded" into a share of market histories.`;
     case "inflation":
-      return "Only converts between today's dollars and future dollars. Every figure in the plan is in today's dollars, so changing it doesn't change what you can afford.";
+      return "Every figure in the plan is in today's dollars, so most of it doesn't depend on inflation. What does: income that doesn't rise with prices (most pensions and annuities), and loan payments, which are fixed in dollars and get easier as prices rise.";
     case "withdrawalTax":
       return "The share of each withdrawal from savings that goes to tax. Worked out year by year from your accounts, income and strategy: federal brackets, tax on Social Security, required withdrawals, Medicare's income-related premiums, any early-withdrawal penalty and your state's rate. Type your own to override it.";
     case "gainsTax":
@@ -58,47 +65,7 @@ function explanation(key: Key, a: Assumptions): string {
   }
 }
 
-interface Snap {
-  funded: number;
-  lasts: number;
-  monthly: number | null;
-}
-
-const snap = (p: Plan, today: Date): Snap => {
-  const r = project(p, { runs: LEVER_RUNS, skipEarliest: true, today });
-  return { funded: r.fundedRatio, lasts: r.odds.lasts, monthly: r.requiredMonthly };
-};
-
-interface Sensitivity {
-  funded: number;
-  lasts: number;
-  monthly: number | null;
-}
-
-/** How much each assumption moves the answers if it turns out one point worse. */
-function sensitivities(plan: Plan, today: Date): Partial<Record<Key, Sensitivity>> {
-  const base = snap(plan, today);
-  // The worked-out tax doesn't read the typed rate, so its sensitivity compares a flat rate with one a point higher.
-  const flat = { ...plan, assumptions: { ...plan.assumptions, withdrawalTaxAuto: false } };
-  const out: Partial<Record<Key, Sensitivity>> = {};
-  for (const f of FIELDS) {
-    if (f.worse === null) continue;
-    const from = f.key === "withdrawalTax" ? flat : plan;
-    const b = f.key === "withdrawalTax" ? snap(flat, today) : base;
-    const s = snap({ ...from, assumptions: { ...from.assumptions, [f.key]: from.assumptions[f.key] + f.worse } }, today);
-    out[f.key] = {
-      funded: (s.funded - b.funded) * 100,
-      lasts: (s.lasts - b.lasts) * 100,
-      monthly: s.monthly !== null && b.monthly !== null ? s.monthly - b.monthly : null,
-    };
-  }
-  return out;
-}
-
 function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | undefined; stale: boolean; scale: number }) {
-  if (field.worse === null) {
-    return <p className="note">Changing this moves none of the results above. It only changes the future-dollar figures on Year by year.</p>;
-  }
   const dir = field.worse > 0 ? "higher" : "lower";
   const size = Math.round(Math.abs(field.worse) * 10000) / 100;
   const unit = `${size} ${size === 1 ? "point" : "points"} ${dir}`;
@@ -124,7 +91,7 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
   if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.monthly} format={(n) => `${signed(n)}/mo`} better="down" />
+        <Delta value={s.monthly} format={(n) => `${signed(n, estimate)}/mo`} better="down" />
         <small>saving needed</small>
       </span>,
     );
@@ -162,9 +129,8 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
   const mix = freedomMarkets(plan);
   const suggestedMax = useMemo(() => suggestedMaxSaving(plan, today), [plan, today]);
 
-  const deferred = useDeferredValue(plan);
-  const sens = useMemo(() => sensitivities(deferred, today), [deferred, today]);
-  const stale = deferred !== plan;
+  // About ten full projections, so they run in a worker: the page opens at once and the figures fill in.
+  const { sens, stale } = useSensitivities(plan, today);
 
   // The biggest swing in funding, so each row's meter reads against the others.
   const scale = Math.max(1, ...Object.values(sens).map((s) => Math.abs(s.funded)));
@@ -255,7 +221,7 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
                   <h3>{f.label}</h3>
                   <p className="comment">{explanation(f.key, a)}</p>
                   {f.key === "withdrawalTax" && (
-                    <button type="button" className="link" onClick={() => go("decide", "withdrawals")}>
+                    <button type="button" className="link" onClick={() => go("decide", decideAt.item("drawdown"))}>
                       Choose how you draw and convert
                     </button>
                   )}
@@ -284,10 +250,54 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
                   <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
                   {f.key === "fees" && feeCost !== undefined && (
                     <p className="as-fees-cost">
-                      At {rate(a.fees)}, fees cost you about <b className="num">{money(Math.abs(feeCost))}</b> a year on average in freedom.
+                      At {rate(a.fees)}, fees cost you about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
                     </p>
                   )}
                 </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="sec" aria-labelledby="as-growth">
+        <div className="sec__head">
+          <h2 className="sec__title" id="as-growth">
+            Costs that rise faster than prices
+          </h2>
+          <span className="sec__aside">Each goal uses the rate for its kind unless you set its own on Goals</span>
+        </div>
+        <p className="comment">
+          Growth a year on top of inflation, by kind of goal. 0% keeps pace with prices in general. Health care has outpaced inflation for decades, so it starts at {rate(DEFAULT_COST_GROWTH.health)}, the same rate as the built-in health
+          costs.
+        </p>
+        <div className="as-growth">
+          {COST_CATEGORIES.map((c) => {
+            const value = a.costGrowth[c];
+            const dflt = DEFAULT_COST_GROWTH[c];
+            return (
+              <div className="as-growth__row" key={c}>
+                <span className="as-growth__label">{CATEGORY_LABEL[c]}</span>
+                <NumberField
+                  kind="percent"
+                  label={`${CATEGORY_LABEL[c]}: growth above inflation, percent`}
+                  value={value}
+                  min={-0.05}
+                  max={0.1}
+                  width="6.5rem"
+                  onChange={(n) => update((p) => ({ ...p, assumptions: { ...p.assumptions, costGrowth: { ...p.assumptions.costGrowth, [c]: n } } }))}
+                />
+                {sameNumber(value, dflt) ? (
+                  <span className="as-same">Default</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="link as-row__reset"
+                    onClick={() => update((p) => ({ ...p, assumptions: { ...p.assumptions, costGrowth: { ...p.assumptions.costGrowth, [c]: dflt } } }))}
+                  >
+                    Use the default {rate(dflt)}
+                  </button>
+                )}
               </div>
             );
           })}

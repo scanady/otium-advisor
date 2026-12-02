@@ -13,8 +13,8 @@
   padding: 28px 30px 30px;
   border-radius: 22px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero);
   isolation: isolate;
 }
 
@@ -26,7 +26,7 @@
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 179 / 0.55), rgb(255 236 179 / 0) 68%);
+  background: var(--hero-glow);
   z-index: -1;
 }
 
@@ -55,11 +55,11 @@
 .ov-hero__kind {
   font-size: 13.5px;
   font-weight: 600;
-  color: rgb(255 255 255 / 0.82);
+  color: var(--on-hero-3);
 }
 
 .ov-hero__title {
-  color: #fff;
+  color: var(--on-hero);
   font-size: 40px;
   font-weight: 700;
   line-height: 1.05;
@@ -68,7 +68,7 @@
 
 .ov-hero__sub {
   font-size: 15px;
-  color: rgb(255 255 255 / 0.88);
+  color: var(--on-hero-2);
 }
 
 .ov-hero__status {
@@ -78,7 +78,7 @@
 }
 
 .ov-hero__status .em--strong {
-  color: #fff;
+  color: var(--on-hero);
   font-weight: 750;
 }
 
@@ -97,7 +97,7 @@
   align-items: flex-start;
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.13);
+  background: var(--hero-glass);
   backdrop-filter: blur(6px);
   font-size: 13.5px;
   line-height: 1.45;
@@ -114,18 +114,18 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #fff;
-  color: var(--primary-ink);
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
   font-size: 12px;
   font-weight: 750;
 }
 
 .ov-hero__ring .ring__track {
-  stroke: rgb(255 255 255 / 0.22);
+  stroke: var(--hero-line);
 }
 
 .ov-hero__ring .ring__value {
-  stroke: #fff;
+  stroke: var(--on-hero);
 }
 
 .ov-hero__pct {
@@ -137,7 +137,7 @@
 
 .ov-hero__pct-label {
   font-size: 13px;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 /* ---- Plan it */
@@ -174,80 +174,6 @@
 
 .ov-plan .slider__value {
   min-width: 4.8rem;
-}
-
-.ov-plan__moves {
-  display: grid;
-  gap: 6px;
-}
-
-.ov-move {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--wash);
-  cursor: pointer;
-  font-size: 13.5px;
-  transition: background-color 140ms ease-out;
-}
-
-.ov-move:hover {
-  background: var(--wash-2);
-}
-
-.ov-move input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.ov-move__switch {
-  position: relative;
-  width: 32px;
-  height: 18px;
-  border-radius: 999px;
-  background: #cdd3de;
-  transition: background-color 160ms ease-out;
-}
-
-.ov-move__switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.25);
-  transition: transform 200ms var(--ease);
-}
-
-.ov-move.is-on .ov-move__switch {
-  background: var(--primary);
-}
-
-.ov-move.is-on .ov-move__switch::after {
-  transform: translateX(14px);
-}
-
-.ov-move input:focus-visible + .ov-move__switch {
-  box-shadow: 0 0 0 3px rgb(36 82 241 / 0.3);
-}
-
-.ov-move__label {
-  font-weight: 550;
-  color: var(--ink);
-}
-
-.ov-move__impact {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--green);
 }
 
 .ov-plan__result {
@@ -355,7 +281,7 @@
 .ov-road__line {
   left: 0;
   right: 0;
-  background: linear-gradient(90deg, var(--primary), #5aa5ff);
+  background: linear-gradient(90deg, var(--primary), var(--primary-bright));
 }
 
 .ov-road__saving {
@@ -364,7 +290,7 @@
 }
 
 .ov-road__short {
-  background: repeating-linear-gradient(135deg, var(--red-soft) 0 6px, #f6c9cb 6px 9px);
+  background: repeating-linear-gradient(135deg, var(--red-soft) 0 6px, var(--red-line) 6px 9px);
 }
 
 .ov-road__stops {
@@ -390,9 +316,9 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   border: 4px solid var(--primary);
-  box-shadow: 0 1px 4px rgb(16 24 40 / 0.2);
+  box-shadow: var(--shadow-knob-sm);
 }
 
 .ov-stop__text {
@@ -477,7 +403,7 @@
   height: 26px;
   border-width: 6px;
   border-color: var(--primary);
-  box-shadow: 0 0 0 6px rgb(36 82 241 / 0.18);
+  box-shadow: 0 0 0 6px var(--halo);
 }
 
 .ov-stop--freedom .ov-stop__text b {
@@ -541,11 +467,11 @@
 }
 
 .ov-road__swatch--free {
-  background: linear-gradient(90deg, var(--primary), #5aa5ff);
+  background: linear-gradient(90deg, var(--primary), var(--primary-bright));
 }
 
 .ov-road__swatch--short {
-  background: repeating-linear-gradient(135deg, var(--red-soft) 0 4px, #f6c9cb 4px 6px);
+  background: repeating-linear-gradient(135deg, var(--red-soft) 0 4px, var(--red-line) 4px 6px);
 }
 
 /* ---- Cost of a year */
@@ -749,8 +675,8 @@
 
 .ov-session--setup,
 .ov-session--due {
-  background: linear-gradient(90deg, var(--primary-soft), #fff 70%);
-  box-shadow: var(--shadow), inset 0 0 0 1px rgb(36 82 241 / 0.18);
+  background: linear-gradient(90deg, var(--primary-soft), var(--surface) 70%);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--primary-edge);
 }
 
 .ov-session .btn {

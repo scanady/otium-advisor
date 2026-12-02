@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { Gauge, Ring } from "../../components/viz";
+import { URGENCY_LABEL } from "../../decide/agenda";
+import { decideAt } from "../../routes";
 import { nextDecision } from "../../decisions";
 import { ageAt } from "../../engine";
-import { ageLabel, duration, money, monthLabelLong, percent, points } from "../../format";
+import { ageLabel, duration, estimate, monthLabelLong, percent, points } from "../../format";
 import { oddsSentence } from "../../narrative";
 import type { PageProps } from "../types";
 import { nameOf } from "../../people";
@@ -15,7 +17,6 @@ const CADENCES: { months: 3 | 6 | 12; title: string; text: string }[] = [
   { months: 12, title: "Once a year", text: "Fine when the plan is steady and freedom is a long way off." },
 ];
 
-const URGENCY_LABEL = { now: "Now", soon: "Before freedom", later: "Worth doing" } as const;
 
 export function PlanStep({
   plan,
@@ -51,9 +52,9 @@ export function PlanStep({
     <>
       <section className="su-reveal" aria-label="Your destination">
         <svg className="su-reveal__ridges" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 150 L90 98 L160 130 L250 62 L340 120 L420 84 L520 140 L610 70 L700 112 L800 80 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.10)" />
-          <path d="M0 178 L70 140 L150 168 L240 118 L330 160 L430 126 L540 172 L640 128 L730 156 L800 136 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.14)" />
-          <path d="M0 204 L110 176 L210 196 L320 168 L440 198 L560 172 L680 196 L800 178 L800 220 L0 220Z" fill="rgb(255 255 255 / 0.2)" />
+          <path d="M0 150 L90 98 L160 130 L250 62 L340 120 L420 84 L520 140 L610 70 L700 112 L800 80 L800 220 L0 220Z" fill="var(--hero-ridge-1)" />
+          <path d="M0 178 L70 140 L150 168 L240 118 L330 160 L430 126 L540 172 L640 128 L730 156 L800 136 L800 220 L0 220Z" fill="var(--hero-ridge-2)" />
+          <path d="M0 204 L110 176 L210 196 L320 168 L440 198 L560 172 L680 196 L800 178 L800 220 L0 220Z" fill="var(--hero-ridge-3)" />
         </svg>
         <div className="su-reveal__body">
           <div className="su-reveal__text">
@@ -64,11 +65,11 @@ export function PlanStep({
             <p className="su-reveal__status">
               {r.gap <= 0 ? (
                 <>
-                  Everything funded, with <b>{money(-r.gap)}</b> to spare.
+                  Everything funded, with <b>{estimate(-r.gap)}</b> to spare.
                 </>
               ) : (
                 <>
-                  You're <b>{money(r.gap)}</b> short of the {money(r.requirement.nestEgg)} it takes. That's normal at the start; the moves below show how to close it.
+                  You're <b>{estimate(r.gap)}</b> short of the {estimate(r.requirement.nestEgg)} it takes. That's normal at the start; the moves below show how to close it.
                 </>
               )}
             </p>
@@ -93,14 +94,14 @@ export function PlanStep({
           <h3 className="su-h3">Everything funded in markets</h3>
           {lasts !== null ? (
             <>
-              <div className="su-lasts">
+              <div className="su-lasts" data-markets>
                 <Gauge value={lasts} label={`Everything funded in ${percent(lasts)} of simulated markets`} />
                 <p>
                   <b className="su-big">{percent(lasts)}</b>
                   <span>of simulated markets</span>
                 </p>
               </div>
-              <p className="note">{oddsSentence(r)}</p>
+              <p className="note" data-markets>{oddsSentence(r)}</p>
             </>
           ) : (
             <p className="note">The odds are still being worked out.</p>
@@ -111,19 +112,19 @@ export function PlanStep({
           <dl className="su-stmt">
             <div>
               <dt>A year, on average</dt>
-              <dd className="num">{money(r.averageAnnualCost)}</dd>
+              <dd className="num">{estimate(r.averageAnnualCost)}</dd>
             </div>
             <div>
               <dt>Covered by income in the first year</dt>
-              <dd className="num">{money(r.incomeAtFreedom)}</dd>
+              <dd className="num">{estimate(r.incomeAtFreedom)}</dd>
             </div>
             <div>
               <dt>Nest egg it takes</dt>
-              <dd className="num">{money(r.requirement.nestEgg)}</dd>
+              <dd className="num">{estimate(r.requirement.nestEgg)}</dd>
             </div>
             <div>
               <dt>On today's path</dt>
-              <dd className="num">{money(r.projectedAtFreedom)}</dd>
+              <dd className="num">{estimate(r.projectedAtFreedom)}</dd>
             </div>
           </dl>
           <p className="note">Goals, built-in costs and tax, in today's dollars, before income.</p>
@@ -167,7 +168,7 @@ export function PlanStep({
       {next && (
         <p className="note">
           Next decision:{" "}
-          <button type="button" className="link" onClick={() => go("decide", next.stage)}>
+          <button type="button" className="link" onClick={() => go("decide", decideAt.item(next.key))}>
             {next.question}
           </button>
         </p>

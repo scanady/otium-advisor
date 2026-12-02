@@ -39,7 +39,7 @@ export function advisorView(plan: Plan, priced: PricedOptions | null, material: 
   const items = decisions.map((decision) => {
     const evaluated = decision.options.map((option) => ({ option, metrics: priced?.[decision.key]?.[option.id] ?? null }));
     const advice = decision.advise(evaluated, plan.objective);
-    return { decision, evaluated, advice, status: statusOf(ctx, decision, decisions, checks, advice) };
+    return { decision, evaluated, advice, status: statusOf(ctx, decision, decisions, checks, advice, evaluated) };
   });
   return { checks, items };
 }

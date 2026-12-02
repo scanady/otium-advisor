@@ -1,0 +1,78 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSaver, readPlanFile, type SaveReport } from "./persist";
+import { samplePlan, type Plan } from "./plan";
+
+const named = (name: string): Plan => ({ ...samplePlan(), people: samplePlan().people.map((p) => ({ ...p, name })) });
+const nameIn = (body: string) => (JSON.parse(body) as Plan).people[0].name;
+
+describe("the saver", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A transport whose requests finish when the test says so. */
+  function transport() {
+    const sent: string[] = [];
+    const open: { ok: () => void; fail: (message: string) => void }[] = [];
+    const send = (body: string) => {
+      sent.push(nameIn(body));
+      return new Promise<void>((resolve, reject) => open.push({ ok: resolve, fail: (m) => reject(new Error(m)) }));
+    };
+    return { sent, open, send };
+  }
+
+  it("never has two requests out at once, and the newest plan is the last one sent", async () => {
+    const t = transport();
+    const saver = createSaver(t.send, () => {});
+    saver.save(named("a"));
+    await vi.advanceTimersByTimeAsync(500);
+    saver.save(named("b"));
+    await vi.advanceTimersByTimeAsync(500);
+    saver.save(named("c"));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(t.sent).toEqual(["a"]);
+    t.open[0].ok();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.sent).toEqual(["a", "c"]);
+  });
+
+  it("sends at once when the page is closing, and keeps a failed plan for another try", async () => {
+    const t = transport();
+    const reports: SaveReport[] = [];
+    const saver = createSaver(t.send, (r) => reports.push(r));
+    saver.save(named("a"));
+    saver.flush();
+    expect(t.sent).toEqual(["a"]);
+    t.open[0].fail("Couldn't reach Otium to save.");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saver.failed).toBe(true);
+    expect(reports.at(-1)).toEqual({ state: "error", message: "Couldn't reach Otium to save." });
+    saver.flush();
+    expect(t.sent).toEqual(["a", "a"]);
+    t.open[1].ok();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saver.failed).toBe(false);
+    expect(reports.at(-1)).toEqual({ state: "saved" });
+  });
+});
+
+describe("opening the plan file", () => {
+  it("says what is wrong with a file it can't open", () => {
+    expect(() => readPlanFile("{oops")).toThrow(/isn't valid JSON/);
+    expect(() => readPlanFile("null")).toThrow(/different version/);
+    expect(() => readPlanFile(JSON.stringify({ ...samplePlan(), version: 4 }))).toThrow(/different version/);
+    expect(() => readPlanFile(JSON.stringify({ ...samplePlan(), people: [] }))).toThrow(/no one in it/);
+  });
+
+  it("opens an older file, and the same plan comes back from what it saves", () => {
+    const old = JSON.stringify({ ...samplePlan(), version: 2 });
+    const { plan, repairs } = readPlanFile(old);
+    expect(plan.version).toBe(3);
+    expect(repairs).toEqual([]);
+    expect(readPlanFile(JSON.stringify(plan)).plan).toEqual(plan);
+  });
+
+  it("reports nothing for the sample file", () => {
+    expect(readPlanFile(readFileSync(".sample/plan.json", "utf8")).repairs).toEqual([]);
+  });
+});

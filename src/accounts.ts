@@ -1,4 +1,4 @@
-import { ACCOUNT_KINDS, newId, type Person, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "./plan";
+import { ACCOUNT_KINDS, emptySavings, newId, type Person, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "./plan";
 
 /** Recomputes the totals the projection uses from groups or accounts. */
 export function syncTotals(s: Savings): Savings {
@@ -22,28 +22,42 @@ export function newAccount(kind: AccountKind, owner: Account["owner"] = 0, balan
   return { id: newId(), name: "", provider: "", kind, owner, balance, monthlyContribution: 0, employerMatch: 0 };
 }
 
+const sameMoney = (a: number, b: number) => Math.abs(a - b) < 0.005;
+const sameGroups = (a: Savings["groups"], b: Savings["groups"]) => sameMoney(a.retirement, b.retirement) && sameMoney(a.brokerage, b.brokerage) && sameMoney(a.cash, b.cash);
+const sumGroups = (g: Savings["groups"]) => g.retirement + g.brokerage + g.cash;
+
+/** Accounts as three groups: retirement (pre-tax, Roth and HSA), brokerage and cash. */
+function groupsOf(accounts: Account[]): Savings["groups"] {
+  const by = bucketTotals({ ...emptySavings(), detail: "accounts", accounts });
+  return { retirement: by["pre-tax"] + by.roth + by.hsa, brokerage: by.taxable, cash: by.cash };
+}
+
 /**
  * Switches how savings are entered without losing what's there: a total becomes the
- * retirement group, groups become three accounts, and accounts roll up into groups.
+ * retirement group, groups become three accounts, and accounts roll up into groups. Groups or
+ * accounts left from an earlier visit come back only while they still add up to what's entered
+ * now; otherwise what was just typed wins.
  */
 export function switchDetail(s: Savings, to: SavingsDetail): Savings {
   if (to === s.detail) return s;
   let next: Savings = { ...s, detail: to };
   if (to === "groups") {
-    if (s.detail === "accounts") {
-      const by = bucketTotals(s);
-      next.groups = { retirement: by["pre-tax"] + by.roth + by.hsa, brokerage: by.taxable, cash: by.cash };
-    } else if (s.groups.retirement + s.groups.brokerage + s.groups.cash === 0) {
-      next.groups = { retirement: s.balance, brokerage: 0, cash: 0 };
-    }
+    if (s.detail === "accounts") next.groups = groupsOf(s.accounts);
+    else if (!sameMoney(sumGroups(s.groups), s.balance)) next.groups = { retirement: s.balance, brokerage: 0, cash: 0 };
   }
-  if (to === "accounts" && s.accounts.length === 0) {
+  if (to === "accounts") {
     const g = s.detail === "groups" ? s.groups : { retirement: s.balance, brokerage: 0, cash: 0 };
-    const accounts: Account[] = [];
-    if (g.retirement > 0) accounts.push({ ...newAccount("retirement-other", 0, g.retirement), monthlyContribution: s.monthlyContribution });
-    if (g.brokerage > 0) accounts.push(newAccount("brokerage", "joint", g.brokerage));
-    if (g.cash > 0) accounts.push(newAccount("cash", "joint", g.cash));
-    next.accounts = accounts;
+    const held = groupsOf(s.accounts);
+    const saving = s.accounts.reduce((a, x) => a + x.monthlyContribution + x.employerMatch, 0);
+    const kept = s.accounts.length > 0 && sameMoney(saving, s.monthlyContribution) && (s.detail === "groups" ? sameGroups(held, g) : sameMoney(sumGroups(held), s.balance));
+    if (!kept) {
+      const accounts: Account[] = [];
+      // Someone with nothing saved yet still keeps the monthly saving, in a retirement account.
+      if (g.retirement > 0 || s.monthlyContribution > 0) accounts.push({ ...newAccount("retirement-other", 0, g.retirement), monthlyContribution: s.monthlyContribution });
+      if (g.brokerage > 0) accounts.push(newAccount("brokerage", "joint", g.brokerage));
+      if (g.cash > 0) accounts.push(newAccount("cash", "joint", g.cash));
+      next.accounts = accounts;
+    }
   }
   next = syncTotals(next);
   return next;
@@ -69,10 +83,6 @@ export function reachableEarly(s: Savings): number | null {
   return by.taxable + by.cash;
 }
 
-/**
- * What to call an account: your own name if you gave one, otherwise owner and type,
- * e.g. "Sean's 401(k)" or "Joint brokerage", so it follows the type and owner as they change.
- */
 /**
  * Your own name, or one built from owner, where it's held and type: "Steve's Schwab brokerage
  * account", "Joint Chase savings", "Eileen's Fidelity 401(k)". Pass `all` (every account) so

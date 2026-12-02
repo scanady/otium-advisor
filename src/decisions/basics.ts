@@ -1,7 +1,8 @@
 import { bucketTotals } from "../accounts";
 import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING } from "../engine";
-import { ageLabel, money, percent } from "../format";
+import { ageLabel, estimate, money, percent } from "../format";
 import { newId, type PersonIndex, type Plan } from "../plan";
+import { nameOf } from "../people";
 import { r2, setBaseline } from "./helpers";
 import { pct, safe } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
@@ -25,35 +26,38 @@ function decide(ctx: DecisionContext): Decision[] {
       key: "emergency-cash",
       stage: "basics",
       question: "Keep six months of living costs in cash?",
-      why: `While you're working, a job loss or a big repair shouldn't force a sale in a bad market. Six months of everyday living is about ${money(cushion)}; cash and savings accounts hold ${money(mix.cash)}.`,
+      why: `While you're working, a job loss or a big repair shouldn't force a sale in a bad market. Six months of everyday living is about ${estimate(cushion)}; cash and savings accounts hold ${money(mix.cash)}.`,
       advisor: "you",
       needs: ["savings", "spending"],
       after: [],
       provisional: null,
       priced: false,
       options: [
-        { id: "build", label: `Build cash to ${money(cushion)}`, detail: `Move ${money(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
+        { id: "build", label: `Build cash to ${money(cushion)}`, detail: `Move ${estimate(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
         { id: "keep", label: "Keep it as it is", detail: "Rely on brokerage or credit for surprises.", current: true },
       ],
-      advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${money(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
+      advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${estimate(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
       basisOf: ({ plan: p }) => JSON.stringify([r2(bucketTotals(p.savings).cash), r2(cushionOf(p))]),
       revisitMonths: 12,
     });
   }
 
   if (couple) {
-    plan.people.forEach((p, i) => {
-      if (retireMonth(p) <= nowM || p.workIncome <= 0) return;
-      const other = plan.people[i === 0 ? 1 : 0];
+    plan.people.forEach((person, i) => {
+      if (retireMonth(person) <= nowM || person.workIncome <= 0) return;
+      const p = { ...person, name: nameOf(person, i) };
+      const j = i === 0 ? 1 : 0;
+      const other = { ...plan.people[j], name: nameOf(plan.people[j], j) };
       const age = Math.floor(ageAt(p, nowM)) + 1;
       const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
       if (check.coverNeeded <= 0) return;
-      const cover = check.coverNeeded;
+      // Up to the next $10,000, never down: the amount named is the amount entered.
+      const cover = Math.ceil(check.coverNeeded / 10_000) * 10_000;
       out.push({
         key: `life-cover:${i}`,
         stage: "basics",
         question: `Protect ${other.name} if ${p.name} dies while working?`,
-        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${money(cover)} more cover until ${p.name} stops working closes the gap.`,
+        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${estimate(cover)} more cover until ${p.name} stops working closes the gap.`,
         advisor: "insurance",
         needs: ["pay", "policy", "savings", "spending"],
         after: [],
@@ -62,7 +66,7 @@ function decide(ctx: DecisionContext): Decision[] {
         options: [
           {
             id: "term",
-            label: `About ${money(cover)} of term cover to ${ageLabel(p.retireAge)}`,
+            label: `${money(cover)} of term cover to ${ageLabel(p.retireAge)}`,
             detail: "Level term, ending when they'd stop working. Enter the premium once you have quotes.",
             apply: (q) => ({ ...q, policies: [...q.policies, { id: newId(), name: "", insured: i as PersonIndex, kind: "term", benefit: cover, premium: 0, ends: { type: "age", person: i as PersonIndex, age: Math.ceil(p.retireAge) } }] }),
             actions: [
@@ -97,7 +101,7 @@ function decide(ctx: DecisionContext): Decision[] {
       key: "long-term-care",
       stage: "basics",
       question: "How will you pay for care late in life?",
-      why: `The plan runs into your 90s. Care at home or in a facility often runs ${money(ltc?.amount ?? 80_000)} a year or more, and Medicare doesn't pay for ongoing care.`,
+      why: `The plan runs into your ${Math.floor(Math.max(...plan.people.map((p) => p.lifeExpectancy)) / 10) * 10}s. Care at home or in a facility often runs ${estimate(ltc?.amount ?? 80_000)} a year or more, and Medicare doesn't pay for ongoing care.`,
       advisor: "insurance",
       needs: ["savings", "spending"],
       after: [],

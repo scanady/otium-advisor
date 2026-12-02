@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { socialSecurityFactor } from "../engine";
-import { ageLabel, money, monthLabelLong, percent } from "../format";
+import { ageLabel, estimate, money, monthLabelLong, percent } from "../format";
+import { decideAt } from "../routes";
 import { nameOf } from "../people";
 import { ImportExport } from "../components/ImportExport";
 import { Avatar } from "../components/Avatar";
@@ -9,8 +10,10 @@ import { RetirementDates } from "../components/RetirementDates";
 import { AssetsEditor } from "../components/AssetsEditor";
 import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
+import { PlanThroughField } from "../components/PlanThroughField";
 import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
-import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex, type Until, type When } from "../plan";
+import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "../plan";
+import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
 import { PageTabs } from "../components/PageTabs";
 import "./MoneyPage.css";
@@ -21,12 +24,6 @@ type OtherIncome = Extract<IncomeStream, { kind: "other" }>;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const REFERENCE_AGES = [62, 67, 70];
-
-/** Points a removed partner's index (1) at the first person instead. */
-function demoteWhen<T extends When | Until>(w: T): T {
-  if (w.type === "retire" || w.type === "all-retired") return { type: "freedom" } as T;
-  return w.type === "age" && w.person === 1 ? ({ ...w, person: 0 } as T) : w;
-}
 
 /** Yearly benefit at 62, 67 and 70, with the chosen claim age raised and coloured. */
 function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: number; name: string }) {
@@ -39,7 +36,7 @@ function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: numbe
         const picked = a === claimAge;
         return (
           <li key={a} className={`mn-bar${picked ? " is-pick" : ""}`}>
-            <span className="mn-bar__value">{money(values[k])}</span>
+            <span className="mn-bar__value">{estimate(values[k])}</span>
             <span className="mn-bar__col" aria-hidden>
               <i style={{ height: `${Math.max(4, (values[k] / max) * 100)}%` }} />
             </span>
@@ -79,17 +76,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
       goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
     }));
 
-  const removePartner = () =>
-    update((p) => {
-      const demote = (s: IncomeStream): IncomeStream => (s.kind === "other" ? { ...s, start: demoteWhen(s.start), end: demoteWhen(s.end) } : s);
-      return {
-        ...p,
-        people: p.people.slice(0, 1),
-        goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demoteWhen(g.start), end: demoteWhen(g.end) })),
-        income: p.income.filter((s) => !(s.kind === "social-security" && s.person === 1)).map(demote),
-        policies: p.policies.filter((x) => x.insured !== 1).map((x) => (x.insured === "both" ? { ...x, insured: 0 as const, ends: x.ends && demoteWhen(x.ends) } : x)),
-      };
-    });
+  const removePartner = () => update(withoutPartner);
 
   const setIncome = (id: string, patch: Partial<SocialSecurity> | Partial<OtherIncome>) =>
     update((p) => ({ ...p, income: p.income.map((s) => (s.id === id ? ({ ...s, ...patch } as IncomeStream) : s)) }));
@@ -167,7 +154,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               <div className="mn-hero__in">
                 <span className="mn-hero__lead">Invested at freedom</span>
                 <p className="mn-hero__income">
-                  <b className="num">{money(result.projectedAtFreedom)}</b>
+                  <b className="num">{estimate(result.projectedAtFreedom)}</b>
                 </p>
                 <p className="mn-hero__cover">On steady returns, by {monthLabelLong(result.timeline.freedom)}</p>
               </div>
@@ -178,7 +165,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
             <div className="mn-hero__text">
               <h2 id="mn-hero-title" className="mn-hero__title">
                 <span className="mn-hero__lead">Coming in at freedom, before tax</span>
-                <span className="mn-hero__figure num">{money(result.incomeAtFreedom)} a year</span>
+                <span className="mn-hero__figure num">{estimate(result.incomeAtFreedom)} a year</span>
               </h2>
               {share === null ? (
                 <p className="mn-hero__cover">Add goals to see how much of your spending income covers.</p>
@@ -214,8 +201,8 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               {couple && (
                 <div className="mn-hero__in">
                   <span className="mn-hero__lead">If one of you died early</span>
-                  <p className="mn-hero__cover">What if shows how the other would fare, and the cover that would close any gap.</p>
-                  <button type="button" className="btn btn--sm mn-hero__btn" onClick={() => go("whatif")}>
+                  <p className="mn-hero__cover">Explore shows how the other would fare, and the cover that would close any gap.</p>
+                  <button type="button" className="btn btn--sm mn-hero__btn" onClick={() => go("decide", decideAt.explore)}>
                     Check an early death
                   </button>
                 </div>
@@ -238,7 +225,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
         <div className="mn-stats">
           <div className="mn-stat">
             <span className="mn-stat__label">Goal spending, first year</span>
-            <b className="mn-stat__value num">{money(spending)}</b>
+            <b className="mn-stat__value num">{estimate(spending)}</b>
             <span className="mn-stat__note">What your goals cost in the first 12 months of freedom, in today's dollars.</span>
           </div>
           <div className="mn-stat">
@@ -248,7 +235,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
           </div>
           <div className="mn-stat">
             <span className="mn-stat__label">Worth today</span>
-            <b className="mn-stat__value num">{money(result.incomePV)}</b>
+            <b className="mn-stat__value num">{estimate(result.incomePV)}</b>
             <span className="mn-stat__note">All income across freedom, discounted at your after-freedom return.</span>
           </div>
           <div className="mn-stat mn-stat--base">
@@ -256,7 +243,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               <span className="mn-dot" aria-hidden />
               Built-in costs, average a year
             </span>
-            <b className="mn-stat__value num">{money(builtIn)}</b>
+            <b className="mn-stat__value num">{estimate(builtIn)}</b>
             <span className="mn-stat__note">Health, long-term care and the cushion for the unplanned, counted on top of your goals.</span>
           </div>
         </div>
@@ -265,7 +252,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
             ? "Add goals to see how much of your spending income covers."
             : share >= 1
               ? "Income covers everything you have planned for the first year. Savings only have to handle taxes, shocks and later years."
-              : `Income covers about ${percent(share)} of the first year. Your savings pay the other ${money(Math.max(0, spending - result.incomeAtFreedom))}, which is why the nest egg is the size it is.`}
+              : `Income covers about ${percent(share)} of the first year. Your savings pay the other ${estimate(Math.max(0, spending - result.incomeAtFreedom))}, which is why the nest egg is the size it is.`}
         </p>
       </section>
       )}
@@ -310,7 +297,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                   </Field>
                 </div>
                 <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
-                  <NumberField label={`${nameOf(person, i)} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
+                  <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
                 <Field label="Take-home pay a year" hint="After tax and before what you save. Used if one of you stops working before the other, and to check life cover">
                   <AnnualAmount label={`${nameOf(person, i)} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
@@ -458,7 +445,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                     />
                   </div>
                   <p className="mn-claimed">
-                    <b className="num">{money(claimed)}</b>
+                    <b className="num">{estimate(claimed)}</b>
                     <span>a year</span>
                     <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>
                   </p>

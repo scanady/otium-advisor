@@ -1,0 +1,269 @@
+/* Questions to ask: every question to bring, by subject. */
+
+.qp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter);
+}
+
+.qp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.qp-controls > .btn {
+  margin-left: auto;
+}
+
+.qp-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.qp-filter__label {
+  margin-right: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--grey);
+}
+
+.qp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.qp-chip:first-of-type {
+  padding-left: 14px;
+}
+
+.qp-chip:hover {
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+.qp-chip[aria-pressed="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1.5px var(--primary-edge-strong);
+  color: var(--primary-ink);
+}
+
+.qp-chip span:last-child {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--grey);
+}
+
+.qp-printhead {
+  display: none;
+}
+
+.qp-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qp-q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--wash);
+}
+
+.qp-q__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.qp-q__main input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.qp-q__main.is-done span {
+  color: var(--grey);
+  text-decoration: line-through;
+  text-decoration-color: var(--grey-mid);
+}
+
+.qp-q__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 0 30px;
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.qp-q__meta .link {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.qp-q__note {
+  margin-left: 30px;
+  width: calc(100% - 30px);
+  min-height: 36px;
+  font-size: 13.5px;
+}
+
+.qp-q__said {
+  display: none;
+}
+
+.qp-disclaimer {
+  max-width: 62rem;
+  padding: 0 2px;
+}
+
+@media (max-width: 860px) {
+  .qp-filter {
+    flex-wrap: nowrap;
+    margin-inline: -4px;
+    padding: 2px 4px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .qp-filter__label {
+    flex: none;
+  }
+
+  .qp-chip {
+    flex: none;
+    min-height: 44px;
+  }
+
+  .qp-controls {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .qp-controls > .btn {
+    flex: none;
+    min-height: 44px;
+  }
+
+  .qp-controls .qp-filter {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+/* What is on screen is what prints: the filtered questions, ticks to fill in, room for what they said. */
+@media print {
+  .qp {
+    display: block;
+    color: var(--print-ink);
+  }
+
+  .qp-printhead {
+    display: block;
+    margin-bottom: 14pt;
+  }
+
+  .qp-printhead h1 {
+    font-size: 20pt;
+    font-weight: 600;
+  }
+
+  .qp-printhead p {
+    font-size: 10.5pt;
+    color: var(--print-grey);
+  }
+
+  .qp-subject {
+    break-inside: auto;
+    margin-bottom: 14pt;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .qp-subject .sec__title {
+    font-size: 13pt;
+    font-weight: 650;
+    color: var(--print-ink);
+  }
+
+  .qp-subject .sec__aside {
+    display: none;
+  }
+
+  .qp-subject .sec__head {
+    margin-bottom: 6pt;
+  }
+
+  .qp-q {
+    break-inside: avoid;
+    gap: 2pt;
+    padding: 0 0 12pt;
+    border-bottom: 1px solid var(--print-rule);
+    border-radius: 0;
+    background: none;
+  }
+
+  .qp-q__main,
+  .qp-q__main.is-done span {
+    font-size: 11pt;
+    color: var(--print-ink);
+    text-decoration: none;
+  }
+
+  .qp-q__meta,
+  .qp-q__meta .link {
+    font-size: 9pt;
+    color: var(--print-grey);
+    text-decoration: none;
+  }
+
+  .qp-q__meta .advisor-avatar,
+  .qp-q__meta svg {
+    display: none;
+  }
+
+  .qp-q__said {
+    display: block;
+    margin: 2pt 0 0 30px;
+    font-size: 10.5pt;
+    color: var(--print-text);
+  }
+
+  .qp-disclaimer {
+    margin-top: 10pt;
+    font-size: 8.5pt;
+    color: var(--print-grey);
+  }
+}

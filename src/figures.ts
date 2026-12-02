@@ -1,6 +1,7 @@
 import { accountLabel, syncTotals } from "./accounts";
 import { ageAt, freedomMonth, monthOf, project, resolveWhen, retireMonth } from "./engine";
-import { money, rate } from "./format";
+import { ageLabel, money, rate } from "./format";
+import { nameOf } from "./people";
 import { limitsFor } from "./limits";
 import { ACCOUNT_KINDS, assetLabel, incomeLabel, policyLabel, type AccountKind, type FigureSource, type Plan } from "./plan";
 
@@ -101,7 +102,7 @@ export function listFigures(plan: Plan): Figure[] {
         key: `pay:${i}`,
         facts: JSON.stringify([person.workIncome]),
         kind: "pay",
-        label: `${person.name}'s take-home pay`,
+        label: `${nameOf(person, i)}'s take-home pay`,
         value: person.workIncome,
         unit: "year",
         statement: "recent pay stubs",
@@ -177,8 +178,9 @@ export type FigureStatus = "checked" | "stale" | "unchecked";
 export function figureStatus(source: FigureSource | undefined, today: Date): FigureStatus {
   if (!source) return "unchecked";
   const at = parseDay(source.asOf);
-  const months = (today.getFullYear() - at.getFullYear()) * 12 + (today.getMonth() - at.getMonth());
-  return months >= STALE_MONTHS ? "stale" : "checked";
+  // Whole months since: a date that can't be read can't vouch for the figure.
+  const months = (today.getFullYear() - at.getFullYear()) * 12 + (today.getMonth() - at.getMonth()) - (today.getDate() < at.getDate() ? 1 : 0);
+  return Number.isNaN(months) || months >= STALE_MONTHS ? "stale" : "checked";
 }
 
 /**
@@ -187,11 +189,13 @@ export function figureStatus(source: FigureSource | undefined, today: Date): Fig
  */
 export function materiality(plan: Plan, figures: Figure[], today: Date): Map<string, number> {
   const opts = { today, runs: 0, skipEarliest: true };
-  const base = project(plan, opts).fundedRatio;
+  // Funding past 100% is surplus, as in the objective: a figure only matters where it moves what's paid for.
+  const funded = (p: Plan) => Math.min(1, project(p, opts).fundedRatio);
+  const base = funded(plan);
   const out = new Map<string, number>();
   for (const fig of figures) {
-    const up = project(fig.scale(plan, 1.1), opts).fundedRatio;
-    const down = project(fig.scale(plan, 0.9), opts).fundedRatio;
+    const up = funded(fig.scale(plan, 1.1));
+    const down = funded(fig.scale(plan, 0.9));
     out.set(fig.key, Math.max(Math.abs(up - base), Math.abs(down - base)) * 100);
   }
   return out;
@@ -254,8 +258,11 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
 
   plan.people.forEach((p, i) => {
     const age = ageAt(p, nowMonth);
+    const name = nameOf(p, i);
     if (p.lifeExpectancy <= age) {
-      out.push({ id: `life-${i}`, severity: "fix", kind: "people", title: `${p.name}'s plan-through age has passed`, detail: `The plan runs to ${p.lifeExpectancy}, but ${p.name} is ${Math.floor(age)}. Plan to an age well beyond today; 95 is a sensible default.`, where: where("people") });
+      out.push({ id: `life-${i}`, severity: "fix", kind: "people", title: `${name}'s plan-through age has passed`, detail: `The plan runs to ${p.lifeExpectancy}, but ${name} is ${Math.floor(age)}. Plan to an age well beyond today; 95 is a sensible default.`, where: where("people") });
+    } else if (p.retireAge >= p.lifeExpectancy) {
+      out.push({ id: `retire-${i}`, severity: "fix", kind: "people", title: `${name} would stop working after the plan ends`, detail: `${name} stops working at ${ageLabel(p.retireAge)} but the plan runs only to ${p.lifeExpectancy}, so there's no freedom to plan. Lower the age they stop working, or plan to a later age.`, where: where("people") });
     }
   });
 
@@ -286,7 +293,10 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
     plan.people.forEach((p, i) => {
       if (retireMonth(p) <= nowMonth) return;
       const age = year - p.birthYear; // age at the end of this year
-      const yearly = (kinds: AccountKind[]) => s.accounts.filter((a) => a.owner === i && kinds.includes(a.kind)).reduce((t, a) => t + a.monthlyContribution * 12, 0);
+      const name = nameOf(p, i);
+      // Saving stops when work does, so a person who stops partway through the year saves only for the months before.
+      const months = Math.max(0, Math.min(12, retireMonth(p) - monthOf(year, 1)));
+      const yearly = (kinds: AccountKind[]) => s.accounts.filter((a) => a.owner === i && kinds.includes(a.kind)).reduce((t, a) => t + a.monthlyContribution * months, 0);
       const catchUp = age >= 60 && age <= 63 ? lim.catchUp60to63 : age >= 50 ? lim.catchUp50 : 0;
       const over = (id: string, kinds: AccountKind[], cap: number, what: string) => {
         const amount = yearly(kinds);
@@ -295,8 +305,8 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
           id: `limit-${id}-${i}`,
           severity: "fix",
           kind: "savings",
-          title: `${p.name} is saving more than ${what} allows`,
-          detail: `${money(amount)} a year at today's rate; the ${lim.year} limit for ${p.name} at ${age} is ${money(cap)}. Payroll usually stops at the limit, so the rest would land in a regular account or be spent. Lower the monthly amount, or move the excess to brokerage.`,
+          title: `${name} is saving more than ${what} allows`,
+          detail: `${money(amount)} in ${lim.year} at today's rate; the limit for ${name} at ${age} is ${money(cap)}. Payroll usually stops at the limit, so the rest would land in a regular account or be spent. Lower the monthly amount, or move the excess to brokerage.`,
           where: where("assets"),
         });
       };
@@ -315,8 +325,8 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
         id: `ss-missing-${i}`,
         severity: "note",
         kind: "social-security",
-        title: `No Social Security for ${p.name}`,
-        detail: `If ${p.name} has worked about 10 years in jobs that pay into Social Security, there's a benefit to add. The estimate is at ssa.gov/myaccount.`,
+        title: `No Social Security for ${nameOf(p, i)}`,
+        detail: `If ${nameOf(p, i)} has worked about 10 years in jobs that pay into Social Security, there's a benefit to add. The estimate is at ssa.gov/myaccount.`,
         where: where("income"),
       });
     } else if (ss.amount > ssMax * 1.01) {
@@ -325,7 +335,7 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
         severity: "fix",
         kind: "social-security",
         figure: `income:${ss.id}`,
-        title: `${p.name}'s Social Security is above the maximum`,
+        title: `${nameOf(p, i)}'s Social Security is above the maximum`,
         detail: `${money(ss.amount)} a year at full retirement age, but the most anyone gets is about ${money(ssMax)}. Enter the "at full retirement age" figure from the statement, per month × 12, in today's dollars.`,
         where: where("income"),
       });

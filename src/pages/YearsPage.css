@@ -53,8 +53,8 @@
   padding: 26px 30px;
   border-radius: 22px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero);
   isolation: isolate;
 }
 
@@ -66,7 +66,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 179 / 0.5), rgb(255 236 179 / 0) 68%);
+  background: var(--hero-glow);
   z-index: -1;
 }
 
@@ -79,7 +79,7 @@
 .yr-hero__label {
   font-size: 13px;
   font-weight: 550;
-  color: rgb(255 255 255 / 0.82);
+  color: var(--on-hero-3);
 }
 
 .yr-hero__big {
@@ -87,12 +87,12 @@
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.035em;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .yr-hero__sub {
   font-size: 14.5px;
-  color: rgb(255 255 255 / 0.88);
+  color: var(--on-hero-2);
 }
 
 .yr-hero__stats {
@@ -106,7 +106,7 @@
   min-width: 128px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: rgb(255 255 255 / 0.15);
+  background: var(--hero-glass);
   backdrop-filter: blur(6px);
 }
 
@@ -115,7 +115,7 @@
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .yr-hero__verdict {
@@ -123,18 +123,19 @@
   justify-self: start;
   padding: 7px 14px;
   border-radius: 999px;
-  background: #fff;
-  color: #0b6b39;
+  background: var(--hero-btn);
+  color: var(--hero-good-ink);
   font-size: 14px;
   font-weight: 500;
 }
 
 .yr-hero__verdict b {
   font-weight: 750;
+  color: inherit;
 }
 
 .yr-hero__verdict.is-out {
-  color: #b3262b;
+  color: var(--hero-bad-ink);
 }
 
 /* ---------------------------------------------------------------- coming up */
@@ -334,7 +335,7 @@
 }
 
 .yr-row > * {
-  background: var(--row-bg, #fff);
+  background: var(--row-bg, var(--surface));
 }
 
 .yr-row.is-freedom {
@@ -370,7 +371,7 @@
 /* Phase bands: a pill that stays in view while the table scrolls sideways. */
 .yr-table .yr-band th {
   padding: 14px 0 8px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 0;
   font-size: 12.5px;
   font-weight: 700;
@@ -456,7 +457,124 @@
     flex-basis: 220px;
   }
 
+  /* On a phone the table gives way to one card per year; the same rows, nothing hidden. */
   .yr-scroll {
-    max-height: 75vh;
+    display: none;
   }
+
+  .yr-table-wrap .yr-cards {
+    display: grid;
+  }
+
+  .yr-cols__item {
+    min-height: 44px;
+  }
+}
+
+/* ---------------------------------------------------------------- year cards (phones) */
+
+.yr-cards {
+  display: none;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yr-card-band {
+  padding: 10px 0 2px;
+}
+
+.yr-card-band .yr-band__text {
+  position: static;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.yr-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  background: var(--row-bg, var(--wash));
+}
+
+.yr-card.is-freedom {
+  --row-bg: var(--primary-soft);
+}
+
+.yr-card.is-out {
+  --row-bg: var(--red-soft);
+}
+
+.yr-card--empty {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.yr-card__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.yr-card__year {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.yr-card.is-freedom .yr-card__year {
+  color: var(--primary-ink);
+}
+
+.yr-card.is-out .yr-card__year {
+  color: var(--red);
+}
+
+.yr-card__balance {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.yr-card__balance small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--grey);
+}
+
+.yr-card__ages {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.yr-card__figs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+}
+
+.yr-card__figs dt {
+  font-size: 11.5px;
+  color: var(--grey);
+}
+
+.yr-card__figs dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.yr-card__why {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.yr-card .is-red {
+  color: var(--red);
 }

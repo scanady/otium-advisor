@@ -1,7 +1,8 @@
 import { Fragment, useMemo, useState } from "react";
+import { AssetWarnings } from "../components/AssetsEditor";
 import { Segmented } from "../components/fields";
 import { ageAt, project, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
-import { money, monthLabel, monthLabelLong, rate } from "../format";
+import { estimate, monthLabel, monthLabelLong, rate } from "../format";
 import { yearCommentary } from "../narrative";
 import { nameOf } from "../people";
 import type { PageProps } from "./types";
@@ -54,7 +55,7 @@ const kindsOf = (events: PlanEvent[]): Kind[] => {
   return KIND_ORDER.filter((k) => seen.has(k));
 };
 
-const dash = (n: number, format: (n: number) => string = money) => (Math.round(n) === 0 ? "—" : format(n));
+const dash = (n: number, format: (n: number) => string = estimate) => (Math.round(n) === 0 ? "—" : format(n));
 
 type Group = "saving" | "freedom";
 const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
@@ -278,10 +279,10 @@ export function YearsPage({ plan, result, today }: PageProps) {
                       {shown.has("builtIn") && <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>}
                       <td className="num">{dash(row.income)}</td>
                       <td className="num">{dash(row.withdrawals)}</td>
-                      <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{money(row.endBalance)}</td>
+                      <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{estimate(row.endBalance)}</td>
                       {shown.has("assets") && <td className="num">{dash(row.assets)}</td>}
-                      {showBad && <td className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : money(Math.max(0, p10))}</td>}
-                      {shown.has("nominal") && <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{money(row.endBalanceNominal)}</td>}
+                      {showBad && <td data-markets className={`num${p10 !== null && p10 <= 0 ? " is-red" : ""}`}>{p10 === null ? "—" : estimate(Math.max(0, p10))}</td>}
+                      {shown.has("nominal") && <td className={`num${row.endBalanceNominal <= 0 ? " is-red" : ""}`}>{estimate(row.endBalanceNominal)}</td>}
                       <td className="yr-why">
                         {row.events.length > 0 && (
                           <ul className="yr-events">
@@ -306,6 +307,8 @@ export function YearsPage({ plan, result, today }: PageProps) {
             </tbody>
           </table>
         </div>
+        <YearCards rows={rows} plan={plan} result={result} shown={shown} showBad={showBad} builtInByYear={builtInByYear} />
+        <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />
         <p className="note yr-foot">
           Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
         </p>
@@ -316,5 +319,87 @@ export function YearsPage({ plan, result, today }: PageProps) {
         </p>
       </section>
     </div>
+  );
+}
+
+interface CardsProps {
+  rows: { row: YearRow; i: number; prev: YearRow | undefined }[];
+  plan: PageProps["plan"];
+  result: PageProps["result"];
+  shown: Set<Column>;
+  showBad: boolean;
+  builtInByYear: Map<number, number>;
+}
+
+/** The table's rows as one card per year, for phones: the year and balance first, the flows beneath, the reason last. Same figures; the table is hidden at that width. */
+function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsProps) {
+  const t = result.timeline;
+  return (
+    <ol className="yr-cards" aria-label="Every year of the plan, one card each">
+      {rows.map(({ row, i, prev }, k) => {
+        const group = groupOf(row);
+        const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
+        const red = row.events.some((e) => e.kind === "depletion");
+        const isFreedom = row.events.some((e) => e.kind === "freedom");
+        const p10 = showBad ? result.odds.p10[i] : null;
+        const figs: { label: string; value: string; red?: boolean; markets?: boolean }[] = [
+          { label: "Saved", value: dash(row.contributions) },
+          { label: "Goals", value: dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0)) },
+          ...(shown.has("builtIn") ? [{ label: "Built-in costs", value: dash(builtInByYear.get(row.year) ?? 0) }] : []),
+          { label: "Income", value: dash(row.income) },
+          { label: "Withdrawn", value: dash(row.withdrawals) },
+          ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
+          ...(p10 !== null ? [{ label: "Bad markets", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
+          ...(shown.has("nominal") ? [{ label: "Balance, that year's $", value: estimate(row.endBalanceNominal), red: row.endBalanceNominal <= 0 }] : []),
+        ];
+        return (
+          <Fragment key={row.year}>
+            {newGroup && (
+              <li className={`yr-card-band yr-band--${group}`}>
+                <span className="yr-band__text">{group === "saving" ? "Saving years" : `Freedom from ${monthLabelLong(t.freedom)}`}</span>
+              </li>
+            )}
+            <li className={`yr-card${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}`}>
+              <div className="yr-card__head">
+                <b className="yr-card__year num">
+                  {row.year}
+                  <span className="yr-dots" aria-hidden>
+                    {kindsOf(row.events).map((kind) => (
+                      <span key={kind} className={`yr-dot yr-kind--${kind}`} />
+                    ))}
+                  </span>
+                  {row.events.length > 0 && <span className="sr-only">, a year when something happens</span>}
+                </b>
+                <span className={`yr-card__balance num${row.endBalance <= 0 ? " is-red" : ""}`}>
+                  {estimate(row.endBalance)} <small>balance</small>
+                </span>
+                <span className="yr-card__ages num">{plan.people.map((p, pi) => `${nameOf(p, pi)} ${row.ages[pi]}`).join(" · ")}</span>
+              </div>
+              <dl className="yr-card__figs">
+                {figs.map((f) => (
+                  <div key={f.label} data-markets={f.markets ? "" : undefined}>
+                    <dt>{f.label}</dt>
+                    <dd className={`num${f.red ? " is-red" : ""}`}>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="yr-card__why">
+                {row.events.length > 0 && (
+                  <ul className="yr-events">
+                    {row.events.map((e) => (
+                      <li key={`${e.month}-${e.label}`} className={e.kind === "depletion" ? "is-red" : undefined}>
+                        <b>{e.label}</b> <span className="yr-events__when">{monthLabel(e.month)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
+              </div>
+            </li>
+          </Fragment>
+        );
+      })}
+      {rows.length === 0 && <li className="yr-card yr-card--empty">Nothing happens in this plan beyond the years themselves.</li>}
+    </ol>
   );
 }

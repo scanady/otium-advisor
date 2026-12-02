@@ -55,7 +55,7 @@
   align-content: start;
   padding: 14px 16px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .as-row__input {
@@ -76,7 +76,7 @@
 
 .as-row__reset:hover {
   text-decoration: none;
-  background: #d9e2ff;
+  background: var(--primary-soft-2);
 }
 
 .as-same {
@@ -86,6 +86,26 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--grey);
+}
+
+.as-growth {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+
+.as-growth__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.as-growth__label {
+  font-weight: 550;
 }
 
 .as-sens {

@@ -6,6 +6,7 @@ import {
   policyLabel,
   type Asset,
   type BaselineCost,
+  type Assumptions,
   type Goal,
   type IncomeStream,
   type Person,
@@ -20,7 +21,9 @@ import { downsize, tiedGoals } from "./assets";
 import { freedomMarkets } from "./investing";
 import { HEIRS_TAX, taxPlan, type TaxPlan } from "./taxplan";
 import { stateAt, stateRules } from "./states";
-import { money, percent, rate } from "./format";
+import { estimate, money, percent, rate } from "./format";
+import { nameOf } from "./people";
+import { rmdAge } from "./tax";
 
 /** The downsize lever: at this age, to a home costing this share of the current one's value then. */
 const DOWNSIZE_AGE = 75;
@@ -60,9 +63,12 @@ export function ageAt(p: Person, m: Month): number {
 /** Full retirement age for anyone born 1960 or later. */
 export const SS_FULL_AGE = 67;
 
+/** The age Social Security can start: 62 to 70, however the figure was entered. */
+const clampClaim = (age: number) => (Number.isFinite(age) ? Math.min(70, Math.max(62, age)) : SS_FULL_AGE);
+
 /** Share of the full-retirement-age benefit paid when claiming at `claimAge` (62–70). */
 export function socialSecurityFactor(claimAge: number): number {
-  const months = Math.round((Math.min(70, Math.max(62, claimAge)) - SS_FULL_AGE) * 12);
+  const months = Math.round((clampClaim(claimAge) - SS_FULL_AGE) * 12);
   if (months >= 0) return 1 + months * (2 / 3 / 100);
   const early = -months;
   return 1 - Math.min(early, 36) * (5 / 9 / 100) - Math.max(0, early - 36) * (5 / 12 / 100);
@@ -128,9 +134,10 @@ export function freedomMonth(plan: Plan): Month {
   return Math.min(...retirees(plan.people).map(retireMonth));
 }
 
-/** Everyone's retirement moved by the same number of months. */
-export function shiftRetirement(plan: Plan, months: number): Plan {
-  return { ...plan, people: plan.people.map((p) => ({ ...p, retireAge: p.retireAge + months / 12 })) };
+/** Everyone still working today stops the same number of months later (or sooner); someone already retired stays retired. */
+export function shiftRetirement(plan: Plan, months: number, today: Date): Plan {
+  const now = monthOf(today.getFullYear(), today.getMonth() + 1);
+  return { ...plan, people: plan.people.map((p) => (monthAtAge(p, p.retireAge) > now ? { ...p, retireAge: p.retireAge + months / 12 } : p)) };
 }
 
 /**
@@ -148,7 +155,7 @@ export function personContribution(plan: Plan, i: number): number {
 export function incomeStart(i: IncomeStream, people: Person[], freedom: Month): { start: Month; annual: number } {
   if (i.kind === "social-security") {
     const p = people[i.person] ?? people[0];
-    return { start: monthAtAge(p, i.claimAge), annual: i.amount * socialSecurityFactor(i.claimAge) };
+    return { start: monthAtAge(p, clampClaim(i.claimAge)), annual: i.amount * socialSecurityFactor(i.claimAge) };
   }
   return { start: resolveWhen(i.start, people, freedom), annual: i.amount };
 }
@@ -159,21 +166,27 @@ interface Ownership {
   to: Month;
 }
 
+/** Real growth a year of a goal's cost: its own rate, else the rate for its kind. */
+export const goalGrowth = (g: Goal, a: Assumptions): number => g.growth ?? a.costGrowth?.[g.category] ?? 0;
+
+/** How much a cost growing at `rate` above inflation has grown by month `m`, from today. */
+const grownBy = (rate: number, t: Timeline, m: Month) => (rate === 0 ? 1 : Math.pow(1 + rate, Math.max(0, m - t.start) / 12));
+
 /** Monthly cash flow of one goal, in today's dollars. A recurring goal tied to an asset only runs while it's owned. */
-function goalFlows(g: Goal, t: Timeline, people: Person[], own?: Ownership): Float64Array {
+function goalFlows(g: Goal, t: Timeline, people: Person[], growth: number, own?: Ownership): Float64Array {
   const flows = new Float64Array(Math.max(0, t.end - t.start));
   const s = resolveWhen(g.start, people, t.freedom);
-  const total = g.amount * g.count;
+  const total = Math.max(0, g.amount) * Math.max(0, g.count);
   if (g.frequency === "once") {
-    if (s >= t.start && s < t.end) flows[s - t.start] = total;
+    if (s >= t.start && s < t.end) flows[s - t.start] = total * grownBy(growth, t, s);
     return flows;
   }
   const e = Math.min(resolveUntil(g.end, people, t.freedom), t.end);
   const every = Math.max(1, Math.round(g.everyYears));
   if (every === 1) {
-    for (let m = Math.max(s, t.start); m < e; m++) flows[m - t.start] = total / 12;
+    for (let m = Math.max(s, t.start); m < e; m++) flows[m - t.start] = (total / 12) * grownBy(growth, t, m);
   } else {
-    for (let m = s; m < e; m += every * 12) if (m >= t.start) flows[m - t.start] = total;
+    for (let m = s; m < e; m += every * 12) if (m >= t.start) flows[m - t.start] = total * grownBy(growth, t, m);
   }
   if (own) for (let k = 0; k < flows.length; k++) if (t.start + k < own.from || t.start + k >= own.to) flows[k] = 0;
   return flows;
@@ -233,7 +246,7 @@ function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
     if (!g) return null;
     from = resolveWhen(g.start, plan.people, t.freedom);
     tier = g.priority;
-    price = g.amount * g.count;
+    price = g.amount * g.count * grownBy(goalGrowth(g, plan.assumptions), t, from);
     since = from;
     basis = price * infl(from);
   }
@@ -298,8 +311,11 @@ function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
 
 export const isLumpSum = (i: IncomeStream) => i.kind === "other" && i.payout === "once";
 
-/** Monthly income of one stream; payments count from the freedom date only, a lump sum whenever it arrives. */
-function incomeFlows(i: IncomeStream, t: Timeline, people: Person[]): Float64Array {
+/**
+ * Monthly income of one stream in today's dollars; payments count from the freedom date only, a
+ * lump sum whenever it arrives. A stream that doesn't rise with inflation buys less each month.
+ */
+function incomeFlows(i: IncomeStream, t: Timeline, people: Person[], inflation: number): Float64Array {
   const flows = new Float64Array(Math.max(0, t.end - t.start));
   const { start, annual } = incomeStart(i, people, t.freedom);
   if (isLumpSum(i)) {
@@ -307,8 +323,9 @@ function incomeFlows(i: IncomeStream, t: Timeline, people: Person[]): Float64Arr
     if (start >= t.start && start < t.end) flows[start - t.start] = i.amount;
     return flows;
   }
+  const fixed = i.kind === "other" && !i.indexed;
   const e = Math.min(i.kind === "other" ? resolveUntil(i.end, people, t.freedom) : Infinity, t.end);
-  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = annual / 12;
+  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = fixed ? annual / 12 / Math.pow(1 + inflation, (m - t.start) / 12) : annual / 12;
   return flows;
 }
 
@@ -486,7 +503,7 @@ export function survivorFactor(age: number): number {
 function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   const n = Math.max(0, t.end - t.start);
   const ss = plan.income.filter((i): i is Extract<IncomeStream, { kind: "social-security" }> => i.kind === "social-security");
-  const flows = ss.map((i) => incomeFlows(i, t, plan.people));
+  const flows = ss.map((i) => incomeFlows(i, t, plan.people, plan.assumptions.inflation));
   ss.forEach((i, k) => {
     const end = deathMonth(plan.people[i.person] ?? plan.people[0]);
     for (let m = Math.max(end, t.start); m < t.end; m++) flows[k][m - t.start] = 0;
@@ -506,11 +523,11 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
     const theirs = ss.find((x) => x.person === (i === 0 ? 1 : 0));
     if (!theirs) return;
     const mine = ss.find((x) => x.person === i);
-    const myAge = mine?.claimAge ?? SS_FULL_AGE;
+    const myAge = mine ? clampClaim(mine.claimAge) : SS_FULL_AGE;
     const excess = Math.max(0, theirs.amount / 2 - (mine?.amount ?? 0));
     if (excess <= 0) return;
     // Reduced by your age at entitlement: once you've both claimed. Payment can't start before today or freedom.
-    const entitled = Math.max(monthAtAge(p, myAge), monthAtAge(other, theirs.claimAge));
+    const entitled = Math.max(monthAtAge(p, myAge), monthAtAge(other, clampClaim(theirs.claimAge)));
     const from = Math.max(entitled, t.freedom, t.start);
     const monthly = (excess * spousalFactor(ageAt(p, entitled))) / 12;
     const to = Math.min(deathMonth(p), deathMonth(other), t.end);
@@ -527,11 +544,12 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   const theirs = ss.find((i) => i.person === first);
   if (!theirs) return flows;
   const deceased = plan.people[first];
-  const claimed = monthAtAge(deceased, theirs.claimAge) <= died;
+  const claimed = monthAtAge(deceased, clampClaim(theirs.claimAge)) <= died;
   const ageAtDeath = ageAt(deceased, died);
   const left = plan.people[survivor];
   // Survivors claim separately from their own benefit and gain nothing by waiting past full age.
-  const myClaim = ss.find((i) => i.person === survivor)?.claimAge ?? SURVIVOR_EARLIEST;
+  const own = ss.find((i) => i.person === survivor);
+  const myClaim = own ? clampClaim(own.claimAge) : SURVIVOR_EARLIEST;
   const entitled = Math.max(died, monthAtAge(left, Math.min(SS_FULL_AGE, Math.max(SURVIVOR_EARLIEST, myClaim))));
   const from = Math.max(entitled, t.freedom, t.start);
   const reduce = survivorFactor(ageAt(left, entitled));
@@ -539,7 +557,7 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   if (!claimed) {
     // Never claimed: the benefit as it stood at death, delayed credits included, reduced for the survivor's age.
     annual = theirs.amount * socialSecurityFactor(Math.max(SS_FULL_AGE, Math.min(ageAtDeath, 70))) * reduce;
-  } else if (theirs.claimAge >= SS_FULL_AGE) {
+  } else if (clampClaim(theirs.claimAge) >= SS_FULL_AGE) {
     annual = theirs.amount * socialSecurityFactor(theirs.claimAge) * reduce;
   } else {
     // Claimed early: the full-age benefit reduced for the survivor's age, capped at the larger of
@@ -581,11 +599,13 @@ function policyFlows(p: Policy, plan: Plan, t: Timeline) {
 }
 
 /**
- * `death`: in the early-death check, living and travel costs shrink to the survivor's share
- * once the first of you dies, and pay lost before freedom comes out of savings.
+ * Living and travel costs shrink to the survivor's share once the first of you dies (the plan's
+ * own planned deaths, or `death.spending` in the early-death check); in the early-death check,
+ * pay lost before freedom also comes out of savings. Built-in health costs and premiums stop
+ * with the person they cover (see baselineFlows, policyFlows).
  */
 function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
-  const spending = death?.spending ?? 1;
+  const spending = death?.spending ?? SURVIVOR_SPENDING;
   const n = Math.max(0, t.end - t.start);
   const assets = (plan.assets ?? []).flatMap((a) => assetPath(a, plan, t) ?? []);
   const known = new Set((plan.assets ?? []).map((a) => a.id));
@@ -595,7 +615,7 @@ function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
     g.asset && known.has(g.asset) ? (owned.get(g.asset) ?? { from: Number.POSITIVE_INFINITY, to: Number.POSITIVE_INFINITY }) : undefined;
   const firstDeath = plan.people.length > 1 ? Math.min(...plan.people.map(deathMonth)) : Number.POSITIVE_INFINITY;
   const goalItems: Item[] = plan.goals.map((g) => {
-    const flows = goalFlows(g, t, plan.people, windowOf(g));
+    const flows = goalFlows(g, t, plan.people, goalGrowth(g, plan.assumptions), windowOf(g));
     if (spending !== 1 && g.frequency === "recurring" && SURVIVOR_CATEGORIES.has(g.category)) {
       for (let m = Math.max(firstDeath, t.start); m < t.end; m++) flows[m - t.start] *= spending;
     }
@@ -622,8 +642,9 @@ function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
   const items = [...baseItems, ...goalItems, ...loanItems, ...premiumItems, ...lostSaving(plan, t), ...lostPay(plan, t, death)];
   const working = stillWorkingFlows(plan, t);
   const steady = plan.income.filter((i) => i.kind !== "social-security" && !isLumpSum(i));
-  const lumps = plan.income.filter(isLumpSum).map((i) => incomeFlows(i, t, plan.people));
-  const income = [...socialSecurityFlows(plan, t), ...steady.map((i) => incomeFlows(i, t, plan.people)), ...working.income];
+  const inflation = plan.assumptions.inflation;
+  const lumps = plan.income.filter(isLumpSum).map((i) => incomeFlows(i, t, plan.people, inflation));
+  const income = [...socialSecurityFlows(plan, t), ...steady.map((i) => incomeFlows(i, t, plan.people, inflation)), ...working.income];
   const insurancePaid = sum(policies.map((x) => x.paid), n);
   return {
     t,
@@ -656,7 +677,7 @@ function lostSaving(plan: Plan, t: Timeline): Item[] {
     const share = total > 0 ? shares[i] / total : 1 / plan.people.length;
     const flows = new Float64Array(n);
     for (let m = Math.max(died, t.start); m < Math.min(t.freedom, t.end); m++) flows[m - t.start] = share * plan.savings.monthlyContribution;
-    return [{ id: `saving-${i}`, name: `${p.name}'s saving stops`, tier: "base", source: "baseline", flows }];
+    return [{ id: `saving-${i}`, name: `${nameOf(p, i)}'s saving stops`, tier: "base", source: "baseline", flows }];
   });
 }
 
@@ -680,7 +701,7 @@ function lostPay(plan: Plan, t: Timeline, death?: EarlyDeath): Item[] {
   const monthly = Math.max(0, death.pay / 12 - saving - ((1 - death.spending) * living) / 12);
   const flows = new Float64Array(Math.max(0, t.end - t.start));
   for (let m = Math.max(died, t.start); m < until; m++) flows[m - t.start] = monthly;
-  return [{ id: `pay-${death.person}`, name: `${p.name}'s pay, less what it saved and what they spent`, tier: "base", source: "baseline", flows }];
+  return [{ id: `pay-${death.person}`, name: `${nameOf(p, death.person)}'s pay, less what it saved and what they spent`, tier: "base", source: "baseline", flows }];
 }
 
 /**
@@ -748,6 +769,9 @@ function savingsLegacyTarget(plan: Plan, f: Flows): number {
 /** Portfolio withdrawal needed to cover `net` after tax. Surpluses are reinvested untaxed. */
 const gross = (net: number, tax: number) => (net > 0 ? net / (1 - tax) : net);
 
+/** The household's own flat rate on withdrawals, kept below 100% so grossing up stays finite. */
+const flatTax = (a: Assumptions) => Math.min(0.95, Math.max(0, a.withdrawalTax));
+
 export interface Requirement {
   /** Nest egg needed on the freedom date. */
   nestEgg: number;
@@ -761,7 +785,7 @@ export interface Requirement {
 function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
-  const tax = plan.assumptions.withdrawalTax;
+  const tax = flatTax(plan.assumptions);
   let pv = 0;
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
@@ -784,7 +808,7 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
 function accumulate(plan: Plan, f: Flows, contribution: number) {
   const { t } = f;
   const r = monthlyRate(returnBefore(plan));
-  const tax = plan.assumptions.withdrawalTax;
+  const tax = flatTax(plan.assumptions);
   let balance = plan.savings.balance;
   let perDollar = 0; // balance at freedom per $1/month of contribution
   for (let m = t.start; m < t.freedom && m < t.end; m++) {
@@ -870,7 +894,7 @@ interface Flex {
 function simulate(plan: Plan, f: Flows, contribution: number, runs: number, recordYears: boolean, flex?: Flex): SimOut[] {
   const { t } = f;
   const a = plan.assumptions;
-  const tax = a.withdrawalTax;
+  const tax = flatTax(a);
   const muPre = Math.log(1 + returnBefore(plan)) / 12;
   const muPost = Math.log(1 + returnAfter(plan)) / 12;
   const sdPre = a.volatilityBefore / Math.sqrt(12);
@@ -910,7 +934,7 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
     const row = run * MAX_MONTHS;
     for (let m = t.start; m < t.end; m++) {
       const k = m - t.start;
-      const at = row + Math.min(k, MAX_MONTHS - 1);
+      const at = row + (k % MAX_MONTHS); // beyond 100 years, histories repeat rather than freeze on the last shock
       if (m < t.freedom) {
         balance = balance * growPre[at] + preNet[k];
       } else {
@@ -1042,6 +1066,50 @@ export interface AssetOutlook {
   leaves: number | null;
 }
 
+/** A plain warning about one asset whose loan outweighs it. */
+export interface AssetWarning {
+  id: string;
+  text: string;
+  /** True when it reduces what your heirs receive (rather than a sale's proceeds). */
+  heirs: boolean;
+}
+
+/**
+ * Assets that cost money: a sale that brings in less than zero after the loan, selling costs and
+ * tax; one that leaves less than zero at the end (its loan is larger than it would sell for), which
+ * reduces what heirs receive; and a loan whose payment doesn't cover its interest, so it never
+ * shrinks. Shortfalls are in today's dollars.
+ */
+export function assetWarnings(plan: Plan, assets: AssetOutlook[]): AssetWarning[] {
+  const out: AssetWarning[] = [];
+  for (const o of assets) {
+    const a = (plan.assets ?? []).find((x) => x.id === o.id);
+    const loan = a?.loan;
+    if (loan && loan.balance > 0 && loan.monthlyPayment <= (loan.balance * loan.rate) / 12) {
+      out.push({
+        id: o.id,
+        heirs: false,
+        text: `The loan on ${o.label} never gets paid off: a payment of ${money(loan.monthlyPayment)} a month doesn't cover the ${money((loan.balance * loan.rate) / 12)} of interest, so what you owe keeps growing.`,
+      });
+    }
+    if (o.sale && o.sale.net < 0) {
+      out.push({
+        id: o.id,
+        heirs: false,
+        text: `Selling ${o.label} costs you ${estimate(-o.sale.net)}: the loan, selling costs and tax come to more than it sells for, so that comes out of your savings.`,
+      });
+    }
+    if (o.leaves !== null && o.leaves < 0) {
+      out.push({
+        id: o.id,
+        heirs: true,
+        text: `What you owe on ${o.label} will be larger than it would sell for: it takes ${estimate(-o.leaves)} from what your heirs receive.`,
+      });
+    }
+  }
+  return out;
+}
+
 export interface GoalImpact {
   id: string;
   name: string;
@@ -1093,7 +1161,7 @@ export interface Result {
   incomeAtFreedom: number;
   /** Month the money runs out on the steady path, or null if it lasts. */
   depletion: Month | null;
-  /** Earliest freedom month the current saving funds, or null if none before age 80. */
+  /** Earliest freedom month the current saving funds, or null if none before age 80 or freedom has already begun. */
   earliestFreedom: Month | null;
   goals: GoalImpact[];
   incomePV: number;
@@ -1259,10 +1327,10 @@ export function taxFlows(plan: Plan, today: Date, scenario: Scenario = {}): TaxF
     t,
     spending: f.goalTotal.map((x, k) => x - lostSaving[k]),
     socialSecurity: sum(socialSecurityFlows(plan, t), n),
-    ordinary: sum([...steady.map((i) => incomeFlows(i, t, plan.people)), ...f.assets.map((p) => p.income)], n),
+    ordinary: sum([...steady.map((i) => incomeFlows(i, t, plan.people, plan.assumptions.inflation)), ...f.assets.map((p) => p.income)], n),
     pay,
-    lumpPreTax: sum(lumps.filter(preTaxLump).map((i) => incomeFlows(i, t, plan.people)), n),
-    lumpAfterTax: sum([...lumps.filter((i) => !preTaxLump(i)).map((i) => incomeFlows(i, t, plan.people)), ...f.assets.map((p) => p.lump), f.insurancePaid], n),
+    lumpPreTax: sum(lumps.filter(preTaxLump).map((i) => incomeFlows(i, t, plan.people, plan.assumptions.inflation)), n),
+    lumpAfterTax: sum([...lumps.filter((i) => !preTaxLump(i)).map((i) => incomeFlows(i, t, plan.people, plan.assumptions.inflation)), ...f.assets.map((p) => p.lump), f.insurancePaid], n),
     carry: f.carry,
     health: sum(
       f.items.filter((i) => i.id === "health-before-medicare" || i.id === "health-medicare" || (i.source === "goal" && plan.goals.find((g) => g.id === i.id)?.category === "health")).map((i) => i.flows),
@@ -1280,14 +1348,16 @@ const SEARCH_LIMIT_AGE = 80;
  * (more saving years, fewer spending years), so a binary search finds the crossover.
  */
 function findEarliestFreedom(plan: Plan, today: Date, death?: EarlyDeath): Month | null {
-  // Everyone's retirement moves together, keeping the gap between you.
+  // Everyone still working moves together, keeping the gap between you.
   const first = freedomMonth(plan);
   const lead = plan.people[firstRetiree(plan.people)];
   let lo = monthOf(today.getFullYear(), today.getMonth() + 1);
+  // Freedom has already begun: there is no date left to find.
+  if (first <= lo) return null;
   let hi = Math.min(monthAtAge(lead, SEARCH_LIMIT_AGE), planEnd(plan.people) - 1);
   const funded = (m: Month) => {
-    const shifted = shiftRetirement(plan, m - first);
-    const t = timelineFor(shifted, today, m);
+    const shifted = shiftRetirement(plan, m - first, today);
+    const t = timelineFor(shifted, today, freedomMonth(shifted));
     const f = buildFlows(shifted, t, death);
     withSchedule(f, scheduleFor(shifted, today, t, { death }));
     return accumulate(shifted, f, shifted.savings.monthlyContribution).balance >= requirement(shifted, f).nestEgg;
@@ -1307,10 +1377,10 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
   const ev: PlanEvent[] = [];
   const within = (m: Month) => m >= t.start && m < t.end;
   const firstIdx = firstRetiree(plan.people);
-  ev.push({ month: t.freedom, kind: "freedom", label: plan.people.length > 1 ? `Freedom begins: ${plan.people[firstIdx].name} stops working` : "Freedom begins" });
+  ev.push({ month: t.freedom, kind: "freedom", label: plan.people.length > 1 ? `Freedom begins: ${nameOf(plan.people[firstIdx], firstIdx)} stops working` : "Freedom begins" });
   plan.people.forEach((p, i) => {
     const m = retireMonth(p);
-    if (i !== firstIdx && within(m) && m > t.freedom) ev.push({ month: m, kind: "retire", label: `${p.name} stops working` });
+    if (i !== firstIdx && within(m) && m > t.freedom) ev.push({ month: m, kind: "retire", label: `${nameOf(p, i)} stops working` });
   });
   for (const g of plan.goals) {
     const s = resolveWhen(g.start, plan.people, t.freedom);
@@ -1318,30 +1388,30 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
       if (within(s)) ev.push({ month: s, kind: "purchase", label: g.name || "Unnamed goal" });
       continue;
     }
-    if (within(s) && s !== t.freedom) ev.push({ month: s, kind: "goal-start", label: `${g.name} begins` });
+    if (within(s) && s !== t.freedom) ev.push({ month: s, kind: "goal-start", label: `${g.name || "Unnamed goal"} begins` });
     const e = resolveUntil(g.end, plan.people, t.freedom);
-    if (within(e) && e > s) ev.push({ month: e, kind: "goal-end", label: `${g.name} ends` });
+    if (within(e) && e > s) ev.push({ month: e, kind: "goal-end", label: `${g.name || "Unnamed goal"} ends` });
   }
   for (const i of plan.income) {
     const { start, annual } = incomeStart(i, plan.people, t.freedom);
     if (isLumpSum(i)) {
-      if (within(start)) ev.push({ month: start, kind: "income", label: `${incomeLabel(i, plan.people)} paid as a lump sum, ${money(i.amount)}` });
+      if (within(start)) ev.push({ month: start, kind: "income", label: `${incomeLabel(i, plan.people)} paid as a lump sum, ${estimate(i.amount)}` });
       continue;
     }
     const s = Math.max(start, t.freedom);
-    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${money(annual)} a year` });
+    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(annual)} a year` });
   }
   for (const p of f.policies) {
-    if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${money(p.benefit)}` });
+    if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${estimate(p.benefit)}` });
   }
   for (const p of f.assets) {
-    if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${money(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
+    if (p.sale) ev.push({ month: p.sale.month, kind: "sale", label: `Sell ${assetLabel(p.asset, plan)}: ${estimate(p.sale.net)} after costs${p.sale.loan > 0 ? ", the loan" : ""}${p.sale.tax > 0 ? " and tax" : ""}` });
   }
-  plan.people.forEach((p) => {
+  plan.people.forEach((p, i) => {
     const medicare = monthAtAge(p, 65);
-    if (within(medicare)) ev.push({ month: medicare, kind: "milestone", label: `${p.name} eligible for Medicare` });
-    const rmd = monthAtAge(p, p.birthYear >= 1960 ? 75 : 73);
-    if (within(rmd)) ev.push({ month: rmd, kind: "milestone", label: `${p.name}'s required withdrawals from retirement accounts begin` });
+    if (within(medicare)) ev.push({ month: medicare, kind: "milestone", label: `${nameOf(p, i)} eligible for Medicare` });
+    const rmd = monthAtAge(p, rmdAge(p.birthYear));
+    if (within(rmd)) ev.push({ month: rmd, kind: "milestone", label: `${nameOf(p, i)}'s required withdrawals from retirement accounts begin` });
   });
   if (depletion !== null) ev.push({ month: depletion, kind: "depletion", label: "Money runs out on the steady path" });
   return ev.sort((a, b) => a.month - b.month);
@@ -1370,6 +1440,26 @@ function solveRequiredMonthly(plan: Plan, f: Flows, acc: { balance: number; perD
   return Math.max(0, b);
 }
 
+/**
+ * With the tax worked out year by year, the tax depends on how much is saved, so the amount solved
+ * against today's tax schedule lands short or long. Re-run the tax plan at the answer and solve
+ * again, until the plan funded at that saving is within 0.1% of its nest egg (or a few rounds).
+ */
+function refineRequiredMonthly(plan: Plan, today: Date, t: Timeline, death: EarlyDeath | undefined, first: number): number {
+  let c = first;
+  for (let round = 0; round < 4; round++) {
+    const at = withContribution(plan, c);
+    const f = withSchedule(buildFlows(at, t, death), scheduleFor(at, today, t, { death }));
+    const nest = requirement(at, f).nestEgg;
+    const acc = accumulate(at, f, c);
+    if (Math.abs(acc.balance - nest) <= 0.001 * Math.max(nest, 1) || (c === 0 && acc.balance >= nest)) break;
+    const next = solveRequiredMonthly(at, f, acc);
+    if (next === null || next === c) break;
+    c = next;
+  }
+  return c;
+}
+
 export function project(input: Plan, options: ProjectOptions): Result {
   const today = options.today;
   const runs = options.runs ?? 1000;
@@ -1389,7 +1479,15 @@ export function project(input: Plan, options: ProjectOptions): Result {
   const fees = plan.assumptions.fees ?? 0;
 
   const gap = req.nestEgg - acc.balance;
-  const requiredMonthly = solveRequiredMonthly(plan, f, acc);
+  // Worked out when first read: with the tax worked out it re-runs the tax plan, and many callers never look at it.
+  let requiredMonthly: number | null | undefined;
+  const requiredSaving = () => {
+    if (requiredMonthly === undefined) {
+      const first = solveRequiredMonthly(plan, f, acc);
+      requiredMonthly = first !== null && f.taxCost ? refineRequiredMonthly(plan, today, t, death, first) : first;
+    }
+    return requiredMonthly;
+  };
 
   const freedomYears = Math.max(1 / 12, (t.end - t.freedom) / 12);
   const firstYear = (flows: Float64Array) => {
@@ -1407,7 +1505,19 @@ export function project(input: Plan, options: ProjectOptions): Result {
   const recurringAtFreedom = plan.goals.map((g, gi) => {
     if (g.frequency === "once") return 0;
     const every = Math.max(1, Math.round(g.everyYears));
-    return every === 1 ? firstYear(goalItems[gi].flows) : (g.amount * g.count) / every;
+    if (every === 1) return firstYear(goalItems[gi].flows);
+    // Averaged over the year, but only for the months the goal is actually running (not yet begun, ended, or its asset not owned).
+    let begins = Math.max(t.freedom, resolveWhen(g.start, plan.people, t.freedom));
+    let stops = Math.min(t.freedom + 12, t.end, resolveUntil(g.end, plan.people, t.freedom));
+    if (g.asset && plan.assets.some((a) => a.id === g.asset)) {
+      const own = f.assets.find((p) => p.asset.id === g.asset)?.own;
+      if (own) {
+        begins = Math.max(begins, own.from);
+        stops = Math.min(stops, own.to);
+      } else stops = begins;
+    }
+    const running = Math.max(0, stops - begins);
+    return (((g.amount * g.count) / every) * grownBy(goalGrowth(g, plan.assumptions), t, t.freedom) * running) / 12;
   });
   const spendingAtFreedom =
     recurringAtFreedom.reduce((a, b) => a + b, 0) + f.items.filter((i) => i.source !== "goal").reduce((a, i) => a + firstYear(i.flows), 0);
@@ -1425,7 +1535,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
   };
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
   // The share of withdrawals that goes to tax: the household's flat rate, or what the tax plan works out.
-  const tax = f.taxCost ? effectiveTax(f, t, rPost) : plan.assumptions.withdrawalTax;
+  const tax = f.taxCost ? effectiveTax(f, t, rPost) : flatTax(plan.assumptions);
   const grossUp = 1 / (1 - tax);
   const incomePVNet = f.income.map(pvNet).reduce((a, b) => a + b, 0);
   const assetIncomePV = f.assets.reduce((a, p) => a + pvNet(p.income), 0);
@@ -1604,9 +1714,11 @@ export function project(input: Plan, options: ProjectOptions): Result {
     timeline: t,
     requirement: req,
     projectedAtFreedom: acc.balance,
-    fundedRatio: req.nestEgg > 0 ? acc.balance / req.nestEgg : 1,
+    fundedRatio: req.nestEgg > 0 ? acc.balance / req.nestEgg : acc.balance >= 0 ? 1 : 0,
     gap,
-    requiredMonthly,
+    get requiredMonthly() {
+      return requiredSaving();
+    },
     spendingAtFreedom,
     incomeAtFreedom,
     depletion,
@@ -1699,13 +1811,18 @@ export function measure(plan: Plan, today: Date): Metrics {
 /** Decisions that are open to this household right now, ready to evaluate. */
 export function availableLevers(plan: Plan, today: Date): Lever[] {
   const levers: Lever[] = [];
-  levers.push({
-    id: "work-longer",
-    label: plan.people.length > 1 ? "Both work one more year" : "Work one more year",
-    detail: plan.people.map((p) => `${p.name} stops at ${p.retireAge + 1}`).join(", ") + ".",
-    advisor: "you",
-    apply: (p) => shiftRetirement(p, 12),
-  });
+  // Someone who has already stopped doesn't go back to work, so with nobody still working there is nothing to offer.
+  const nowMonth = monthOf(today.getFullYear(), today.getMonth() + 1);
+  const working = plan.people.flatMap((p, i) => (monthAtAge(p, p.retireAge) > nowMonth ? [{ p, i }] : []));
+  if (working.length) {
+    levers.push({
+      id: "work-longer",
+      label: working.length > 1 ? "Both work one more year" : plan.people.length > 1 ? `${nameOf(working[0].p, working[0].i)} works one more year` : "Work one more year",
+      detail: working.map(({ p, i }) => `${nameOf(p, i)} stops at ${p.retireAge + 1}`).join(", ") + ".",
+      advisor: "you",
+      apply: (p) => shiftRetirement(p, 12, today),
+    });
+  }
   levers.push({
     id: "save-more",
     label: "Save $1,000 more a month",
@@ -1773,7 +1890,6 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
   if (home) {
     const lead = firstRetiree(plan.people);
     const person = plan.people[lead];
-    const nowMonth = monthOf(today.getFullYear(), today.getMonth() + 1);
     const age = Math.max(DOWNSIZE_AGE, Math.ceil(ageAt(person, nowMonth)) + 1);
     const when: When = { type: "age", person: lead, age };
     const years = (monthAtAge(person, age) - nowMonth) / 12;
@@ -1783,8 +1899,8 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
       .reduce((s, g) => s + (g.amount * g.count) / Math.max(1, Math.round(g.everyYears)), 0);
     levers.push({
       id: "downsize",
-      label: `Downsize at ${person.name}'s ${age}`,
-      detail: `Sell ${assetLabel(home, plan)} and buy a home for about ${money(price)}, ${percent(1 - DOWNSIZE_SHARE)} less; the difference joins your savings and upkeep falls with it.`,
+      label: `Downsize at ${nameOf(person, lead)}'s ${age}`,
+      detail: `Sell ${assetLabel(home, plan)} and buy a home for about ${estimate(price)}, ${percent(1 - DOWNSIZE_SHARE)} less; the difference joins your savings and upkeep falls with it.`,
       advisor: "you",
       apply: (p) => downsize(p, home.id, { when, price, upkeep: Math.round((upkeep * DOWNSIZE_SHARE) / 100) * 100 }),
     });

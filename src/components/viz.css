@@ -46,7 +46,7 @@
 }
 
 .gauge__knob {
-  fill: #fff;
+  fill: var(--surface);
   stroke: var(--ink);
   stroke-width: 3;
 }

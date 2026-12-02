@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ageAt, firstRetiree, TIER_LABEL, type Result } from "../engine";
-import { ageLabel, duration, money, monthLabel, percent, points, signed } from "../format";
+import { ageLabel, duration, estimate, monthLabel, percent, points, signed } from "../format";
 import { oddsWord, type Segment } from "../narrative";
 import type { Plan } from "../plan";
 
@@ -10,11 +10,13 @@ export function Sentence({ segments, as: Tag = "p", className }: { segments: Seg
     <Tag className={className}>
       {segments.map((s, i) =>
         s.tone ? (
-          <span key={i} className={`em em--${s.tone}`}>
+          <span key={i} className={`em em--${s.tone}`} data-markets={s.markets}>
             {s.text}
           </span>
         ) : (
-          <span key={i}>{s.text}</span>
+          <span key={i} data-markets={s.markets}>
+            {s.text}
+          </span>
         ),
       )}
     </Tag>
@@ -54,7 +56,7 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
           t.slice > 0 ? (
             <li key={t.tier} className="tiers__label">
               <i className={`tiers__key tiers__key--${t.tier}`} aria-hidden />
-              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{money(t.slice)}</span>
+              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{estimate(t.slice)}</span>
               <span className={`tiers__state${t.covered >= 0.995 ? " is-funded" : ""}`}>
                 {t.covered >= 0.995 ? "funded" : t.covered <= 0.005 ? "not funded" : `${percent(t.covered)} funded`}
               </span>
@@ -64,7 +66,7 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
       </ul>
       {!compact && (
         <figcaption className="tiers__caption">
-          Projected at freedom <b className="num">{money(projected)}</b> of <span className="num">{money(total)}</span> needed. Solid is paid for by today's path;
+          Projected at freedom <b className="num">{estimate(projected)}</b> of <span className="num">{estimate(total)}</span> needed. Solid is paid for by today's path;
           hatched isn't yet.
         </figcaption>
       )}
@@ -88,7 +90,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
   const be = baseline?.earliestFreedom ?? null;
   return (
     <section className="outcome" aria-label={label} aria-live="polite">
-      <div className="outcome__item">
+      <div className="outcome__item" data-markets>
         <span className="outcome__label">Everything funded, across markets</span>
         <span className="outcome__value">
           {percent(result.odds.lasts)} <small>{oddsWord(result.odds.lasts)}</small>
@@ -102,12 +104,12 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
       </div>
       <div className="outcome__item">
         <span className="outcome__label">Saving needed a month</span>
-        <span className="outcome__value">{result.requiredMonthly === null ? "—" : money(result.requiredMonthly)}</span>
+        <span className="outcome__value">{result.requiredMonthly === null ? "—" : estimate(result.requiredMonthly)}</span>
         {baseline && result.requiredMonthly !== null && baseline.requiredMonthly !== null && (
-          <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n)} better="down" />
+          <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n, estimate)} better="down" />
         )}
       </div>
-      <div className="outcome__item">
+      <div className="outcome__item" data-markets>
         <span className="outcome__label">Earliest freedom, today's saving</span>
         <span className="outcome__value">{e === null ? "Not before 80" : `${monthLabel(e)} · ${ageLabel(ageAt(lead, e))}`}</span>
         {baseline && e !== null && be !== null && <Delta value={e - be} format={(n) => `${n > 0 ? "+" : "−"}${duration(n)}`} better="down" />}

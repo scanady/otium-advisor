@@ -59,7 +59,7 @@ export interface DecisionContext {
   couple: boolean;
   /** Who is still working. */
   working: Person[];
-  /** Who will be under 59½ when freedom starts. */
+  /** Who stops working under 59½ (and is still under it when freedom starts). */
   early: Person[];
   /** The decision recorded last for this key. */
   latest: (key: string) => DecisionRecord | null;

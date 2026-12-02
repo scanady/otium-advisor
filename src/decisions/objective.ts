@@ -1,5 +1,5 @@
 import { LEVER_RUNS, project } from "../engine";
-import { duration, money, monthLabel, percent } from "../format";
+import { duration, estimate, monthLabel, percent } from "../format";
 import type { DecisionMetrics, Objective, Plan } from "../plan";
 import type { Advice, Evaluated } from "./types";
 
@@ -54,11 +54,11 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   else if (differs(funded(b), funded(n))) reason = `${safe(b, obj) ? "Needs are safe either way. " : ""}It pays for ${pct(funded(b))} of your goals, against ${pct(funded(n))} for ${name}.`;
   else if (b.freedom !== n.freedom) reason = `It funds as much as ${name}, with freedom ${duration(n.freedom - b.freedom)} sooner, in ${monthLabel(b.freedom)}.`;
   else if (differs(b.lasts, n.lasts)) reason = `It funds as much, on the same date, and everything is funded in ${percent(b.lasts)} of market histories against ${percent(n.lasts)}.`;
-  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${money(b.legacy)} after their tax, against ${money(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
+  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on safety, funding and date, and leaves heirs about ${estimate(b.legacy)} after their tax, against ${estimate(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
 
   let flip: string | null = null;
   if (n.freedom < b.freedom && safe(n, obj)) flip = `If an earlier date matters more than full funding, ${name} gets you there ${duration(b.freedom - n.freedom)} sooner and pays for ${pct(funded(n))} of your goals.`;
-  else if (n.legacy > b.legacy * 1.02 + 10_000) flip = `If leaving more matters more, ${name} leaves heirs about ${money(n.legacy - b.legacy)} more.`;
+  else if (n.legacy > b.legacy * 1.02 + 10_000) flip = `If leaving more matters more, ${name} leaves heirs about ${estimate(n.legacy - b.legacy)} more.`;
   else if (funded(n) > funded(b) + SAME_SHARE) flip = `${name} pays for more (${pct(funded(n))}) but leaves needs less safe (${percent(n.needsLast)}).`;
   else flip = `The next best is ${name}.`;
   return { reason, flip };

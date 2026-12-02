@@ -1,0 +1,886 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { useProjection } from "../../useProjection";
+import { useSettled } from "../../useSettled";
+import { Delta, OutcomeBar, Sentence, TierBar } from "../../components/answer";
+import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../../components/BalanceChart";
+import { NumberField, Segmented, Slider } from "../../components/fields";
+import { matchingPreset, sameNumber } from "../../presets";
+import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, TIER_LABEL, yearOfMonth, type LeverImpact, type Result } from "../../engine";
+import { ageLabel, duration, estimate, money, monthLabel, percent, points, rate } from "../../format";
+import { nameOf } from "../../people";
+import { headline } from "../../narrative";
+import { cancelSale, downsize, downsizeOf, removeAsset, upkeepOf, type Downsize } from "../../assets";
+import {
+  ASSUMPTION_PRESETS,
+  BASELINE_INFO,
+  PRIORITIES,
+  type BaselineCost,
+  type BaselineId,
+  newPolicy,
+  type PersonIndex,
+  type Goal,
+  type IncomeStream,
+  type LegacyMode,
+  type Plan,
+  type Priority,
+} from "../../plan";
+import type { ExploreProps } from "../types";
+import { retireAgeMax } from "../../components/PlanThroughField";
+import { withMonthlySaving } from "../../decisions/helpers";
+import { Ring } from "../../components/viz";
+import "./Explore.css";
+import { describeChanges } from "../../changes";
+
+/* ------------------------------------------------------------ helpers */
+
+const HEALTH: BaselineId[] = ["health-before-medicare", "health-medicare"];
+const FEE_CHOICES = [0.0025, 0.005, 0.01, 0.015];
+
+function baselineAmount(b: BaselineCost): string {
+  return BASELINE_INFO[b.id].unit === "share" ? `${rate(b.amount)} of spending` : `${money(b.amount)} a person`;
+}
+const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+
+type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
+const isSocialSecurity = (i: IncomeStream): i is SocialSecurity => i.kind === "social-security";
+
+const LEGACY_OPTIONS: { value: LegacyMode; label: string; hint: string }[] = [
+  { value: "preserve", label: "Live off returns", hint: "Spend what the money earns and keep the nest egg you retire with intact, in today's dollars." },
+  { value: "target", label: "Leave an amount", hint: "End with the amount below, in today's dollars. Everything above it is yours to spend." },
+  { value: "spend", label: "Spend it all", hint: "Plan to end at zero at the last age in the plan. The smallest nest egg, and no cushion." },
+];
+
+
+
+function legacyText(l: Plan["legacy"]): string {
+  return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${money(l.target)}` : "spending it all";
+}
+
+function goalAmount(g: Goal): string {
+  const total = money(g.amount * g.count);
+  if (g.frequency === "once") return `${total} once`;
+  return `${total} ${g.everyYears > 1 ? `every ${g.everyYears} years` : "a year"}`;
+}
+
+
+/* ------------------------------------------------------------ what moved the most */
+
+interface Driver {
+  label: string;
+  /** Change in funded share, in points, if only this decision had been made. */
+  funded: number;
+}
+
+/** Goals on the plan now that neither the draft nor where it began had: added since, and not the draft's to drop. */
+const addedSince = (p: Plan, s: Plan, base: Plan) => p.goals.filter((g) => !s.goals.some((x) => x.id === g.id) && !base.goals.some((x) => x.id === g.id));
+
+const DIMENSIONS: { label: string; take: (from: Plan, to: Plan, base: Plan) => Plan; piece: (p: Plan) => unknown }[] = [
+  {
+    label: "when you stop working",
+    take: (p, s) => ({ ...p, people: p.people.map((q, i) => ({ ...q, retireAge: s.people[i]?.retireAge ?? q.retireAge, workIncome: s.people[i]?.workIncome ?? q.workIncome })) }),
+    piece: (p) => p.people.map((q) => [q.retireAge, q.workIncome]),
+  },
+  { label: "the monthly saving", take: (p, s) => withMonthlySaving(p, s.savings.monthlyContribution), piece: (p) => p.savings.monthlyContribution },
+  {
+    label: "when you claim Social Security",
+    // Only the claim ages are the draft's; other income added or changed on the plan since stays.
+    take: (p, s) => ({ ...p, income: p.income.map((i) => (isSocialSecurity(i) ? { ...i, claimAge: s.income.find((x): x is SocialSecurity => x.id === i.id && isSocialSecurity(x))?.claimAge ?? i.claimAge } : i)) }),
+    piece: (p) => p.income.filter(isSocialSecurity).map((i) => [i.id, i.claimAge]),
+  },
+  { label: "what you leave behind", take: (p, s) => ({ ...p, legacy: s.legacy }), piece: (p) => p.legacy },
+  {
+    label: "your home and other assets",
+    // What if decides sales, downsizing and borrowing; values and loans stay as they are on the plan now.
+    take: (p, s, base) => ({
+      ...p,
+      assets: [
+        ...s.assets.map((a) => {
+          const now = p.assets.find((x) => x.id === a.id);
+          return now ? { ...now, sale: a.sale, borrow: a.borrow } : a;
+        }),
+        ...p.assets.filter((a) => !s.assets.some((x) => x.id === a.id) && !base.assets.some((x) => x.id === a.id)),
+      ],
+      goals: [...p.goals.filter((g) => !g.asset), ...s.goals.filter((g) => g.asset), ...addedSince(p, s, base).filter((g) => g.asset)],
+    }),
+    piece: (p) => [p.assets.map((a) => [a.id, a.sale, a.borrow]), p.goals.filter((g) => g.asset)],
+  },
+  {
+    label: "the lifestyle you've kept in",
+    take: (p, s, base) => ({ ...p, goals: [...p.goals.filter((g) => g.asset), ...s.goals.filter((g) => !g.asset), ...addedSince(p, s, base).filter((g) => !g.asset)] }),
+    piece: (p) => p.goals.filter((g) => !g.asset),
+  },
+  {
+    label: "the market assumptions",
+    // The withdrawal tax is worked out (or set) on the plan itself; a draft's copy of it may be stale.
+    take: (p, s) => ({ ...p, assumptions: { ...s.assumptions, fees: p.assumptions.fees, withdrawalTax: p.assumptions.withdrawalTax, withdrawalTaxAuto: p.assumptions.withdrawalTaxAuto } }),
+    piece: (p) => ({ ...p.assumptions, fees: 0, withdrawalTax: 0, withdrawalTaxAuto: false }),
+  },
+  { label: "the investment fees", take: (p, s) => ({ ...p, assumptions: { ...p.assumptions, fees: s.assumptions.fees } }), piece: (p) => p.assumptions.fees },
+  { label: "the built-in costs", take: (p, s) => ({ ...p, baseline: s.baseline }), piece: (p) => p.baseline },
+];
+
+/** Applies each changed decision alone to the plan to see which one does the work. Steady path only, so it's quick. */
+function drivers(plan: Plan, scenario: Plan, base: Result, today: Date): Driver[] {
+  const out: Driver[] = [];
+  for (const d of DIMENSIONS) {
+    if (!differs(d.piece(plan), d.piece(scenario))) continue;
+    const r = project(d.take(plan, scenario, plan), { runs: 0, skipEarliest: true, today });
+    out.push({ label: d.label, funded: (r.fundedRatio - base.fundedRatio) * 100 });
+  }
+  return out.sort((a, b) => Math.abs(b.funded) - Math.abs(a.funded));
+}
+
+/**
+ * The plan with the draft's What-if choices applied, and nothing else from the draft: only the
+ * choices the draft changed from where it began (`base`), so edits made elsewhere since then stay.
+ */
+export function adoptScenario(plan: Plan, scenario: Plan, base: Plan): Plan {
+  const adopted = DIMENSIONS.reduce((p, d) => (differs(d.piece(base), d.piece(scenario)) ? d.take(p, scenario, base) : p), plan);
+  // A purchase left out of the draft takes the asset it buys with it, as removing the goal does.
+  return adopted.assets.reduce((p, a) => (a.purchaseGoal !== null && !p.goals.some((g) => g.id === a.purchaseGoal) ? removeAsset(p, a.id) : p), adopted);
+}
+
+function Commentary({ active, base, now, list }: { active: boolean; base: Result; now: Result; list: Driver[] }) {
+  if (!active) {
+    return (
+      <p className="comment">
+        Nothing has changed yet. Move a control, or try one of the ranked moves below, and this page follows. Your plan itself doesn't change until you choose <b>Make this the plan</b>.
+      </p>
+    );
+  }
+  const dFunded = (now.fundedRatio - base.fundedRatio) * 100;
+  const dLasts = (now.odds.lasts - base.odds.lasts) * 100;
+  const total = list.reduce((n, d) => n + Math.abs(d.funded), 0);
+  const [top, second] = list;
+  const needs = (
+    <>
+      Needs are safe in <b>{percent(now.odds.needsLast)}</b> of market histories{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${percent(base.odds.needsLast)} in your plan)` : ""}.
+    </>
+  );
+  if (Math.abs(dFunded) < 0.5 && Math.abs(dLasts) < 0.5) {
+    return (
+      <p className="comment" data-markets>
+        These changes barely move the outcome. {needs}
+      </p>
+    );
+  }
+  return (
+    <p className="comment" data-markets>
+      Funding goes from <b>{percent(Math.max(0, base.fundedRatio))}</b> to <b>{percent(Math.max(0, now.fundedRatio))}</b>, and everything funded in market histories from <b>{percent(base.odds.lasts)}</b> to{" "}
+      <b>{percent(now.odds.lasts)}</b>.{" "}
+      {list.length === 0 ? null : list.length === 1 ? (
+        <>That is all {top.label}.</>
+      ) : (
+        <>
+          {Math.abs(top.funded) >= total / 2 ? "Most of it" : "The biggest single piece"} comes from {top.label}, which on its own moves funding {points(top.funded)}
+          {Math.abs(second.funded) >= 0.5 ? `; ${second.label} moves it ${points(second.funded)}` : ""}.
+        </>
+      )}{" "}
+      {needs}
+    </p>
+  );
+}
+
+/* ------------------------------------------------------------ small pieces */
+
+function Control({ label, hint, tone, children }: { label: string; hint?: ReactNode; tone?: Priority; children: ReactNode }) {
+  return (
+    <div className="wi-control">
+      <p className="wi-control__label">
+        {tone && <i className={`wi-dot wi-dot--${tone}`} aria-hidden />}
+        {label}
+      </p>
+      {children}
+      {hint && <p className="note">{hint}</p>}
+    </div>
+  );
+}
+
+/** A collapsible widget of controls; the summary pill carries the current value so the list scans fast. */
+function Group({ id, title, summary, note, open, children }: { id: string; title: string; summary: string; note?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="sec wi-group" open={open}>
+      <summary>
+        <h2 className="sec__title" id={id}>
+          {title}
+        </h2>
+        <span className="wi-group__now">{summary}</span>
+      </summary>
+      <div className="wi-section">
+        {note && <p className="note">{note}</p>}
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Effect({ value, format, better }: { value: number | null; format: (n: number) => string; better: "up" | "down" }) {
+  if (value === null || Math.abs(value) < 0.5) return <span className="wi-nochange">no change</span>;
+  return <Delta value={value} format={format} better={better} />;
+}
+
+function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
+  const { lever } = impact;
+  return (
+    <li className="wi-move">
+      <div className="wi-move__main">
+        <b>{lever.label}</b>
+        <p className="note">{lever.detail}</p>
+      </div>
+      <span className="wi-move__fx">
+        <Effect value={impact.dFunded} format={(n) => `${points(n)} funded`} better="up" />
+      </span>
+      <button type="button" className="btn btn--sm" onClick={onTry} aria-label={`Try it: ${lever.label}`}>
+        Try it
+      </button>
+    </li>
+  );
+}
+
+const MOVES_SHOWN = 5;
+
+/* ------------------------------------------------------------ page */
+
+export function Explore({ plan, result, update, levers, today, scenario, scenarioBase, setScenario }: ExploreProps) {
+  // Compact: the whole ranked list, with what each does, lives on Next up.
+  const moves = levers.filter((l) => Math.abs(l.dFunded) >= 0.5 || Math.abs(l.dLasts) >= 0.5).slice(0, MOVES_SHOWN);
+  const draft = scenario ?? plan;
+  const active = scenario !== null;
+  const edit = (fn: (p: Plan) => Plan) => setScenario(fn(draft));
+
+  // Dragging a slider stays smooth: the steady path follows every step, the market histories a moment later (dimmed meanwhile).
+  const projection = useProjection(active ? draft : null, today, result);
+  const out = projection.result ?? result;
+  const outPlan = active ? draft : plan;
+  const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
+
+
+  /* Early-death check: a stress test of the draft, not a decision. */
+  const couple = draft.people.length > 1;
+  const [deathState, setDeathState] = useState<{ person: PersonIndex; age: number | null; spending: number }>({ person: 0, age: null, spending: SURVIVOR_SPENDING });
+  const deathPerson: PersonIndex = couple && deathState.person < draft.people.length ? deathState.person : 0;
+  const death = useMemo(() => {
+    if (!couple) return null;
+    const p = draft.people[deathPerson];
+    const nowAge = ageAt(p, monthOf(today.getFullYear(), today.getMonth() + 1));
+    const min = Math.floor(nowAge) + 1;
+    const max = Math.max(90, min);
+    const fallback = p.retireAge > nowAge ? Math.round((nowAge + p.retireAge) / 2) : 70;
+    const age = Math.min(max, Math.max(min, deathState.age ?? fallback));
+    return { person: deathPerson, age, spending: deathState.spending, min, max };
+  }, [couple, draft.people, deathPerson, deathState.age, deathState.spending, today]);
+  const deathRange = { min: death?.min ?? 0, max: death?.max ?? 0 };
+  // Pricing each changed decision alone and the early-death check are ~10 projections: they run when the hand pauses, not at every step of a drag.
+  const heavy = useSettled(useMemo(() => ({ draft, death }), [draft, death]), 150);
+  const lagging = heavy.draft !== draft || heavy.death !== death;
+  const settling = (active && projection.settling) || lagging;
+  const list = useMemo(() => (active ? drivers(plan, heavy.draft, result, today) : []), [active, plan, heavy.draft, result, today]);
+  const check = useMemo(
+    () => (heavy.death ? earlyDeathCheck(heavy.draft, { person: heavy.death.person, age: heavy.death.age, spending: heavy.death.spending, pay: heavy.draft.people[heavy.death.person].workIncome }, today) : null),
+    [heavy, today],
+  );
+  const deadName = nameOf(draft.people[deathPerson], deathPerson);
+  const survivorIndex = deathPerson === 0 ? 1 : 0;
+  const survivorName = draft.people[survivorIndex] ? nameOf(draft.people[survivorIndex], survivorIndex) : "";
+  const freedomDiffers = check ? check.survivor.timeline.freedom !== check.base.timeline.freedom : false;
+  const insurancePaid = check && heavy.death
+    ? check.survivor.policies.reduce((n, p) => (p.pays !== null && Math.abs(p.pays - monthAtAge(heavy.draft.people[heavy.death!.person], heavy.death!.age)) <= 12 ? n + p.benefit : n), 0)
+    : 0;
+  const tryCover = () => {
+    if (!check || !death) return;
+    const person = death.person;
+    const age = Math.max(65, draft.people[person].retireAge);
+    edit((d) => ({ ...d, policies: [...(d.policies ?? []), { ...newPolicy(person), kind: "term", benefit: check.coverNeeded, premium: 0, ends: { type: "age", person, age } }] }));
+  };
+  const freedomAt = freedomMonth(draft);
+  const setRetireAge = (i: number, retireAge: number) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === i ? { ...q, retireAge } : q)) }));
+  const ssStreams = draft.income.filter(isSocialSecurity);
+  const preset = matchingPreset(draft.assumptions);
+  const legacyHint = LEGACY_OPTIONS.find((o) => o.value === draft.legacy.mode)?.hint;
+
+  /* Lifestyle: scale a group of goals, or leave a goal out. */
+  const planGoal = (id: string) => plan.goals.find((g) => g.id === id);
+  const groupScale = (p: Priority) => {
+    let now = 0;
+    let was = 0;
+    for (const g of draft.goals) {
+      const base = planGoal(g.id);
+      if (g.priority !== p || !base) continue;
+      now += g.amount;
+      was += base.amount;
+    }
+    return was > 0 ? now / was : 1;
+  };
+  const setScale = (p: Priority, scale: number) =>
+    edit((d) => ({ ...d, goals: d.goals.map((g) => (g.priority === p && planGoal(g.id) ? { ...g, amount: Math.round(planGoal(g.id)!.amount * scale) } : g)) }));
+  const toggleGoal = (g: Goal, on: boolean) =>
+    edit((d) => ({
+      ...d,
+      goals: on
+        ? plan.goals
+            .filter((x) => x.id === g.id || d.goals.some((y) => y.id === x.id))
+            .map((x) => (x.id === g.id ? { ...x, amount: Math.round(x.amount * groupScale(x.priority)) } : d.goals.find((y) => y.id === x.id)!))
+        : d.goals.filter((x) => x.id !== g.id),
+    }));
+  const annualOf = (r: Result, p: Priority) => r.goals.filter((g) => g.priority === p).reduce((n, g) => n + g.annualAtFreedom, 0);
+  const onceOf = (p: Plan, pr: Priority) => p.goals.filter((g) => g.priority === pr && g.frequency === "once").reduce((n, g) => n + g.amount * g.count, 0);
+
+  /* Built-in costs and fees. */
+  const fee = draft.assumptions.fees;
+  const feeChoices = FEE_CHOICES.some((f) => sameNumber(f, fee)) ? FEE_CHOICES.map((f) => (sameNumber(f, fee) ? fee : f)) : [...FEE_CHOICES, fee].sort((a, b) => a - b);
+  const costOf = (ids: string[]) => out.costs.filter((c) => ids.includes(c.id)).reduce((n, c) => n + c.averageAnnual, 0);
+  const feeCost = costOf(["fees"]);
+  const healthCost = costOf(HEALTH);
+  const healthAt = plan.baseline.find((b) => HEALTH.includes(b.id) && b.amount > 0) ?? null;
+  const healthNow = healthAt && draft.baseline.find((b) => b.id === healthAt.id);
+  const healthScale = healthAt && healthNow ? Math.round((healthNow.amount / healthAt.amount) * 100) : 100;
+  const setHealth = (scale: number) =>
+    edit((d) => ({
+      ...d,
+      baseline: d.baseline.map((b) => {
+        const was = plan.baseline.find((x) => x.id === b.id);
+        return HEALTH.includes(b.id) && was ? { ...b, amount: Math.round(was.amount * scale) } : b;
+      }),
+    }));
+  const toggleBaseline = (id: BaselineId, enabled: boolean) => edit((d) => ({ ...d, baseline: d.baseline.map((b) => (b.id === id ? { ...b, enabled } : b)) }));
+  const baselineOff = draft.baseline.filter((b) => !b.enabled).length;
+  const costsSummary = [`Fees ${rate(fee)}`, healthAt && healthScale !== 100 ? `health ${healthScale}%` : null, baselineOff > 0 ? `${baselineOff} switched off` : "all costs on"].filter(Boolean).join(", ");
+
+  const lifestyleParts = (["want", "wish"] as const).flatMap((p) => {
+    if (!plan.goals.some((g) => g.priority === p)) return [];
+    return [draft.goals.some((g) => g.priority === p && planGoal(g.id)) ? `${TIER_LABEL[p]} ${percent(groupScale(p))}` : `no ${TIER_LABEL[p].toLowerCase()}`];
+  });
+  const leftOut = plan.goals.filter((g) => !draft.goals.some((x) => x.id === g.id)).length;
+  if (leftOut > 0) lifestyleParts.push(`${leftOut} left out`);
+  const lifestyleSummary = lifestyleParts.length > 0 ? lifestyleParts.join(", ") : "Needs only";
+  const legacySummary = legacyText(draft.legacy).replace(/^./, (c) => c.toUpperCase());
+
+  /* Home: keep it, or sell and buy a smaller one. */
+  const home = draft.assets.find((a) => a.kind === "home" && a.purchaseGoal === null);
+  const lead = firstRetiree(draft.people);
+  const leadPerson = draft.people[lead];
+  const homeSale = home?.sale ?? null;
+  const homeNext = home ? downsizeOf(draft, home.id) : null;
+  const planNext = home ? downsizeOf(plan, home.id) : null;
+  const homeUpkeepNow = home ? upkeepOf(draft, home.id) : undefined;
+  const homeUpkeepYearly = homeUpkeepNow ? homeUpkeepNow.amount * homeUpkeepNow.count : 0;
+  const homePriceMax = home ? Math.max(100_000, Math.ceil((Math.max(home.value, homeNext?.price ?? 0) * 1.5) / 50_000) * 50_000) : 0;
+  const homeUpkeepMax = Math.max(10_000, Math.ceil(Math.max(homeUpkeepYearly * 2, homeNext?.upkeep ?? 0) / 5_000) * 5_000);
+  const homeAge = homeNext && homeNext.when.type === "age" ? homeNext.when.age : homeNext && homeNext.when.type === "year" ? homeNext.when.year - leadPerson.birthYear : 75;
+  const homeSummary = !home ? "" : homeNext ? `Downsize at ${homeAge} to ${money(homeNext.price)}` : homeSale ? "Selling" : "Keep it";
+  const setHomePlan = (on: boolean) => {
+    if (!home) return;
+    edit((d) =>
+      on
+        ? downsize(d, home.id, { when: { type: "age", person: lead, age: 75 }, price: Math.round((home.value * 0.6) / 10_000) * 10_000, upkeep: Math.round((homeUpkeepYearly * 0.6) / 100) * 100 })
+        : cancelSale(d, home.id),
+    );
+  };
+  const setHomeMove = (patch: Partial<Downsize>) => {
+    if (!home || !homeNext) return;
+    edit((d) => downsize(d, home.id, { ...homeNext, ...patch }));
+  };
+
+  /* Chart: your plan against this scenario. */
+  const years = out.years.map((y) => y.year);
+  const series = useMemo<ChartSeries[]>(() => {
+    const scenarioLine: ChartSeries = { id: "scenario", label: active ? "This scenario" : "Your plan", values: out.years.map((y) => y.endBalance), kind: "line", tone: "ink" };
+    if (!active) return [scenarioLine];
+    const was = new Map(result.years.map((y) => [y.year, y.endBalance]));
+    return [{ id: "plan", label: "Your plan", values: out.years.map((y) => was.get(y.year) ?? null), kind: "line", tone: "grey" }, scenarioLine];
+  }, [active, out, result]);
+  const markers = useMemo<ChartMarker[]>(() => {
+    const planYear = yearOfMonth(result.timeline.freedom);
+    const nowYear = yearOfMonth(out.timeline.freedom);
+    const m: ChartMarker[] = active && planYear !== nowYear ? [{ year: planYear, label: "Plan", tone: "grey" }, { year: nowYear, label: "This", tone: "green" }] : [{ year: nowYear, label: "Freedom", tone: "green" }];
+    if (out.depletion !== null) m.push({ year: yearOfMonth(out.depletion), label: "Runs out", tone: "red" });
+    return m;
+  }, [active, result, out]);
+  const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Range of markets" } : undefined;
+  const ages = outPlan.people.map((p, i) => ({ name: nameOf(p, i), ages: out.years.map((y) => y.ages[i]) }));
+
+  /**
+   * Only what What if changes is copied onto the plan as it is now, so anything done elsewhere since
+   * the draft began (decisions, check-ins, figure sources, tax settings, balances) stays.
+   */
+  const adopt = () => {
+    if (!scenario) return;
+    update((p) => adoptScenario(p, scenario, scenarioBase ?? p));
+    setScenario(null);
+  };
+
+  const dLasts = (out.odds.lasts - result.odds.lasts) * 100;
+  const dFunded = (out.fundedRatio - result.fundedRatio) * 100;
+
+  return (
+    <div className="stack wi" data-settling={settling ? "" : undefined}>
+
+      <div className="grid wi-grid">
+        <aside className="wi-side" aria-label="Outcome of this scenario">
+          <div className="wi-side__inner">
+            <section className="wi-hero" aria-label="Headline for this scenario">
+              <div className="wi-hero__bar">
+                <p className="wi-hero__status" aria-live="polite">
+                  {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
+                </p>
+                <div className="wi-hero__actions">
+                  <button type="button" className="btn btn--line btn--sm" disabled={!active} onClick={() => setScenario(null)}>
+                    Reset
+                  </button>
+                  <button type="button" className="btn btn--sm" disabled={!active} onClick={adopt}>
+                    Make this the plan
+                  </button>
+                </div>
+              </div>
+              <div className="wi-hero__body">
+                <Sentence as="h2" className="answer wi-answer" segments={headline(outPlan, out)} />
+                <div className="wi-hero__ringcol">
+                  <Ring value={out.fundedRatio} size={124} stroke={11} className="wi-ring">
+                    <span className="wi-ring__pct">{percent(Math.max(0, out.fundedRatio))}</span>
+                    <span className="wi-ring__label">funded</span>
+                  </Ring>
+                  {active && <Delta value={dFunded} format={points} better="up" />}
+                </div>
+              </div>
+              <Commentary active={changes.length > 0} base={result} now={out} list={list} />
+            </section>
+
+            <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this scenario" />
+
+            <section className="sec wi-chartw" aria-labelledby="wi-chart-title">
+              <div className="sec__head">
+                <h2 className="sec__title" id="wi-chart-title">
+                  What it pays for <small>and how the savings move</small>
+                </h2>
+              </div>
+              <div className="wi-tiers">
+                <TierBar result={out} compact />
+              </div>
+              <figure className="wi-chart">
+                <BalanceChart
+                  years={years}
+                  series={series}
+                  band={band}
+                  markers={markers}
+                  ages={ages}
+                  height={270}
+                  ariaLabel={`Projected savings by year in today's dollars${active ? ", your plan compared with this scenario" : ""}.`}
+                />
+                <ChartLegend
+                  items={[
+                    ...(active ? [{ label: "Your plan", kind: "line" as const, tone: "grey" as const }] : []),
+                    { label: active ? "This scenario" : "Your plan", kind: "line", tone: "ink" },
+                    ...(band ? [{ label: "Middle 80% of market histories, this scenario", kind: "band" as const }] : []),
+                  ]}
+                />
+                {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this scenario.</figcaption>}
+              </figure>
+            </section>
+
+            {changes.length > 0 && (
+              <section className="sec wi-changes" aria-labelledby="wi-changes">
+                <h3 id="wi-changes" className="sec__title">
+                  Changes from your plan <small>{changes.length}</small>
+                </h3>
+                <ul>
+                  {changes.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </aside>
+
+        <div className="wi-controls">
+          <Group
+            id="wi-when"
+            title="When and how much you save"
+            summary={`Freedom from ${monthLabel(freedomAt)}, saving ${estimate(draft.savings.monthlyContribution)} a month`}
+            note="The amber mark on a slider is your plan."
+            open
+          >
+            {draft.people.map((person, i) => {
+              const was = plan.people[i]?.retireAge ?? person.retireAge;
+              return (
+                <Control
+                  key={i}
+                  label={`When ${nameOf(person, i)} stops working`}
+                  hint={
+                    retireMonth(person) === freedomAt
+                      ? `${monthLabel(retireMonth(person))}. Freedom starts then${draft.people.length > 1 ? `, when ${draft.people.map((p, k) => `${nameOf(p, k)} is ${ageLabel(ageAt(p, freedomAt))}`).join(" and ")}` : ""}.`
+                      : `${monthLabel(retireMonth(person))}, ${duration(retireMonth(person) - freedomAt)} after freedom starts. Until then their pay and saving carry on.`
+                  }
+                >
+                  <Slider
+                    label={`${nameOf(person, i)}'s age when they stop working`}
+                    value={person.retireAge}
+                    min={Math.min(50, Math.floor(was), Math.floor(person.retireAge))}
+                    max={retireAgeMax(person, 0.25, was, person.retireAge)}
+                    step={0.25}
+                    mark={was}
+                    format={ageLabel}
+                    onChange={(age) => setRetireAge(i, age)}
+                  />
+                </Control>
+              );
+            })}
+            <Control label="Saving each month" hint={draft.people.length > 1 ? "In today's dollars, until each of you stops working: each keeps saving their own share. A later date means more months of saving and fewer years to pay for." : "Until freedom, in today's dollars. A later date means more months of saving and fewer years to pay for."}>
+              <Slider
+                label="Monthly saving"
+                value={draft.savings.monthlyContribution}
+                min={0}
+                max={Math.max(40_000, Math.ceil(Math.max(plan.savings.monthlyContribution, draft.savings.monthlyContribution) / 250) * 250)}
+                step={250}
+                mark={plan.savings.monthlyContribution}
+                format={money}
+                onChange={(monthlyContribution) => edit((d) => withMonthlySaving(d, monthlyContribution))}
+              />
+            </Control>
+          </Group>
+
+          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." open>
+            {(["want", "wish"] as const).map((p) => {
+              const inPlan = plan.goals.filter((g) => g.priority === p);
+              if (inPlan.length === 0) return null;
+              const included = draft.goals.some((g) => g.priority === p && planGoal(g.id));
+              const scale = Math.round(groupScale(p) * 100);
+              const annual = annualOf(out, p);
+              const once = onceOf(outPlan, p);
+              const label = TIER_LABEL[p];
+              return (
+                <Control
+                  key={p}
+                  tone={p}
+                  label={label}
+                  hint={
+                    included
+                      ? `${label} come to ${estimate(annual)} a year at freedom${once > 0 ? `, plus ${estimate(once)} of one-time purchases` : ""}.`
+                      : `Every ${p} is left out below.`
+                  }
+                >
+                  {included && (
+                    <Slider
+                      label={`${label}, share of planned amounts`}
+                      value={scale}
+                      min={0}
+                      max={150}
+                      step={5}
+                      mark={100}
+                      format={(n) => `${n}%`}
+                      onChange={(n) => setScale(p, n / 100)}
+                    />
+                  )}
+                </Control>
+              );
+            })}
+            <fieldset className="wi-goals">
+              <legend className="wi-control__label">Leave a goal out</legend>
+              {PRIORITIES.map((p) => {
+                const inPlan = plan.goals.filter((g) => g.priority === p);
+                if (inPlan.length === 0) return null;
+                return (
+                  <div className={`wi-goals__group wi-goals__group--${p}`} key={p}>
+                    <span className={`tag tag--${p}`}>{TIER_LABEL[p]}</span>
+                    <ul>
+                      {inPlan.map((g) => {
+                        const now = draft.goals.find((x) => x.id === g.id);
+                        return (
+                          <li key={g.id}>
+                            <label className="wi-check">
+                              <input type="checkbox" checked={!!now} onChange={(e) => toggleGoal(g, e.target.checked)} />
+                              <span className="wi-switch" aria-hidden />
+                              <span className="wi-check__name">{g.name}</span>
+                              <span className="num wi-check__amount">{goalAmount(now ?? g)}</span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+              <p className="note">Leaving a goal out only affects this what-if. It is removed from your plan only if you make this the plan.</p>
+            </fieldset>
+          </Group>
+
+          {ssStreams.length > 0 && (
+            <Group
+              id="wi-ss"
+              title="Social Security"
+              summary={ssStreams.map((s) => `${draft.people[s.person] ? nameOf(draft.people[s.person], s.person) : s.name} claims at ${s.claimAge}`).join(", ")}
+              note="Each year of waiting past 67 adds about 8%."
+            >
+              {ssStreams.map((s) => {
+                const was = plan.income.find((i): i is SocialSecurity => i.id === s.id && isSocialSecurity(i));
+                const factor = socialSecurityFactor(s.claimAge);
+                const who = draft.people[s.person] ? nameOf(draft.people[s.person], s.person) : s.name;
+                return (
+                  <Control
+                    key={s.id}
+                    label={`${who} claims at`}
+                    hint={`${estimate(s.amount * factor)} a year (${estimate((s.amount * factor) / 12)} a month), ${percent(factor)} of the ${money(s.amount)} paid at 67, for life, in today's dollars.`}
+                  >
+                    <Slider
+                      label={`${who}'s Social Security claim age`}
+                      value={s.claimAge}
+                      min={62}
+                      max={70}
+                      step={1}
+                      mark={was?.claimAge}
+                      format={(n) => `age ${n}`}
+                      onChange={(claimAge) => edit((d) => ({ ...d, income: d.income.map((i) => (i.id === s.id && isSocialSecurity(i) ? { ...i, claimAge } : i)) }))}
+                    />
+                  </Control>
+                );
+              })}
+            </Group>
+          )}
+
+          <Group id="wi-costs" title="Built-in costs and fees" summary={costsSummary} note="Costs nearly everyone has in freedom beyond their goals, and what investing costs.">
+            <Control
+              label="Investment and advice fees"
+              hint={`${feeCost > 0 ? `About ${estimate(feeCost)} a year on average in freedom. ` : ""}Returns are before fees; the plan subtracts them. A 1% advisor is common; index funds alone can be under 0.1%.`}
+            >
+              <Segmented
+                label="Investment and advice fees"
+                size="sm"
+                value={String(fee)}
+                options={feeChoices.map((f) => ({ value: String(f), label: rate(f) }))}
+                onChange={(v) => edit((d) => ({ ...d, assumptions: { ...d.assumptions, fees: Number(v) } }))}
+              />
+            </Control>
+            {healthAt !== null && (
+              <Control label="Health costs" hint={`Health insurance and care come to ${estimate(healthCost)} a year on average in freedom. Your plan's figures are the 100% mark.`}>
+                <Slider
+                  label="Health costs, share of planned amounts"
+                  value={healthScale}
+                  min={50}
+                  max={150}
+                  step={5}
+                  mark={100}
+                  format={(n) => `${n}%`}
+                  onChange={(n) => setHealth(n / 100)}
+                />
+              </Control>
+            )}
+            <fieldset className="wi-goals">
+              <legend className="wi-control__label">Switch a built-in cost off to see what it weighs</legend>
+              <div className="wi-goals__group wi-goals__group--base">
+                <ul>
+                  {plan.baseline.map((b) => {
+                    const now = draft.baseline.find((x) => x.id === b.id) ?? b;
+                    return (
+                      <li key={b.id}>
+                        <label className="wi-check">
+                          <input type="checkbox" checked={now.enabled} onChange={(e) => toggleBaseline(b.id, e.target.checked)} />
+                          <span className="wi-switch" aria-hidden />
+                          <span className="wi-check__name">{BASELINE_INFO[b.id].label}</span>
+                          <span className="num wi-check__amount">{baselineAmount(now)}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              <p className="note">Switching one off only affects this what-if. Most households have every one of these, so treat it as a test, not a plan.</p>
+            </fieldset>
+          </Group>
+
+          {home && (
+            <Group id="wi-home" title="Home" summary={homeSummary} note="Selling a bigger home for a smaller one frees up money for savings. Sale costs, the loan and tax on any gain are taken out.">
+              <Control label="Your home" hint={homeSale && !homeNext ? "This home is set to sell without a replacement; change that under Money." : undefined}>
+                {homeSale && !homeNext ? null : (
+                  <Segmented
+                    label="Keep or downsize"
+                    size="sm"
+                    value={homeNext ? "downsize" : "keep"}
+                    options={[
+                      { value: "keep", label: "Keep it" },
+                      { value: "downsize", label: "Downsize" },
+                    ]}
+                    onChange={(v) => setHomePlan(v === "downsize")}
+                  />
+                )}
+              </Control>
+              {homeNext && (
+                <>
+                  <Control label={`When ${nameOf(leadPerson, lead)} is`} hint="The sale and the next purchase happen together.">
+                    <Slider
+                      label={`Age of ${nameOf(leadPerson, lead)} at the move`}
+                      value={homeAge}
+                      min={60}
+                      max={90}
+                      step={1}
+                      format={(n) => `age ${n}`}
+                      onChange={(age) => setHomeMove({ when: { type: "age", person: lead, age } })}
+                    />
+                  </Control>
+                  <Control label="Next home's price" hint="In today's dollars.">
+                    <Slider
+                      label="Next home's price"
+                      value={homeNext.price}
+                      min={0}
+                      max={homePriceMax}
+                      step={10_000}
+                      mark={planNext?.price}
+                      format={money}
+                      onChange={(price) => setHomeMove({ price })}
+                    />
+                  </Control>
+                  <Control label="Next home's upkeep" hint="Tax, insurance and repairs, per year.">
+                    <Slider
+                      label="Next home's yearly upkeep"
+                      value={homeNext.upkeep}
+                      min={0}
+                      max={homeUpkeepMax}
+                      step={500}
+                      mark={planNext?.upkeep}
+                      format={money}
+                      onChange={(upkeep) => setHomeMove({ upkeep })}
+                    />
+                  </Control>
+                </>
+              )}
+            </Group>
+          )}
+
+          <Group id="wi-legacy" title="What you leave" summary={legacySummary}>
+            <Control label="At the end of the plan" hint={legacyHint}>
+              <Segmented label="What to leave behind" size="sm" value={draft.legacy.mode} options={LEGACY_OPTIONS} onChange={(mode) => edit((d) => ({ ...d, legacy: { ...d.legacy, mode } }))} />
+            </Control>
+            {draft.legacy.mode === "target" && (
+              <Control label="Amount to leave" hint="In today's dollars; your heirs would receive more in future dollars.">
+                <Slider
+                  label="Amount to leave"
+                  value={draft.legacy.target}
+                  min={0}
+                  max={Math.max(5_000_000, Math.ceil(Math.max(plan.legacy.target, draft.legacy.target) / 50_000) * 50_000)}
+                  step={50_000}
+                  mark={plan.legacy.mode === "target" ? plan.legacy.target : undefined}
+                  format={money}
+                  onChange={(target) => edit((d) => ({ ...d, legacy: { ...d.legacy, target } }))}
+                />
+              </Control>
+            )}
+            {draft.legacy.mode === "target" && draft.assets.length > 0 && (
+              <Control label="Count your home and other assets" hint="What they'd leave at the end, after selling costs and loans, counts toward the amount, so savings need to leave less.">
+                <Segmented
+                  label="Count assets toward what you leave"
+                  size="sm"
+                  value={draft.legacy.countAssets ? "yes" : "no"}
+                  options={[
+                    { value: "yes", label: "Count them" },
+                    { value: "no", label: "Savings only" },
+                  ]}
+                  onChange={(v) => edit((d) => ({ ...d, legacy: { ...d.legacy, countAssets: v === "yes" } }))}
+                />
+              </Control>
+            )}
+          </Group>
+
+          <Group id="wi-markets" title="Markets" summary={preset ? `${preset.label} returns` : "Your own numbers"}>
+            <Control
+              label="If returns turn out"
+              hint={
+                preset
+                  ? `${preset.summary} ${rate(preset.values.returnBefore)} while saving, ${rate(preset.values.returnAfter)} in freedom, after inflation.`
+                  : "You're using your own numbers. Choosing a preset replaces them; fees and tax on withdrawals stay as they are."
+              }
+            >
+              <Segmented
+                label="Market assumptions"
+                size="sm"
+                value={preset?.id ?? null}
+                options={ASSUMPTION_PRESETS.map((pr) => ({ value: pr.id, label: pr.label }))}
+                onChange={(id) => {
+                  const pr = ASSUMPTION_PRESETS.find((x) => x.id === id)!;
+                  edit((d) => ({ ...d, assumptions: { ...d.assumptions, ...pr.values } }));
+                }}
+              />
+            </Control>
+          </Group>
+
+          {couple && death && check && (
+            <Group
+              id="wi-early"
+              title="If one of you dies early"
+              summary={`${deadName} at ${death.age}: ${percent(Math.max(0, check.survivor.fundedRatio))} funded`}
+              note="A stress test of the plan above, not a decision. Nothing here changes your plan unless you add the cover."
+            >
+              <Control label="Who">
+                <Segmented
+                  label="Who dies"
+                  size="sm"
+                  value={String(death.person)}
+                  options={draft.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) }))}
+                  onChange={(v) => setDeathState({ person: Number(v) as PersonIndex, age: null, spending: deathState.spending })}
+                />
+              </Control>
+              <Control label="At age">
+                <Slider label={`${deadName}'s age at death`} value={death.age} min={deathRange.min} max={deathRange.max} step={1} format={ageLabel} onChange={(age) => setDeathState({ ...deathState, person: death.person, age })} />
+              </Control>
+              <Control label={`${survivorName}'s living costs after`} hint="Share of living and travel costs that carries on.">
+                <Slider label="Survivor's living costs" value={Math.round(death.spending * 100)} min={50} max={100} step={5} mark={Math.round(SURVIVOR_SPENDING * 100)} format={(n) => `${n}%`} onChange={(n) => setDeathState({ ...deathState, person: death.person, spending: n / 100 })} />
+              </Control>
+              <Control label={`${deadName}'s take-home pay a year`} hint="Lost if they die before they'd have stopped working. Saved on their profile.">
+                <NumberField label={`${deadName}'s take-home pay a year`} kind="money" min={0} value={draft.people[death.person].workIncome} onChange={(workIncome) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === death.person ? { ...q, workIncome } : q)) }))} />
+              </Control>
+              <p className="wi-death__result" data-markets aria-live="polite">
+                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{percent(Math.max(0, check.survivor.fundedRatio))}</b> funded, against {percent(Math.max(0, check.base.fundedRatio))} as it stands.
+                {freedomDiffers && <> {survivorName}'s freedom would start {monthLabel(check.survivor.timeline.freedom)} instead of {monthLabel(check.base.timeline.freedom)}.</>}
+                {insurancePaid > 0 && <> Life insurance would pay out {money(insurancePaid)}.</>}
+              </p>
+              {check.coverNeeded > 0 ? (
+                <p className="wi-death__result" data-markets>
+                  About <b>{estimate(check.coverNeeded)}</b> more life cover on {deadName} would keep {survivorName} as funded as the plan is now.{" "}
+                  <button type="button" className="btn btn--line btn--sm" onClick={tryCover}>
+                    Try {estimate(check.coverNeeded)} of term cover
+                  </button>
+                  <span className="note"> It's added with no premium; add the premium once you have a quote.</span>
+                </p>
+              ) : (
+                <p className="wi-death__result" data-markets>The plan holds up for {survivorName}.</p>
+              )}
+              <p className="note">
+                Assumes their pay and saving stop, {survivorName} gets the larger Social Security benefit, living and travel costs drop to the share chosen, and their built-in health costs end.
+              </p>
+            </Group>
+          )}
+
+          <section className="sec wi-movesw" aria-labelledby="wi-moves">
+            <div className="sec__head">
+              <h2 className="sec__title" id="wi-moves">
+                Moves to try <small>the biggest first</small>
+              </h2>
+              <a className="link" href="#/decide">
+                Everything worth acting on
+              </a>
+            </div>
+            {moves.length === 0 ? (
+              <p className="comment">No open decisions to suggest right now.</p>
+            ) : (
+              <>
+                <p className="note wi-moves__note">Each is measured against your plan. Try it adds it to the scenario on top of whatever you've already changed.</p>
+                <ul className="wi-moves">
+                  {moves.map((l) => (
+                    <Move key={l.lever.id} impact={l} onTry={() => setScenario(l.lever.apply(draft))} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <div className="wi-mini" aria-hidden>
+            <span>
+              Everything funded <b data-markets>{percent(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={points} better="up" />}
+            </span>
+            <span>
+              Funded <b>{percent(Math.max(0, out.fundedRatio))}</b> {active && <Delta value={dFunded} format={points} better="up" />}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

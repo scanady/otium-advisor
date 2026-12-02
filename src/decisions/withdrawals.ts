@@ -1,5 +1,6 @@
+import { nameOf } from "../people";
 import { monthAtAge, type Advisor } from "../engine";
-import { ageLabel, money, percent } from "../format";
+import { ageLabel, estimate, percent } from "../format";
 import { rmdAge } from "../tax";
 import { startingBalances, taxPlan } from "../taxplan";
 import { STATES, stateName, stateRules } from "../states";
@@ -18,7 +19,7 @@ function decide(ctx: DecisionContext): Decision[] {
   const preTaxNow = startingBalances(plan).preTax.reduce((s, x) => s + x, 0);
   if (preTaxNow > 0) {
     // Between freedom and required withdrawals, taxable income may be unusually low.
-    const rmdAges = plan.people.map((p) => monthAtAge(p, p.birthYear >= 1960 ? 75 : 73));
+    const rmdAges = plan.people.map((p) => monthAtAge(p, rmdAge(p.birthYear)));
     const windowYears = Math.max(0, (Math.min(...rmdAges) - t.freedom) / 12);
     const strategies: { id: string; label: string; detail: string; tax: Plan["tax"] }[] = [
       { id: "conventional", label: "Brokerage and cash first, then pre-tax, Roth last", detail: "The usual order: lets tax-deferred money grow longest.", tax: { ...plan.tax, order: "conventional", convertTo: null } },
@@ -27,7 +28,7 @@ function decide(ctx: DecisionContext): Decision[] {
       { id: "convert-24", label: "Same, and convert to Roth up to the 24% bracket", detail: "", tax: { ...plan.tax, order: "conventional", convertTo: 0.24 } },
       { id: "proportional", label: "A little from every account each year", detail: "Keeps taxable income steady from year to year.", tax: { ...plan.tax, order: "proportional", convertTo: null } },
     ];
-    const rmdStart = plan.people.map((p) => `${p.name} at ${rmdAge(p.birthYear)}`).join(", ");
+    const rmdStart = plan.people.map((p, i) => `${nameOf(p, i)} at ${rmdAge(p.birthYear)}`).join(", ");
     out.push({
       key: "drawdown",
       stage: "withdrawals",
@@ -45,7 +46,7 @@ function decide(ctx: DecisionContext): Decision[] {
         return {
           id: s.id,
           label: s.label,
-          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${money(converted)} in all, none while either of you relies on marketplace health cover. The tax is paid as you go.`,
+          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${estimate(converted)} in all, none while either of you relies on marketplace health cover. The tax is paid as you go.`,
           apply: (p: Plan) => ({ ...p, tax: { ...p.tax, order: s.tax.order, convertTo: s.tax.convertTo } }),
           current: plan.tax.order === s.tax.order && plan.tax.convertTo === s.tax.convertTo,
           actions:
@@ -69,7 +70,9 @@ function decide(ctx: DecisionContext): Decision[] {
         const next = ranked[1];
         const heirs = percent(plan.tax.heirsRate);
         const reason = next
-          ? `Needs and funding come out within a point either way, and this leaves heirs ${money(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
+          ? Math.abs(best.metrics!.legacy - next.metrics!.legacy) < 0.005
+            ? `Needs, funding and what heirs receive after every tax come out the same as with "${next.option.label}"; either is sound, and this one comes first in the usual order.`
+            : `Needs and funding come out within a point either way, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
           : `It's the only option that keeps needs and funding as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
         const flip = `If your heirs' tax rate is far from ${heirs} (set it on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
         return { recommended: best.option.id, reason, flip };
@@ -98,7 +101,7 @@ function decide(ctx: DecisionContext): Decision[] {
   // Short and stable ids: a state throughout, or the first state then another from freedom. Anything else the plan already has is "plan".
   const homeKey = (h: Residence[]) => (h.length === 1 ? h[0].state : h.length === 2 && h[0].state === first && h[1].from?.type === "freedom" ? `${h[0].state}>${h[1].state}` : "plan");
   const homesText = (h: Residence[]) =>
-    h.map((x, i) => (i === 0 ? stateName(x.state) : `${stateName(x.state)} from ${x.from?.type === "freedom" ? "freedom" : x.from?.type === "age" ? `${plan.people[x.from.person]?.name}'s ${ageLabel(x.from.age)}` : x.from?.type === "year" ? x.from.year : "later"}`)).join(", then ");
+    h.map((x, i) => (i === 0 ? stateName(x.state) : `${stateName(x.state)} from ${x.from?.type === "freedom" ? "freedom" : x.from?.type === "age" ? `${nameOf(plan.people[x.from.person] ?? plan.people[0], x.from.person)}'s ${ageLabel(x.from.age)}` : x.from?.type === "year" ? x.from.year : "later"}`)).join(", then ");
   const choices: Residence[][] = [homes];
   for (const s of [first, ...STATES.map((x) => x.code)]) choices.push([{ state: s, from: null }]);
   for (const s of STATES.map((x) => x.code)) if (s !== first) choices.push([{ state: first, from: null }, { state: s, from: { type: "freedom" } }]);

@@ -79,7 +79,9 @@ function decide(ctx: DecisionContext): Decision[] {
     });
   }
 
-  const mixes = [...new Set([0.4, 0.6, 0.8, plan.investing.stocksAfter])].sort();
+  // The household's own mix stands in for any preset that rounds to the same whole percent, so no two options share an id.
+  const ownPercent = Math.round(plan.investing.stocksAfter * 100);
+  const mixes = [...[0.4, 0.6, 0.8].filter((s) => Math.round(s * 100) !== ownPercent), plan.investing.stocksAfter].sort((a, b) => a - b);
   out.push({
     key: "mix",
     stage: "investing",

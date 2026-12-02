@@ -1,5 +1,5 @@
 import { project, shiftRetirement } from "../engine";
-import { duration, money, monthLabel } from "../format";
+import { duration, estimate, money, monthLabel } from "../format";
 import { r2, withMonthlySaving } from "./helpers";
 import { byObjective } from "./objective";
 import type { Decision, DecisionContext, Option, OptionAction, StageModule } from "./types";
@@ -13,19 +13,23 @@ function decide(ctx: DecisionContext): Decision[] {
   const contribution = plan.savings.monthlyContribution;
   const max = plan.objective.maxMonthlySaving;
   const freedomOptions: Option[] = [{ id: "keep", label: `Keep ${monthLabel(t.freedom)}, saving ${money(contribution)} a month`, detail: "The plan as it stands.", current: true }];
-  if (r.earliestFreedom !== null && Math.abs(r.earliestFreedom - t.freedom) >= 3) {
+  // Once everyone has stopped working there's no date left to move.
+  if (working.length && r.earliestFreedom !== null && Math.abs(r.earliestFreedom - t.freedom) >= 3) {
     const shift = r.earliestFreedom - t.freedom;
     freedomOptions.push({
       id: "date",
       label: `Freedom in ${monthLabel(r.earliestFreedom)}`,
       detail: `${duration(shift)} ${shift < 0 ? "sooner" : "later"}, at today's saving: the date it all funds.`,
-      apply: (p) => shiftRetirement(p, shift),
+      apply: (p) => shiftRetirement(p, shift, today),
       caveat: shift > 0 ? `That's ${duration(shift)} more work for each of you.` : undefined,
     });
   }
   const savingAction = (to: number): OptionAction => ({ text: `${to > contribution ? "Raise" : "Lower"} saving to ${money(to)} a month: payroll contributions and automatic transfers`, who: "you", dueDays: 30 });
   if (r.requiredMonthly !== null && Math.abs(r.requiredMonthly - contribution) >= 100) {
-    const need = Math.round(r.requiredMonthly / 50) * 50;
+    // Up to the next step, never down: what it says is what funds everything.
+    let need = Math.ceil(r.requiredMonthly / 50) * 50;
+    // The saving that lands on the nest egg moves a little as saving moves (tax, matches, timing): check it, and step up until nothing is short.
+    for (let i = 0; i < 8 && need > contribution && project(withMonthlySaving(plan, need), { today, runs: 0, skipEarliest: true }).gap > 0; i++) need += 50;
     const more = need > contribution;
     // Pay is known only when every one of you still working has given take-home pay.
     const takeHome = working.length && working.every((p) => p.workIncome > 0) ? working.reduce((s, p) => s + p.workIncome, 0) / 12 : null;
@@ -44,7 +48,7 @@ function decide(ctx: DecisionContext): Decision[] {
       actions: [savingAction(need)],
     });
   }
-  if (max !== null && max >= contribution + 50 && (r.requiredMonthly === null || r.requiredMonthly > max)) {
+  if (working.length && max !== null && max >= contribution + 50 && (r.requiredMonthly === null || r.requiredMonthly > max)) {
     const stretched = withMonthlySaving(plan, max);
     const at = project(stretched, { today, runs: 0 }).earliestFreedom;
     if (at !== null && at !== t.freedom && at !== r.earliestFreedom) {
@@ -52,13 +56,13 @@ function decide(ctx: DecisionContext): Decision[] {
         id: "stretch",
         label: `Save ${money(max)} a month, freedom in ${monthLabel(at)}`,
         detail: `The most you said you could save, and the date it all funds then: ${duration(at - t.freedom)} ${at < t.freedom ? "sooner" : "later"}.`,
-        apply: (p) => shiftRetirement(withMonthlySaving(p, max), at - t.freedom),
+        apply: (p) => shiftRetirement(withMonthlySaving(p, max), at - t.freedom, today),
         actions: [savingAction(max)],
       });
     }
   }
-  if (!freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
-    freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: "Each of you works a year more, at today's saving.", apply: (p) => shiftRetirement(p, 12) });
+  if (working.length && !freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
+    freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: "Each of you works a year more, at today's saving.", apply: (p) => shiftRetirement(p, 12, today) });
   }
   out.push({
     key: "freedom-date",
@@ -66,8 +70,8 @@ function decide(ctx: DecisionContext): Decision[] {
     question: "When does freedom start, and what will you save until then?",
     why:
       r.gap > 0
-        ? `Today's path reaches ${money(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${money(r.requirement.nestEgg)}.`
-        : `Today's path reaches ${money(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${money(-r.gap)} more than everything you want takes. You have room to choose.`,
+        ? `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${estimate(r.requirement.nestEgg)}.`
+        : `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${estimate(-r.gap)} more than everything you want takes. You have room to choose.`,
     advisor: "you",
     needs: ["savings", "spending", "social-security", "income", "pay", "asset"],
     after: ["goal-priority"],

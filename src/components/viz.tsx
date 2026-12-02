@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Ring({ value, size = 132, stroke = 12, className, children }: { value: number; size?: number; stroke?: number; className?: string; children?: ReactNode }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const v = Math.min(1, Math.max(0, value));
+  const v = Number.isNaN(value) ? 0 : Math.min(1, Math.max(0, value));
   return (
     <div className={`ring ${className ?? ""}`} style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
@@ -57,7 +57,8 @@ export interface DonutSlice {
 
 /** Donut of slices; colours by `.donut__slice--{id}`. */
 export function Donut({ slices, size = 168, stroke = 22, label, children }: { slices: DonutSlice[]; size?: number; stroke?: number; label: string; children?: ReactNode }) {
-  const total = slices.reduce((a, s) => a + Math.max(0, s.value), 0) || 1;
+  const part = (s: DonutSlice) => (s.value > 0 && Number.isFinite(s.value) ? s.value : 0);
+  const total = slices.reduce((a, s) => a + part(s), 0) || 1;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const gap = 3;
@@ -66,7 +67,7 @@ export function Donut({ slices, size = 168, stroke = 22, label, children }: { sl
     <div className="donut" style={{ width: size, height: size }} role="img" aria-label={label}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
         {slices.map((s) => {
-          const len = (Math.max(0, s.value) / total) * c;
+          const len = (part(s) / total) * c;
           const el = (
             <circle
               key={s.id}

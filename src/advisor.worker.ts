@@ -8,5 +8,5 @@ import type { Plan } from "./plan";
  * whose plan has been edited since rather than queueing stale runs behind it.
  */
 self.onmessage = (e: MessageEvent<{ id: number; plan: Plan; today: number }>) => {
-  self.postMessage({ id: e.data.id, snapshot: advisorSnapshot(e.data.plan, new Date(e.data.today)) });
+  self.postMessage({ id: e.data.id, value: advisorSnapshot(e.data.plan, new Date(e.data.today)) });
 };

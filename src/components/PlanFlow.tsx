@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { TIER_LABEL, type Result, type Tier } from "../engine";
-import { money, percent } from "../format";
+import { estimate, percent } from "../format";
 import type { Plan } from "../plan";
 import "./PlanFlow.css";
 
@@ -44,7 +44,7 @@ const SOURCE_LABEL: Record<SourceId, string> = {
 const USE_LABEL: Record<UseId, string> = { ...TIER_LABEL, legacy: "Set aside to leave", cushion: "Room to spare" };
 const USE_ORDER: UseId[] = ["base", "need", "want", "wish", "legacy", "cushion"];
 
-export function buildFlow(plan: Plan, r: Result) {
+export function buildFlow(plan: Plan, r: Result): Flow {
   const t = r.timeline;
   const req = r.requirement;
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
@@ -134,20 +134,116 @@ interface Positioned extends FlowNode {
   h: number;
 }
 
+/** The flow drawn on Overview: bands (nodes), what passes between them (links) and the totals. */
+export interface Flow {
+  nodes: FlowNode[];
+  links: FlowLink[];
+  total: number;
+  shortfall: number;
+  income: number;
+  projected: number;
+}
+
+/** Narrower than this the labels can't sit beside the bands without being cut, so the same figures are listed instead. */
+const CHART_MIN = 720;
+
 export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(1000);
-  const [focus, setFocus] = useState<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(640, e.contentRect.width)));
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
   const flow = useMemo(() => buildFlow(plan, result), [plan, result]);
+
+  const story =
+    flow.shortfall > 1
+      ? `${estimate(flow.shortfall)} isn't funded yet. Poured in the order the plan protects things, it falls on ${
+          flow.nodes
+            .filter((n) => n.col === 1 && (n.funded ?? 1) < 0.995)
+            .map((n) => n.label.toLowerCase())
+            .join(", ") || "the last layers"
+        }.`
+      : "Everything funded, with room to spare.";
+
+  return (
+    <div className="pflow" ref={wrap}>
+      <p className="pflow__story">{story}</p>
+      {width < CHART_MIN ? <FlowList flow={flow} /> : <FlowChart flow={flow} width={width} story={story} />}
+    </div>
+  );
+}
+
+/** The same flow as plain lists, for narrow screens: where the money comes from, then what it pays for with each goal under its kind. */
+function FlowList({ flow }: { flow: Flow }) {
+  const total = Math.max(1, flow.total);
+  const share = (n: FlowNode) => ({ "--share": `${Math.min(100, (n.value / total) * 100)}%` }) as CSSProperties;
+  const sources = flow.nodes.filter((n) => n.col === 0);
+  const uses = flow.nodes.filter((n) => n.col === 1);
+  const fundedText = (n: FlowNode) => (n.funded === undefined ? null : <span className={`pflow-list__funded${n.funded < 0.995 ? " is-short" : ""}`}>{percent(Math.max(0, n.funded))} funded</span>);
+  const row = (n: FlowNode) => (
+    <div className="pflow-list__row">
+      <span className="pflow-list__name">{n.label}</span>
+      <b className="pflow-list__value">{estimate(n.value)}</b>
+      {fundedText(n)}
+      <i className="pflow-list__bar" style={share(n)} aria-hidden />
+    </div>
+  );
+  return (
+    <div className="pflow-list">
+      <section aria-labelledby="pflow-from">
+        <p className="pflow-list__title" id="pflow-from">
+          Where the money comes from
+        </p>
+        <ul>
+          {sources.map((n) => (
+            <li key={n.id} className={`pflow-list__node pflow-list__node--${n.kind}`}>
+              {row(n)}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="pflow-to">
+        <p className="pflow-list__title" id="pflow-to">
+          What it pays for
+        </p>
+        <ul>
+          {uses.map((u) => {
+            const items = flow.nodes.filter((n) => n.col === 2 && n.kind === u.kind);
+            return (
+              <li key={u.id} className={`pflow-list__node pflow-list__node--${u.kind}`}>
+                {row(u)}
+                {items.length > 0 && (
+                  <ul className="pflow-list__items" aria-label={`${u.label}, one by one`}>
+                    {items.map((n) => (
+                      <li key={n.id}>
+                        <span className="pflow-list__name">{n.label}</span>
+                        <span className="pflow-list__value">{estimate(n.value)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <p className="pflow__focus">Values at the freedom date in today's dollars, tax included.</p>
+    </div>
+  );
+}
+
+function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: string }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  // The one band that is a tab stop; arrow keys move it (roving tabindex), so the chart is a single stop in the page's tab order.
+  const [active, setActive] = useState<string | null>(null);
 
   const layout = useMemo(() => {
     // Below ~900px the label gutters shrink and the middle layer's labels stack, so nothing runs under a band or another label.
@@ -196,83 +292,123 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
     focus === null || id === focus || layout.paths.some((p) => (p.source === focus && p.target === id) || (p.target === focus && p.source === id));
   const focused = focus ? layout.pos[focus] : null;
 
-  const story =
-    flow.shortfall > 1
-      ? `${money(flow.shortfall)} isn't funded yet. Poured in the order the plan protects things, it falls on ${
-          flow.nodes
-            .filter((n) => n.col === 1 && (n.funded ?? 1) < 0.995)
-            .map((n) => n.label.toLowerCase())
-            .join(", ") || "the last layers"
-        }.`
-      : "Everything funded, with room to spare.";
+  const nodes = Object.values(layout.pos);
+  const tabStop = nodes.some((n) => n.id === active) ? active : nodes[0]?.id;
+  const goTo = (id: string | undefined) => {
+    if (!id) return;
+    setActive(id);
+    svg.current?.querySelector<SVGGElement>(`[data-node="${CSS.escape(id)}"]`)?.focus();
+  };
+  /** The band a link leads to in the next column (dir 1) or came from in the previous one (dir -1). */
+  const across = (n: Positioned, dir: 1 | -1) => {
+    const link = layout.paths.find((p) => (dir === 1 ? p.source === n.id : p.target === n.id));
+    return link ? (dir === 1 ? link.target : link.source) : undefined;
+  };
+  const onKeyDown = (e: KeyboardEvent<SVGGElement>, n: Positioned) => {
+    const i = nodes.findIndex((x) => x.id === n.id);
+    let to: string | undefined;
+    switch (e.key) {
+      case "ArrowDown":
+        to = nodes[i + 1]?.id;
+        break;
+      case "ArrowUp":
+        to = nodes[i - 1]?.id;
+        break;
+      case "ArrowRight":
+        to = across(n, 1);
+        break;
+      case "ArrowLeft":
+        to = across(n, -1);
+        break;
+      case "Home":
+        to = nodes[0]?.id;
+        break;
+      case "End":
+        to = nodes[nodes.length - 1]?.id;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    goTo(to);
+  };
 
   return (
-    <div className="pflow" ref={wrap}>
-      <p className="pflow__story">{story}</p>
-      <svg width={width} height={H + 24} role="img" aria-label={`Where the money comes from and what it pays for. ${story}`}>
+    <>
+      <svg ref={svg} width={width} height={H + 24} role="group" aria-label={`Where the money comes from and what it pays for. ${story}`}>
         <defs>
           <pattern id="pflow-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" fill="#fde3e4" />
-            <line x1="0" y1="0" x2="0" y2="6" stroke="#e5787c" strokeWidth="2" />
+            <rect width="6" height="6" fill="var(--red-soft)" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--red-mid)" strokeWidth="2" />
           </pattern>
         </defs>
         <g transform="translate(0,12)">
-          {layout.paths.map((p) => (
-            <path
-              key={`${p.source}-${p.target}`}
-              d={p.d}
-              className={`pflow__link pflow__link--${p.kind}${related(p) ? "" : " is-dim"}`}
-              fill={p.kind === "shortfall" ? "url(#pflow-hatch)" : undefined}
-              onMouseEnter={() => setFocus(p.target)}
-              onMouseLeave={() => setFocus(null)}
-            >
-              <title>{`${layout.pos[p.source].label} → ${layout.pos[p.target].label}: ${money(p.value)}`}</title>
-            </path>
-          ))}
-          {Object.values(layout.pos).map((n) => {
-            const unfunded = n.funded !== undefined ? 1 - n.funded : 0;
-            const labelLeft = n.col === 0;
-            const narrow = width < 900;
-            const stacked = narrow && n.col !== 2 && n.h >= 30;
-            const lx = labelLeft ? n.x - 10 : n.x + BAR + 8;
-            const limit = narrow ? 18 : 24;
-            const name = n.col === 2 && n.label.length > limit ? `${n.label.slice(0, limit - 2).trimEnd()}…` : n.label;
-            const showValue = !(narrow && n.col === 1 && !stacked);
-            return (
-              <g
-                key={n.id}
-                className={`pflow__node pflow__node--${n.kind}${nodeRelated(n.id) ? "" : " is-dim"}`}
-                tabIndex={0}
-                role="button"
-                aria-label={`${n.label}: ${money(n.value)}${n.funded !== undefined ? `, ${percent(n.funded)} funded` : ""}`}
-                onMouseEnter={() => setFocus(n.id)}
+          <g aria-hidden>
+            {layout.paths.map((p) => (
+              <path
+                key={`${p.source}-${p.target}`}
+                d={p.d}
+                className={`pflow__link pflow__link--${p.kind}${related(p) ? "" : " is-dim"}`}
+                fill={p.kind === "shortfall" ? "url(#pflow-hatch)" : undefined}
+                onMouseEnter={() => setFocus(p.target)}
                 onMouseLeave={() => setFocus(null)}
-                onFocus={() => setFocus(n.id)}
-                onBlur={() => setFocus(null)}
               >
-                <rect x={n.x} y={n.y} width={BAR} height={n.h} rx={3} className="pflow__bar" />
-                {unfunded > 0.005 && <rect x={n.x} y={n.y + n.h * (1 - unfunded)} width={BAR} height={n.h * unfunded} rx={3} fill="url(#pflow-hatch)" />}
-                {(n.h >= 11 || focus === n.id) && (
-                  <text
-                    x={lx}
-                    y={n.y + n.h / 2}
-                    textAnchor={labelLeft ? "end" : "start"}
-                    dominantBaseline="middle"
-                    className={`pflow__label${n.col === 1 ? " pflow__label--tier" : ""}`}
-                  >
-                    <tspan className="pflow__name" x={stacked ? lx : undefined} dy={stacked ? "-0.6em" : undefined}>
-                      {name}
-                    </tspan>
-                    {showValue && (
-                      <tspan className="pflow__value" x={stacked ? lx : undefined} dx={stacked ? undefined : 6} dy={stacked ? "1.25em" : undefined}>
-                        {money(n.value)}
+                <title>{`${layout.pos[p.source].label} → ${layout.pos[p.target].label}: ${estimate(p.value)}`}</title>
+              </path>
+            ))}
+          </g>
+          <g role="listbox" aria-label="Bands, from where the money comes from to what it pays for. Arrow keys move between them.">
+            {nodes.map((n) => {
+              const unfunded = n.funded !== undefined ? 1 - n.funded : 0;
+              const labelLeft = n.col === 0;
+              const narrow = width < 900;
+              const stacked = narrow && n.col !== 2 && n.h >= 30;
+              const lx = labelLeft ? n.x - 10 : n.x + BAR + 8;
+              const limit = narrow ? 18 : 24;
+              const name = n.col === 2 && n.label.length > limit ? `${n.label.slice(0, limit - 2).trimEnd()}…` : n.label;
+              const showValue = !(narrow && n.col === 1 && !stacked);
+              return (
+                <g
+                  key={n.id}
+                  data-node={n.id}
+                  className={`pflow__node pflow__node--${n.kind}${nodeRelated(n.id) ? "" : " is-dim"}`}
+                  tabIndex={n.id === tabStop ? 0 : -1}
+                  role="option"
+                  aria-selected={n.id === tabStop}
+                  aria-label={`${n.label}: ${estimate(n.value)}${n.funded !== undefined ? `, ${percent(n.funded)} funded` : ""}`}
+                  onMouseEnter={() => setFocus(n.id)}
+                  onMouseLeave={() => setFocus(null)}
+                  onFocus={() => {
+                    setFocus(n.id);
+                    setActive(n.id);
+                  }}
+                  onBlur={() => setFocus(null)}
+                  onKeyDown={(e) => onKeyDown(e, n)}
+                >
+                  <rect x={n.x} y={n.y} width={BAR} height={n.h} rx={3} className="pflow__bar" />
+                  {unfunded > 0.005 && <rect x={n.x} y={n.y + n.h * (1 - unfunded)} width={BAR} height={n.h * unfunded} rx={3} fill="url(#pflow-hatch)" />}
+                  {(n.h >= 11 || focus === n.id) && (
+                    <text
+                      x={lx}
+                      y={n.y + n.h / 2}
+                      textAnchor={labelLeft ? "end" : "start"}
+                      dominantBaseline="middle"
+                      className={`pflow__label${n.col === 1 ? " pflow__label--tier" : ""}`}
+                    >
+                      <tspan className="pflow__name" x={stacked ? lx : undefined} dy={stacked ? "-0.6em" : undefined}>
+                        {name}
                       </tspan>
-                    )}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+                      {showValue && (
+                        <tspan className="pflow__value" x={stacked ? lx : undefined} dx={stacked ? undefined : 6} dy={stacked ? "1.25em" : undefined}>
+                          {estimate(n.value)}
+                        </tspan>
+                      )}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </g>
         </g>
       </svg>
       <div className="pflow__foot">
@@ -290,22 +426,22 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
             <i className="pflow__swatch pflow__swatch--shortfall" /> Not yet funded
           </li>
         </ul>
-        <p className="pflow__focus" aria-live="polite">
+        <p className="pflow__focus">
           {focused
-            ? `${focused.label}: ${money(focused.value)}${focused.funded !== undefined ? ` · ${percent(Math.max(0, focused.funded))} funded` : ""}`
-            : "Values at the freedom date in today's dollars, tax included. Point at any band."}
+            ? `${focused.label}: ${estimate(focused.value)}${focused.funded !== undefined ? ` · ${percent(Math.max(0, focused.funded))} funded` : ""}`
+            : "Values at the freedom date in today's dollars, tax included. Point at any band, or Tab in and use the arrow keys."}
         </p>
       </div>
-    </div>
+    </>
   );
 }
 
 /** One hundred possible futures as dots: how often everything is funded, made countable. */
-export function Futures({ lasts, needsLast }: { lasts: number; needsLast: number }) {
+export const Futures = memo(function Futures({ lasts, needsLast }: { lasts: number; needsLast: number }) {
   const green = Math.round(Math.max(0, Math.min(1, lasts)) * 100);
   const amber = Math.max(0, Math.round(Math.max(0, Math.min(1, needsLast)) * 100) - green);
   return (
-    <div className="futures">
+    <div className="futures" data-markets>
       <div className="futures__grid" role="img" aria-label={`Of 100 possible futures: ${green} fund everything, ${amber} keep needs safe but cut wants, ${100 - green - amber} leave needs short.`}>
         {Array.from({ length: 100 }, (_, i) => (
           <i key={i} className={`futures__dot ${i < green ? "is-lasts" : i < green + amber ? "is-needs" : "is-short"}`} style={{ transitionDelay: `${i * 4}ms` }} />
@@ -324,4 +460,4 @@ export function Futures({ lasts, needsLast }: { lasts: number; needsLast: number
       </ul>
     </div>
   );
-}
+});

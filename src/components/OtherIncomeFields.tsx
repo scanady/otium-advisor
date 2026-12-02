@@ -9,6 +9,11 @@ const PAYOUT_OPTIONS: { value: Payout; label: string }[] = [
   { value: "once", label: "Lump sum" },
 ];
 
+const INDEXED_OPTIONS: { value: "yes" | "no"; label: string }[] = [
+  { value: "yes", label: "With inflation" },
+  { value: "no", label: "Fixed amount" },
+];
+
 /** A labelled group of controls; not a <label>, since it can hold several inputs. */
 function Group({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -21,8 +26,8 @@ function Group({ label, hint, children }: { label: string; hint?: ReactNode; chi
 }
 
 /**
- * Kind, how it's paid, amount and dates for a pension, rental, annuity or other income.
- * A lump sum has one amount and one date; payments have a yearly amount, a start and an end.
+ * Kind, how it's paid, amount, whether it rises with prices and dates for a pension, annuity or
+ * other income. A lump sum has one amount and one date; payments have a yearly amount, a start and an end.
  */
 export function OtherIncomeFields({ income: s, people, onChange }: { income: OtherIncome; people: Person[]; onChange: (patch: Partial<OtherIncome>) => void }) {
   const label = incomeLabel(s, people);
@@ -36,7 +41,8 @@ export function OtherIncomeFields({ income: s, people, onChange }: { income: Oth
           value={s.source}
           onChange={(e) => {
             const source = e.target.value as IncomeSource;
-            onChange(LUMP_SUM_SOURCES.includes(source) ? { source } : { source, payout: "yearly" });
+            const indexed = INCOME_SOURCES[source].indexed;
+            onChange(LUMP_SUM_SOURCES.includes(source) ? { source, indexed } : { source, indexed, payout: "yearly" });
           }}
         >
           {(Object.keys(INCOME_SOURCES) as IncomeSource[]).map((k) => (
@@ -56,9 +62,14 @@ export function OtherIncomeFields({ income: s, people, onChange }: { income: Oth
           <NumberField kind="money" label={`${label} lump sum`} min={0} width="9rem" value={s.amount} onChange={(amount) => onChange({ amount })} />
         </Group>
       ) : (
-        <Group label="Amount, today's dollars">
-          <AnnualAmount label={label} value={s.amount} onChange={(amount) => onChange({ amount })} />
-        </Group>
+        <>
+          <Group label="Rises" hint={s.indexed ? "Keeps pace with prices, like Social Security." : "The dollar figure on your statement. It stays the same, so it buys less each year. Most pensions and annuities work this way."}>
+            <Segmented label={`${label}: rises`} value={s.indexed ? "yes" : "no"} options={INDEXED_OPTIONS} onChange={(v) => onChange({ indexed: v === "yes" })} />
+          </Group>
+          <Group label={s.indexed ? "Amount, today's dollars" : "Amount, in dollars paid"}>
+            <AnnualAmount label={label} value={s.amount} onChange={(amount) => onChange({ amount })} />
+          </Group>
+        </>
       )}
       <Group label={once ? "Paid" : "Starts"}>
         <WhenPicker label={`${label} ${once ? "paid" : "start"}`} value={s.start} people={people} onChange={(start) => onChange({ start })} />

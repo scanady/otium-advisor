@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { axisMoney, money } from "../format";
+import { axisMoney, estimate } from "../format";
 
 export type Tone = "ink" | "green" | "grey" | "red";
 
@@ -71,10 +71,10 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
 
   const { yMax, ticks } = useMemo(() => {
     let max = target?.value ?? 0;
-    for (const s of series) for (const v of s.values) if (v !== null && v > max) max = v;
+    for (const s of series) for (const v of s.values) if (v !== null && Number.isFinite(v) && v > max) max = v;
     // The band's optimistic edge can dwarf everything; let it clip past 140% of the paths.
     const cap = max * 1.4;
-    if (band) for (const v of band.high) if (v > max) max = Math.min(v, cap);
+    if (band) for (const v of band.high) if (Number.isFinite(v) && v > max) max = Math.min(v, cap);
     max = Math.max(max, 1);
     const step = niceStep(max, 4);
     const top = Math.ceil(max / step) * step;
@@ -85,7 +85,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
 
   const n = years.length;
   const x = (i: number) => M.left + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
-  const y = (v: number) => M.top + plotH - (Math.min(Math.max(v, 0), yMax) / yMax) * plotH;
+  const y = (v: number) => M.top + plotH - (Math.min(Math.max(Number.isNaN(v) ? 0 : v, 0), yMax) / yMax) * plotH;
   const indexOfYear = (year: number) => years.indexOf(year);
 
   const linePath = (values: (number | null)[]) => {
@@ -118,11 +118,12 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
 
   const onPointer = (e: PointerEvent<SVGRectElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    if (n === 0) return;
     const rel = (e.clientX - rect.left) / rect.width;
     setHover(Math.min(n - 1, Math.max(0, Math.round(rel * (n - 1)))));
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    if (n > 0 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
       e.preventDefault();
       setHover((h) => Math.min(n - 1, Math.max(0, (h ?? 0) + (e.key === "ArrowRight" ? 1 : -1))));
     } else if (e.key === "Escape") setHover(null);
@@ -159,7 +160,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
             {row.name}
           </text>
         ))}
-        {band && <path d={bandPath} className="bchart__band" />}
+        {band && <path d={bandPath} className="bchart__band" data-markets />}
         {series
           .filter((s) => s.kind === "area")
           .map((s) => (
@@ -236,7 +237,7 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
                     <i className={`bchart__key bchart__key--${s.kind} bchart__key--${s.tone}`} />
                     {s.label}
                   </dt>
-                  <dd>{money(Math.max(0, s.values[hover]!))}</dd>
+                  <dd>{estimate(Math.max(0, s.values[hover]!))}</dd>
                 </div>
               ),
             )}
@@ -246,8 +247,8 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
                   <i className="bchart__key bchart__key--band" />
                   {band.label}
                 </dt>
-                <dd>
-                  {money(band.low[hover])}–{money(band.high[hover])}
+                <dd data-markets>
+                  {estimate(band.low[hover])}–{estimate(band.high[hover])}
                 </dd>
               </div>
             )}

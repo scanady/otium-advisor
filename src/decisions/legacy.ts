@@ -1,5 +1,5 @@
 import { availableLevers } from "../engine";
-import { money, percent } from "../format";
+import { estimate, money, percent } from "../format";
 import { r2 } from "./helpers";
 import { safe, pct, firstSafe } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
@@ -28,7 +28,7 @@ function decide(ctx: DecisionContext): Decision[] {
       ...(half ? [{ id: "half", label: "Leave half the principal", detail: "Still passes on wealth, and lets you spend part of it.", apply: half.apply }] : []),
       { id: "spend", label: "Spend it over your lives", detail: "Whatever's left, plus the home, passes on.", apply: (p) => ({ ...p, legacy: { ...p.legacy, mode: "spend" } }), current: plan.legacy.mode === "spend" },
     ],
-    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs are still safe in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${money(e.metrics!.legacy)} after their tax.`),
+    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs are still safe in ${percent(e.metrics!.needsLast)} of market histories. Heirs would get about ${estimate(e.metrics!.legacy)} after their tax.`),
     basisOf: ({ plan: p }) => JSON.stringify([p.legacy, r2(p.savings.balance)]),
     revisitMonths: 24,
   });
@@ -40,7 +40,7 @@ function decide(ctx: DecisionContext): Decision[] {
       key: "home",
       stage: "legacy",
       question: "Stay in the home, or downsize later?",
-      why: `The home is worth about ${money(home.value - (home.loan?.balance ?? 0))} to you after the loan. The plan never spends it unless you sell.`,
+      why: `The home is worth about ${estimate(home.value - (home.loan?.balance ?? 0))} to you after the loan. The plan never spends it unless you sell.`,
       advisor: "you",
       needs: ["asset", "spending"],
       after: ["freedom-date"],
@@ -88,6 +88,7 @@ function decide(ctx: DecisionContext): Decision[] {
       },
       basisOf: ({ plan: p }) => JSON.stringify(p.goals.filter((g) => g.frequency === "once").map((g) => [g.id, r2(g.amount * g.count), g.start])),
       revisitMonths: 12,
+      leverId: "delay-purchase",
     });
   }
 

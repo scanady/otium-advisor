@@ -37,3 +37,25 @@ describe("expectedBalance", () => {
     expect(Math.abs(e - rough) / rough).toBeLessThan(0.01);
   });
 });
+
+describe("dates and negative returns", () => {
+  it("lands a check-in due at the end of a short month, not the month after", () => {
+    const p = done(6, new Date(2026, 7, 31));
+    const state = reviewState(p, new Date(2027, 1, 27));
+    expect(state.state).toBe("soon");
+    expect(state.state === "soon" && state.due.getMonth()).toBe(1);
+  });
+
+  it("calls a check-in with an unreadable date due", () => {
+    const p = done(6, today);
+    const broken = { ...p, reviews: { ...p.reviews, history: [{ ...p.reviews.history[0], date: "garbage" }] } };
+    expect(reviewState(broken, today).state).toBe("due");
+  });
+
+  it("lets contributions shrink with a negative real return", () => {
+    const s = { ...done(12, today).reviews.history[0].snapshot, balance: 0, monthlyContribution: 1_000, returnBefore: -0.06 };
+    const e = expectedBalance(s, today, new Date(2031, 10, 15));
+    expect(e).toBeLessThan(60_000);
+    expect(e).toBeGreaterThan(40_000);
+  });
+});

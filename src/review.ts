@@ -19,9 +19,10 @@ export function snapshotOf(plan: Plan, r: Result): Snapshot {
 
 export const lastReview = (plan: Plan): ReviewRecord | undefined => plan.reviews.history.at(-1);
 
+/** Same day of the month `months` later, or the month's last day when it's shorter (Aug 31 + 6 months is Feb 28, not Mar 3). */
 function addMonths(d: Date, months: number): Date {
-  const out = new Date(d);
-  out.setMonth(out.getMonth() + months);
+  const out = new Date(d.getFullYear(), d.getMonth() + months, 1, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+  out.setDate(Math.min(d.getDate(), new Date(out.getFullYear(), out.getMonth() + 1, 0).getDate()));
   return out;
 }
 
@@ -40,6 +41,8 @@ export function reviewState(plan: Plan, today: Date): ReviewState {
   if (!plan.setupDone && !last) return { state: "setup" };
   if (!last) return { state: "due", due: today, last };
   const due = addMonths(new Date(last.date), plan.reviews.cadenceMonths);
+  // An unreadable date can't show a check-in was done, so one is due now.
+  if (Number.isNaN(due.getTime())) return { state: "due", due: today, last };
   const days = (due.getTime() - today.getTime()) / 86_400_000;
   if (days <= 0) return { state: "due", due, last };
   if (days <= 30) return { state: "soon", due, last };
@@ -60,7 +63,7 @@ export function expectedBalance(s: Snapshot, since: Date, today: Date): number {
   const months = Math.max(0, monthsBetween(since, today));
   const r = Math.pow(1 + s.returnBefore, 1 / 12) - 1;
   const growth = Math.pow(1 + r, months);
-  const contributions = r > 0 ? s.monthlyContribution * ((growth - 1) / r) : s.monthlyContribution * months;
+  const contributions = r !== 0 ? s.monthlyContribution * ((growth - 1) / r) : s.monthlyContribution * months;
   return s.balance * growth + contributions;
 }
 

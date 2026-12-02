@@ -246,7 +246,9 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
   const heirsRate = plan.tax.heirsRate ?? HEIRS_TAX;
   const marketplace = !!plan.baseline.find((x) => x.id === "health-before-medicare" && x.enabled && x.amount > 0);
   const rows: TaxYearRow[] = [];
-  const magiHistory: number[] = [];
+  // Each past year's MAGI and filing status. Medicare's premium in year Y reads the Y-2 return, so the Y-2 status sets the thresholds
+  // (SSA POMS HI 01101.010 / HI 01101.020): a survivor is billed on joint thresholds while the Y-2 return was joint.
+  const magiHistory: { magi: number; status: FilingStatus }[] = [];
   const paidCost = new Float64Array(Math.max(0, end - start));
   const conversionCost = new Float64Array(Math.max(0, end - start));
   const shortNeed = new Float64Array(Math.max(0, end - start));
@@ -292,10 +294,23 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
     const need = y.months.reduce((s, f) => s + Math.max(0, f.need), 0);
     const contributions = sum("contribution");
     const saving = y.months.every((f) => f.before);
+    // Person-years on Medicare this year: it starts the month someone turns 65 (as the plan's own Medicare costs do) and ends at death.
+    let medicareYears = 0;
+    people.forEach((p, i) => {
+      for (let month = 1; month <= 12; month++) {
+        const m = monthOf(y.year, month);
+        if (alive[i] && m < deathMonth(p) && ageAt(p, m) >= 65) medicareYears += 1 / 12;
+      }
+    });
     const onMarketplace = marketplace && y.months.some((f) => !f.before && people.some((p, i) => alive[i] && ageAt(p, f.m) < 65));
 
     // Required withdrawals come from the prior year-end balance.
-    const rmds = people.map((p, i) => (alive[i] && ages[i] >= rmdAge(p.birthYear) && b.preTax[i] > 0 ? b.preTax[i] / (rmdDivisor(ages[i]) || 1) : 0));
+    // A living spouse is taken to be the sole beneficiary, so one more than 10 years younger moves the owner to the joint table.
+    const rmds = people.map((p, i) => {
+      if (!alive[i] || ages[i] < rmdAge(p.birthYear) || !(b.preTax[i] > 0)) return 0;
+      const spouse = people.findIndex((_, k) => k !== i && alive[k]);
+      return b.preTax[i] / (rmdDivisor(ages[i], spouse >= 0 ? ages[spouse] : undefined) || 1);
+    });
     const rmd = rmds.reduce((s, x) => s + x, 0);
 
     // What can be drawn this year: start-of-year balances plus this year's money in.
@@ -361,8 +376,8 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
       const wagesOnly = rules.incomeTax({ ...stateBase, agi: wages, wages });
       const state = Math.max(0, rules.incomeTax({ ...stateBase, agi: fed.agi, taxableSocialSecurity: fed.taxableSocialSecurity, gains, retirement: rmd + fromPre + conversion + d.hsaOther, pensions: ordinaryIncome, wages }) - wagesOnly);
       const penalty = d.preTax.reduce((s, x, i) => s + x * EARLY_PENALTY * under59[i], 0) + d.hsaOther * HSA_PENALTY * under65;
-      const onMedicare = people.filter((p, i) => alive[i] && ageAt(p, endMonth) >= 65).length;
-      const medicare = irmaa(magiHistory[magiHistory.length - 2] ?? 0, status, onMedicare, baseYear);
+      const lookback = magiHistory[magiHistory.length - 2];
+      const medicare = irmaa(lookback?.magi ?? 0, lookback?.status ?? status, medicareYears, baseYear);
       return { federal, state, penalty, irmaa: medicare, agi: fed.agi, bracket: fed.bracket, ordinaryTaxable: fed.ordinaryTaxable, cost: federal + state + penalty + medicare };
     };
 
@@ -515,7 +530,7 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
     // Required withdrawals not spent are reinvested in brokerage.
     b.taxable += pool;
     b.basis += pool;
-    magiHistory.push(taxes.agi);
+    magiHistory.push({ magi: taxes.agi, status });
     lifetimeTax += yearCost;
 
     const paidShare = cost > 0 ? yearCost / cost : 0;

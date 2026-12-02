@@ -1,5 +1,6 @@
-import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING, type Advisor, type LeverImpact, type Result } from "./engine";
-import { money, percent } from "./format";
+import { nameOf } from "./people";
+import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING, type Advisor, type Result } from "./engine";
+import { estimate, percent } from "./format";
 import { assetLabel, type PersonIndex, type Plan } from "./plan";
 import type { OpenDecision, Urgency } from "./decisions";
 
@@ -74,7 +75,7 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       advisor: "you",
       urgency: "now",
       title: "Your needs aren't covered yet",
-      why: `Built-in costs and needs alone take ${money(needs.cumulativeNestEgg)} at freedom; today's path reaches ${money(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      why: `Built-in costs and needs alone take ${estimate(needs.cumulativeNestEgg)} at freedom; today's path reaches ${estimate(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
       questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
       leverId: "work-longer",
       decision: { key: "freedom-date", stage: "freedom" },
@@ -96,14 +97,14 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
     });
   }
 
-  // Health cover before Medicare.
-  // Each person needs their own cover from the day they stop working until 65.
-  const beforeMedicare = plan.people.filter((p) => p.retireAge < 65);
+  // Health cover before Medicare: each person needs their own from the day they stop working until 65,
+  // so someone already 65 or older no longer counts.
+  const beforeMedicare = plan.people.filter((p) => p.retireAge < 65 && ageAt(p, t.start) < 65);
   if (beforeMedicare.length) {
     const hasHealth =
       plan.baseline.some((b) => b.id === "health-before-medicare" && b.enabled && b.amount > 0) ||
       plan.goals.some((g) => g.category === "health" && g.frequency === "recurring");
-    if (beforeMedicare.length && hasHealth) {
+    if (hasHealth) {
       recs.push({
         id: "aca-income",
         advisor: "tax",
@@ -176,7 +177,7 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       advisor: "tax",
       urgency: "later",
       title: taxedSales.length > 1 ? "Plan the tax on what you'll sell" : `Plan the tax on selling ${taxedSales[0].label}`,
-      why: `The plan expects about ${money(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
+      why: `The plan expects about ${estimate(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
       questions: [
         "Is it better to sell, or to keep it and pass it on?",
         "Could an installment sale or a like-kind (1031) exchange spread or defer the tax?",
@@ -187,9 +188,11 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
 
   // Life cover: what happens to the other if one of you dies while still working.
   if (plan.people.length > 1) {
-    plan.people.forEach((p, i) => {
-      if (retireMonth(p) <= t.start) return;
-      const other = plan.people[i === 0 ? 1 : 0];
+    plan.people.forEach((person, i) => {
+      if (retireMonth(person) <= t.start) return;
+      const p = { ...person, name: nameOf(person, i) };
+      const j = i === 0 ? 1 : 0;
+      const other = { ...plan.people[j], name: nameOf(plan.people[j], j) };
       const covered = plan.policies.filter((x) => x.insured === i);
       if (p.workIncome <= 0) {
         recs.push({
@@ -238,10 +241,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
 
 /**
  * Next steps as a view over the decisions: every decision the plan calls for that is still open
- * (or worth another look), then the reminders, soonest first. `levers` ranks What if moves; the
- * best of them is the one to try for the freedom date.
+ * (or worth another look), then the reminders, soonest first.
  */
-export function nextSteps(reminders: Recommendation[], open: OpenDecision[], levers: LeverImpact[]): Recommendation[] {
+export function nextSteps(reminders: Recommendation[], open: OpenDecision[]): Recommendation[] {
   const decisions = open
     .filter((o) => o.urgency !== null || o.revisit !== null)
     .map(
@@ -252,7 +254,7 @@ export function nextSteps(reminders: Recommendation[], open: OpenDecision[], lev
         title: o.revisit !== null ? `Look again: ${o.question}` : o.question,
         why: o.revisit !== null ? `${o.revisit} ${o.why}` : o.why,
         questions: o.questions,
-        leverId: o.key === "freedom-date" ? levers[0]?.lever.id : o.leverId,
+        leverId: o.leverId,
         decision: { key: o.key, stage: o.stage, recommended: o.recommended },
       }),
     );

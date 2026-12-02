@@ -9,20 +9,25 @@ export interface WizardStep {
   summary?: string;
   /** Show the summary before the step is reached too (a running count rather than a result). */
   summaryAlways?: boolean;
+  /** Pre-flight: listed above the numbered steps and left out of the count, still a step you can open. */
+  pre?: boolean;
 }
 
 interface Props {
-  /** e.g. "Set up your plan" */
-  title: string;
+  /** e.g. "Set up your plan". Omit when the page around the wizard already has its heading. */
+  title?: string;
+  /** Heading level of `title`: 2 when the page has its own h1. */
+  titleLevel?: 1 | 2;
   /** One line under the title. */
-  intro: ReactNode;
+  intro?: ReactNode;
   steps: WizardStep[];
   current: number;
   /** Steps up to this index can be jumped to. */
   reached: number;
   onStep: (index: number) => void;
-  onExit: () => void;
-  exitLabel: string;
+  /** Leave the session; no button when omitted. */
+  onExit?: () => void;
+  exitLabel?: string;
   /** The step's heading and lead-in. */
   heading: string;
   lead?: ReactNode;
@@ -33,64 +38,78 @@ interface Props {
 }
 
 /** A guided session: step list, one focused step, and a live preview of the plan. */
-export function Wizard({ title, intro, steps, current, reached, onStep, onExit, exitLabel, heading, lead, aside, next, children }: Props) {
+export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, onStep, onExit, exitLabel, heading, lead, aside, next, children }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const stepsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     headingRef.current?.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
+    // The step list scrolls sideways on a narrow screen: bring the current step into it.
+    const list = stepsRef.current;
+    const now = list?.querySelector<HTMLElement>(".wiz__step.is-current");
+    if (list && now && list.scrollWidth > list.clientWidth) list.scrollLeft = now.offsetLeft - list.offsetLeft - 12;
   }, [current]);
+
+  const Title = titleLevel === 1 ? "h1" : "h2";
+  const Heading = titleLevel === 1 ? "h2" : "h3";
+  const preCount = steps.filter((s) => s.pre).length;
+  const numbered = steps.length - preCount;
+  const onPre = !!steps[current]?.pre;
+
+  const stepButton = (s: WizardStep, i: number) => {
+    const state = i < current ? "done" : i === current ? "current" : "todo";
+    return (
+      <li key={s.id}>
+        <button type="button" className={`wiz__step is-${state}${s.pre ? " is-pre" : ""}`} aria-current={i === current ? "step" : undefined} disabled={i > reached} onClick={() => onStep(i)}>
+          <span className="wiz__num" aria-hidden>
+            {s.pre ? null : state === "done" ? <Check size={14} strokeWidth={3} /> : i - preCount + 1}
+          </span>
+          <span className="wiz__step-text">
+            <b>{s.title}</b>
+            {s.summary && (i < current || s.summaryAlways) && <small>{s.summary}</small>}
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className="wiz">
-      <header className="wiz__top">
-        <div>
-          <h1 className="wiz__title">{title}</h1>
-          <p className="wiz__intro">{intro}</p>
-        </div>
-        <button type="button" className="btn btn--line btn--sm" onClick={onExit}>
-          <X size={15} strokeWidth={2} aria-hidden /> {exitLabel}
-        </button>
-      </header>
+      {(title || onExit) && (
+        <header className="wiz__top">
+          <div>
+            {title && <Title className="wiz__title">{title}</Title>}
+            {intro && <p className="wiz__intro">{intro}</p>}
+          </div>
+          {onExit && (
+            <button type="button" className="btn btn--line btn--sm" onClick={onExit}>
+              <X size={15} strokeWidth={2} aria-hidden /> {exitLabel}
+            </button>
+          )}
+        </header>
+      )}
 
-      <div className="wiz__progress" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={current + 1} aria-label="Progress">
-        <span style={{ width: `${((current + 1) / steps.length) * 100}%` }} />
+      <div className="wiz__progress" role="progressbar" aria-valuemin={0} aria-valuemax={numbered} aria-valuenow={Math.max(0, current - preCount + 1)} aria-label="Progress">
+        <span style={{ width: `${(Math.max(0, current - preCount + 1) / numbered) * 100}%` }} />
       </div>
 
       <div className={`wiz__body${aside ? " has-aside" : ""}`}>
-        <nav className="wiz__steps" aria-label="Steps">
-          <ol>
-            {steps.map((s, i) => {
-              const state = i < current ? "done" : i === current ? "current" : "todo";
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    className={`wiz__step is-${state}`}
-                    aria-current={i === current ? "step" : undefined}
-                    disabled={i > reached}
-                    onClick={() => onStep(i)}
-                  >
-                    <span className="wiz__num" aria-hidden>
-                      {state === "done" ? <Check size={14} strokeWidth={3} /> : i + 1}
-                    </span>
-                    <span className="wiz__step-text">
-                      <b>{s.title}</b>
-                      {s.summary && (i < current || s.summaryAlways) && <small>{s.summary}</small>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+        <nav className="wiz__steps" aria-label="Steps" ref={stepsRef}>
+          {preCount > 0 && (
+            <>
+              <p className="wiz__group">Before you start</p>
+              <ol>{steps.flatMap((s, i) => (s.pre ? [stepButton(s, i)] : []))}</ol>
+              <p className="wiz__group">Decisions</p>
+            </>
+          )}
+          <ol>{steps.flatMap((s, i) => (s.pre ? [] : [stepButton(s, i)]))}</ol>
         </nav>
 
         <section className="wiz__panel" aria-labelledby="wiz-heading">
-          <p className="wiz__count">
-            Step {current + 1} of {steps.length}
-          </p>
-          <h2 id="wiz-heading" className="wiz__heading" tabIndex={-1} ref={headingRef}>
+          <p className="wiz__count">{onPre ? "Before you start" : `Step ${current - preCount + 1} of ${numbered}`}</p>
+          <Heading id="wiz-heading" className="wiz__heading" tabIndex={-1} ref={headingRef}>
             {heading}
-          </h2>
+          </Heading>
           {lead && <div className="wiz__lead">{lead}</div>}
           <div className="wiz__content">{children}</div>
           <footer className="wiz__nav">

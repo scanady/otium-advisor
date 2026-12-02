@@ -1,0 +1,105 @@
+import { Check, ChevronDown, ChevronRight, Circle, Clock, RotateCcw, UserRound } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import type { Agenda as AgendaModel, AgendaItem } from "../../decide/agenda";
+import { ADVISORS } from "../../guidance";
+import { dateText } from "./shared";
+
+const monthYear = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
+/** The small second line under a title: what is worth knowing about it before opening it. */
+function meta(i: AgendaItem): string {
+  if (i.checkin) return i.state === "done" ? "Done" : "To do";
+  if (i.state === "done") return "Done this session";
+  if (i.state === "decided") {
+    const bits = [i.kind === "reminder" ? `Handled ${dateText(i.decidedOn!)}` : `Decided ${dateText(i.decidedOn!)}`];
+    if (i.todos > 0) bits.push(`${i.todos} to do`);
+    if (i.revisitOn) bits.push(`look again ${monthYear(i.revisitOn)}`);
+    return bits.join(" · ");
+  }
+  if (i.state === "revisit") return "Worth another look";
+  if (i.state === "asked" && i.asked) return `With your ${ADVISORS[i.asked].title.toLowerCase()}`;
+  if (i.state === "later") return "Not now";
+  if (i.bestAfter.length) return `Best after: ${i.bestAfter[0].title}`;
+  if (i.kind === "figure") return "Quick: one click each";
+  return i.advisor === "you" ? "The two of you" : ADVISORS[i.advisor].title;
+}
+
+const MARK = { done: Check, decided: Check, revisit: RotateCcw, later: Clock, asked: UserRound, open: Circle } as const;
+
+function Row({ item, current, href }: { item: AgendaItem; current: boolean; href: string }) {
+  const Mark = MARK[item.state];
+  return (
+    <li>
+      <a className={`gd-row gd-row--${item.state}`} href={href} aria-current={current ? "true" : undefined}>
+        <span className="gd-row__mark" aria-hidden>
+          <Mark size={item.state === "open" ? 14 : 13} strokeWidth={item.state === "open" ? 2 : 2.6} />
+        </span>
+        <span className="gd-row__body">
+          <b>{item.title}</b>
+          <small>{meta(item)}</small>
+        </span>
+        <ChevronRight className="gd-row__go" size={15} aria-hidden />
+      </a>
+    </li>
+  );
+}
+
+function Fold({ title, count, note, open, onToggle, children }: { title: string; count: number; note?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section className="gd-group">
+      <h3 className="gd-group__h">
+        <button type="button" aria-expanded={open} onClick={onToggle}>
+          {open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
+          {title}
+          <span className="gd-group__n">{count}</span>
+          {note && <small>{note}</small>}
+        </button>
+      </h3>
+      {open && children}
+    </section>
+  );
+}
+
+/**
+ * Everything on the table, in the order to take it: a check-in's steps when one is due, then Now, then
+ * Later and Decided, folded away. Any item opens at any time; the one in focus is marked.
+ */
+export function Agenda({ agenda, currentId, hrefOf, done }: { agenda: AgendaModel; currentId: string | null; hrefOf: (id: string) => string; done: number }) {
+  const [later, setLater] = useState(false);
+  const [decided, setDecided] = useState(false);
+  const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} />;
+  const holds = (list: AgendaItem[]) => currentId !== null && list.some((i) => i.id === currentId);
+  const todos = agenda.decided.reduce((n, i) => n + i.todos, 0);
+
+  return (
+    <nav className="gd-agenda sec no-print" aria-label="Agenda">
+      {done > 0 && (
+        <p className="gd-progress" role="status">
+          {done} done this session
+        </p>
+      )}
+      {agenda.checkin.length > 0 && (
+        <section className="gd-group">
+          <h3 className="gd-group__h gd-group__h--plain">Check-in due</h3>
+          <ul className="gd-rows">{agenda.checkin.map(row)}</ul>
+        </section>
+      )}
+      <section className="gd-group">
+        <h3 className="gd-group__h gd-group__h--plain">
+          Now<span className="gd-group__n">{agenda.now.length}</span>
+        </h3>
+        {agenda.now.length > 0 ? <ul className="gd-rows">{agenda.now.map(row)}</ul> : <p className="note gd-empty">Nothing is pressing.</p>}
+      </section>
+      {agenda.later.length > 0 && (
+        <Fold title="Later" count={agenda.later.length} open={later || holds(agenda.later)} onToggle={() => setLater((v) => !v)}>
+          <ul className="gd-rows">{agenda.later.map(row)}</ul>
+        </Fold>
+      )}
+      {agenda.decided.length > 0 && (
+        <Fold title="Decided" count={agenda.decided.length} note={todos > 0 ? `${todos} to do` : undefined} open={decided || holds(agenda.decided)} onToggle={() => setDecided((v) => !v)}>
+          <ul className="gd-rows">{agenda.decided.map(row)}</ul>
+        </Fold>
+      )}
+    </nav>
+  );
+}

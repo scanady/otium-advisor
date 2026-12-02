@@ -1,7 +1,7 @@
 import { setSavings, switchDetail } from "./accounts";
 import { removeAsset } from "./assets";
 import { isoDay } from "./figures";
-import { csvNumber, rate } from "./format";
+import { csvNumber, csvRate } from "./format";
 import {
   ACCOUNT_KINDS,
   ASSET_KIND_ORDER,
@@ -9,6 +9,7 @@ import {
   assetLabel,
   INCOME_SOURCES,
   LUMP_SUM_SOURCES,
+  MAX_FIGURE,
   newAsset,
   newId,
   type Account,
@@ -57,16 +58,24 @@ type Row = Record<(typeof COLUMNS)[number], string>;
 
 const blankRow = (): Row => Object.fromEntries(COLUMNS.map((c) => [c, ""])) as Row;
 
-function ownerText(owner: Account["owner"] | PersonIndex, people: Person[]): string {
-  return owner === "joint" ? "Joint" : people[owner]?.name || `Person ${owner + 1}`;
+/**
+ * How a person is written in the sheet: their name, or "Person 2" when they have none or share it
+ * with the other, so reading the sheet back finds the same person.
+ */
+function personText(i: number, people: Person[]): string {
+  const key = norm(people[i]?.name ?? "");
+  const clash = people.some((p, j) => j !== i && norm(p.name) === key);
+  return key && key !== "joint" && key !== "both" && !clash ? people[i].name.trim() : `Person ${i + 1}`;
 }
+
+const ownerText = (owner: Account["owner"] | PersonIndex, people: Person[]): string => (owner === "joint" ? "Joint" : personText(owner, people));
 
 function whenText(w: When | Until, people: Person[]): string {
   switch (w.type) {
     case "freedom":
       return "freedom";
     case "retire":
-      return `${people[w.person]?.name ?? `Person ${w.person + 1}`} retires`;
+      return `${personText(w.person, people)} retires`;
     case "all-retired":
       return "both retired";
     case "end":
@@ -74,11 +83,11 @@ function whenText(w: When | Until, people: Person[]): string {
     case "year":
       return String(w.year);
     case "age":
-      return `${people[w.person]?.name ?? `Person ${w.person + 1}`} ${w.age}`;
+      return `${personText(w.person, people)} ${w.age}`;
   }
 }
 
-/** Every figure in the export has two decimals: money to the cent, rates as 6.50%. */
+/** Every figure in the export has two decimals: money to the cent, rates as 6.50% (6.875% when it takes more). */
 const num = csvNumber;
 
 /** Imported money keeps its cents. */
@@ -100,7 +109,7 @@ function sourceCells(plan: Plan, key: string): Pick<Row, "Source" | "As of"> {
 }
 
 function csvCell(v: string): string {
-  return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
 /** The plan's accounts and income as rows; starter rows when there's nothing yet. */
@@ -164,7 +173,7 @@ export function exportRows(plan: Plan): Row[] {
       "Amount per month": a.income ? num(a.income / 12) : "",
       "Loan owed": a.loan ? num(a.loan.balance) : "",
       "Loan payment per month": a.loan ? num(a.loan.monthlyPayment) : "",
-      "Loan rate": a.loan ? rate(a.loan.rate) : "",
+      "Loan rate": a.loan ? csvRate(a.loan.rate) : "",
       ...sourceCells(plan, `asset:${a.id}`),
     });
   }
@@ -176,9 +185,12 @@ export function toCsv(rows: Row[]): string {
   return `${lines.join("\r\n")}\r\n`;
 }
 
-/** Parses CSV, or tab-separated rows pasted from a spreadsheet. Handles quoted cells. */
+/**
+ * Parses CSV, or tab-separated rows pasted from a spreadsheet. Handles quoted cells. Blank rows
+ * are kept, so a row's position is the row number the spreadsheet shows.
+ */
 export function parseTable(text: string): string[][] {
-  const delim = text.split("\n")[0].includes("\t") ? "\t" : ",";
+  const delim = (text.split(/\r\n|\n|\r/).find((line) => line.trim() !== "") ?? "").includes("\t") ? "\t" : ",";
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -207,10 +219,11 @@ export function parseTable(text: string): string[][] {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+  return rows;
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Letters and digits in any script, lower-cased: names in any alphabet match, spacing and punctuation don't. */
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Every way people write account types, mapped to ours. */
 const KIND_ALIASES: Record<string, AccountKind> = {
@@ -269,20 +282,26 @@ const ASSET_ALIASES: Record<string, AssetKind> = {
   otherasset: "other",
 };
 
+/** An amount typed as 1250, $1,250.50 or 1.25E+06; null when it isn't one, is negative, or is too big to plan with. */
 function money(s: string): number | null {
   const t = s.replace(/[$,\s]/g, "");
   if (t === "") return 0;
+  if (!/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return null;
   const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  return n <= MAX_FIGURE ? n : null;
 }
 
 function owner(s: string, people: Person[], allowJoint: boolean): Account["owner"] | null {
   const t = norm(s);
-  if (allowJoint && (t === "joint" || t === "both" || t === "")) return t === "" ? (people.length > 1 ? "joint" : 0) : "joint";
-  const i = people.findIndex((p) => norm(p.name) === t || (t.length >= 2 && norm(p.name).startsWith(t)));
-  if (i >= 0) return i as PersonIndex;
+  if (allowJoint && (t === "joint" || t === "both")) return "joint";
+  if (t === "") return allowJoint ? (people.length > 1 ? "joint" : 0) : null;
+  const named = (fits: (name: string) => boolean) => people.flatMap((p, i) => (fits(norm(p.name)) ? [i] : []));
+  // A whole name wins over the start of one; two people who fit equally are no answer at all.
+  for (const hits of [named((name) => name === t), t.length >= 2 ? named((name) => name.startsWith(t)) : []]) {
+    if (hits.length > 0) return hits.length === 1 ? (hits[0] as PersonIndex) : null;
+  }
   const m = /^person([12])$/.exec(t);
-  return m ? ((Number(m[1]) - 1) as PersonIndex) : null;
+  return m && Number(m[1]) <= people.length ? ((Number(m[1]) - 1) as PersonIndex) : null;
 }
 
 function when(s: string, people: Person[], fallback: When | Until): When | Until | null {
@@ -296,11 +315,11 @@ function when(s: string, people: Person[], fallback: When | Until): When | Until
     if (who !== null && who !== "joint") return { type: "retire", person: who };
   }
   if (t === "life" || t === "for life" || t === "never") return { type: "end" };
-  if (/^\d{4}$/.test(t)) return { type: "year", year: Number(t) };
+  if (/^\d{4}$/.test(t)) return Number(t) >= 1900 && Number(t) <= 2200 ? { type: "year", year: Number(t) } : null;
   const m = /^(.+?)\s+(?:at\s+)?(\d+(?:\.\d+)?)$/.exec(s.trim());
   if (m) {
     const who = owner(m[1], people, false);
-    if (who !== null && who !== "joint") return { type: "age", person: who, age: Number(m[2]) };
+    if (who !== null && who !== "joint" && Number(m[2]) <= 120) return { type: "age", person: who, age: Number(m[2]) };
   }
   return null;
 }
@@ -343,10 +362,13 @@ export interface ImportPreview {
 
 /** Reads a filled template (CSV or pasted rows). Rows with problems are skipped, not guessed. */
 export function readImport(text: string, plan: Plan, today: Date): ImportPreview {
-  const table = parseTable(text.replace(/^\uFEFF/, ""));
+  // Blank rows are skipped but still counted, so a message names the row the spreadsheet shows.
+  const table = parseTable(text.replace(/^\uFEFF/, ""))
+    .map((cells, i) => ({ cells, row: i + 1 }))
+    .filter((r) => r.cells.some((c) => c.trim() !== ""));
   const out: ImportPreview = { accounts: [], socialSecurity: [], income: [], assets: [], problems: [], read: 0, sources: {} };
   if (!table.length) return out;
-  const header = table[0].map(norm);
+  const header = table[0].cells.map(norm);
   const hasHeader = header.includes("what");
   const col = (name: (typeof COLUMNS)[number]) => (hasHeader ? header.indexOf(norm(name)) : COLUMNS.indexOf(name));
   const get = (r: string[], name: (typeof COLUMNS)[number]) => {
@@ -354,8 +376,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
     return i >= 0 ? (r[i] ?? "").trim() : "";
   };
   const people = plan.people;
-  table.slice(hasHeader ? 1 : 0).forEach((r, k) => {
-    const rowNo = k + (hasHeader ? 2 : 1);
+  table.slice(hasHeader ? 1 : 0).forEach(({ cells: r, row: rowNo }) => {
     const what = norm(get(r, "What"));
     const problem = (message: string) => out.problems.push({ row: rowNo, message });
     const src = sourceOf(get(r, "Source"), get(r, "As of"), today);
@@ -394,7 +415,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
         const paid = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
         if (!paid || paid.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
         const id = newId();
-        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: toCents(lump), start: paid, end: { type: "end" } });
+        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: toCents(lump), indexed: INCOME_SOURCES[source].indexed, start: paid, end: { type: "end" } });
         from(`income:${id}`);
         out.read++;
         return;
@@ -406,7 +427,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
       const id = newId();
-      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: yearly(monthly), start, end });
+      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: yearly(monthly), indexed: INCOME_SOURCES[source].indexed, start, end });
       from(`income:${id}`);
     } else if (what === "asset") {
       const kind = ASSET_ALIASES[norm(get(r, "Type"))];
@@ -421,7 +442,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       const payment = get(r, "Loan payment per month") === "" ? 0 : money(get(r, "Loan payment per month"));
       const rateCell = get(r, "Loan rate");
       const rate = rateCell === "" ? 0 : money(rateCell.replace("%", ""));
-      if (owed === null || payment === null || rate === null) return problem("Loan owed, payment and rate need to be numbers, like 240000, 2150 and 3.25%.");
+      if (owed === null || payment === null || rate === null || rate > 100) return problem("Loan owed, payment and rate need to be numbers, like 240000, 2150 and 3.25%.");
       if (owed > 0 && payment <= 0) return problem("A loan needs its monthly payment.");
       const asset: Asset = {
         ...newAsset(kind),
@@ -430,7 +451,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
         value: toCents(value),
         basis: toCents(basis),
         income: yearly(income),
-        loan: owed > 0 ? { balance: toCents(owed), monthlyPayment: payment, rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
+        loan: owed > 0 ? { balance: toCents(owed), monthlyPayment: toCents(payment), rate: rateCell.includes("%") || rate >= 1 ? rate / 100 : rate } : null,
       };
       out.assets.push(asset);
       from(`asset:${asset.id}`);

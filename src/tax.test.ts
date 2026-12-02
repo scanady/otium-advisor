@@ -41,10 +41,35 @@ describe("federal tax (Rev. Proc. 2025-32 figures)", () => {
     expect(irmaa(218_001, "joint", 2, 2026)).toBeCloseTo((81.2 + 14.5) * 12 * 2, 6);
   });
 
+  it("starts the top Medicare tier at $500,000 / $750,000 itself", () => {
+    // CMS 2026 premium fact sheet: the lower tiers are "above" a threshold, the top one is "$500,000 or above" (single), "$750,000 or above" (joint).
+    const top = (487 + 91) * 12;
+    expect(irmaa(500_000, "single", 1, 2026)).toBeCloseTo(top, 6);
+    expect(irmaa(750_000, "joint", 1, 2026)).toBeCloseTo(top, 6);
+    expect(irmaa(499_999, "single", 1, 2026)).toBeCloseTo((446.3 + 83.3) * 12, 6);
+  });
+
   it("uses the IRS Uniform Lifetime Table for required withdrawals", () => {
     expect(rmdDivisor(73)).toBe(26.5);
     expect(rmdDivisor(75)).toBe(24.6);
     expect(rmdDivisor(125)).toBe(2.0);
+  });
+
+  it("uses the Joint and Last Survivor table when the spouse is more than 10 years younger", () => {
+    // IRS Pub. 590-B (2025), Appendix B, Table II: its own example has owner 75, spouse 64, divisor 25.3.
+    expect(rmdDivisor(75, 64)).toBe(25.3);
+    expect(rmdDivisor(75, 60)).toBe(28.3);
+    expect(rmdDivisor(75, 64)).toBeGreaterThan(rmdDivisor(75));
+    // Ten years or fewer apart: Uniform.
+    expect(rmdDivisor(75, 65)).toBe(24.6);
+    expect(rmdDivisor(75, 70)).toBe(24.6);
+    expect(rmdDivisor(75, undefined)).toBe(24.6);
+    // Spot checks across the table (Pub. 590-B (2025), Table II).
+    expect(rmdDivisor(72, 50)).toBe(36.9);
+    expect(rmdDivisor(73, 62)).toBe(27.2);
+    expect(rmdDivisor(90, 40)).toBe(45.8);
+    expect(rmdDivisor(100, 89)).toBe(6.8);
+    expect(rmdDivisor(120, 109)).toBe(2.0);
   });
 });
 
@@ -66,6 +91,22 @@ describe("the tax plan", () => {
     const first = tp.years.find((y) => y.rmd > 0)!;
     // Alex, born 1976, starts at 75.
     expect(first.ages[0]).toBe(75);
+  });
+
+  it("sizes an owner's required withdrawal by the joint table only while the spouse is more than 10 years younger", () => {
+    // Alex turns 75 in 2026. A spouse of 60 (born 1966) puts the divisor at 28.3; a spouse of 70 keeps the Uniform 24.6.
+    const first = (spouseBirth: number) => {
+      const base = samplePlan();
+      const people = [{ ...base.people[0], birthYear: 1951, birthMonth: 6, lifeExpectancy: 95 }, { ...base.people[1], birthYear: spouseBirth, birthMonth: 6, lifeExpectancy: 95 }];
+      const plan = setSavings({ ...base, people, goals: [], baseline: [] }, (x) => ({ ...switchDetail(x, "accounts"), accounts: [newAccount("401k", 0, 1_000_000)] }));
+      const year = taxPlan(plan, today).years.find((y) => y.year === 2026)!;
+      expect(year.ages[0]).toBe(75);
+      return year.rmd;
+    };
+    const young = first(1966);
+    const near = first(1956);
+    expect(young * 28.3).toBeCloseTo(near * 24.6, 3);
+    expect(young).toBeLessThan(near);
   });
 
   it("moves money to Roth when converting, and pays more tax up front for it", () => {
@@ -93,5 +134,16 @@ describe("the tax plan", () => {
   it("adds the state's rate on top", () => {
     const plan = withAccounts({ ...samplePlan(), tax: { ...samplePlan().tax, homes: [{ state: "other", from: null }] } });
     expect(taxPlan({ ...plan, tax: { ...plan.tax, stateRate: 0.05 } }, today).lifetimeTax).toBeGreaterThan(taxPlan(plan, today).lifetimeTax);
+  });
+
+  it("bills Medicare's income-related premiums only for the months on Medicare", () => {
+    // Born July 1963: Medicare starts July 2028, so that year owes six months at the tier for 2026's income
+    // (taxable income 150,000 + 16,100 standard deduction = 166,100, single: the $137,000–$171,000 tier).
+    const person = { ...samplePlan().people[0], birthYear: 1963, birthMonth: 7, retireAge: 70, lifeExpectancy: 90 };
+    const plan = setSavings({ ...samplePlan(), people: [person], tax: { ...samplePlan().tax, taxableNow: 150_000 } }, (s) => ({ ...switchDetail(s, "accounts"), accounts: [newAccount("401k", 0, 2_000_000)] }));
+    const years = taxPlan(plan, new Date(2026, 0, 15)).years;
+    const yearly = (202.9 + 37.5) * 12;
+    expect(years.find((y) => y.year === 2028)!.irmaa).toBeCloseTo(yearly / 2, 0);
+    expect(years.find((y) => y.year === 2029)!.irmaa).toBeCloseTo(yearly, 0);
   });
 });

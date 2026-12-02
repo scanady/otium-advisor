@@ -6,10 +6,10 @@ import type { UpdatePlan } from "../pages/types";
 import { Avatar } from "./Avatar";
 import { Slider } from "./fields";
 import { useToday } from "./today";
+import { retireAgeMax } from "./PlanThroughField";
 import "./RetirementDates.css";
 
 const MIN_AGE = 50;
-const MAX_AGE = 75;
 
 /** "3 yr 2 mo from now" / "this month" / "2 yr ago". */
 function fromNow(m: Month, now: Month): string {
@@ -58,7 +58,7 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
               label={`${nameOf(p, i)}'s age when they stop working`}
               value={p.retireAge}
               min={Math.min(MIN_AGE, Math.floor(p.retireAge))}
-              max={Math.max(MAX_AGE, Math.ceil(p.retireAge))}
+              max={retireAgeMax(p, 0.25, p.retireAge)}
               step={0.25}
               onChange={(retireAge) => setPerson(i, { retireAge })}
               format={(n) => `age ${ageLabel(n)}`}

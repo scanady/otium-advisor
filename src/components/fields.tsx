@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
 import { money } from "../format";
 import { nameOf } from "../people";
@@ -25,6 +25,28 @@ function display(value: number, kind: NumberFieldProps["kind"]): string {
   return String(value);
 }
 
+/** The largest figure a field takes: beyond this a projection overflows to Infinity and NaN. */
+const LARGEST = 1e13;
+
+/**
+ * Reads what was typed: "1,250,000", "$80k", "1.25m", "7.5" (a percent field stores it ÷100).
+ * null when it isn't a number, is outside min/max, or is too large to plan with. Commas must
+ * group thousands, so a decimal comma ("1,5") is refused instead of read as 15.
+ */
+export function parseNumber(raw: string, kind: NumberFieldProps["kind"] = "plain", min?: number, max?: number): number | null {
+  const cleaned = raw.replace(/[$%\s]/g, "").toLowerCase();
+  if (cleaned.includes(",") && !/^-?\d{1,3}(,\d{3})+(\.\d*)?[km]?$/.test(cleaned)) return null;
+  const match = /^(-?(?:\d+\.?\d*|\.\d+))([km]?)$/.exec(cleaned.replace(/,/g, ""));
+  if (!match) return null;
+  const scale = match[2] === "m" ? 1e6 : match[2] === "k" ? 1e3 : 1;
+  let n = Number(match[1]) * scale;
+  if (kind === "percent") n = Number((n / 100).toPrecision(12));
+  if (!Number.isFinite(n) || Math.abs(n) > LARGEST) return null;
+  if (min !== undefined && n < min) return null;
+  if (max !== undefined && n > max) return null;
+  return n + 0; // no negative zero
+}
+
 /** Text input that accepts "1,250,000" or "1.25m" and reports numbers as you type. */
 export function NumberField({ value, onChange, kind = "plain", min, max, label, width }: NumberFieldProps) {
   const [text, setText] = useState(() => display(value, kind));
@@ -35,17 +57,7 @@ export function NumberField({ value, onChange, kind = "plain", min, max, label, 
     if (!focused) setText(display(value, kind));
   }, [value, kind, focused]);
 
-  const parse = (raw: string): number | null => {
-    const cleaned = raw.replace(/[$,%\s]/g, "").toLowerCase();
-    const match = /^(-?\d*\.?\d+)([km]?)$/.exec(cleaned);
-    if (!match) return null;
-    const scale = match[2] === "m" ? 1e6 : match[2] === "k" ? 1e3 : 1;
-    let n = Number(match[1]) * scale;
-    if (kind === "percent") n /= 100;
-    if (min !== undefined && n < min) return null;
-    if (max !== undefined && n > max) return null;
-    return n;
-  };
+  const parse = (raw: string) => parseNumber(raw, kind, min, max);
 
   return (
     <span className={`num-field num-field--${kind}${invalid ? " is-invalid" : ""}`} style={width ? { width } : undefined}>
@@ -146,7 +158,7 @@ export function WhenPicker<T extends When | Until>({ value, onChange, people, al
 interface SegmentedProps<V extends string> {
   label: string;
   value: V | null;
-  options: { value: V; label: string; title?: string }[];
+  options: { value: V; label: ReactNode; title?: string }[];
   onChange: (v: V) => void;
   size?: "sm" | "md";
 }
@@ -180,26 +192,58 @@ interface SliderProps {
   mark?: number;
 }
 
-/** Range input with the value printed beside it and an optional mark for the current plan. */
+/** The most often a slider reports a new value to the page: once a frame. */
+const REPORT_MS = 16;
+
+/**
+ * Range input with the value printed beside it and an optional mark for the current plan. The
+ * thumb and the printed value follow the hand at once; the change is reported to the page at most
+ * once a frame (first move at once, then the newest value), so a burst of input events costs the
+ * page one update, not one each.
+ */
 export function Slider({ label, value, min, max, step, onChange, format, mark }: SliderProps) {
-  const pos = (v: number) => `${((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100}%`;
+  // The value under the thumb while its report to the page is waiting.
+  const [held, setHeld] = useState<number | null>(null);
+  const newest = useRef(value);
+  const reportedAt = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const report = useRef(onChange);
+  report.current = onChange;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const shown = held ?? value;
+  const pos = (v: number) => `${max > min ? ((Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100 : 0}%`;
+  const flush = () => {
+    timer.current = undefined;
+    reportedAt.current = performance.now();
+    setHeld(null);
+    report.current(newest.current);
+  };
+  const move = (n: number) => {
+    newest.current = n;
+    setHeld(n);
+    const wait = REPORT_MS - (performance.now() - reportedAt.current);
+    if (wait <= 0) {
+      clearTimeout(timer.current);
+      flush();
+    } else timer.current ??= setTimeout(flush, wait);
+  };
   return (
     <span className="slider">
       <span className="slider__track">
         <input
           type="range"
           aria-label={label}
-          aria-valuetext={format(value)}
+          aria-valuetext={format(shown)}
           min={min}
           max={max}
           step={step}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          style={{ ["--fill" as string]: pos(value) }}
+          value={shown}
+          onChange={(e) => move(Number(e.target.value))}
+          style={{ ["--fill" as string]: pos(shown) }}
         />
-        {mark !== undefined && mark !== value && <i className="slider__mark" style={{ left: pos(mark) }} title={`Current plan: ${format(mark)}`} />}
+        {mark !== undefined && mark !== shown && <i className="slider__mark" style={{ left: pos(mark) }} title={`Current plan: ${format(mark)}`} />}
       </span>
-      <output className="slider__value">{format(value)}</output>
+      <output className="slider__value">{format(shown)}</output>
     </span>
   );
 }
@@ -257,8 +301,8 @@ export function AutoName({ value, auto, onChange, thing }: AutoNameProps) {
 
 export type Period = "month" | "year";
 
-const PERIOD_KEY = "haus-amount-period";
-const PERIOD_EVENT = "haus-amount-period";
+const PERIOD_KEY = "otium-amount-period";
+const PERIOD_EVENT = "otium-amount-period";
 
 /**
  * Whether the household prefers to type recurring amounts per month or per year. A UI

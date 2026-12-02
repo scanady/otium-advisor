@@ -1,12 +1,12 @@
+import { nameOf } from "./people";
 import { accountLabel } from "./accounts";
 import { downsizeOf } from "./assets";
-import { monthAtAge, socialSecurityFactor } from "./engine";
-import { ageLabel, money, monthLabel, percent, rate } from "./format";
+import { TIER_LABEL, monthAtAge, socialSecurityFactor } from "./engine";
+import { ageLabel, estimate, money, monthLabel, percent, rate } from "./format";
 import { PRESET_KEYS, matchingPreset, sameNumber } from "./presets";
 import {
   BASELINE_INFO,
   PRIORITIES,
-  PRIORITY_LABEL,
   assetLabel,
   incomeLabel,
   policyLabel,
@@ -48,13 +48,13 @@ function whenText(w: When | Until, p: Plan): string {
     case "freedom":
       return "at freedom";
     case "retire":
-      return `when ${p.people[w.person]?.name ?? "they"} stops working`;
+      return `when ${p.people[w.person] ? nameOf(p.people[w.person], w.person) : "they"} stops working`;
     case "all-retired":
       return "once you've both stopped working";
     case "year":
       return `in ${w.year}`;
     case "age":
-      return `at ${p.people[w.person]?.name ?? "their"}'s ${ageLabel(w.age)}`;
+      return `at ${p.people[w.person] ? nameOf(p.people[w.person], w.person) : "their"}'s ${ageLabel(w.age)}`;
   }
 }
 
@@ -69,8 +69,8 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
 
   s.people.forEach((p, i) => {
     const was = plan.people[i];
-    if (was && p.retireAge !== was.retireAge) out.push(`${p.name} stops working at ${ageLabel(p.retireAge)} instead of ${ageLabel(was.retireAge)} (${monthLabel(monthAtAge(p, p.retireAge))}).`);
-    if (was && p.workIncome !== was.workIncome) out.push(`${p.name}'s take-home pay while still working: ${money(p.workIncome)} a year instead of ${money(was.workIncome)}.`);
+    if (was && p.retireAge !== was.retireAge) out.push(`${nameOf(p, i)} stops working at ${ageLabel(p.retireAge)} instead of ${ageLabel(was.retireAge)} (${monthLabel(monthAtAge(p, p.retireAge))}).`);
+    if (was && p.workIncome !== was.workIncome) out.push(`${nameOf(p, i)}'s take-home pay while still working: ${money(p.workIncome)} a year instead of ${money(was.workIncome)}.`);
   });
   if (s.savings.monthlyContribution !== plan.savings.monthlyContribution) {
     out.push(`Saving ${money(s.savings.monthlyContribution)} a month instead of ${money(plan.savings.monthlyContribution)}.`);
@@ -82,9 +82,9 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
       out.push(`${incomeLabel(inc, s.people)} added.`);
     } else if (isSocialSecurity(inc) && isSocialSecurity(was)) {
       if (inc.claimAge !== was.claimAge) {
-        const who = s.people[inc.person]?.name ?? "Someone";
+        const who = s.people[inc.person] ? nameOf(s.people[inc.person], inc.person) : "Someone";
         out.push(
-          `${who} claims Social Security at ${inc.claimAge} instead of ${was.claimAge}: ${money(inc.amount * socialSecurityFactor(inc.claimAge))} a year instead of ${money(was.amount * socialSecurityFactor(was.claimAge))}.`,
+          `${who} claims Social Security at ${inc.claimAge} instead of ${was.claimAge}: ${estimate(inc.amount * socialSecurityFactor(inc.claimAge))} a year instead of ${estimate(was.amount * socialSecurityFactor(was.claimAge))}.`,
         );
       }
     } else if (differs(inc, was)) {
@@ -124,13 +124,17 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
     if (differs(g.end, was.end)) out.push(`${g.name} runs ${whenText(g.end, s)} instead of ${whenText(was.end, plan)}.`);
     if (g.priority !== was.priority) out.push(`${g.name} becomes a ${g.priority} instead of a ${was.priority}.`);
     if (g.count !== was.count) out.push(`${g.name}: ${g.count} instead of ${was.count}.`);
+    if (g.frequency !== was.frequency) out.push(`${g.name} is ${g.frequency === "once" ? "a one-time cost" : "a recurring cost"} instead of ${was.frequency === "once" ? "a one-time cost" : "a recurring cost"}.`);
+    if (g.frequency === "recurring" && was.frequency === "recurring" && g.everyYears !== was.everyYears) out.push(`${g.name} repeats every ${g.everyYears} ${g.everyYears === 1 ? "year" : "years"} instead of every ${was.everyYears}.`);
+    if (g.growth !== was.growth) out.push(`${g.name} grows ${g.growth === undefined ? "at the usual rate" : `${rate(g.growth)} a year faster than prices`} instead of ${was.growth === undefined ? "at the usual rate" : `${rate(was.growth)} a year faster than prices`}.`);
+    if (g.name !== was.name) out.push(`${was.name} is now ${g.name}.`);
   }
   for (const g of s.goals) if (!plan.goals.some((x) => x.id === g.id) && !covered(g)) out.push(`${g.name} added.`);
   for (const p of PRIORITIES) {
     const list = amountOnly[p];
     const ratios = list.map(({ goal, was }) => goal.amount / (was.amount || 1));
     if (list.length >= 2 && ratios.every((r) => Math.abs(r - ratios[0]) < 1e-6)) {
-      out.push(`${PRIORITY_LABEL[p]}s cost ${percent(ratios[0])} of what you planned.`);
+      out.push(`${TIER_LABEL[p]} cost ${percent(ratios[0])} of what you planned.`);
     } else {
       for (const { goal, was } of list) out.push(`${goal.name}: ${money(goal.amount)} instead of ${money(was.amount)}.`);
     }
@@ -190,20 +194,20 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   }
 
   if (s.people.length !== plan.people.length) {
-    out.push(s.people.length > plan.people.length ? `${s.people.at(-1)?.name ?? "A partner"} added to the plan.` : "Now planning for one person.");
+    out.push(s.people.length > plan.people.length ? `${nameOf(s.people[s.people.length - 1], s.people.length - 1)} added to the plan.` : "Now planning for one person.");
   }
   s.people.forEach((p, i) => {
     const was = plan.people[i];
     if (!was) return;
-    if (p.name !== was.name) out.push(`${was.name} is now ${p.name}.`);
-    if (p.birthYear !== was.birthYear || p.birthMonth !== was.birthMonth) out.push(`${p.name}'s birth date updated.`);
-    if (p.lifeExpectancy !== was.lifeExpectancy) out.push(`Planning through ${p.name}'s ${p.lifeExpectancy} instead of ${was.lifeExpectancy}.`);
-    if (p.vision.trim() !== was.vision.trim()) out.push(`${p.name}'s picture of freedom updated.`);
+    if (p.name.trim() !== was.name.trim()) out.push(`${nameOf(was, i)} is now ${nameOf(p, i)}.`);
+    if (p.birthYear !== was.birthYear || p.birthMonth !== was.birthMonth) out.push(`${nameOf(p, i)}'s birth date updated.`);
+    if (p.lifeExpectancy !== was.lifeExpectancy) out.push(`Planning through ${nameOf(p, i)}'s ${p.lifeExpectancy} instead of ${was.lifeExpectancy}.`);
+    if (p.vision.trim() !== was.vision.trim()) out.push(`${nameOf(p, i)}'s picture of freedom updated.`);
   });
   for (const inc of s.income) {
     const was = plan.income.find((i) => i.id === inc.id);
     if (was && isSocialSecurity(inc) && isSocialSecurity(was) && inc.amount !== was.amount) {
-      out.push(`${s.people[inc.person]?.name ?? "Someone"}'s Social Security at 67: ${money(inc.amount)} a year instead of ${money(was.amount)}.`);
+      out.push(`${s.people[inc.person] ? nameOf(s.people[inc.person], inc.person) : "Someone"}'s Social Security at 67: ${money(inc.amount)} a year instead of ${money(was.amount)}.`);
     }
     if (was && inc.kind === "other" && was.kind === "other" && inc.payout !== was.payout) {
       out.push(`${incomeLabel(inc, s.people)} paid ${inc.payout === "once" ? `as a lump sum of ${money(inc.amount)}` : `as payments of ${money(inc.amount)} a year`} instead of ${was.payout === "once" ? "a lump sum" : "payments"}.`);

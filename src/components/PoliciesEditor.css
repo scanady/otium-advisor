@@ -143,5 +143,5 @@
 }
 
 .pol__chip:hover {
-  background: #dce4ff;
+  background: var(--primary-soft-2);
 }

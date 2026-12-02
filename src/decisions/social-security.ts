@@ -1,5 +1,6 @@
+import { nameOf } from "../people";
 import { ageAt, monthAtAge, socialSecurityFactor } from "../engine";
-import { ageLabel, money } from "../format";
+import { ageLabel, estimate } from "../format";
 import { r2 } from "./helpers";
 import { byObjective } from "./objective";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
@@ -10,11 +11,17 @@ function decide(ctx: DecisionContext): Decision[] {
 
   /* --- Social Security */
 
-  const ss = plan.income.filter((i): i is Extract<typeof i, { kind: "social-security" }> => i.kind === "social-security");
-  const canChoose = ss.filter((s) => ageAt(plan.people[s.person], nowM) < 70);
+  const ss = plan.income.filter((i): i is Extract<typeof i, { kind: "social-security" }> => i.kind === "social-security" && !!plan.people[i.person]);
+  // Past 70, or already claiming, there's no choice left: the claim age stays as it is.
+  const settled = (s: (typeof ss)[number]) => {
+    const age = ageAt(plan.people[s.person], nowM);
+    return age >= 70 || s.claimAge <= age;
+  };
+  const canChoose = ss.filter((s) => !settled(s));
   if (canChoose.length) {
     const minAge = (s: (typeof ss)[number]) => Math.max(62, Math.ceil(ageAt(plan.people[s.person], nowM)));
-    const ages = (s: (typeof ss)[number]) => (ageAt(plan.people[s.person], nowM) >= 70 ? [s.claimAge] : [...new Set([62, 67, 70].map((a) => Math.max(a, minAge(s))))]);
+    const ages = (s: (typeof ss)[number]) => (settled(s) ? [s.claimAge] : [...new Set([62, 67, 70].map((a) => Math.max(a, minAge(s))))]);
+    const claims = Object.fromEntries(ss.map((s) => [s.id, s.claimAge]));
     const combos: Record<string, number>[] = [];
     if (ss.length === 1) for (const a of ages(ss[0])) combos.push({ [ss[0].id]: a });
     else {
@@ -23,24 +30,24 @@ function decide(ctx: DecisionContext): Decision[] {
       for (const [hi, lo] of pairs) {
         const ax = ages(x).includes(Math.max(hi, minAge(x))) ? Math.max(hi, minAge(x)) : x.claimAge;
         const ay = ages(y).includes(Math.max(lo, minAge(y))) ? Math.max(lo, minAge(y)) : y.claimAge;
-        combos.push({ [x.id]: ax, [y.id]: ay });
+        combos.push({ ...claims, [x.id]: ax, [y.id]: ay });
       }
     }
-    combos.push(Object.fromEntries(ss.map((s) => [s.id, s.claimAge])));
+    combos.push(claims);
     const idOf = (c: Record<string, number>) => ss.map((s) => c[s.id]).join("-");
     const seen = new Set<string>();
     const options: Option[] = [];
-    const currentId = idOf(Object.fromEntries(ss.map((s) => [s.id, s.claimAge])));
+    const currentId = idOf(claims);
     for (const c of combos) {
       const id = idOf(c);
       if (seen.has(id)) continue;
       seen.add(id);
-      const label = ss.map((s) => `${plan.people[s.person].name} at ${ageLabel(c[s.id])}`).join(", ");
+      const label = ss.map((s) => `${nameOf(plan.people[s.person], s.person)} at ${ageLabel(c[s.id])}`).join(", ");
       options.push({
         id,
         label,
         detail:
-          ss.map((s) => `${plan.people[s.person].name}: ${money((s.amount * socialSecurityFactor(c[s.id])) / 12)} a month`).join("; ") +
+          ss.map((s) => `${nameOf(plan.people[s.person], s.person)}: ${estimate((s.amount * socialSecurityFactor(c[s.id])) / 12)} a month`).join("; ") +
           (ss.some((s) => monthAtAge(plan.people[s.person], c[s.id]) < t.freedom) ? ". Claimed before freedom, so the plan counts it from freedom: while you work, the earnings test holds most of it back." : ""),
         apply: (p) => ({ ...p, income: p.income.map((i) => (i.kind === "social-security" && c[i.id] !== undefined ? { ...i, claimAge: c[i.id] } : i)) }),
         current: id === currentId,

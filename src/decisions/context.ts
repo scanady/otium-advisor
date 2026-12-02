@@ -16,7 +16,8 @@ export function buildContext(plan: Plan, today: Date): DecisionContext {
     nowMonth,
     couple: plan.people.length > 1,
     working: plan.people.filter((p) => retireMonth(p) > nowMonth),
-    early: plan.people.filter((p) => ageAt(p, result.timeline.freedom) < 59.5),
+    // Someone who works on past 59½ has no early years to bridge, however young they are when the other stops.
+    early: plan.people.filter((p) => p.retireAge < 59.5 && ageAt(p, result.timeline.freedom) < 59.5),
     latest: (key) => latestRecord(plan, key),
   };
 }

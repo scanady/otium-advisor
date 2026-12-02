@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
+import { PlanThroughField } from "../../components/PlanThroughField";
 import { Field, NumberField } from "../../components/fields";
 import { nameOf } from "../../people";
 import { type Person, type Plan } from "../../plan";
@@ -42,6 +43,7 @@ export function AboutStep({
                 className="text-input"
                 value={person.name}
                 autoComplete="given-name"
+                aria-label={couple ? `First name, person ${i + 1}` : "First name"}
                 aria-invalid={seen[`n${i}`] && !person.name.trim() ? true : undefined}
                 onBlur={() => blur(`n${i}`)}
                 onChange={(e) => setPerson(i, { name: e.target.value })}
@@ -50,7 +52,11 @@ export function AboutStep({
             {seen[`n${i}`] && !person.name.trim() && <p className="su-hint">Add a name so the plan can talk to you by it.</p>}
             <div className="su-row">
               <Field label="Born, month">
-                <select value={person.birthMonth} onChange={(e) => setPerson(i, { birthMonth: Number(e.target.value) })}>
+                <select
+                  value={person.birthMonth}
+                  aria-label={couple ? `Born, month, person ${i + 1}` : "Born, month"}
+                  onChange={(e) => setPerson(i, { birthMonth: Number(e.target.value) })}
+                >
                   {MONTHS.map((m, k) => (
                     <option key={m} value={k + 1}>
                       {m}
@@ -64,6 +70,7 @@ export function AboutStep({
                   inputMode="numeric"
                   maxLength={4}
                   placeholder="1980"
+                  aria-label={couple ? `Born, year, person ${i + 1}` : "Born, year"}
                   value={yearText[i] ?? ""}
                   aria-invalid={seen[`y${i}`] && !yearOk(i) ? true : undefined}
                   onBlur={() => blur(`y${i}`)}
@@ -80,7 +87,7 @@ export function AboutStep({
               label="Plan through age"
               hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95."
             >
-              <NumberField label={`${nameOf(person, i)} plan-through age`} value={person.lifeExpectancy} min={60} max={120} width="5rem" onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
+              <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
             </Field>
             <Field
               label="Take-home pay a year"

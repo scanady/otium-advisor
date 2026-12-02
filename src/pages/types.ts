@@ -1,4 +1,7 @@
 import type { LeverImpact, Result } from "../engine";
+import type { Agenda } from "../decide/agenda";
+import type { Parking } from "../decide/parking";
+import type { Progress } from "../decide/useAgenda";
 import type { Recommendation } from "../guidance";
 import type { Plan } from "../plan";
 import type { AdvisorState } from "../useAdvisor";
@@ -9,12 +12,9 @@ export const PAGES = [
   { id: "overview", label: "Overview" },
   { id: "goals", label: "Goals" },
   { id: "money", label: "Money" },
-  { id: "whatif", label: "What if" },
-  { id: "next", label: "Next steps" },
-  { id: "decide", label: "Decisions" },
+  { id: "decide", label: "Decide" },
   { id: "years", label: "Year by year" },
   { id: "assumptions", label: "Assumptions" },
-  { id: "checkin", label: "Check-in" },
   { id: "setup", label: "Set up" },
 ] as const;
 
@@ -30,17 +30,27 @@ export interface PageProps {
   recs: Recommendation[];
   /** Every decision priced and every figure weighed, from a worker; null until the first run. */
   advisor: AdvisorState | null;
-  /** Navigate to another page, optionally to one of its sections (e.g. a Money tab). */
+  /** Navigate to another page, optionally to a section of it, as the rest of the address (`money/assets`, `decide/freedom-date`). */
   go: (page: PageId, section?: string) => void;
-  /** Open What if with this draft already applied (e.g. moves picked on Overview). */
-  openWhatIf: (draft: Plan) => void;
+  /** Open Explore (on Decide) with this draft already applied (e.g. slider changes on Overview), and the decision it came from, to offer the way back. */
+  openWhatIf: (draft: Plan, from?: string) => void;
   /** The section of the page in the address (`#/money/have`), if any. */
   section: string | null;
+  /** Every segment of the address after the page (`#/decide/explore/freedom-date` → explore, freedom-date). */
+  path: string[];
+  /** Everything on the table, in the order to take it: Now, Later and Decided. Its Now is the one count shown for Decide. */
+  agenda: Agenda;
+  /** False until every worker behind the agenda has answered once: it is not yet the whole of it. */
+  agendaReady: boolean;
+  /** What the household has set aside, handed to someone who can help, or dealt with. */
+  parking: Parking;
+  /** What was decided, handled or finished since the page opened. */
+  progress: Progress;
   /** The date the model works from: one value for the whole app, refreshed when the day changes. */
   today: Date;
 }
 
-export interface WhatIfProps extends PageProps {
+export interface ExploreProps extends PageProps {
   /** Draft copy of the plan being explored; null = not started. Survives page changes. */
   scenario: Plan | null;
   /** The plan as it was when the draft began; adopting copies only what the draft changed from it. */

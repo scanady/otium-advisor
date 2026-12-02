@@ -162,7 +162,7 @@ label.su-h3 {
   border: 0;
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 2px transparent, 0 1px 2px rgb(16 24 40 / 0.06);
+  box-shadow: inset 0 0 0 2px transparent, var(--shadow-xs);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -253,9 +253,9 @@ label.su-h3 {
   width: 22px;
   height: 22px;
   margin-left: auto;
-  border: 2px solid #c3cad8;
+  border: 2px solid var(--line-strong);
   border-radius: 50%;
-  background: #fff;
+  background: var(--field);
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
@@ -273,8 +273,8 @@ label.su-h3 {
   left: 6px;
   width: 5px;
   height: 9px;
-  border-right: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-right: 2px solid var(--on-accent);
+  border-bottom: 2px solid var(--on-accent);
   transform: rotate(45deg);
 }
 
@@ -306,7 +306,7 @@ label.su-h3 {
 
 .text-input[aria-invalid="true"] {
   border-color: var(--red);
-  box-shadow: 0 0 0 4px rgb(217 58 63 / 0.12);
+  box-shadow: 0 0 0 4px var(--halo-bad);
 }
 
 /* ---------------------------------------------------------------- vision + when */
@@ -348,7 +348,7 @@ label.su-h3 {
 
 .su-chip:hover {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .su-when__out {
@@ -508,12 +508,12 @@ label.su-h3 {
 
 .su-goal--want {
   --tier: var(--tier-want);
-  --tier-soft: #fdf0d2;
+  --tier-soft: var(--tier-want-soft);
 }
 
 .su-goal--wish {
   --tier: var(--tier-wish);
-  --tier-soft: #efe7fd;
+  --tier-soft: var(--tier-wish-soft);
 }
 
 .su-goal.is-open {
@@ -540,7 +540,7 @@ label.su-h3 {
 }
 
 .su-goal--want .su-goal__icon {
-  color: #8a5a00;
+  color: var(--tier-want-ink);
 }
 
 .su-goal__text {
@@ -696,7 +696,7 @@ label.su-h3 {
 .su-chip--amber:hover,
 .su-chip--amber[aria-pressed="true"] {
   background: var(--amber);
-  color: #fff;
+  color: var(--surface);
 }
 
 @media (max-width: 560px) {
@@ -810,7 +810,7 @@ label.su-h3 {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #dfe5f3;
+  background: var(--wash-2);
   color: var(--tier-base);
 }
 
@@ -889,8 +889,8 @@ label.su-h3 {
   padding: 26px 28px;
   border-radius: 22px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero);
   isolation: isolate;
 }
 
@@ -902,7 +902,7 @@ label.su-h3 {
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 179 / 0.55), rgb(255 236 179 / 0) 68%);
+  background: var(--hero-glow);
   z-index: -1;
 }
 
@@ -927,7 +927,7 @@ label.su-h3 {
 }
 
 .su-reveal__title {
-  color: #fff;
+  color: var(--on-hero);
   font-size: 38px;
   font-weight: 700;
   line-height: 1.05;
@@ -936,7 +936,7 @@ label.su-h3 {
 
 .su-reveal__sub {
   font-size: 15px;
-  color: rgb(255 255 255 / 0.88);
+  color: var(--on-hero-2);
 }
 
 .su-reveal__status {
@@ -948,16 +948,16 @@ label.su-h3 {
 }
 
 .su-reveal__status b {
-  color: #fff;
+  color: var(--on-hero);
   font-weight: 750;
 }
 
 .su-ring .ring__track {
-  stroke: rgb(255 255 255 / 0.22);
+  stroke: var(--hero-line);
 }
 
 .su-ring .ring__value {
-  stroke: #fff;
+  stroke: var(--on-hero);
 }
 
 .su-ring__pct {
@@ -965,7 +965,7 @@ label.su-h3 {
   font-weight: 750;
   letter-spacing: -0.03em;
   line-height: 1;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .su-ring__pct--lg {
@@ -974,7 +974,7 @@ label.su-h3 {
 
 .su-ring__label {
   font-size: 12px;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 .su-two {
@@ -1070,8 +1070,8 @@ label.su-h3 {
   padding: 18px 18px 20px;
   border-radius: 18px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 10px 26px rgb(36 82 241 / 0.26);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero-sm);
   isolation: isolate;
 }
 
@@ -1084,7 +1084,7 @@ label.su-h3 {
 }
 
 .su-dest__title {
-  color: #fff;
+  color: var(--on-hero);
   font-size: 22px;
   font-weight: 700;
   line-height: 1.15;
@@ -1093,7 +1093,7 @@ label.su-h3 {
 
 .su-dest__sub {
   font-size: 13px;
-  color: rgb(255 255 255 / 0.88);
+  color: var(--on-hero-2);
 }
 
 .su-dest__body {
@@ -1111,7 +1111,7 @@ label.su-h3 {
 }
 
 .su-dest__facts b {
-  color: #fff;
+  color: var(--on-hero);
   font-weight: 750;
 }
 
@@ -1119,7 +1119,7 @@ label.su-h3 {
   margin-top: 6px;
   font-size: 13.5px;
   line-height: 1.45;
-  color: rgb(255 255 255 / 0.9);
+  color: var(--on-hero-2);
 }
 
 /* ---------------------------------------------------------------- narrow */

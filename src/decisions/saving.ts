@@ -1,6 +1,7 @@
+import { nameOf } from "../people";
 import { bucketTotals, reachableEarly } from "../accounts";
-import { ageAt, retireMonth } from "../engine";
-import { money, percent } from "../format";
+import { ageAt, monthOf, retireMonth } from "../engine";
+import { estimate, money, percent } from "../format";
 import { limitsFor } from "../limits";
 import { federalTax, standardDeduction, type FilingStatus } from "../tax";
 import { taxPlan } from "../taxplan";
@@ -21,7 +22,9 @@ function decide(ctx: DecisionContext): Decision[] {
       const i = plan.people.indexOf(p);
       const age = today.getFullYear() - p.birthYear;
       const own = plan.savings.accounts.filter((a) => a.owner === i);
-      const sum = (kinds: string[]) => own.filter((a) => kinds.includes(a.kind)).reduce((t2, a) => t2 + a.monthlyContribution * 12, 0);
+      // Saving stops when work does: someone who stops partway through the year saves only for the months before.
+      const months = Math.max(0, Math.min(12, retireMonth(p) - monthOf(today.getFullYear(), 1)));
+      const sum = (kinds: string[]) => own.filter((a) => kinds.includes(a.kind)).reduce((t2, a) => t2 + a.monthlyContribution * months, 0);
       const has = (kinds: string[]) => own.some((a) => kinds.includes(a.kind));
       const catchUp = age >= 60 && age <= 63 ? lim.catchUp60to63 : age >= 50 ? lim.catchUp50 : 0;
       const workplace = has(["401k", "403b", "roth-401k"]) ? Math.max(0, lim.deferral + catchUp - sum(["401k", "403b", "roth-401k"])) : 0;
@@ -34,12 +37,12 @@ function decide(ctx: DecisionContext): Decision[] {
     const bridgeShort = early.length && (reachableEarly(plan.savings) ?? 0) < Math.max(0, Math.max(...early.map((p) => 59.5 - ageAt(p, t.freedom))) * (r.spendingAtFreedom - r.incomeAtFreedom));
     const lines = rooms
       .filter((x) => x.total > 0)
-      .map((x) => [x.hsa > 0 && `${money(x.hsa)} HSA`, x.workplace > 0 && `${money(x.workplace)} workplace plan`, `${money(x.ira)} IRA`].filter(Boolean).join(", ") + ` for ${x.p.name}`);
+      .map((x) => [x.hsa > 0 && `${money(x.hsa)} HSA`, x.workplace > 0 && `${money(x.workplace)} workplace plan`, x.ira > 0 && `${money(x.ira)} IRA`].filter(Boolean).join(", ") + ` for ${nameOf(x.p, plan.people.indexOf(x.p))}`);
     out.push({
       key: "next-dollar",
       stage: "saving",
       question: "Where should the next dollar of saving go?",
-      why: (room > 0 ? `This year's limits leave room of ${lines.join("; ")}.` + (taxable > 0 ? ` ${money(taxable)} a year goes to brokerage and cash.` : "") : `You're using every tax-advantaged limit this year (${lim.year} figures).`) + " Whether that room should be Roth or traditional is the next question.",
+      why: (room > 0 ? `This year's limits leave room of ${lines.join("; ")}.` + (taxable > 0 ? ` ${estimate(taxable)} a year goes to brokerage and cash.` : "") : `You're using every tax-advantaged limit this year (${lim.year} figures).`) + " Whether that room should be Roth or traditional is the next question.",
       advisor: "tax",
       needs: ["savings"],
       after: ["freedom-date", "bridge-59"],
@@ -66,7 +69,7 @@ function decide(ctx: DecisionContext): Decision[] {
     });
   }
 
-  const contributing = plan.savings.detail === "accounts" ? plan.savings.accounts.filter((x) => x.monthlyContribution > 0 && ["401k", "403b", "457b", "roth-401k", "traditional-ira", "roth-ira"].includes(x.kind) && x.owner !== "joint" && retireMonth(plan.people[x.owner]) > nowM) : [];
+  const contributing = plan.savings.detail === "accounts" ? plan.savings.accounts.filter((x) => x.monthlyContribution > 0 && ["401k", "403b", "457b", "roth-401k", "traditional-ira", "roth-ira"].includes(x.kind) && x.owner !== "joint" && !!plan.people[x.owner] && retireMonth(plan.people[x.owner]) > nowM) : [];
   if (contributing.length) {
     const buckets = bucketTotals(plan.savings);
     const bucketSum = Object.values(buckets).reduce((a, b) => a + b, 0);

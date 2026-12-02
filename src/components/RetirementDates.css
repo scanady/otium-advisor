@@ -88,7 +88,7 @@
 }
 
 .rd-lane__work--1 {
-  background: #e0457b;
+  background: var(--pink);
 }
 
 .rd-lane__free {
@@ -104,7 +104,7 @@
   top: -44px;
   bottom: 18px;
   border-radius: 6px;
-  background: rgb(36 82 241 / 0.08);
+  background: var(--primary-soft);
   transition:
     left 0.25s var(--ease),
     width 0.25s var(--ease);

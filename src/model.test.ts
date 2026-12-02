@@ -3,6 +3,7 @@ import { newAccount, setSavings, switchDetail } from "./accounts";
 import { evaluateLevers, measure, project, withEarlyDeath, type Lever } from "./engine";
 import { decisionMetrics } from "./decisions";
 import { samplePlan, type Plan } from "./plan";
+import { irmaa } from "./tax";
 import { taxPlan } from "./taxplan";
 
 /*
@@ -101,6 +102,27 @@ describe("one price for each option", () => {
     expect(tp.years.find((y) => y.year === died - 1)?.status).toBe("joint");
     expect(tp.years.find((y) => y.year === died + 1)?.status).toBe("single");
   });
+
+  it("Medicare's surcharge follows the filing status of the return two years back (SSA POMS HI 01101.010)", () => {
+    // The first death is in 2047. The return for 2047 is still joint, so the survivor is billed on joint thresholds for 2048 and 2049
+    // and on single thresholds from 2050 (the 2048 return).
+    const plan = setSavings({ ...sample, people: sample.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 70 } : p)) }, (x) => ({ ...switchDetail(x, "accounts"), accounts: [newAccount("401k", 0, 1_800_000), newAccount("401k", 1, 900_000)] }));
+    const rows = taxPlan(plan, today).years;
+    const row = (year: number) => rows.find((y) => y.year === year)!;
+    const died = plan.people[0].birthYear + 71;
+    expect(died).toBe(2047);
+    expect(row(died).status).toBe("joint");
+    for (const year of [died + 1, died + 2, died + 3]) {
+      const back = row(year - 2);
+      expect(row(year).irmaa).toBeCloseTo(irmaa(back.agi, back.status, 1, 2026), 6);
+    }
+    // Where the two thresholds disagree, the survivor is not billed yet.
+    for (const year of [died + 1, died + 2]) {
+      expect(irmaa(row(year - 2).agi, "single", 1, 2026)).toBeGreaterThan(0);
+      expect(row(year).irmaa).toBe(0);
+    }
+    expect(row(died + 3).irmaa).toBeGreaterThan(0);
+  });
 });
 
 describe("each version of the plan pays its own tax", () => {
@@ -122,6 +144,27 @@ describe("each version of the plan pays its own tax", () => {
     // Living costs shrink to the survivor's share, so less comes out of savings.
     expect(need(survivor, 2040)).toBeLessThan(need(both, 2040));
     for (const y of survivor.years.filter((x) => x.year < 2035)) expect(y.penalty).toBe(0);
+  });
+});
+
+describe("the plan's own first death", () => {
+  it("reaches the tax plan: less is drawn once one of you is gone than with the cut taken away", () => {
+    const plan = withEarlyDeath(sample, { person: 0, age: 71 });
+    const cut = taxPlan(plan, today);
+    const noCut = taxPlan(plan, today, { death: { person: 0, age: 71, spending: 1, pay: 0 } });
+    const need = (tp: typeof cut, year: number) => tp.years.find((y) => y.year === year)!.need;
+    expect(need(cut, 2045)).toBeCloseTo(need(noCut, 2045), 6);
+    expect(need(cut, 2050)).toBeLessThan(need(noCut, 2050));
+  });
+
+  it("keeps the projection's year-end savings on the tax plan's, with the cut in both", () => {
+    const plan = { ...sample, people: sample.people.map((p, i) => (i === 0 ? { ...p, lifeExpectancy: 80 } : p)) };
+    const tp = taxPlan(plan, today);
+    const r = project(plan, { today, runs: 0, skipEarliest: true });
+    const engine = new Map(r.years.map((y) => [y.year, y.endBalance]));
+    const funded = tp.years.filter((y) => y.short === 0 && y.balance > 0);
+    expect(funded.length).toBeGreaterThan(0);
+    for (const y of funded) expect(Math.abs((engine.get(y.year) ?? NaN) - y.balance)).toBeLessThan(1);
   });
 });
 

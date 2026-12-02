@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import { advisorView, priceDecisions, recordDecision } from "../decisions";
+import { applyDerived } from "../derive";
+import { project } from "../engine";
+import { listFigures, materiality } from "../figures";
+import { advise } from "../guidance";
+import { samplePlan, type Plan } from "../plan";
+import { buildAgenda, FIGURES_ID, GOALS_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
+import { putAsked, putHandled, putLater } from "./parking";
+import { stableView } from "./stableView";
+
+const today = new Date(2026, 11, 1);
+
+function agendaOf(plan: Plan, extra: { parked?: Parked; checkin?: CheckinStep[]; held?: string[]; finished?: Finished[] } = {}) {
+  const view = advisorView(plan, null, materiality(plan, listFigures(plan), today), today);
+  const reminders = advise(plan, project(plan, { today, runs: 0 }), today);
+  return { view, agenda: buildAgenda({ plan, view, reminders, levers: [], checkin: extra.checkin ?? [], parked: extra.parked ?? NOTHING_PARKED, held: extra.held, finished: extra.finished }) };
+}
+
+describe("agenda", () => {
+  const plan = samplePlan();
+  const { agenda, view } = agendaOf(plan);
+  const ids = (xs: { id: string }[]) => xs.map((i) => i.id);
+
+  it("puts the few that matter in Now, and the rest in Later", () => {
+    // The few it calls for, and what they are best after (the goals) coming with them.
+    expect(agenda.now.filter((i) => i.kind !== "figure").length).toBeLessThanOrEqual(MAX_NOW + 1);
+    expect(agenda.now.length).toBeGreaterThan(0);
+    expect(agenda.later.length).toBeGreaterThan(agenda.now.length);
+    expect(agenda.count).toBe(agenda.now.length);
+    expect(agenda.first).toBe(agenda.now[0]);
+  });
+
+  it("puts what an item rests on before it, and says so on the item", () => {
+    const order = ids(agenda.now);
+    const date = agenda.byId.get("freedom-date")!;
+    expect(date.group).toBe("now");
+    for (const b of date.bestAfter) {
+      const at = order.indexOf(b.id);
+      if (at >= 0) expect(at).toBeLessThan(order.indexOf("freedom-date"));
+    }
+    expect(date.bestAfter.map((b) => b.id)).toEqual([GOALS_ID]);
+    expect(agenda.byId.get("social-security")!.bestAfter.map((b) => b.id)).toContain("freedom-date");
+  });
+
+  it("gathers every figure check into one item that comes before what rests on it, and is never named as something to wait for", () => {
+    const figures = agenda.byId.get(FIGURES_ID)!;
+    expect(figures.kind).toBe("figure");
+    expect(figures.title).toMatch(/^Check the figures the plan rests on \(\d+\)$/);
+    expect(figures.checks!.length).toBeGreaterThan(1);
+    expect(agenda.items.filter((i) => i.kind === "figure")).toHaveLength(1);
+    expect(ids(agenda.now).indexOf(FIGURES_ID)).toBe(0);
+    expect(agenda.items.every((i) => !i.bestAfter.some((b) => b.id === FIGURES_ID))).toBe(true);
+    expect(figures.holdsUp).toBeGreaterThan(0);
+  });
+
+  it("gathers the goals the two of you see differently into one item, found by any of their keys", () => {
+    const goals = agenda.byId.get(GOALS_ID)!;
+    expect(goals.views!.length).toBeGreaterThan(1);
+    expect(goals.title).toBe(`Agree what each goal is (${goals.views!.length})`);
+    expect(agenda.items.some((i) => i.id.startsWith("goal-priority:"))).toBe(false);
+    expect(resolveItem(agenda, goals.members![0])).toBe(goals);
+    expect(resolveItem(agenda, "goals")).toBe(goals);
+  });
+
+  it("opens by counting what Now holds and naming its first item in plain words", () => {
+    const n = agenda.now.length;
+    expect(agenda.framing).toMatch(new RegExp(`^(One thing matters|\\w+ things matter) most right now\\. Start with `));
+    expect(agenda.framing).not.toMatch(/[“”"]/);
+    const word = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][n] ?? String(n);
+    expect(agenda.framing.startsWith(word)).toBe(true);
+    expect(agenda.framing).toContain(agenda.now[0].lead);
+    expect(agenda.framing).toMatch(/Start with [^:]+: [^;]+\.$/);
+  });
+
+  it("never leaves an item in Now best after something left in Later", () => {
+    for (const i of agenda.now) for (const b of i.bestAfter) expect(agenda.byId.get(b.id)!.group).not.toBe("later");
+    const date = ids(agenda.now);
+    expect(date.indexOf(GOALS_ID)).toBeGreaterThanOrEqual(0);
+    expect(date.indexOf(GOALS_ID)).toBeLessThan(date.indexOf("freedom-date"));
+    // Set aside on purpose, it is no longer something to wait for.
+    const aside = agendaOf(plan, { parked: putLater(NOTHING_PARKED, GOALS_ID, today) }).agenda;
+    expect(aside.byId.get("freedom-date")!.bestAfter.some((b) => b.id === GOALS_ID)).toBe(false);
+    // What joins a held Now comes ahead of the first thing resting on it.
+    const held = agendaOf(plan, { held: ["freedom-date", "estate-documents"] }).agenda;
+    expect(ids(held.now).indexOf(GOALS_ID)).toBeLessThan(ids(held.now).indexOf("freedom-date"));
+  });
+
+  it("sets aside what the household moves to Later or hands on, without losing it", () => {
+    const id = agenda.now.find((i) => i.kind === "decision")!.id;
+    const later = agendaOf(plan, { parked: putLater(NOTHING_PARKED, id, today) }).agenda;
+    expect(later.byId.get(id)).toMatchObject({ group: "later", state: "later" });
+    expect(later.now.some((i) => i.id === id)).toBe(false);
+    const asked = agendaOf(plan, { parked: putAsked(NOTHING_PARKED, id, "planner") }).agenda.byId.get(id)!;
+    expect(asked).toMatchObject({ group: "later", state: "asked", asked: "planner" });
+  });
+
+  it("drops a figure check set aside from the figures item", () => {
+    const check = agenda.byId.get(FIGURES_ID)!.checks![0];
+    const after = agendaOf(plan, { parked: putLater(NOTHING_PARKED, check.id, today) }).agenda.byId.get(FIGURES_ID)!;
+    expect(after.checks!.some((c) => c.id === check.id)).toBe(false);
+  });
+
+  it("keeps what was in Now there, and adds what joins at the end", () => {
+    const held = ["life-cover:1", "estate-documents"];
+    const after = agendaOf(plan, { held }).agenda;
+    expect(ids(after.now).filter((id) => held.includes(id))).toEqual(held);
+    // Everything that was in Now stays even when the cap would have left it out.
+    const crowded = agendaOf(plan, { held: [...ids(agenda.now), "home", "outlook"] }).agenda;
+    expect(ids(crowded.now).filter((id) => ids(agenda.now).includes(id))).toEqual(ids(agenda.now));
+    expect(ids(crowded.now)).toEqual(expect.arrayContaining(["home", "outlook"]));
+    // What is dealt with leaves, though held.
+    const done = agendaOf(plan, { held: ["estate-documents"], parked: putLater(NOTHING_PARKED, "estate-documents", today) }).agenda;
+    expect(done.now.some((i) => i.id === "estate-documents")).toBe(false);
+  });
+
+  it("keeps a decision, with its to-dos and revisit date, in Decided", () => {
+    const v = view.items.find((x) => x.decision.key === "estate-documents")!;
+    const option = v.decision.options.find((o) => o.actions?.length) ?? v.decision.options[0];
+    const recorded = recordDecision(plan, v.decision, option, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today);
+    const item = agendaOf(recorded).agenda.byId.get("estate-documents")!;
+    expect(item).toMatchObject({ group: "decided", state: "decided" });
+    expect(item.decidedOn).not.toBeNull();
+    expect(item.todos).toBe(option.actions?.length ?? 0);
+    expect(item.revisitOn === null || item.revisitOn > item.decidedOn!).toBe(true);
+  });
+
+  it("shows what was finished this session in Decided, and a handled reminder", () => {
+    const withDone = agendaOf(plan, { finished: [{ id: "gone", title: "Check the figures the plan rests on", kind: "figure" }] }).agenda;
+    expect(withDone.decided.map((i) => i.id)).toContain("gone");
+    expect(withDone.byId.get("gone")).toMatchObject({ group: "decided", state: "done" });
+    // Not while the same thing is open again.
+    expect(agendaOf(plan, { finished: [{ id: FIGURES_ID, title: "x", kind: "figure" }] }).agenda.decided.some((i) => i.id === FIGURES_ID)).toBe(false);
+    const reminder = agenda.later.find((i) => i.kind === "reminder")!;
+    const after = agendaOf(plan, { parked: putHandled(NOTHING_PARKED, reminder.id, today) }).agenda;
+    expect(after.decided.map((i) => i.id)).toContain(reminder.id);
+    expect(after.later.map((i) => i.id)).not.toContain(reminder.id);
+  });
+
+  it("heads Now with the check-in when one is due", () => {
+    const steps: CheckinStep[] = [
+      { id: "checkin-since", title: "Since last time", why: "…", done: true },
+      { id: "checkin-balances", title: "Update your balances", why: "…", done: false },
+      { id: "checkin-finish", title: "Finish this check-in", why: "…", done: false },
+    ];
+    const a = agendaOf(plan, { checkin: steps }).agenda;
+    expect(ids(a.items).slice(0, 3)).toEqual(["checkin-since", "checkin-balances", "checkin-finish"]);
+    expect(a.checkin.every((i) => i.checkin && i.group === "now")).toBe(true);
+    expect(a.count).toBe(2 + a.now.length);
+    expect(a.first!.id).toBe("checkin-balances");
+    expect(a.framing).toMatch(/^Your check-in is due/);
+    expect(nextAfter(a, "checkin-balances")!.id).toBe("checkin-finish");
+  });
+
+  it("opens an item by its id, or a stage by its first item", () => {
+    expect(resolveItem(agenda, "freedom-date")!.id).toBe("freedom-date");
+    expect(resolveItem(agenda, "withdrawals")!.stage).toBe("withdrawals");
+    expect(resolveItem(agenda, "nothing-here")).toBeNull();
+    expect(resolveItem(agenda, undefined)).toBeNull();
+  });
+
+  it("moves on to the next item, saying why it comes next, from the agenda as it became", () => {
+    const from = agenda.byId.get("freedom-date")!;
+    const next = nextAfter(agenda, from.id)!;
+    expect(next.id).not.toBe(from.id);
+    const { text } = moveOn(agenda, from, "decided");
+    expect(text).toContain(`Decided: ${from.label}.`);
+    expect(text).toContain(next.label);
+    const last = agenda.items.at(-1)!;
+    expect(nextAfter(agenda, last.id)).toBe(agenda.items[0]);
+    const social = agenda.byId.get("social-security")!;
+    expect(moveOn({ ...agenda, checkin: [], now: [], later: [social] }, from, "later").next).toBe(social);
+    expect(moveOn({ ...agenda, checkin: [], now: [], later: [] }, from, "later").text).toContain("last thing");
+    // After it is decided it has left Now; "next" is still what followed it, and it must be somewhere in Now or Later.
+    const decided: Agenda = { ...agenda, now: agenda.now.filter((i) => i.id !== from.id), later: agenda.later };
+    const after = moveOn(decided, from, "decided", agenda);
+    expect(after.next!.id).toBe(next.id);
+    expect(decided.now.concat(decided.later).map((i) => i.id)).toContain(after.next!.id);
+  });
+});
+
+describe("a decision just recorded", () => {
+  it("is not flagged for another look by the plan change it made itself", { timeout: 60_000 }, () => {
+    const plan = samplePlan();
+    const priced = priceDecisions(plan, today);
+    const material = [...materiality(plan, listFigures(plan), today)];
+    const before = stableView(plan, { plan, priced, material }, new Map(), today);
+    const v = before.view.items.find((i) => i.decision.key === "freedom-date")!;
+    const option = v.decision.options.find((o) => o.id === v.advice.recommended)!;
+    expect(option.apply).toBeDefined();
+    const next = recordDecision(plan, v.decision, option, { agreed: [true, true], note: "", advice: v.advice, metrics: priced["freedom-date"][option.id] }, today);
+
+    // The prices still belong to the plan before the decision: they are not read against the plan it made.
+    const meanwhile = stableView(next, { plan, priced, material }, before.said, today);
+    const during = meanwhile.view.items.find((i) => i.decision.key === "freedom-date")!;
+    expect(during.status.record).not.toBeNull();
+    expect(during.status.revisit).toEqual([]);
+    const a = buildAgenda({ plan: next, view: meanwhile.view, reminders: [], levers: [], checkin: [], parked: NOTHING_PARKED });
+    expect(a.byId.get("freedom-date")).toMatchObject({ group: "decided", state: "decided" });
+
+    // And once they are worked out for the new plan, it isn't flagged either.
+    const settled = stableView(next, { plan: next, priced: priceDecisions(next, today), material }, meanwhile.said, today);
+    expect(settled.view.items.find((i) => i.decision.key === "freedom-date")!.status.revisit).toEqual([]);
+  });
+
+  it("is not flagged when the advisor, on the plan it produced, only prefers a slightly better further move", { timeout: 120_000 }, () => {
+    // Goals agreed as suggested, then the freedom date "it all funds": the new plan sits on that date, so what is on offer now
+    // is a further year, a little better on paper. That isn't the advisor changing its mind about what was chosen.
+    let plan = samplePlan();
+    const view = (p: Plan) => advisorView(p, priceDecisions(p, today), materiality(p, listFigures(p), today), today);
+    const take = (p: Plan, key: string, pick?: string) => {
+      const v = view(p).items.find((i) => i.decision.key === key)!;
+      const option = v.decision.options.find((o) => o.id === (pick ?? v.advice.recommended))!;
+      return applyDerived(p, recordDecision(p, v.decision, option, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today), today);
+    };
+    for (const key of view(plan).items.map((i) => i.decision.key).filter((k) => k.startsWith("goal-priority:"))) plan = take(plan, key);
+    plan = take(plan, "freedom-date", "date");
+
+    const after = view(plan).items.find((i) => i.decision.key === "freedom-date")!;
+    expect(after.advice.recommended).not.toBe(after.decision.options.find((o) => o.current)!.id);
+    expect(after.status.revisit).toEqual([]);
+    const a = buildAgenda({ plan, view: { checks: [], items: view(plan).items }, reminders: [], levers: [], checkin: [], parked: NOTHING_PARKED });
+    expect(a.byId.get("freedom-date")).toMatchObject({ group: "decided", state: "decided" });
+  });
+});

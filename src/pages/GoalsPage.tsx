@@ -1,7 +1,7 @@
 import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
-import { money, percent, plural, rate } from "../format";
+import { estimate, money, percent, plural, rate } from "../format";
 import { nameOf } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
@@ -59,10 +59,10 @@ function baselineWords(b: BaselineCost, people: number): string {
 
 /** The Goals page's tabs: one kind of goal each. */
 export const GOALS_TABS = [
-  { id: "goals", label: "Needs, wants and wishes" },
-  { id: "built-in", label: "Built-in costs" },
-  { id: "legacy", label: "What you leave" },
   { id: "words", label: "In your own words" },
+  { id: "built-in", label: "Built-in costs" },
+  { id: "goals", label: "Needs, wants and wishes" },
+  { id: "legacy", label: "What you leave" },
 ] as const;
 
 export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
@@ -200,14 +200,14 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
             <h2 id="ge-hero-title" className="ge-hero__title">
               <span className="ge-hero__lead">Freedom costs about</span>
               <span className="ge-hero__figure num">
-                {money(result.averageAnnualCost)}
+                {estimate(result.averageAnnualCost)}
                 <small> a year</small>
               </span>
             </h2>
             <p className="ge-hero__sub">Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.</p>
             <ul className="ge-hero__chips">
               <li>
-                <b className="num">{money(result.requirement.nestEgg)}</b> nest egg needed
+                <b className="num">{estimate(result.requirement.nestEgg)}</b> nest egg needed
               </li>
               <li>
                 <b className="num">{pricedGoals}</b> priced {plural(pricedGoals, "goal", "goals")}
@@ -330,11 +330,11 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                     {all.length > 0 ? (
                       <div className="ge-tierhead__sum">
                         <span className="ge-stat">
-                          <b className="num">{money(yearly)}</b>
+                          <b className="num">{estimate(yearly)}</b>
                           <small>a year</small>
                         </span>
                         <span className="ge-stat">
-                          <b className="num">{money(share)}</b>
+                          <b className="num">{estimate(share)}</b>
                           <small>of the nest egg</small>
                         </span>
                       </div>
@@ -364,6 +364,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                           key={g.id}
                           goal={g}
                           people={people}
+                          costGrowth={plan.assumptions.costGrowth}
                           impact={impacts.get(g.id)}
                           totalShare={totalShare}
                           paired={paired}
@@ -408,6 +409,8 @@ function coverWords(covered: number): string {
 interface RowProps {
   goal: Goal;
   people: Person[];
+  /** Growth above inflation for each kind of goal, from Assumptions. */
+  costGrowth: Record<GoalCategory, number>;
   impact: GoalImpact | undefined;
   totalShare: number;
   paired: boolean;
@@ -426,7 +429,7 @@ interface RowProps {
   onDelete: () => void;
 }
 
-function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete }: RowProps) {
+function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete }: RowProps) {
   const editorId = useId();
   const label = g.name.trim() || "this goal";
   const votes = votesOf(g, people.length);
@@ -516,7 +519,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
         <div className="ge-goal__share">
           {g.amount > 0 && impact ? (
             <span title="What this goal adds to the nest egg you need at freedom: its cost from freedom onward, discounted at your return after freedom and grossed up for tax.">
-              <b className="num">{money(impact.nestEggShare)}</b>
+              <b className="num">{estimate(impact.nestEggShare)}</b>
               <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "of the nest egg"}</small>
             </span>
           ) : g.amount > 0 ? (
@@ -567,7 +570,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
           <p className="ge-split__stake">
             {impact && g.amount > 0 ? (
               <>
-                <b className="num">{money(impact.nestEggShare)}</b> of the nest egg is at stake.
+                <b className="num">{estimate(impact.nestEggShare)}</b> of the nest egg is at stake.
               </>
             ) : (
               "Enter an amount to see what is at stake."
@@ -584,7 +587,7 @@ function GoalRow({ goal: g, people, impact, totalShare, paired, showEach, names,
         </div>
       )}
 
-      {open && <GoalEditor id={editorId} goal={g} people={people} paired={paired} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
+      {open && <GoalEditor id={editorId} goal={g} people={people} kindGrowth={costGrowth[g.category] ?? 0} paired={paired} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
     </li>
   );
 }
@@ -593,6 +596,8 @@ interface EditorProps {
   id: string;
   goal: Goal;
   people: Person[];
+  /** Growth above inflation for this goal's kind, used unless the goal sets its own. */
+  kindGrowth: number;
   paired: boolean;
   onPriority: (p: Priority) => void;
   onVote: (person: number, v: Vote) => void;
@@ -614,7 +619,7 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function GoalEditor({ id, goal: g, people, paired, autoFocus, onPriority, onVote, onPatch, onDelete, onClose }: EditorProps) {
+function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPriority, onVote, onPatch, onDelete, onClose }: EditorProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -672,6 +677,22 @@ function GoalEditor({ id, goal: g, people, paired, autoFocus, onPriority, onVote
               <NumberField label="Repeat every N years" min={1} max={60} width="4.5rem" value={g.everyYears} onChange={(everyYears) => onPatch({ everyYears })} />
               {g.everyYears === 1 ? "year" : "years"}
             </span>
+          )}
+        </Group>
+
+        <Group
+          label="Rises above inflation"
+          hint={
+            g.growth === undefined
+              ? `The rate for ${CATEGORY_LABEL[g.category].toLowerCase()}, set on Assumptions. 0% keeps pace with prices; type your own for this goal.`
+              : "Your own rate for this goal, a year on top of inflation."
+          }
+        >
+          <NumberField label="Growth above inflation, percent" kind="percent" min={-0.05} max={0.1} width="6rem" value={g.growth ?? kindGrowth} onChange={(growth) => onPatch({ growth })} />
+          {g.growth !== undefined && (
+            <button type="button" className="link" onClick={() => onPatch({ growth: undefined })}>
+              Use the rate for its kind, {rate(kindGrowth)}
+            </button>
           )}
         </Group>
 
@@ -763,11 +784,11 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
           {anyOn ? (
             <>
               <span className="ge-stat">
-                <b className="num">{money(yearly)}</b>
+                <b className="num">{estimate(yearly)}</b>
                 <small>a year on average</small>
               </span>
               <span className="ge-stat">
-                <b className="num">{money(share)}</b>
+                <b className="num">{estimate(share)}</b>
                 <small>of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}</small>
               </span>
             </>
@@ -830,10 +851,10 @@ function BaselineCard({ cost: b, people, line, nestEgg, open, editorId, onToggle
           <span className="ge-bl__off">Off: not counted</span>
         ) : applies && line ? (
           <>
-            <b className="num">{money(line.averageAnnual)}</b>
+            <b className="num">{estimate(line.averageAnnual)}</b>
             <small>a year on average</small>
             <span className="ge-bl__pill">
-              {money(share)} of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}
+              {estimate(share)} of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}
             </span>
           </>
         ) : (

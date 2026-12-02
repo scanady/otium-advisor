@@ -16,8 +16,21 @@ describe("North Carolina (2026)", () => {
   });
 
   it("lets its unindexed deduction shrink in today's dollars", () => {
-    const later = NC.incomeTax({ ...x, year: 2036, agi: 100_000, taxableSocialSecurity: 0, retirement: 100_000 });
-    expect(later).toBeGreaterThan(NC.incomeTax({ ...x, agi: 100_000, taxableSocialSecurity: 0, retirement: 100_000 }));
+    // 2027 and 2029 share a rate, so only the deduction differs.
+    const at = (year: number) => NC.incomeTax({ ...x, year, agi: 100_000, taxableSocialSecurity: 0, retirement: 100_000 });
+    expect(at(2029)).toBeGreaterThan(at(2027));
+  });
+
+  it("follows the rates S.L. 2026-41 §44.1 sets for each year: 3.99%, 3.49%, 3.24%, 2.99%", () => {
+    // No inflation, so the $25,500 joint deduction stays put: taxable income is 124,500 − 25,500 = 99,000.
+    const at = (year: number) => NC.incomeTax({ ...x, year, inflation: 0, agi: 124_500, taxableSocialSecurity: 0, retirement: 124_500 });
+    expect(at(2026)).toBeCloseTo(99_000 * 0.0399, 6);
+    expect(at(2027)).toBeCloseTo(99_000 * 0.0349, 6);
+    expect(at(2029)).toBeCloseTo(99_000 * 0.0349, 6);
+    expect(at(2030)).toBeCloseTo(99_000 * 0.0324, 6);
+    expect(at(2032)).toBeCloseTo(99_000 * 0.0324, 6);
+    expect(at(2033)).toBeCloseTo(99_000 * 0.0299, 6);
+    expect(at(2060)).toBeCloseTo(99_000 * 0.0299, 6);
   });
 });
 

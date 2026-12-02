@@ -8,8 +8,8 @@
   padding: 26px 30px 28px;
   border-radius: 22px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero);
   isolation: isolate;
 }
 
@@ -21,7 +21,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 179 / 0.5), rgb(255 236 179 / 0) 68%);
+  background: var(--hero-glow);
   z-index: -1;
 }
 
@@ -41,14 +41,14 @@
 .ge-hero__title {
   display: grid;
   gap: 2px;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .ge-hero__lead {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 .ge-hero__figure {
@@ -62,13 +62,13 @@
   font-size: 20px;
   font-weight: 550;
   letter-spacing: -0.01em;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 .ge-hero__sub {
   max-width: 58ch;
   font-size: 14.5px;
-  color: rgb(255 255 255 / 0.88);
+  color: var(--on-hero-2);
 }
 
 .ge-hero__chips {
@@ -86,15 +86,15 @@
   gap: 6px;
   padding: 6px 13px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.15);
+  background: var(--hero-glass);
   backdrop-filter: blur(6px);
   font-size: 13px;
-  color: rgb(255 255 255 / 0.92);
+  color: var(--on-hero-2);
 }
 
 .ge-hero__chips b {
   font-weight: 700;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .ge-hero__dot {
@@ -103,7 +103,7 @@
   height: 9px;
   margin-right: 1px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--hero-btn);
 }
 
 .ge-hero__dot--need {
@@ -119,11 +119,11 @@
 }
 
 .ge-hero__ring .ring__track {
-  stroke: rgb(255 255 255 / 0.22);
+  stroke: var(--hero-line);
 }
 
 .ge-hero__ring .ring__value {
-  stroke: #fff;
+  stroke: var(--on-hero);
 }
 
 .ge-hero__pct {
@@ -136,7 +136,7 @@
 .ge-hero__pct-label {
   margin-top: 3px;
   font-size: 12.5px;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 /* ------------------------------------------------------------ the two visions */
@@ -257,7 +257,7 @@
 
 .ge-chip:hover {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .ge-chip:active {
@@ -280,7 +280,7 @@
 
 .ge-tier--base {
   --tier: var(--tier-base);
-  --tier-soft: #e3e9f6;
+  --tier-soft: var(--tier-base-soft);
   --tier-ink: var(--tier-base);
 }
 
@@ -292,14 +292,14 @@
 
 .ge-tier--want {
   --tier: var(--tier-want);
-  --tier-soft: #fdf0d2;
-  --tier-ink: #7a4d00;
+  --tier-soft: var(--tier-want-soft);
+  --tier-ink: var(--tier-want-ink);
 }
 
 .ge-tier--wish {
   --tier: var(--tier-wish);
-  --tier-soft: #efe7fd;
-  --tier-ink: #5b34b0;
+  --tier-soft: var(--tier-wish-soft);
+  --tier-ink: var(--tier-wish-ink);
 }
 
 .ge-tierhead {
@@ -467,7 +467,7 @@
   outline: none;
   background: var(--surface);
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgb(36 82 241 / 0.16);
+  box-shadow: 0 0 0 3px var(--halo);
 }
 
 .ge-name::placeholder {
@@ -665,7 +665,7 @@
 
 .ge-bl.is-open {
   background: var(--surface);
-  box-shadow: 0 0 0 2px var(--primary);
+  box-shadow: 0 0 0 2px var(--focus);
 }
 
 .ge-bl__top {

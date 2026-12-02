@@ -1,8 +1,8 @@
 import { Building2, ChevronDown, Home, Landmark, Package, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
-import { project, type AssetOutlook, type Result } from "../engine";
-import { money, monthLabelLong, rate } from "../format";
+import { assetWarnings, project, type AssetOutlook, type Result } from "../engine";
+import { estimate, money, monthLabelLong, rate } from "../format";
 import { useToday } from "./today";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import { nameOf } from "../people";
@@ -179,6 +179,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>
+      {outlook && <AssetWarnings plan={plan} assets={[outlook]} />}
       {open && (
       <>
       <div className="ast__grid">
@@ -378,6 +379,26 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
   );
 }
 
+/** Plain warnings for assets that cost money: an underwater sale or end value, or a loan that never shrinks. */
+export function AssetWarnings({ plan, assets, toHeirs }: { plan: Plan; assets: AssetOutlook[]; toHeirs?: number }) {
+  const warnings = assetWarnings(plan, assets);
+  if (warnings.length === 0 && !(toHeirs !== undefined && toHeirs < 0)) return null;
+  return (
+    <>
+      {toHeirs !== undefined && toHeirs < 0 && (
+        <p className="note" role="alert">
+          <b className="em--red">On today's path your heirs would receive nothing, and the estate would owe {estimate(-toHeirs)}.</b>
+        </p>
+      )}
+      {warnings.map((w, i) => (
+        <p key={`${w.id}-${i}`} className="note" role="alert">
+          <b className="em--red">{w.text}</b>
+        </p>
+      ))}
+    </>
+  );
+}
+
 /** What the engine makes of the plan for this asset: the sale, or what it leaves. */
 function Outlook({ asset, outlook }: { asset: Asset; outlook?: AssetOutlook }) {
   if (!outlook) return null;
@@ -385,20 +406,20 @@ function Outlook({ asset, outlook }: { asset: Asset; outlook?: AssetOutlook }) {
   if (s) {
     return (
       <p className="ast__outlook">
-        Sells for <b>{money(s.price)}</b> in {monthLabelLong(s.month)}; after selling costs <b>{money(s.costs)}</b>
+        Sells for <b>{estimate(s.price)}</b> in {monthLabelLong(s.month)}; after selling costs <b>{estimate(s.costs)}</b>
         {s.loan > 0 || asset.loan ? (
           <>
-            , the loan <b>{money(s.loan)}</b>
+            , the loan <b>{estimate(s.loan)}</b>
           </>
         ) : null}{" "}
-        and tax <b>{money(s.tax)}</b>, <b>{money(s.net)}</b> joins your savings.
+        and tax <b>{estimate(s.tax)}</b>, <b>{estimate(s.net)}</b> joins your savings.
       </p>
     );
   }
   if (outlook.leaves !== null) {
     return (
       <p className="ast__outlook">
-        Leaves about <b>{money(outlook.leaves)}</b> at the end of the plan, after selling costs{asset.loan ? " and the loan" : ""}.
+        Leaves about <b>{estimate(outlook.leaves)}</b> at the end of the plan, after selling costs{asset.loan ? " and the loan" : ""}.
       </p>
     );
   }

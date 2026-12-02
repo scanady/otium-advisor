@@ -64,6 +64,39 @@
   list-style: none;
 }
 
+.wiz__group {
+  margin: 12px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--grey);
+}
+
+.wiz__group:first-child {
+  margin-top: 2px;
+}
+
+.wiz__step.is-pre .wiz__num {
+  width: 24px;
+  background: none;
+}
+
+.wiz__step.is-pre .wiz__num::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--grey-mid);
+}
+
+.wiz__step.is-pre.is-current .wiz__num::before {
+  background: var(--primary);
+}
+
+.wiz__step.is-pre.is-done .wiz__num {
+  background: none;
+}
+
 .wiz__step {
   display: flex;
   width: 100%;
@@ -109,12 +142,12 @@
 
 .wiz__step.is-current .wiz__num {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .wiz__step.is-done .wiz__num {
-  background: var(--green);
-  color: #fff;
+  background: var(--green-fill);
+  color: var(--on-accent);
 }
 
 .wiz__step-text {
@@ -211,6 +244,13 @@
   .wiz__steps {
     position: static;
     overflow-x: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .wiz__group {
+    display: none;
   }
 
   .wiz__steps ol {

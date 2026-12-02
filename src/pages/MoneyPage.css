@@ -8,8 +8,8 @@
   padding: 26px 30px 28px;
   border-radius: 22px;
   background: var(--hero);
-  color: #fff;
-  box-shadow: 0 12px 32px rgb(36 82 241 / 0.28);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero);
   isolation: isolate;
 }
 
@@ -21,7 +21,7 @@
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 179 / 0.45), rgb(255 236 179 / 0) 68%);
+  background: var(--hero-glow);
   z-index: -1;
 }
 
@@ -41,14 +41,14 @@
 .mn-hero__title {
   display: grid;
   gap: 2px;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .mn-hero__lead {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 .mn-hero__figure {
@@ -70,15 +70,15 @@
 .mn-hero__chips li {
   padding: 6px 13px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.15);
+  background: var(--hero-glass);
   backdrop-filter: blur(6px);
   font-size: 13px;
-  color: rgb(255 255 255 / 0.92);
+  color: var(--on-hero-2);
 }
 
 .mn-hero__chips b {
   font-weight: 700;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 .mn-hero__in {
@@ -87,7 +87,7 @@
   align-content: center;
   padding: 18px 20px;
   border-radius: 18px;
-  background: rgb(255 255 255 / 0.14);
+  background: var(--hero-glass);
   backdrop-filter: blur(6px);
 }
 
@@ -107,14 +107,14 @@
 
 .mn-hero__income span {
   font-size: 15px;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--on-hero-3);
 }
 
 .mn-hero__meter {
   display: block;
   height: 8px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.25);
+  background: var(--hero-glass-strong);
   overflow: hidden;
 }
 
@@ -122,18 +122,18 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #fff;
+  background: var(--hero-btn);
   transition: width 500ms var(--ease);
 }
 
 .mn-hero__cover {
   font-size: 13.5px;
-  color: rgb(255 255 255 / 0.9);
+  color: var(--on-hero-2);
 }
 
 .mn-hero__cover b {
   font-weight: 700;
-  color: #fff;
+  color: var(--on-hero);
 }
 
 /* ------------------------------------------------------------ income summary */
@@ -256,7 +256,7 @@
 
 .mn-chip:hover {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .mn-h3 {
@@ -380,7 +380,7 @@
 
 .mn-claimed__pill--up {
   background: var(--green-soft);
-  color: #0b6b39;
+  color: var(--green-ink);
 }
 
 .mn-claimed__pill--down {
@@ -427,7 +427,7 @@
   display: block;
   width: 100%;
   border-radius: 10px 10px 4px 4px;
-  background: #d6e0ff;
+  background: var(--primary-soft-2);
   transition: height 500ms var(--ease), background-color 200ms ease-out;
 }
 
@@ -551,7 +551,7 @@
 
 .mn-hero__btn {
   justify-self: start;
-  background: #fff;
-  color: var(--primary-ink, var(--primary));
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
 }
 

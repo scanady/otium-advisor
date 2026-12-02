@@ -1,9 +1,10 @@
 import { blocking, isoDay, type Check } from "../figures";
 import { duration } from "../format";
-import { newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Plan } from "../plan";
+import { newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "../plan";
 import { buildContext } from "./context";
+import { funded, safe } from "./objective";
 import { latestRecord } from "./records";
-import type { Advice, Decision, DecisionContext, Option, Status } from "./types";
+import type { Advice, Decision, DecisionContext, Evaluated, Option, Status } from "./types";
 
 /*
  * A recorded decision keeps what it rested on (its basis), stamped with the version of the code
@@ -25,16 +26,36 @@ function basisChanged(record: DecisionRecord, d: Decision, ctx: DecisionContext)
   return (stamp ? record.basis.slice(stamp[0].length) : record.basis) !== d.basisOf(ctx);
 }
 
+/** How far ahead, in shares of market histories or of what's paid for, the advisor's pick must be before it counts as changing its mind. */
+export const MATERIAL_SHARE = 0.05;
+/** How many months earlier freedom must come for the same. */
+const MATERIAL_MONTHS = 12;
+
+/**
+ * Whether `better` is a real step up from `held` for this household, and not the small difference
+ * that comes from pricing the same choice again on the plan it left behind.
+ */
+function materially(better: DecisionMetrics, held: DecisionMetrics, obj: Objective): boolean {
+  if (safe(better, obj) !== safe(held, obj)) return safe(better, obj);
+  return (
+    better.needsLast - held.needsLast >= MATERIAL_SHARE ||
+    better.lasts - held.lasts >= MATERIAL_SHARE ||
+    funded(better) - funded(held) >= MATERIAL_SHARE ||
+    held.freedom - better.freedom >= MATERIAL_MONTHS
+  );
+}
+
 const monthsSince = (iso: string, today: Date) => {
   const d = new Date(iso);
   return (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth());
 };
 
 /**
- * `advice`: what the advisor recommends today, to notice when it no longer matches what you decided.
+ * `advice`: what the advisor recommends today, to notice when it no longer matches what you decided,
+ * once priced (`evaluated`) it must be materially better than what's in effect, not just different.
  * `ctx`: the context of `plan`, to work out whether what the decision rested on has changed.
  */
-export function statusOf(ctx: DecisionContext, d: Decision, all: Decision[], checks: Check[], advice: Advice | null): Status {
+export function statusOf(ctx: DecisionContext, d: Decision, all: Decision[], checks: Check[], advice: Advice | null, evaluated: Evaluated[] = []): Status {
   const { plan, today } = ctx;
   const record = latestRecord(plan, d.key);
   const revisit: string[] = [];
@@ -48,7 +69,11 @@ export function statusOf(ctx: DecisionContext, d: Decision, all: Decision[], che
     // Some options are relative to the plan they're offered on ("five years later"): offered again after
     // the choice was applied, the same id means doing it a second time, not the advisor changing its mind.
     const again = now === record.choice && !!chosen?.apply && !chosen.current;
-    if (now && now !== inEffect && !again && (followed || now !== record.recommended)) {
+    const priced = (id: string | undefined) => evaluated.find((e) => e.option.id === id)?.metrics;
+    const [pick, held] = [priced(now ?? undefined), priced(inEffect)];
+    // Choosing something changes the plan, and with it what is on offer: a further move on from there isn't a change of mind.
+    const worthIt = !pick || !held || materially(pick, held, plan.objective);
+    if (now && now !== inEffect && !again && worthIt && (followed || now !== record.recommended)) {
       revisit.push(`The advisor would now choose "${d.options.find((o) => o.id === now)?.label ?? now}".`);
     }
     if (d.revisitMonths !== null && monthsSince(record.date, today) >= d.revisitMonths) revisit.push(`It's been ${duration(monthsSince(record.date, today))} since you decided.`);

@@ -1,0 +1,130 @@
+import { useState, type ReactNode } from "react";
+import type { AgendaItem } from "../../decide/agenda";
+import { recordDecision, type DecisionView } from "../../decisions";
+import { firstSentence } from "../../decide/agenda";
+import { percent } from "../../format";
+import { nameOf } from "../../people";
+import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
+import type { UpdatePlan } from "../types";
+import { Dock } from "./Dock";
+import { Questions } from "./Questions";
+import { dateText } from "./shared";
+
+const voteLabel = (v: Vote | null | undefined) => (v === "skip" ? "leave it out" : v ? PRIORITY_LABEL[v].toLowerCase() : "no view");
+
+interface Props {
+  item: AgendaItem;
+  plan: Plan;
+  update: UpdatePlan;
+  today: Date;
+  checked: Record<string, boolean>;
+  onToggle: (key: string) => void;
+  onDecided: () => void;
+  actions: ReactNode;
+}
+
+/**
+ * The goals the two of you see differently, as one conversation: each with both views and a choice of
+ * need, want or wish, then one agreement for all of them.
+ */
+export function GoalsPane({ item, plan, update, today, checked, onToggle, onDecided, actions }: Props) {
+  const views = item.views ?? [];
+  const open = views.filter((v) => !v.status.record || v.status.revisit.length > 0);
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  const [agreed, setAgreed] = useState<boolean[]>(() => plan.people.map(() => false));
+  const [note, setNote] = useState("");
+  const couple = plan.people.length > 1;
+  const pickedOf = (v: DecisionView) => choice[v.decision.key] ?? v.advice.recommended ?? v.decision.options.find((o) => o.current)?.id ?? null;
+  const pending = open.some((v) => v.evaluated.some((e) => !e.metrics));
+  const allAgree = agreed.length === plan.people.length && agreed.every(Boolean);
+  const settled = open.length === 0;
+
+  const decide = () => {
+    update((p) =>
+      open.reduce((acc, v) => {
+        const option = v.decision.options.find((o) => o.id === pickedOf(v));
+        if (!option) return acc;
+        return recordDecision(acc, v.decision, option, { agreed, note, advice: v.advice, metrics: v.evaluated.find((e) => e.option.id === option.id)?.metrics ?? null }, today);
+      }, p),
+    );
+    onDecided();
+  };
+
+  return (
+    <article className="gd-decision" aria-labelledby="gd-goals-h">
+      <header className="gd-head">
+        <div>
+          <h2 id="gd-goals-h">{item.title}</h2>
+          <p className="gd-head__tags">
+            <span>For the two of you</span>
+          </p>
+        </div>
+      </header>
+      <p className="comment gd-why">
+        <b>Why now.</b> {item.why}
+      </p>
+
+      {settled ? (
+        <p className="comment">
+          Settled{item.decidedOn ? ` ${dateText(item.decidedOn)}` : ""}: {views.map((v) => `${plan.goals.find((g) => `goal-priority:${g.id}` === v.decision.key)?.name ?? "A goal"}, ${v.status.record?.choiceLabel.toLowerCase()}`).join("; ")}.
+        </p>
+      ) : (
+        <ul className="gd-goals">
+          {open.map((v) => {
+            const d = v.decision;
+            const g = plan.goals.find((x) => `goal-priority:${x.id}` === d.key);
+            const picked = pickedOf(v);
+            const metrics = v.evaluated.find((e) => e.option.id === picked)?.metrics ?? null;
+            return (
+              <li key={d.key} className="gd-goal">
+                <div className="gd-goal__what">
+                  <b>{g?.name.trim() || "This goal"}</b>
+                  <span className="note">
+                    {g ? plan.people.map((p, i) => `${nameOf(p, i)}: ${voteLabel(g.votes[i])}`).join(" · ") : ""}
+                  </span>
+                </div>
+                <fieldset className="gd-goal__opts">
+                  <legend className="sr-only">What {g?.name ?? "this goal"} is to the plan</legend>
+                  {d.options.map((o) => (
+                    <label key={o.id} className={`gd-pill${picked === o.id ? " is-picked" : ""}`}>
+                      <input type="radio" name={`gd-goal-${d.key}`} checked={picked === o.id} onChange={() => setChoice((c) => ({ ...c, [d.key]: o.id }))} />
+                      {o.label}
+                      {v.advice.recommended === o.id && <span className="gd-pill__rec">suggested</span>}
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="note gd-goal__why">
+                  {picked === v.advice.recommended ? (
+                    firstSentence(v.advice.reason)
+                  ) : metrics ? (
+                    <>
+                      Needs safe in <span data-markets>{percent(metrics.needsLast)}</span> of market histories.
+                    </>
+                  ) : (
+                    "Working out the figures…"
+                  )}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Questions item={item} checked={checked} onToggle={onToggle} />
+
+      <Dock
+        plan={plan}
+        signing={!settled}
+        agreed={agreed}
+        onAgree={setAgreed}
+        note={note}
+        onNote={setNote}
+        decideLabel={couple ? `We both agree: decide ${open.length === 1 ? "it" : `all ${open.length}`}` : "Decide"}
+        canDecide={!pending && allAgree}
+        hint={pending ? "Working out the figures. You can decide once they're in." : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
+        onDecide={decide}
+        actions={actions}
+      />
+    </article>
+  );
+}

@@ -1,0 +1,99 @@
+import { CalendarRange, Compass, Ellipsis, Gauge, Milestone, Mountain, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { PAGES, type PageId } from "../pages/types";
+
+const NAV_ICON: Record<PageId, LucideIcon> = {
+  overview: Compass,
+  goals: Mountain,
+  money: Wallet,
+  decide: Milestone,
+  years: CalendarRange,
+  assumptions: Gauge,
+  setup: Sparkles,
+};
+
+const MAIN: PageId[] = ["overview", "goals", "money", "decide"];
+const DETAIL: PageId[] = ["years", "assumptions"];
+
+/**
+ * The sections of the app. In the sidebar it is two labelled groups. Under 860px it becomes a bottom tab bar
+ * (Overview, Goals, Money, Decide, More) so every destination is one tap away without sideways scrolling;
+ * the Detail pages open from More as a short list above the bar.
+ */
+export function MainNav({ page, decideCount }: { page: PageId; decideCount: number }) {
+  const [more, setMore] = useState(false);
+  const id = useId();
+  const root = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => setMore(false), [page]);
+
+  useEffect(() => {
+    if (!more) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setMore(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMore(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [more]);
+
+  const link = (pid: PageId) => {
+    const meta = PAGES.find((p) => p.id === pid)!;
+    const Icon = NAV_ICON[pid];
+    const count = pid === "decide" ? decideCount : 0;
+    return (
+      <li key={pid}>
+        <a href={`#/${pid}`} aria-current={page === pid ? "page" : undefined} aria-label={count > 0 ? `${meta.label}, ${count} open` : undefined} onClick={() => setMore(false)}>
+          <span className="nav__icon">
+            <Icon size={20} strokeWidth={1.9} aria-hidden />
+            {count > 0 && (
+              <span className="nav__count" aria-hidden>
+                {count}
+              </span>
+            )}
+          </span>
+          <span className="nav__label">{meta.label}</span>
+        </a>
+      </li>
+    );
+  };
+
+  const onDetail = DETAIL.includes(page);
+  const detailLabel = PAGES.find((p) => p.id === page)?.label;
+
+  return (
+    <nav aria-label="Sections" className={`nav-groups${more ? " is-more" : ""}`} ref={root}>
+      <div className="nav-group nav-group--main">
+        <p className="nav-group__label">Your plan</p>
+        <ul className="nav">{MAIN.map(link)}</ul>
+      </div>
+      <button
+        ref={button}
+        type="button"
+        className="nav-more"
+        data-current={onDetail ? "" : undefined}
+        aria-expanded={more}
+        aria-controls={id}
+        onClick={() => setMore((m) => !m)}
+      >
+        <span className="nav__icon">
+          <Ellipsis size={20} strokeWidth={1.9} aria-hidden />
+        </span>
+        <span className="nav__label">More{onDetail && <span className="sr-only">, on {detailLabel}</span>}</span>
+      </button>
+      <div className="nav-group nav-group--detail" id={id}>
+        <p className="nav-group__label">Detail</p>
+        <ul className="nav">{DETAIL.map(link)}</ul>
+      </div>
+    </nav>
+  );
+}

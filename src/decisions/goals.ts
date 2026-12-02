@@ -1,5 +1,6 @@
 import { removeGoal } from "../assets";
 import { percent } from "../format";
+import { nameOf } from "../people";
 import { PRIORITY_LABEL, type Priority, type Vote } from "../plan";
 import { r2, PRIORITY_RANK } from "./helpers";
 import { safe, funded, pct } from "./objective";
@@ -11,6 +12,7 @@ function decide(ctx: DecisionContext): Decision[] {
 
   /* --- goals */
 
+  const names = plan.people.map((p, i) => nameOf(p, i));
   if (couple) {
     for (const g of plan.goals) {
       const [a, b] = g.votes;
@@ -20,18 +22,18 @@ function decide(ctx: DecisionContext): Decision[] {
       const options: Option[] = (["need", "want", "wish"] as Priority[]).map((p) => ({
         id: p,
         label: PRIORITY_LABEL[p],
-        detail: votes.map((v, k) => (v === p ? plan.people[k].name : null)).filter(Boolean).join(" and ") + (votes.includes(p) ? "'s view" : "Neither of you said this"),
+        detail: votes.map((v, k) => (v === p ? names[k] : null)).filter(Boolean).join(" and ") + (votes.includes(p) ? "'s view" : "Neither of you said this"),
         apply: (q) => ({ ...q, goals: q.goals.map((x) => (x.id === g.id ? { ...x, priority: p, votes: x.votes.map(() => p) } : x)) }),
         current: g.priority === p,
       }));
-      options.push({ id: "skip", label: "Leave it out", detail: votes.includes("skip") ? `${plan.people[votes.indexOf("skip")].name}'s view` : "Neither of you said this", apply: (q) => removeGoal(q, g.id) });
+      options.push({ id: "skip", label: "Leave it out", detail: votes.includes("skip") ? `${names[votes.indexOf("skip")]}'s view` : "Neither of you said this", apply: (q) => removeGoal(q, g.id) });
       // The two views, higher priority first; "skip" last.
       const order = [...given.sort((x, y) => PRIORITY_RANK[x] - PRIORITY_RANK[y]), ...(votes.includes("skip") ? ["skip"] : [])];
       out.push({
         key: `goal-priority:${g.id}`,
         stage: "goals",
-        question: `What is "${g.name}" to the plan?`,
-        why: `${plan.people[0].name} sees it as ${PRIORITY_LABEL[a].toLowerCase()}, ${plan.people[1].name} as ${PRIORITY_LABEL[b].toLowerCase()}. The plan uses one priority; a need is paid before anything else.`,
+        question: `What is ${g.name.trim() ? `"${g.name}"` : "this goal"} to the plan?`,
+        why: `${names[0]} sees it as ${PRIORITY_LABEL[a].toLowerCase()}, ${names[1]} as ${PRIORITY_LABEL[b].toLowerCase()}. The plan uses one priority; a need is paid before anything else.`,
         advisor: "you",
         needs: ["spending"],
         after: [],

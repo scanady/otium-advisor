@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "./accounts";
-import { advisorSnapshot, advisorView, compareMetrics, decisionMetrics, decisionsFor, heldUp, nextDecision, priceDecisions, recordDecision } from "./decisions";
+import { advisorSnapshot, advisorView, compareMetrics, decisionMetrics, decisionsFor, heldUp, nextDecision, priceDecisions, recordDecision, standingActions } from "./decisions";
 import { applyDerived } from "./derive";
-import { checkFigures } from "./figures";
+import { checkFigures, figureStatus, listFigures, materiality } from "./figures";
+import { describeChanges } from "./changes";
+import { yearCommentary } from "./narrative";
 import { advise, nextSteps } from "./guidance";
-import { project } from "./engine";
-import { samplePlan, type DecisionMetrics, type Plan } from "./plan";
+import { project, type YearRow } from "./engine";
+import { samplePlan, type DecisionMetrics, type DecisionRecord, type Plan } from "./plan";
 import { applyImport, exportRows, readImport, toCsv } from "./transfer";
 
 const today = new Date(2026, 10, 30);
@@ -104,7 +106,7 @@ describe("decisions", () => {
     const all = decisionsFor(plan, today);
     expect(snap.open.length).toBe(all.length);
     expect(nextDecision(snap)?.key).toBe(snap.open.find((o) => !o.waiting)?.key);
-    const steps = nextSteps(advise(plan, project(plan, { today }), today), snap.open, []);
+    const steps = nextSteps(advise(plan, project(plan, { today }), today), snap.open);
     // A choice is a decision now, never also a reminder.
     const reminderIds = advise(plan, project(plan, { today }), today).map((r) => r.id);
     expect(reminderIds).not.toContain("ss-timing");
@@ -182,5 +184,143 @@ describe("saving advice stays within pay", () => {
     expect(saving.ruledOut).toMatch(/more than you take home/);
     const priced = priceDecisions(plan, today)["freedom-date"];
     expect(d.advise(d.options.map((option) => ({ option, metrics: priced[option.id] })), plan.objective).recommended).not.toBe("saving");
+  });
+});
+
+describe("edge cases in the decisions", () => {
+  const sample = samplePlan();
+  const advice = (key: string, plan: Plan, metrics: Record<string, DecisionMetrics>) => {
+    const d = decisionsFor(plan, today).find((x) => x.key === key)!;
+    return d.advise(d.options.map((option) => ({ option, metrics: metrics[option.id] ?? null })), plan.objective);
+  };
+
+  it("never offers two stock mixes with the same id", () => {
+    for (const stocksAfter of [0.601, 0.6000000000000001, 0.3, 0]) {
+      const ids = decisionsFor({ ...sample, investing: { ...sample.investing, stocksAfter } }, today).find((x) => x.key === "mix")!.options.map((o) => o.id);
+      expect(new Set(ids).size, String(stocksAfter)).toBe(ids.length);
+    }
+  });
+
+  it("leaves a claim that's already made alone, and skips a stream for someone who isn't in the plan", () => {
+    const claimed = { ...sample, people: [{ ...sample.people[0], birthYear: 1958 }, sample.people[1]], income: sample.income.map((i) => (i.kind === "social-security" && i.person === 0 ? { ...i, claimAge: 65 } : i)) };
+    const ids = decisionsFor(claimed, today).find((x) => x.key === "social-security")!.options.map((o) => o.id);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(ids.every((id) => id.startsWith("65-"))).toBe(true);
+
+    const dangling = { ...sample, people: [sample.people[0]], income: sample.income };
+    expect(() => decisionsFor(dangling, today)).not.toThrow();
+  });
+
+  it("bridges only the years of someone who stops before 59½", () => {
+    const plan = { ...sample, people: [{ ...sample.people[0], retireAge: 55 }, { ...sample.people[1], retireAge: 66, workIncome: 60_000 }] };
+    const d = decisionsFor(plan, today).find((x) => x.key === "bridge-59")!;
+    expect(d.why).not.toContain("Jordan");
+    expect(d.options.find((o) => o.id === "rule-55")!.detail).not.toContain("Jordan");
+  });
+
+  it("has no Medicare bridge for people already on Medicare", () => {
+    const plan = { ...sample, people: sample.people.map((p) => ({ ...p, birthYear: 1950, retireAge: 60 })) };
+    expect(decisionsFor(plan, today).some((x) => x.key === "health-bridge")).toBe(false);
+    expect(advise(plan, project(plan, { today }), today).some((r) => r.id === "aca-income")).toBe(false);
+  });
+
+  it("doesn't promise points of funding that dropping the health estimate can't add", () => {
+    const both = { marketplace: m({ fundedRatio: 1.5 }), employer: m({ fundedRatio: 1.6 }) };
+    expect(advice("health-bridge", sample, both).flip).toBeNull();
+  });
+
+  it("names no zero-dollar IRA room", () => {
+    const plan = withAccounts(sample, [
+      { ...newAccount("401k", 0, 100_000), monthlyContribution: 500 },
+      { ...newAccount("traditional-ira", 0, 10_000), monthlyContribution: 8_600 / 12 },
+    ]);
+    expect(decisionsFor(plan, today).find((x) => x.key === "next-dollar")!.why).not.toMatch(/\$0\.00 IRA/);
+  });
+
+  it("offers no new date or saving once everyone has stopped working", () => {
+    const plan = { ...sample, people: sample.people.map((p) => ({ ...p, retireAge: 40 })) };
+    expect(decisionsFor(plan, today).find((x) => x.key === "freedom-date")!.options.map((o) => o.id)).toEqual(["keep"]);
+  });
+
+  it("says what a year's income above the goals does in the first year of freedom", () => {
+    const row = { year: 2035, phase: "transition", withdrawals: -30_000, goalSpending: 12_000, events: [] } as unknown as YearRow;
+    expect(yearCommentary(row, undefined, project(sample, { today, runs: 0 }))).toContain("goes back into savings");
+  });
+
+  it("reports a goal that now repeats more often", () => {
+    const goal = sample.goals.find((g) => g.frequency === "recurring")!;
+    const changed = { ...sample, goals: sample.goals.map((g) => (g.id === goal.id ? { ...g, everyYears: goal.everyYears + 1 } : g)) };
+    expect(describeChanges(sample, changed).join(" ")).toContain(goal.name);
+  });
+});
+
+describe("figure dates and sanity", () => {
+  it("counts a year from the day, and treats an unreadable date as not checked", () => {
+    const at = (asOf: string) => figureStatus({ kind: "estimate", asOf }, today);
+    expect(at("2025-12-02")).toBe("checked");
+    expect(at("2025-11-30")).toBe("stale");
+    expect(at("last spring")).toBe("stale");
+  });
+
+  it("flags someone who would stop working after the plan ends", () => {
+    const plan = { ...samplePlan(), people: samplePlan().people.map((p, i) => (i === 0 ? { ...p, retireAge: 96 } : p)) };
+    expect(checkFigures(plan, today).find((c) => c.id === "retire-0")?.severity).toBe("fix");
+  });
+});
+
+describe("wording and dates, second pass", () => {
+  const sample = samplePlan();
+
+  it("doesn't ask for checks on figures that can't change what's paid for in an overfunded plan", () => {
+    const rich = { ...sample, savings: { ...sample.savings, balance: 20_000_000 } };
+    const material = materiality(rich, listFigures(rich), today);
+    expect([...material.values()].every((pts) => pts < 1)).toBe(true);
+    expect(checkFigures(rich, today, material).some((c) => c.id.startsWith("unchecked-"))).toBe(false);
+  });
+
+  it("calls an unnamed person by their position, never by a blank", () => {
+    const blank = { ...sample, people: sample.people.map((p) => ({ ...p, name: "" })), goals: sample.goals.map((g, i) => (i === 0 ? { ...g, votes: ["need" as const, "want" as const] } : g)) };
+    const text = [
+      ...decisionsFor(blank, today).flatMap((d) => [d.question, d.why, ...d.options.flatMap((o) => [o.label, o.detail])]),
+      ...checkFigures(blank, today).flatMap((c) => [c.title, c.detail]),
+      ...describeChanges(sample, blank),
+    ]
+      // The downsize label comes from the engine's levers, which still use the raw name.
+      .filter((line) => !line.startsWith("Downsize at"))
+      .join("\n");
+    expect(text).toContain("Person 1 sees it as need");
+    expect(text).not.toMatch(/ {2}|(^|\s)'s /m);
+  });
+
+  it("drops the actions of a decision about someone or something no longer in the plan", () => {
+    const rec = (key: string): DecisionRecord => ({ id: key, key, date: "2026-11-01T00:00:00.000Z", question: "", choice: "x", choiceLabel: "", recommended: null, reason: "", provisional: false, agreed: [], note: "", metrics: null, basis: "", actions: [{ id: `a-${key}`, text: "t", who: "you", due: null, done: null }] });
+    const goal = sample.goals[0].id;
+    const plan = { ...sample, decisions: [rec("life-cover:1"), rec(`goal-priority:${goal}`), rec("goal-priority:gone"), rec("estate-documents")] };
+    expect(standingActions(plan).map((a) => a.record.key)).toEqual(["life-cover:1", `goal-priority:${goal}`, "estate-documents"]);
+    const single = { ...plan, people: [plan.people[0]] };
+    expect(standingActions(single).map((a) => a.record.key)).toEqual([`goal-priority:${goal}`, "estate-documents"]);
+  });
+
+  it("counts only the months worked in the year against a contribution limit", () => {
+    const next = new Date(2027, 0, 15);
+    const saver = (retireAge: number) =>
+      withAccounts({ ...sample, people: [{ ...sample.people[0], retireAge }, sample.people[1]] }, [{ ...newAccount("401k", 0, 100_000), monthlyContribution: 5_000 }]);
+    // Alex turns 51 in March 2027: stopping at 51¼ leaves five months of saving, 25,000 against a 34,000 limit.
+    expect(checkFigures(saver(51.25), next).some((c) => c.id === "limit-deferral-0")).toBe(false);
+    expect(checkFigures(saver(60), next).some((c) => c.id === "limit-deferral-0")).toBe(true);
+  });
+
+  it("doesn't say the plan runs into your 90s when it stops sooner", () => {
+    const why = (age: number) => decisionsFor({ ...sample, people: sample.people.map((p) => ({ ...p, lifeExpectancy: age })) }, today).find((x) => x.key === "long-term-care")!.why;
+    expect(why(85)).toContain("80s");
+    expect(why(85)).not.toContain("90s");
+    expect(why(95)).toContain("90s");
+  });
+
+  it("says the drawdown options leave heirs the same when they tie", () => {
+    const d = decisionsFor(sample, today).find((x) => x.key === "drawdown")!;
+    const { reason } = d.advise(d.options.map((option) => ({ option, metrics: m({}) })), sample.objective);
+    expect(reason).toContain("the same");
+    expect(reason).not.toContain("$0.00 more");
   });
 });

@@ -52,9 +52,8 @@ export const LIMITS: YearLimits[] = [
     hsaSelf: 4_500,
     hsaFamily: 9_000,
     hsaCatchUp55: 1_000,
-    // Not yet in hand for 2027: the 2026 figure stands until it is.
-    socialSecurityMaxAtFullAge: 4_152,
-    sources: ["IRS Notice 2026-66", "IRS Rev. Proc. 2026-24", "SSA 2026 COLA fact sheet"],
+    socialSecurityMaxAtFullAge: 4_188,
+    sources: ["IRS Notice 2026-66", "IRS Rev. Proc. 2026-24", "SSA 2027 COLA fact sheet"],
   },
 ];
 

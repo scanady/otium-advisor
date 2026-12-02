@@ -23,13 +23,15 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
   const [mode, setMode] = useState<"replace" | "add">("replace");
   const [done, setDone] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  // A skipped row leaves out the account or asset it stood for, and replacing would delete that.
+  const blocked = mode === "replace" && (preview?.problems.length ?? 0) > 0;
 
   const download = () => {
     const blob = new Blob(["\uFEFF", toCsv(exportRows(plan))], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "freedom-advisor-accounts-and-income.csv";
+    a.download = "otium-accounts-and-income.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -40,7 +42,7 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
   };
 
   const apply = () => {
-    if (!preview) return;
+    if (!preview || blocked) return;
     update((p) => applyImport(p, preview, mode));
     setDone(`Brought in ${summary(preview)}.`);
     setPreview(null);
@@ -174,16 +176,18 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
                     ]}
                     onChange={setMode}
                   />
-                  <button type="button" className="btn" onClick={apply}>
+                  <button type="button" className="btn" onClick={apply} disabled={blocked}>
                     Bring these in
                   </button>
                   <button type="button" className="link" onClick={() => setPreview(null)}>
                     Cancel
                   </button>
                   <small className="ie__note">
-                    {mode === "replace"
-                      ? "Accounts and other income in the file take the place of what's here. Sections the file leaves out stay as they are."
-                      : "Accounts and income in the file are added. Social Security replaces that person's entry."}
+                    {blocked
+                      ? "Replacing would delete anything a skipped row stood for. Fix those rows and read the file again, or choose Add to it."
+                      : mode === "replace"
+                        ? "Accounts and other income in the file take the place of what's here. Homes and other assets here that aren't in the file are removed, along with their goals. Sections the file leaves out stay as they are."
+                        : "Accounts and income in the file are added. Social Security replaces that person's entry."}
                   </small>
                 </div>
               )}

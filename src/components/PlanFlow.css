@@ -46,7 +46,7 @@
 }
 
 .pflow__link--growth {
-  fill: #5aa5ff;
+  fill: var(--primary-bright);
 }
 
 .pflow__link--shortfall {
@@ -102,7 +102,7 @@
 }
 
 .pflow__node--growth .pflow__bar {
-  fill: #5aa5ff;
+  fill: var(--primary-bright);
 }
 
 .pflow__node--shortfall .pflow__bar {
@@ -126,7 +126,7 @@
 }
 
 .pflow__node--legacy .pflow__bar {
-  fill: #0e7490;
+  fill: var(--teal);
 }
 
 .pflow__node--cushion .pflow__bar {
@@ -137,7 +137,7 @@
   font-size: 12.5px;
   fill: var(--text);
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--surface);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
@@ -202,16 +202,170 @@
 }
 
 .pflow__swatch--growth {
-  background: #5aa5ff;
+  background: var(--primary-bright);
 }
 
 .pflow__swatch--shortfall {
-  background: repeating-linear-gradient(135deg, #fde3e4 0 3px, #e5787c 3px 5px);
+  background: repeating-linear-gradient(135deg, var(--red-soft) 0 3px, var(--red-mid) 3px 5px);
 }
 
 .pflow__focus {
   font-size: 13px;
   color: var(--grey);
+}
+
+/* ---- Narrow screens: the same flow as lists (where it comes from, what it pays for) */
+.pflow-list {
+  display: grid;
+  gap: 20px;
+  margin-top: 10px;
+}
+
+.pflow-list section {
+  display: grid;
+  gap: 10px;
+}
+
+.pflow-list ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pflow-list__title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--grey);
+}
+
+.pflow-list__node {
+  --c: var(--grey);
+  display: grid;
+  gap: 8px;
+}
+
+.pflow-list__node--income,
+.pflow-list__node--assets {
+  --c: var(--green);
+}
+
+.pflow-list__node--saved,
+.pflow-list__node--base {
+  --c: var(--tier-base);
+}
+
+.pflow-list__node--future {
+  --c: var(--primary);
+}
+
+.pflow-list__node--growth {
+  --c: var(--primary-bright);
+}
+
+.pflow-list__node--shortfall {
+  --c: var(--red);
+}
+
+.pflow-list__node--need {
+  --c: var(--tier-need);
+}
+
+.pflow-list__node--want {
+  --c: var(--tier-want);
+}
+
+.pflow-list__node--wish {
+  --c: var(--tier-wish);
+}
+
+.pflow-list__node--legacy {
+  --c: var(--teal);
+}
+
+.pflow-list__node--cushion {
+  --c: var(--green-mid);
+}
+
+.pflow-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.pflow-list__name {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pflow-list__value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.pflow-list__funded {
+  grid-column: 1;
+  font-size: 12.5px;
+  color: var(--grey);
+}
+
+.pflow-list__funded.is-short {
+  color: var(--red);
+}
+
+.pflow-list__bar {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--wash-2);
+  overflow: hidden;
+}
+
+.pflow-list__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--share);
+  min-width: 3px;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.pflow-list__node--shortfall .pflow-list__name,
+.pflow-list__node--shortfall .pflow-list__value {
+  color: var(--red);
+}
+
+.pflow-list__items {
+  gap: 4px !important;
+  padding-left: 14px !important;
+}
+
+.pflow-list__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.pflow-list__items .pflow-list__name {
+  font-weight: 450;
+  color: var(--text);
+}
+
+.pflow-list__items .pflow-list__value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 /* ---- Futures unit chart */
@@ -245,7 +399,7 @@
 }
 
 .futures__dot.is-short {
-  background: #f1a5a8;
+  background: var(--red-line);
 }
 
 .futures__key {

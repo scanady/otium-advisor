@@ -76,7 +76,7 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   color: var(--primary);
 }
 
@@ -215,7 +215,7 @@
 }
 
 .sav__chip:hover {
-  background: #dce4ff;
+  background: var(--primary-soft-2);
 }
 
 .sav__totals {
@@ -265,7 +265,7 @@
 }
 
 .taxmix__seg--taxable {
-  background: #5aa5ff;
+  background: var(--primary-bright);
 }
 
 .taxmix__seg--cash {

@@ -4,7 +4,7 @@ import { Avatar } from "../../components/Avatar";
 import { OtherIncomeFields } from "../../components/OtherIncomeFields";
 import { AutoName, Field, NumberField, Segmented, Slider } from "../../components/fields";
 import { monthAtAge, socialSecurityFactor } from "../../engine";
-import { ageLabel, money, monthLabel, percent } from "../../format";
+import { ageLabel, estimate, monthLabel, percent } from "../../format";
 import { nameOf } from "../../people";
 import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -83,7 +83,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                 </Q>
                 {amount > 0 ? (
                   <p className="su-ss__out">
-                    <b className="num">{money(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
+                    <b className="num">{estimate(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
                     <span className="tag">{percent(factor)} of the age-67 benefit</span>
                   </p>
                 ) : (
