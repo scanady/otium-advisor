@@ -1,69 +1,166 @@
-# Otium · freedom advisor
+# Otium
 
-*Otium* is what the Romans called the time after a working life, spent on what you value. This is a private, goal-first retirement ("freedom") planner that runs only on your computer.
+### Will we be OK when we stop working, and what should we do about it?
+
+**Otium is a private retirement planner you run on your own computer.** You tell it the life you want after work. It tells you, in plain words, whether you're on track, how sure that is, and what to decide next.
+
+![Otium's Overview: freedom in September 2035, needs safe in 67 of 100 futures, sliders to try a different date or saving, and a grid of 100 possible futures](docs/images/overview.png)
+
+<sub>The sample household that ships with Otium. Every figure is made up.</sub>
+
+## Why Otium?
+
+Most people planning retirement end up with one of two things. One is a spreadsheet that gives a single number and no confidence. The other is an advisor's report built around accounts and products, not around the life they actually want. Big questions stay unanswered:
+
+- *Can we stop at 60? What would it take to stop earlier?*
+- *Is our money enough for the things that matter most, even if markets go badly?*
+- *Should we claim Social Security early or wait? Keep the house or downsize?*
+- *What should we ask our planner, tax advisor or lawyer?*
+
+Otium is built to answer exactly those:
+
+- **It starts from your life, not your accounts.** You list your goals (the home, the trips, helping the kids, what you leave behind) and mark each one a *need*, *want* or *wish*. Otium works out what they cost and whether you can pay for them.
+- **It gives you one honest answer.** Instead of a single guess, it replays your plan through 1,000 possible markets: *"Your needs are safe in 67 of 100 futures."*
+- **It helps you decide, not just look.** Each decision (when to stop, how much to save, when to claim) shows its options side by side with their effect, recommends one and explains why.
+- **It's built for two.** Couples sit at one screen. Each partner says what matters in their own words, and nothing gets decided until both agree.
+- **It's completely private.** No account, no cloud, no tracking, no AI. Your plan is one file on your computer.
+
+The name: *otium* is what the Romans called the time after a working life, spent on what you value. Otium calls it **freedom**.
+
+### Who it's for
+
+Individuals and couples in the US who want to understand their own retirement plan. Maybe you're doing it yourself. Maybe you have an advisor and want to check the numbers and come with better questions. Otium knows US tax and Social Security rules. You don't need to be a finance expert: if you can roughly say what you have, what you earn and what you want, Otium does the rest.
+
+## Try it in 2 minutes
+
+With [Node.js](https://nodejs.org/) 22.12+ installed:
 
 ```sh
+git clone https://github.com/scanady/otium-advisor.git && cd otium-advisor
 npm install
-npm start          # opens http://127.0.0.1:5317
-npm run sample     # made-up household on http://127.0.0.1:5318, saved to .sample/ (for testing)
+npm start          # opens http://127.0.0.1:5317 with a sample household to explore
 ```
 
-## Privacy
+When you're ready, click **Set up your plan** to enter your own figures. Full steps: [Quick start](#quick-start).
 
-- The app is served on `127.0.0.1` only and rejects requests addressed to any other host.
-- Your plan is saved to `data/plan.json` in this folder. `data/` is git-ignored. Each save replaces the file whole or not at all, and is refused if the file has changed since the page opened (another window, or a restored backup), so an old window can't overwrite a newer plan; reload to pick it up. A file the app can't open is left untouched and the reason shown. Gaps (a missing section, a field added in a later version) are filled with neutral defaults when it loads. Figures that can't be used as saved (a number saved as null or out of range, an unknown choice, a person who isn't in the plan) are replaced with defaults too, and the page lists each one, with what was saved and what it became, in a notice that stays until dismissed. The repaired plan is written only once you change something; until then `data/plan.json` and the backup of it in `data/backups/` still hold the original.
-- No accounts, cloud, analytics, third-party fonts or scripts, and no LLM calls. A Content-Security-Policy blocks outside connections.
-- Each time the dev server starts, the plan is copied to `data/backups/plan-<date>-<time>.json` (skipped if it matches the newest backup; the newest 20 are kept). That captures where the last session left off; changes made during a session are backed up at the next start. To restore, stop the app, copy a backup over `data/plan.json`, and start it again. To move your plan, copy `data/plan.json`.
-- Development and testing use `npm run sample`, never your plan. New fields reach your plan through migrations in `normalizePlan` (`src/plan.ts`) when the app loads it; nobody edits the file by hand.
+## Contents
 
-## Pages
+- [Why Otium?](#why-otium) · [Who it's for](#who-its-for)
+- [What else it does](#what-else-it-does)
+- [How it works](#how-it-works)
+- [Key concepts](#key-concepts)
+- [Private by construction](#private-by-construction)
+- [Quick start](#quick-start), then [Make your first plan (20 minutes)](docs/quickstart-first-plan.md)
+- [Contributing](#contributing)
+- [License](#license) · [Additional resources](#additional-resources)
 
-- **Set up** (guided): a nine-step session for one or two people, about 20 minutes, that can be paused and resumed: who you are, your picture of freedom in each of your words, goals with each partner's priorities, savings, Social Security and other income, built-in costs, how cautious to be, then your plan and how often to check in.
-- **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next up.
-- **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
-- **Money**, in four tabs: **People** (who you are, pay, when each of you stops working), **Assets** (savings, your home and other assets: property, a business, anything you could sell), **Income** (Social Security with claiming age, other income) and **Protection** (life insurance). Each tab has its own address, e.g. `#/money/assets`.
-- **Decide** (`#/decide`): one guided session, shaped like a working sitting with an advisor, in place of tabs. It opens with a sentence on where you stand and what to look at first, and puts the first suggested item in focus. An **agenda** beside it (on phones, the first screen; tapping an item opens it full screen with ‹ Agenda and Next ›) groups everything as **Now** (the few that matter most, in the order they depend on each other; a due check-in's steps sit on top under "Check-in due"), **Later** (folded, with a count) and **Decided** (folded; each keeps its to-dos and its revisit date, and resurfaces in Now when due). Each item has its own address (`#/decide/<item>`), so Back works and nothing is locked: an item best taken after another says "Best after: …" and can still be decided first. One count beside Decide in the navigation: the items in Now. Older addresses (`#/whatif`, `#/next`, `#/checkin`, `#/decide/session/<stage>`, `#/decide/review…`, `#/decide/<stage>`) still work and are rewritten to the matching item or the session.
-  - **An item in focus** is a decision (the question, why now, options priced side by side on needs safe, everything funded, freedom date and to heirs; the advisor's suggestion with its reason and what would change it; selecting an option shows its effect on the plan right there, and where a decision has a natural dial (freedom date and saving, Social Security claim ages, the stock mix, the spending guardrail) **Something between** puts the control inline with live figures), a figure to confirm against its statement, a reminder no decision settles, or a step of the check-in. Every item shows who can help and the questions to bring. Actions: **We both agree: decide** (nothing is recorded until both of you agree), **Not now** (moves it to Later), **Ask a planner / tax advisor / …** (marks it for that person), and **Next**. After one of these the session moves to the next item and says why it comes next.
-  - **Header**: **How we'll choose** (needs safe in at least a share of market histories, the most you could save) opens in place; **Explore freely** (`#/decide/explore`) is the draft sandbox (date, saving, Social Security age, lifestyle, downsizing, legacy, market outlook, an early death; adopt it with **Make this the plan**), and opened from a decision it offers ‹ Back to that decision; **Questions to ask** (`#/decide/questions`) lists every question to bring, grouped by subject (goals, saving and your freedom date, health cover before Medicare, Social Security, taxes and withdrawals, investing, estate, insurance and care) rather than by professional. Each shows who usually answers it, a "Who's answering" filter narrows the list without regrouping, ticks and a short note on what they said stay in this browser, each question links back to its agenda item, and **Print** prints the view as filtered.
-  - **Check-in**: when one is due (every 3, 6 or 12 months, or started early), its steps (what changed, balances, life changes, spending, goals, assumptions) are the first items of Now, to do in any order, ending in an item that records it and sets the next date.
-- **Assumptions**: cautious / middle / optimistic defaults, and what each assumption moves.
-- **Year by year**: the full projection with commentary and the years when things happen.
+## What else it does
 
-## Model
+- **Lets you try anything without risk.** **Explore freely** is a sandbox; your plan changes only when you say so.
+- **Sends you to the right professional with the right questions.** Every item names who can help (fee-only planner, tax advisor, estate attorney, insurance broker) and the questions to bring, collected into one printable list.
+- **Handles the details that change the answer.** Federal and state tax year by year, required withdrawals and Roth conversions, spousal and survivor Social Security, your home and other assets, life insurance, and costs people forget (health care before and on Medicare, long-term care).
+- **Keeps the plan current.** Check-ins every 3, 6 or 12 months walk you through what changed, like an advisor's review.
 
-Monthly, in today's dollars. Before freedom the balance earns the "while saving" real return, gets the monthly contribution and pays any goals dated before freedom. From freedom, each month's goal costs minus income are withdrawn (grossed up by the withdrawal tax) and the rest earns the "in freedom" real return. Income counts only from the freedom date; Social Security is adjusted for claiming age (70% at 62, 100% at 67, 124% at 70). Inflation matters only for what's fixed in dollars: income that doesn't rise with prices and loan payments, both of which shrink in today's dollars. Otherwise it only converts to future-dollar figures.
+![A decision on Decide: options for freedom date and saving, priced on needs safe, everything funded, freedom date and to heirs, with the advisor's suggestion and a tick box for each partner](docs/images/decision.png)
 
-Each goal's cost grows at a real rate on top of inflation: the rate for its kind (Assumptions → "Costs that rise faster than prices"; health 1.5%, everything else 0% by default) unless the goal sets its own on Goals. A one-time goal that buys an asset buys it at the grown price.
+More screens, page by page: [A tour of Otium](docs/tour.md).
 
-The withdrawal tax is worked out year by year (`src/taxplan.ts`, `src/tax.ts`) unless you type your own. Savings are kept by how they're taxed (each person's pre-tax accounts, Roth, brokerage, cash, HSA). Each year it takes required withdrawals (from 73, or 75 if born 1960 or later, by the IRS Uniform Lifetime Table, or the Joint and Last Survivor Table while a living spouse, taken as the sole beneficiary, is more than 10 years younger), converts to Roth up to a chosen bracket if you choose to, draws the rest in your chosen order (cash and brokerage, then pre-tax, then Roth, with HSA money kept for health costs and drawn for anything else last; or a little from each), and charges federal income tax (2026 brackets, standard and 65+ deductions, the 2025–2028 senior deduction, tax on up to 85% of Social Security, 0/15/20% on gains, the 3.8% investment income tax), the home state's income tax, Medicare's income-related premiums from income and filing status two years earlier, so a survivor is billed on joint thresholds until the first single return is two years back (for the months each person is on Medicare), and the 10% penalty on pre-tax money drawn before 59½. A couple files jointly, the survivor single from the year after the first death, and pre-tax savings roll to the survivor. Indexed amounts stay level in today's dollars; amounts the law doesn't index (Social Security's thresholds, the investment income tax threshold, the senior deduction) shrink with inflation. The share of withdrawals that goes to tax becomes the projection's withdrawal tax. Sources: IRS Rev. Proc. 2025-32 and 2026-35, CMS 2026 and 2027 Medicare premium fact sheets, IRS Pub. 590-B, IRS fact sheet FS-2025-03. Simplified: brokerage is taken as half gain when sold, dividends aren't taxed as earned, Roth money is reachable any time, the rule of 55 isn't applied, and take-home pay stands in for wages when filling brackets.
+## How it works
 
-State tax follows where you live: a home state now and any moves from a date (the "which state is home" decision on Decide). Each year is taxed by the state that's home mid-year, and the state that's home at the last death sets any estate or inheritance tax on what heirs receive. States with full rules live in `src/states/`, one module each, with sources and limits: Florida (no income, estate or inheritance tax) and North Carolina (a flat rate on federal AGI less Social Security and a $25,500 joint / $12,750 single deduction that isn't indexed: 3.99% in 2026, 3.49% in 2027–2029, 3.24% in 2030–2032 and 2.99% from 2033, S.L. 2026-41 §44.1; pensions, IRA withdrawals, conversions and gains taxed; no estate tax). Any other state uses one flat rate you set. To add a state, write its module against `StateRules` (`src/states/types.ts`) and list it in `src/states/index.ts`.
+```mermaid
+flowchart LR
+  A[Set up<br/>9 short steps] --> B[Overview<br/>the answer]
+  B --> C[Decide<br/>one item at a time]
+  C --> B
+  C --> D[Check-in<br/>every 3, 6 or 12 months]
+  D --> C
+```
 
-Each person has their own age for stopping work. Freedom starts when the first of you stops; until the other stops too, their take-home pay counts as income and their share of the monthly saving keeps going (their own accounts plus half of joint ones, or half of a single total). Health cover before Medicare starts for each person when they stop working. Goals and income can start or end when a particular person stops working or once you both have.
+1. **Set up** (about 20 minutes, pause any time): who you are, your picture of freedom, goals, savings, income, built-in costs, how cautious to be.
+2. **Overview** answers in one sentence and shows your biggest moves.
+3. **Decide** takes the open decisions in the order they depend on each other. Try any option and see its effect on the plan right there; **Explore freely** is a sandbox for what-ifs.
+4. **Check-ins** bring the plan back up to date and surface decisions that are due again.
 
-A pension, annuity or other income can be paid as yearly payments or as one lump sum. A lump sum joins your savings in the month it's paid, before or after freedom, and is taxed as you draw on it like the rest of your savings. Yearly payments either rise with inflation (the amount is in today's dollars) or stay a fixed dollar amount that buys less each year; pensions and annuities start fixed, since most have no cost-of-living raise, and part-time work and other income start rising.
+Change any goal, figure or decision and the answer updates at once. See [A tour of Otium](docs/tour.md) for every page.
 
-Your home, other property, a business or anything else you could sell is an asset, kept apart from savings: the plan never spends it unless you plan to sell. Each has a value that grows at its own real rate, what you paid, any loan, net rent or distributions (counted from freedom), and a plan: keep it, sell it, or (for the home you live in) downsize. Loan payments are fixed in dollars of the day, so in today's dollars they shrink with inflation; they count as a cost from freedom, since pay covers them before. A sale brings the price less selling costs, the loan and a flat tax on the gain (after the $250,000 each, $500,000 for a couple, home-sale exclusion) into savings that month. Downsizing sells the home and buys the next one at the same time; the next home's price and its own tax, insurance and upkeep are needs you enter, and the old home's upkeep ends with the sale. Goals can be tied to an asset: the goal that buys it later, and upkeep that only runs while you own it. Assets don't move with the market histories: their values are steady estimates.
+## Key concepts
 
-The home you live in can also be borrowed against with a reverse mortgage: draws as a lump sum or yearly, nothing to repay while you live there, interest building on the balance, repaid from the sale or from what the home leaves, never more than it's worth. A rental's depreciation (claimed so far and each year) is taxed back at 25% when it sells; the rest of the gain at the gains rate.
+- **Freedom** — the time after work. Freedom starts when the first of you stops working.
+- **Needs, wants and wishes** — how much each goal matters. Otium prices them as layers, so you see which ones today's path pays for.
+- **Needs safe in N of 100 futures** — the headline. Your plan is replayed through 1,000 market histories; this is the share in which your needs stay funded.
+- **Steady path** — the plan with average returns every year. Useful for "what changes if…", never a substitute for the headline.
+- **Today's dollars** — every figure is in today's money, so amounts decades out still mean something.
+- **Built-in costs** — costs nearly every household has whether or not they list them. Included by default, sourced, and adjustable.
 
-Each plan runs until both of you reach your plan-through ages. When the first of you dies (the month after their plan-through age), their Social Security stops and the survivor gets the larger of the two benefits, their built-in health costs and the premiums on a policy that insures only them end, and living and travel costs drop to the survivor's share (70%, the same share the early-death check uses by default). Life insurance: premiums are a cost from freedom (fixed in dollars of the day), term cover pays only if the insured dies before it ends, a payout joins savings that month, and a policy that pays at the second death goes to your heirs and counts toward a legacy target. The early-death check on Explore replays the plan with one of you dying at a chosen age: their pay (less what it saved and what they no longer spend) and saving stop, living and travel costs drop to the survivor's share (70% by default), their built-in health costs end, and it finds the life cover that would keep the survivor as funded as the plan is now.
+The full method, including what isn't modelled, is in [How the model works](docs/how-the-model-works.md).
 
-The nest egg needed depends on your legacy choice: live off returns (keep the principal), leave a set amount, or spend it all. When leaving a set amount, what your assets are worth at the end, less selling costs and loans, counts toward it unless you switch that off. An asset whose loan is more than it would sell for leaves a negative amount, which comes off what heirs receive (and can make it negative); the app says so by name wherever assets and what heirs receive are shown, and also when a loan's payment doesn't cover its interest. Needs, wants and wishes are priced as layers so you can see which ones today's path pays for.
+## Private by construction
 
-Built-in costs are added on top of your goals, because nearly every household has them whether or not they're listed: health insurance before Medicare and health care on Medicare (per person, rising faster than inflation), long-term care late in life, and an unplanned-cost cushion (a share of recurring spending). Each has a sourced default and can be adjusted or switched off on Goals. Investment and advice fees are subtracted from returns, and Overview shows what tax and fees cost in dollars.
+- Runs on `127.0.0.1` only; nothing on the network can reach it.
+- No account, cloud, analytics, third-party fonts or scripts, and no AI calls.
+- Your plan is one file, `data/plan.json`, in this folder. It is git-ignored and backed up to `data/backups/` each time the app starts.
 
-Chances come from 1,000 market histories (lognormal monthly returns at your return and swing assumptions) replaying the same cash flows. The histories are fixed, so comparing two plans compares the plans, not the luck.
+Details, backups and how to restore or move your plan: [Your data](docs/your-data.md).
 
-Social Security for a couple follows the spouse and survivor rules: once both have claimed, a spouse gets up to half the other's full-age benefit less their own (someone with no record of their own claims at 67), reduced if taken before 67 and with no credits for waiting; after the first death the survivor keeps the larger benefit as paid, at least 82.5% of the other's full-age benefit if they claimed early, or with the delayed credits they'd built if they hadn't claimed yet. Not modelled: the reduction for a survivor who takes it before their own full age.
+## Quick start
 
-The "in freedom" return and swing describe a 60% stock portfolio. Choosing another mix on Decide moves the return by an assumed 4-point stock premium over high-quality bonds for the difference, and the swing by the mix's own (stocks 17%, bonds 6%, little correlation). A spending guardrail, if you choose one, is replayed in every market history: each January in freedom, savings more than 20% behind the plan's median path trims wants and wishes by the chosen share for that year; needs are never cut. Decide shows how often you'd be trimming.
+### Prerequisites
 
-Not modelled: health-insurance premium help before 65, rules for states without a module (a flat rate stands in), part-year state returns, home-equity lines of credit, a permanent policy's cash value. Decide points to who handles them; Decide marks the recommendations they affect as provisional.
+- [Node.js](https://nodejs.org/) 22.12 or later (comes with npm). Check with `node -v`.
+- [Git](https://git-scm.com/), or download the repository as a ZIP from GitHub.
 
-Figures carry a source: a statement or your estimate, and a date. Changing a figure makes it your estimate as of that day; marking it on Decide, or importing a spreadsheet with **Source** and **As of** columns, records a statement. IRS contribution limits and the Social Security maximum ship in `src/limits.ts` by year, with their sources (IRS Notice 2025-67 and 2026-66, Rev. Proc. 2025-19 and 2026-24, the SSA 2026 fact sheet); a year not yet there uses the latest known. Heirs are assumed to pay 20% on pre-tax accounts they inherit.
+### Install and run
 
 ```sh
-npm test           # engine invariants
+git clone https://github.com/scanady/otium-advisor.git
+cd otium-advisor
+npm install
+npm start
+```
+
+Your browser opens at **http://127.0.0.1:5317** on a sample household. A banner says *"Sample household. Every figure is made up."*
+
+### Make it yours
+
+Click **Set up your plan** in the banner, choose **Just me** or **The two of us**, and follow the nine steps. Everything saves as you type.
+
+To stop Otium, press Ctrl+C in the terminal. Run `npm start` again whenever you want to come back; your plan is where you left it.
+
+### What to do next
+
+- First time? Follow [Make your first plan](docs/quickstart-first-plan.md): what to have on hand, each setup step, and how to read and act on the answer.
+- Want to see every page first? Take [the tour](docs/tour.md).
+- Want to know why a figure is what it is? Read [How the model works](docs/how-the-model-works.md).
+
+## Contributing
+
+Otium is young and there's real work to do. Contributions are welcome, especially if you know personal finance, tax or US state rules. Good places to start:
+
+- **Add your state.** State tax has full rules only for Florida and North Carolina; every other state uses a flat rate. Each state is one self-contained module in `src/states/`.
+- **Fill a gap in the model.** [How the model works](docs/how-the-model-works.md) lists what isn't modelled yet, such as health-insurance subsidies before 65 and part-year state returns.
+- **Check the math.** Find a figure that looks wrong? Open an issue with the sample household or a made-up example. Never share your real plan.
+
+Develop against the made-up household, never your own plan:
+
+```sh
+npm run sample     # http://127.0.0.1:5318, saved to .sample/ (runs alongside npm start)
+npm test
 npm run typecheck
 ```
+
+Before changing a page, read [`PRODUCT.md`](PRODUCT.md) (who it's for, what it must do) and [`DESIGN.md`](DESIGN.md) (visual and interaction rules). Commands, code map and interface review: [Developing Otium](docs/development.md).
+
+## License
+
+This repository doesn't include a license yet.
+
+## Additional resources
+
+- [Make your first plan](docs/quickstart-first-plan.md)
+- [A tour of Otium](docs/tour.md)
+- [How the model works](docs/how-the-model-works.md)
+- [Your data](docs/your-data.md)
+- [Developing Otium](docs/development.md)
+- [`PRODUCT.md`](PRODUCT.md) · [`DESIGN.md`](DESIGN.md)
+
+Otium is a planning tool, not financial, tax or legal advice. It points you to the professionals who can give that.
