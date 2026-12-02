@@ -5,7 +5,7 @@ import { money, monthLabelLong } from "../format";
 import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
-import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { AnnualField, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
 import "./PoliciesEditor.css";
 
 interface Props {
@@ -29,7 +29,10 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
 
   const patch = (id: string, change: Partial<Policy>) => update((p) => ({ ...p, policies: p.policies.map((x) => (x.id === id ? { ...x, ...change } : x)) }));
   const add = (insured: Policy["insured"]) => update((p) => ({ ...p, policies: [...p.policies, newPolicy(insured)] }));
-  const remove = (id: string) => update((p) => ({ ...p, policies: p.policies.filter((x) => x.id !== id) }));
+  const remove = (id: string) => {
+    const gone = plan.policies.find((x) => x.id === id);
+    update((p) => ({ ...p, policies: p.policies.filter((x) => x.id !== id) }), { undo: gone ? `Removed ${policyLabel(gone, plan.people)}` : undefined });
+  };
   const nameOf = (i: number) => plan.people[i]?.name?.trim() || `Person ${i + 1}`;
 
   return (
@@ -150,9 +153,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
             )}
           </span>
         </Field>
-        <Field label="Premium a year" hint="Fixed dollars of the day. Counted as a cost from freedom; your pay covers it before.">
-          <AnnualAmount label={`${label}: premium`} value={p.premium} onChange={(premium) => patch({ premium })} />
-        </Field>
+        <AnnualField label="Premium" amountLabel={`${label}: premium`} hint="Fixed dollars of the day. Counted as a cost from freedom; your pay covers it before." value={p.premium} onChange={(premium) => patch({ premium })} />
         {p.kind === "term" && (
           <Field label="Cover ends">
             {p.ends ? (

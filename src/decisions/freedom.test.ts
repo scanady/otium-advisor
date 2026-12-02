@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyDerived } from "../derive";
-import { project } from "../engine";
+import { project, shiftRetirement } from "../engine";
 import { listFigures } from "../figures";
-import { money } from "../format";
-import { samplePlan, type Plan } from "../plan";
-import { decisionsFor, recordDecision } from ".";
+import { estimate, outOf100 } from "../format";
+import { blankPlan, samplePlan, type Plan } from "../plan";
+import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
+import { safe } from "./objective";
 
 const today = new Date(2026, 11, 1);
 
@@ -20,7 +21,8 @@ describe.each([
   ["a balance a little different", withBalance(1_234_567)],
   ["a larger balance", withBalance(2_100_000)],
 ])("decisions that apply an amount, on %s", (_, make) => {
-  const plan = make();  const decisions = decisionsFor(plan, today);
+  const plan = make();
+  const decisions = decisionsFor(plan, today);
   const advice = { recommended: null, reason: "", flip: null };
   const take = (key: string, option: string) => {
     const d = decisions.find((x) => x.key === key)!;
@@ -34,7 +36,7 @@ describe.each([
     const after = project(next, { today, runs: 0 });
     expect(after.gap).toBeLessThanOrEqual(0);
     expect(after.requiredMonthly ?? 0).toBeLessThanOrEqual(next.savings.monthlyContribution);
-    expect(o.label).toContain(money(next.savings.monthlyContribution));
+    expect(o.label).toContain(estimate(next.savings.monthlyContribution));
   });
 
   it("names the cover it enters exactly, rounded up", () => {
@@ -42,7 +44,7 @@ describe.each([
     const o = d.options.find((x) => x.id === "term")!;
     const added = o.apply!(plan).policies.at(-1)!;
     expect(added.benefit % 10_000).toBe(0);
-    expect(o.label).toContain(money(added.benefit));
+    expect(o.label).toContain(estimate(added.benefit));
   });
 
   it("a figure a decision adds is recorded as set today, not left to be checked", () => {
@@ -51,5 +53,123 @@ describe.each([
     const added = listFigures(next).filter((f) => f.kind === "policy" && !listFigures(plan).some((g) => g.key === f.key));
     expect(added.length).toBe(1);
     expect(next.sources[added[0].key]).toEqual({ kind: "estimate", asOf: "2026-12-01" });
+  });
+});
+
+/** The first-run couple of the review: both working to 60, $850,000 saved, $3,000 a month, $6,500 a month to live on. Nothing keeps needs safe. */
+const firstRun = (): Plan => {
+  const b = blankPlan(today);
+  return applyDerived(
+    b,
+    {
+      ...b,
+      people: [
+        { ...b.people[0], name: "Sam", birthYear: 1972, workIncome: 110_000 },
+        { ...b.people[1], name: "Riley", birthYear: 1975, workIncome: 85_000 },
+      ],
+      savings: { ...b.savings, balance: 850_000, monthlyContribution: 3_000 },
+      goals: [{ ...b.goals[0], amount: 6_500 * 12 }],
+    },
+    today,
+  );
+};
+
+const advisorOn = (plan: Plan) => {
+  const { priced, reach } = priceWithReach(plan, today);
+  const freedom = advisorView(plan, priced, null, today, reach).items.find((i) => i.decision.key === "freedom-date")!;
+  return { priced, reach, freedom };
+};
+const record = (plan: Plan, v: DecisionView, option: string) =>
+  applyDerived(plan, recordDecision(plan, v.decision, v.decision.options.find((o) => o.id === option)!, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today), today);
+
+describe("when nothing keeps needs safe at the household's bar", () => {
+  const plan = firstRun();
+  const { priced, reach, freedom } = advisorOn(plan);
+  const at = (id: string) => priced["freedom-date"][id];
+
+  it("says so, recommends nothing and offers the best compromise as one", () => {
+    expect(freedom.decision.options.filter((o) => !o.reaches).some((o) => safe(at(o.id), plan.objective))).toBe(false);
+    expect(freedom.advice.recommended).toBeNull();
+    expect(freedom.advice.reason).toContain(`Nothing here keeps needs safe in ${outOf100(plan.objective.needsSafe)} futures`);
+    const { compromise } = freedom.advice.shortfall!;
+    expect(compromise).not.toBeNull();
+    expect(freedom.decision.options.find((o) => o.id === compromise)!.reaches).toBeUndefined();
+    expect(at(compromise!).needsLast).toBeGreaterThan(at("keep").needsLast);
+  });
+
+  it("prices what would reach the bar, and each does reach it where one step less does not", () => {
+    expect(reach).toMatchObject({ shift: expect.any(Number), saving: expect.any(Number), trim: expect.any(Number) });
+    const ids = freedom.advice.shortfall!.reaches;
+    expect(ids.sort()).toEqual(["safe-date", "safe-saving", "safe-trim"]);
+    for (const id of ids) {
+      const o = freedom.decision.options.find((x) => x.id === id)!;
+      expect(safe(at(id), plan.objective), id).toBe(true);
+      expect(o.detail, id).toMatch(/\S/);
+    }
+    // The least: one month, $50 or one point less falls short.
+    const shorter = (p: Plan) => safe(decisionMetrics(p, today), plan.objective);
+    const date = freedom.decision.options.find((o) => o.id === "safe-date")!;
+    expect(shorter(date.apply!(plan))).toBe(true);
+    expect(shorter(shiftRetirement(plan, reach!.shift! - 1, today))).toBe(false);
+    expect(shorter(trimBy(plan, reach!.trim! - 1))).toBe(false);
+  });
+
+  it("does not call a derived figure something the household said", () => {
+    expect(plan.objective.maxMonthlySavingAuto).toBe(true);
+    const words = freedom.decision.options.flatMap((o) => [o.label, o.detail, o.ruledOut ?? "", o.caveat ?? ""]).join(" ");
+    expect(words).not.toMatch(/you said/i);
+    expect(freedom.decision.options.find((o) => o.id === "safe-saving")!.ruledOut).toContain("your pay suggests");
+    const typed = { ...plan, objective: { ...plan.objective, maxMonthlySavingAuto: false, maxMonthlySaving: 6_000 } };
+    const own = decisionsFor(typed, today).find((x) => x.key === "freedom-date")!.options.find((o) => o.id === "saving")!;
+    expect(own.ruledOut).toContain("you set");
+  });
+
+  it("is not raised again for the next small step once a compromise is recorded", () => {
+    const compromise = freedom.advice.shortfall!.compromise!;
+    const next = record(plan, freedom, compromise);
+    const again = advisorOn(next).freedom;
+    expect(again.status.record?.choice).toBe(compromise);
+    // The plan it left is still short of the bar, so a year more scores better but is not a different answer.
+    expect(again.advice.shortfall).toBeDefined();
+    expect(again.status.revisit).toEqual([]);
+  });
+
+  it("is raised again when what it rested on changes", () => {
+    const next = record(plan, freedom, freedom.advice.shortfall!.compromise!);
+    const changed = { ...next, people: next.people.map((p) => ({ ...p, retireAge: p.retireAge + 1 })) };
+    expect(advisorOn(changed).freedom.status.revisit.join(" ")).toContain("Something it rested on has changed");
+  });
+
+  it("recommends again once the plan can reach the bar, and says so as the advisor changing its answer", () => {
+    const next = record(plan, freedom, freedom.advice.shortfall!.compromise!);
+    const richer = { ...next, savings: { ...next.savings, balance: next.savings.balance * 4 } };
+    const v = advisorOn(richer).freedom;
+    expect(v.advice.shortfall).toBeUndefined();
+    expect(v.advice.recommended).not.toBeNull();
+  });
+});
+
+const trimBy = (plan: Plan, percent: number) => ({ ...plan, goals: plan.goals.map((g) => ({ ...g, amount: Math.round(g.amount * (1 - percent / 100)) })) });
+
+describe("the amount a saving option names is the amount it applies", () => {
+  const fromLabel = (label: string) => Number(/\$([\d,]+) a month/.exec(label)![1].replace(/,/g, ""));
+  const cases: [string, () => Plan][] = [
+    ["the first-run couple", firstRun],
+    ["the sample", samplePlan],
+    ["a small balance", () => ({ ...samplePlan(), savings: { ...samplePlan().savings, balance: 900_000 } })],
+  ];
+  it.each(cases)("on %s: the label, rounded as estimate shows it, is what is set, and it still funds everything", (_, make) => {
+    const plan = make();
+    const { freedom } = advisorOn(plan);
+    for (const id of ["saving", "safe-saving", "stretch"]) {
+      const o = freedom.decision.options.find((x) => x.id === id);
+      if (!o) continue;
+      const applied = applyDerived(plan, o.apply!(plan), today).savings.monthlyContribution;
+      expect(fromLabel(o.label), id).toBe(applied);
+      expect(o.label, id).toContain(estimate(applied));
+      if (id === "saving") expect(project(applyDerived(plan, o.apply!(plan), today), { today, runs: 0 }).gap, id).toBeLessThanOrEqual(0);
+    }
+    // At least the funding saving was checked.
+    expect(freedom.decision.options.some((o) => o.id === "saving")).toBe(true);
   });
 });

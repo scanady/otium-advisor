@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { project } from "../engine";
 import { samplePlan, type Plan } from "../plan";
-import { buildFlow } from "./PlanFlow";
+import { buildFlow, incomeBandLabel } from "./PlanFlow";
 
 const today = new Date(2026, 10, 1);
 const sum = (xs: { value: number }[]) => xs.reduce((a, x) => a + x.value, 0);
@@ -29,5 +29,27 @@ describe("buildFlow", () => {
     const shortTo = f.links.filter((l) => l.kind === "shortfall").map((l) => l.target);
     expect(shortTo).not.toContain("u-base");
     expect(shortTo).toContain("u-wish");
+  });
+});
+
+describe("incomeBandLabel", () => {
+  const month = (plan: Plan) => project(plan, { today, runs: 0, skipEarliest: true }).timeline.freedom;
+
+  it("calls pay pay, not Social Security, when no Social Security is entered", () => {
+    const plan = samplePlan();
+    const noSs: Plan = { ...plan, income: plan.income.filter((i) => i.kind !== "social-security"), people: plan.people.map((p) => ({ ...p, workIncome: 90_000 })) };
+    expect(incomeBandLabel(noSs, month(noSs))).toBe("Pay");
+  });
+
+  it("lists pay and Social Security when someone works past freedom and Social Security is entered", () => {
+    const plan = samplePlan();
+    const label = incomeBandLabel(plan, month(plan));
+    expect(label).toBe("Pay and Social Security");
+  });
+
+  it("leaves pay out when nobody works after freedom", () => {
+    const plan = samplePlan();
+    const retired: Plan = { ...plan, people: plan.people.map((p) => ({ ...p, workIncome: 0 })) };
+    expect(incomeBandLabel(retired, month(retired))).toBe("Social Security");
   });
 });

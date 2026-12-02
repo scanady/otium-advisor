@@ -4,7 +4,7 @@ import { applyDerived } from "../derive";
 import { project } from "../engine";
 import { listFigures, materiality } from "../figures";
 import { advise } from "../guidance";
-import { samplePlan, type Plan } from "../plan";
+import { blankPlan, samplePlan, type Plan } from "../plan";
 import { buildAgenda, FIGURES_ID, GOALS_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
 import { putAsked, putHandled, putLater } from "./parking";
 import { stableView } from "./stableView";
@@ -166,16 +166,39 @@ describe("agenda", () => {
     const { text } = moveOn(agenda, from, "decided");
     expect(text).toContain(`Decided: ${from.label}.`);
     expect(text).toContain(next.label);
-    const last = agenda.items.at(-1)!;
-    expect(nextAfter(agenda, last.id)).toBe(agenda.items[0]);
+    // Wrapping round, and from something opened out of Later, it is Now that comes next.
+    expect(nextAfter(agenda, agenda.now.at(-1)!.id)).toBe(agenda.now[0]);
+    expect(nextAfter(agenda, agenda.later[0].id)).toBe(agenda.now[0]);
     const social = agenda.byId.get("social-security")!;
-    expect(moveOn({ ...agenda, checkin: [], now: [], later: [social] }, from, "later").next).toBe(social);
+    expect(moveOn({ ...agenda, checkin: [], now: [], later: [social] }, from, "later").next).toBeNull();
+    expect(moveOn({ ...agenda, checkin: [], now: [], later: [social] }, from, "later").text).toContain("Nothing else is in Now");
     expect(moveOn({ ...agenda, checkin: [], now: [], later: [] }, from, "later").text).toContain("last thing");
+    expect(moveOn(agenda, from, "decided", agenda, "Save $17,200 a month").text).toContain("You chose: Save $17,200 a month.");
     // After it is decided it has left Now; "next" is still what followed it, and it must be somewhere in Now or Later.
     const decided: Agenda = { ...agenda, now: agenda.now.filter((i) => i.id !== from.id), later: agenda.later };
     const after = moveOn(decided, from, "decided", agenda);
     expect(after.next!.id).toBe(next.id);
-    expect(decided.now.concat(decided.later).map((i) => i.id)).toContain(after.next!.id);
+    expect(decided.now.map((i) => i.id)).toContain(after.next!.id);
+  });
+
+  it("never names as next something that isn't in Now, such as the second of two like decisions", () => {
+    // One life cover decision per person: one is in Now and the other waits in Later.
+    const b = blankPlan(today);
+    const couple = applyDerived(b, { ...b, people: [{ ...b.people[0], name: "Sam", birthYear: 1972, workIncome: 110_000 }, { ...b.people[1], name: "Riley", birthYear: 1975, workIncome: 85_000 }], savings: { ...b.savings, balance: 850_000, monthlyContribution: 3_000 }, goals: [{ ...b.goals[0], amount: 78_000 }] }, today);
+    const { agenda: bare } = agendaOf(couple);
+    const cover = bare.items.filter((i) => i.id.startsWith("life-cover:"));
+    expect(cover.map((i) => i.group).sort()).toEqual(["later", "now"]);
+    for (const i of bare.items) {
+      const next = nextAfter(bare, i.id);
+      expect(next === null || next.group === "now", `${i.id} → ${next?.id}`).toBe(true);
+    }
+  });
+
+  it("puts nothing on the table for a blank plan", () => {
+    const blank = blankPlan(today);
+    const { agenda: none } = agendaOf(blank);
+    expect(none).toMatchObject({ items: [], now: [], later: [], decided: [], count: 0, first: null });
+    expect(nextAfter(none, "freedom-date")).toBeNull();
   });
 });
 
@@ -184,14 +207,14 @@ describe("a decision just recorded", () => {
     const plan = samplePlan();
     const priced = priceDecisions(plan, today);
     const material = [...materiality(plan, listFigures(plan), today)];
-    const before = stableView(plan, { plan, priced, material }, new Map(), today);
+    const before = stableView(plan, { plan, priced, reach: null, material }, new Map(), today);
     const v = before.view.items.find((i) => i.decision.key === "freedom-date")!;
     const option = v.decision.options.find((o) => o.id === v.advice.recommended)!;
     expect(option.apply).toBeDefined();
     const next = recordDecision(plan, v.decision, option, { agreed: [true, true], note: "", advice: v.advice, metrics: priced["freedom-date"][option.id] }, today);
 
     // The prices still belong to the plan before the decision: they are not read against the plan it made.
-    const meanwhile = stableView(next, { plan, priced, material }, before.said, today);
+    const meanwhile = stableView(next, { plan, priced, reach: null, material }, before.said, today);
     const during = meanwhile.view.items.find((i) => i.decision.key === "freedom-date")!;
     expect(during.status.record).not.toBeNull();
     expect(during.status.revisit).toEqual([]);
@@ -199,7 +222,7 @@ describe("a decision just recorded", () => {
     expect(a.byId.get("freedom-date")).toMatchObject({ group: "decided", state: "decided" });
 
     // And once they are worked out for the new plan, it isn't flagged either.
-    const settled = stableView(next, { plan: next, priced: priceDecisions(next, today), material }, meanwhile.said, today);
+    const settled = stableView(next, { plan: next, priced: priceDecisions(next, today), reach: null, material }, meanwhile.said, today);
     expect(settled.view.items.find((i) => i.decision.key === "freedom-date")!.status.revisit).toEqual([]);
   });
 

@@ -178,7 +178,7 @@ export function SavingsEditor({ plan, update, before }: Props) {
                     </span>
                     <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
                   </span>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => set((x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) }))}>
+                  <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => setSavings(p, (x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) })), { undo: `Removed ${label}` })}>
                     <Trash2 size={16} strokeWidth={1.8} />
                   </button>
                 </li>

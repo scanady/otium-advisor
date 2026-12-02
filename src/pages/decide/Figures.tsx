@@ -1,6 +1,7 @@
 import { Check as CheckIcon, CircleAlert, Info } from "lucide-react";
 import { useMemo } from "react";
 import { NumberField, Segmented, WhenPicker } from "../../components/fields";
+import { TaxableNowField } from "../../components/TaxBasics";
 import { FIGURE_KIND_LABEL, figureStatus, isoDay, type Check, type Figure } from "../../figures";
 import { estimate, money, percent } from "../../format";
 import type { Plan, Residence, SourceKind } from "../../plan";
@@ -131,16 +132,7 @@ export function TaxSettings({ plan, update }: { plan: Plan; update: PageProps["u
         )}
       </div>
       <p className="note">Each year is taxed by the state that's home in the middle of it; part-year returns aren't split.</p>
-      <div className="dc-row">
-        {t.taxableNow === null ? (
-          <button type="button" className="btn btn--line btn--sm" onClick={() => set({ taxableNow: 0 })}>
-            Add this year's taxable income
-          </button>
-        ) : (
-          <NumberField kind="money" label="Taxable income this year" value={t.taxableNow} min={0} onChange={(n) => set({ taxableNow: n })} width="9rem" />
-        )}
-        <span className="note">Last year's Form 1040, line 15, is a good guide. It sets your bracket now, for Roth or traditional, and for tax on anything you draw before freedom.</span>
-      </div>
+      <TaxableNowField plan={plan} update={update} />
     </section>
   );
 }

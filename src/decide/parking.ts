@@ -34,7 +34,23 @@ export interface Parking {
   handle: (id: string) => void;
   /** Back to the agenda as the plan calls for it. */
   clear: (id: string) => void;
+  /** Puts one item's place on the shelves back as it was (see `shelved`). */
+  restore: (id: string, was: Shelved) => void;
 }
+
+/** Where one item sat on the shelves. */
+export type Shelved = { later?: string; asked?: Advisor; handled?: string };
+
+export const shelved = (p: Parked, id: string): Shelved => ({ later: p.later[id], asked: p.asked[id], handled: p.handled[id] });
+
+export const reshelve = (p: Parked, id: string, was: Shelved): Parked => {
+  const c = clearParked(p, id);
+  return {
+    later: was.later ? { ...c.later, [id]: was.later } : c.later,
+    asked: was.asked ? { ...c.asked, [id]: was.asked } : c.asked,
+    handled: was.handled ? { ...c.handled, [id]: was.handled } : c.handled,
+  };
+};
 
 /** The household's shelf: what is set aside until later, handed to someone, or dealt with. One hook for the whole app, so the count and the page agree. */
 export function useParking(today: Date): Parking {
@@ -52,5 +68,6 @@ export function useParking(today: Date): Parking {
     ask: useCallback((id, who) => setParked((p) => putAsked(p, id, who)), []),
     handle: useCallback((id) => setParked((p) => putHandled(p, id, today)), [today]),
     clear: useCallback((id) => setParked((p) => clearParked(p, id)), []),
+    restore: useCallback((id, was) => setParked((p) => reshelve(p, id, was)), []),
   };
 }

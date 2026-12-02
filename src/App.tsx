@@ -1,7 +1,7 @@
 import { Settings } from "./components/Settings";
 import { Lock } from "lucide-react";
 import { MainNav } from "./components/MainNav";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OutcomeBar } from "./components/answer";
 import { TodayProvider } from "./components/today";
 import { advise, nextSteps } from "./guidance";
@@ -9,28 +9,61 @@ import { useAgenda } from "./decide/useAgenda";
 import { patchDraft } from "./pages/decide/checkin/draft";
 import { decideAt, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
-import { isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
+import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
 import { createSaver, openPlan, putPlan } from "./persist";
 import { AssumptionsPage } from "./pages/AssumptionsPage";
-import { GoalsPage } from "./pages/GoalsPage";
-import { MoneyPage } from "./pages/MoneyPage";
+import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
+import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import type { PageId, PageProps, UpdatePlan } from "./pages/types";
+import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/types";
 import { YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
 import { reviewState } from "./review";
 import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { DecidePage } from "./pages/DecidePage";
+import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
+import { UndoToast, type Undoable } from "./components/UndoToast";
 import { useAdvisor } from "./useAdvisor";
 import { useProjection } from "./useProjection";
 
-/** `#/money/assets` → page "money", section "assets". Addresses from before Decide became one session are rewritten in place. */
-const routeFromHash = (): Route => {
-  const { route, canonical } = parseHash(location.hash);
-  if (canonical) history.replaceState(null, "", canonical);
-  return route;
+/** `#/money/assets` → page "money", section "assets". Addresses from before Decide became one session are rewritten in place. `missing` when the address names nothing here. */
+const routeFromHash = (): Route & { missing: boolean } => {
+  let { route, canonical } = parseHash(location.hash);
+  // Set up always opens on a step: `#/setup` goes to where the household left off, as `#/setup/<step>`.
+  if (route.page === "setup" && setupStepIndex(route.section) < 0) {
+    const id = SETUP_STEPS[resumeStep()].id;
+    route = { page: "setup", path: [id], section: id };
+    canonical = `#/setup/${id}`;
+  }
+  if (canonical) history.replaceState(history.state, "", canonical);
+  const [first] = (canonical ?? location.hash).replace(/^#\/?/, "").split("/").filter(Boolean);
+  const tabs = route.page === "goals" ? GOALS_TABS : route.page === "money" ? MONEY_TABS : null;
+  const missing = (first !== undefined && !PAGES.some((p) => p.id === first)) || (tabs !== null && route.section !== null && !tabs.some((t) => t.id === route.section));
+  return { ...route, missing };
 };
+
+/** What the tab says: the place first, then the app, so a row of tabs and the history list tell places apart. */
+const titleFor = ({ page, path, missing }: Route & { missing: boolean }): string => {
+  if (missing) return "Not found · Otium";
+  const label = PAGES.find((p) => p.id === page)!.label;
+  if (page === "decide") return path[0] === "explore" ? "Decide · Explore · Otium" : path[0] === "questions" ? "Decide · Questions to ask · Otium" : "Decide · Otium";
+  if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Otium`;
+  return `${label} · Otium`;
+};
+
+/** An address that names nothing here (a mistyped or old link): say so and offer the way home, instead of showing some other page. */
+function NotFound() {
+  return (
+    <section className="not-found" aria-labelledby="not-found-title">
+      <h1 id="not-found-title">That page isn't here</h1>
+      <p>Nothing in Otium lives at this address. It may be an old link or a typing slip.</p>
+      <a className="btn" href="#/overview">
+        Go to Overview
+      </a>
+    </section>
+  );
+}
 
 type SaveState = "loading" | "saved" | "saving" | "error";
 
@@ -53,19 +86,43 @@ export function App() {
   const setScenario = useCallback((p: Plan | null) => setDraft((d) => (p ? { plan: p, base: d?.base ?? planRef.current ?? p } : null)), []);
   const dirty = useRef(false);
   const routeFromHashPage = useRef(route);
+  // Scroll position of each address, so Back returns to where you were rather than the top. Forward navigation starts at the top, as before.
+  const scrolls = useRef(new Map<string, number>());
+  const restoreTo = useRef<number | null>(null);
 
   useEffect(() => {
-    const onHash = () => {
+    history.scrollRestoration = "manual";
+    // The entries this page makes carry a mark; one without it is new, one with it is being returned to.
+    if (history.state?.otium !== 1) history.replaceState({ ...history.state, otium: 1 }, "");
+    const onHash = (e: HashChangeEvent) => {
+      scrolls.current.set(new URL(e.oldURL).hash, window.scrollY);
+      const returning = history.state?.otium === 1;
+      if (!returning) history.replaceState({ ...history.state, otium: 1 }, "");
       const next = routeFromHash();
-      // Switching sections within a page keeps the scroll near the tabs; a new page, or another item in Decide (each its own conversation), starts at the top.
       const was = routeFromHashPage.current;
-      if (next.page !== was.page || (next.page === "decide" && next.section !== was.section)) window.scrollTo({ top: 0 });
+      const saved = returning && next.page !== "setup" ? scrolls.current.get(location.hash) : undefined;
+      if (saved !== undefined) restoreTo.current = saved;
+      // Switching sections within a page keeps the scroll near the tabs; a new page, or another item in Decide (each its own conversation), starts at the top.
+      else if (next.page !== was.page || (next.page === "decide" && next.section !== was.section)) window.scrollTo({ top: 0 });
       routeFromHashPage.current = next;
       setRoute(next);
     };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
+
+  useLayoutEffect(() => {
+    const y = restoreTo.current;
+    if (y === null) return;
+    restoreTo.current = null;
+    // The page may still be growing to its height: keep trying for a moment.
+    let frames = 0;
+    const step = () => {
+      window.scrollTo({ top: y });
+      if (Math.abs(window.scrollY - y) > 2 && ++frames < 40) requestAnimationFrame(step);
+    };
+    step();
+  }, [route]);
 
   useEffect(() => {
     // StrictMode runs this twice in development: only the last run's answer is used.
@@ -90,14 +147,20 @@ export function App() {
     };
   }, []);
 
+  const [retrying, setRetrying] = useState(false);
   const saver = useMemo(
     () =>
       createSaver(putPlan, (r) => {
         setSave(r.state);
         setSaveError(r.state === "error" ? r.message : null);
+        if (r.state !== "saving") setRetrying(false);
       }),
     [],
   );
+  const retrySave = () => {
+    setRetrying(true);
+    saver.flush();
+  };
 
   // Autosave shortly after the last change.
   useEffect(() => {
@@ -119,13 +182,52 @@ export function App() {
     };
   }, [saver]);
 
+  // The last removal on offer, with the plan as it was just before it. The next change of any kind takes it away.
+  const [offer, setOffer] = useState<(Undoable & { before: Plan; onUndo?: () => void }) | null>(null);
+  const offers = useRef(0);
   const update: UpdatePlan = useCallback(
-    (fn) => {
+    (fn, options) => {
+      const before = planRef.current;
+      if (!before) return;
       dirty.current = true;
-      setPlan((p) => (p ? applyDerived(p, fn(p), today) : p));
+      const next = applyDerived(before, fn(before), today);
+      planRef.current = next;
+      setPlan(next);
+      setOffer(options?.undo ? { id: ++offers.current, text: options.undo, before, onUndo: options.onUndo } : null);
     },
     [today],
   );
+  const undo = useCallback(() => {
+    if (!offer) return;
+    dirty.current = true;
+    planRef.current = offer.before;
+    setPlan(offer.before);
+    setOffer(null);
+    offer.onUndo?.();
+    // The button that was pressed is gone: keep the place in the page rather than dropping to its start.
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [offer]);
+
+  useEffect(() => {
+    document.title = titleFor(route);
+  }, [route]);
+
+  // The notices at the foot of the page keep what is focused out from under them: scroll-padding follows their height.
+  const watchToasts = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      root.style.setProperty("--toast-h", h > 0 ? `${h + 20}px` : "0px");
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--toast-h");
+    };
+  }, []);
 
   const go = useCallback((id: PageId, sub?: string) => {
     location.hash = sub ? `#/${id}/${sub}` : `#/${id}`;
@@ -160,18 +262,29 @@ export function App() {
   }, [page, result, settling, baseline?.page]);
 
   if (!plan || !result || !agenda) {
-    return (
+    return save === "error" ? (
       <div className="boot">
-        <p role={save === "error" ? "alert" : undefined}>{save === "error" ? saveError : "Opening your plan…"}</p>
+        <div className="boot__error" role="alert">
+          <h1>Your plan couldn't be opened</h1>
+          <p>{saveError}</p>
+          <p>Your last copies are kept in data/backups/ in the Otium folder. Nothing was changed.</p>
+          <button type="button" className="btn" onClick={() => location.reload()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className="boot">
+        <p>Opening your plan…</p>
       </div>
     );
   }
 
   const props: PageProps = { plan, result, update, levers, recs, advisor, go, openWhatIf, section, path, agenda, agendaReady: rankingsReady, parking, progress, today };
-  const showBar = page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
+  const showBar = !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
   const review = reviewNow!;
   // The one count: what is in Now on Decide. Hidden until every worker behind it has answered, so it never changes under you.
-  const decideCount = rankingsReady ? agenda.count : 0;
+  const decideCount = rankingsReady && hasPricedGoal(plan) && (plan.savings.balance > 0 || plan.savings.monthlyContribution > 0) ? agenda.count : 0;
   // One "Set up your plan" per screen: the sample banner, the Overview card or its empty state, the top bar of a blank plan, or this card.
   const pageOffersSetup = plan.synthetic || page === "overview" || page === "setup" || (showBar && isBlankPlan(plan));
   // Likewise for the check-in: Overview has its own prompt, and on Decide it is on the agenda.
@@ -202,7 +315,7 @@ export function App() {
             <small>freedom advisor</small>
           </span>
         </a>
-        <MainNav page={page} decideCount={decideCount} />
+        <MainNav page={route.missing ? null : page} decideCount={decideCount} />
         {showReviewCard && (
           <div className={`review-card review-card--${review.state}`}>
             {review.state === "setup" ? (
@@ -248,7 +361,7 @@ export function App() {
           </b>
           <span className={`status status--${save}`} role="status">
             <i className="status__dot" aria-hidden />
-            {save === "error" ? saveError ?? "Not saved" : save === "saving" ? "Saving…" : save === "loading" ? "Loading…" : "Saved"}
+            {save === "error" ? "Not saved" : save === "saving" ? "Saving…" : save === "loading" ? "Loading…" : "Saved"}
           </span>
         </div>
         <Settings />
@@ -301,22 +414,51 @@ export function App() {
 
       <main className="main" id="main" tabIndex={-1}>
         <TodayProvider today={today}>
-          {page === "overview" && <OverviewPage {...props} />}
-          {page === "goals" && <GoalsPage {...props} />}
-          {page === "money" && <MoneyPage {...props} />}
-          {page === "assumptions" && <AssumptionsPage {...props} />}
-          {page === "years" && <YearsPage {...props} />}
-          {page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
-          {page === "setup" && <SetupPage {...props} />}
+          {route.missing && <NotFound />}
+          {!route.missing && page === "overview" && <OverviewPage {...props} />}
+          {!route.missing && page === "goals" && <GoalsPage {...props} />}
+          {!route.missing && page === "money" && <MoneyPage {...props} />}
+          {!route.missing && page === "assumptions" && <AssumptionsPage {...props} />}
+          {!route.missing && page === "years" && <YearsPage {...props} />}
+          {!route.missing && page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
+          {!route.missing && page === "setup" && <SetupPage {...props} />}
         </TodayProvider>
       </main>
 
         <footer className="foot">
           <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
-          <p>
-            Your plan is stored in <code>data/plan.json</code> in this folder, and also cached in this browser's localStorage.
-          </p>
+          <p>Your plan is saved in the Otium folder on this computer.</p>
         </footer>
+      </div>
+      <div className="toasts" ref={watchToasts}>
+        {save === "error" && (
+          <div className="toast toast--error" role="alert">
+            <div className="toast__body">
+              <b>Not saved</b>
+              {saveError?.includes("has changed since") ? (
+                <span>{saveError}</span>
+              ) : (
+                <>
+                  <span>Couldn't save your plan. Check the Otium folder can be written to, then Try again.</span>
+                  <details className="toast__details">
+                    <summary>Details</summary>
+                    <code>{saveError}</code>
+                  </details>
+                </>
+              )}
+            </div>
+            {saveError?.includes("has changed since") ? (
+              <button type="button" className="toast__action" onClick={() => location.reload()}>
+                Reload
+              </button>
+            ) : (
+              <button type="button" className="toast__action" onClick={retrySave} disabled={retrying}>
+                {retrying ? "Trying…" : "Try again"}
+              </button>
+            )}
+          </div>
+        )}
+        <UndoToast offer={offer} onUndo={undo} onDismiss={() => setOffer(null)} />
       </div>
     </div>
   );

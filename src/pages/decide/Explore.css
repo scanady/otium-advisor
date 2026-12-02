@@ -110,15 +110,31 @@
 }
 
 .wi-hero .wi-answer {
+  display: grid;
+  gap: 6px;
   color: var(--on-hero);
+}
+
+.wi-hero .wi-answer__title {
+  margin: 0;
   font-size: 27px;
   font-weight: 650;
   line-height: 1.2;
 }
 
+.wi-hero .wi-answer__line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.wi-hero .wi-answer__line--odds {
+  font-weight: 600;
+}
+
 .wi-hero .em--strong {
   color: var(--on-hero);
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .wi-hero .em--green {
@@ -159,7 +175,7 @@
 
 .wi-ring__pct {
   font-size: 30px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1;
 }
@@ -215,47 +231,40 @@
   gap: 10px;
 }
 
-.wi-changes {
-  display: grid;
-  gap: 12px;
-}
-
-.wi-changes .sec__title small {
-  margin-left: 6px;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-  font-weight: 700;
-}
-
-.wi-changes ul {
+/* What making it the plan changes, beside the button that does it. */
+.wi-hero__changes {
   display: grid;
   gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.wi-hero__changes ul {
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.wi-changes li {
-  position: relative;
-  padding: 9px 14px 9px 30px;
-  border-radius: 12px;
-  background: var(--wash);
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink);
+.wi-hero__changes li {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--hero-glass);
+  color: var(--on-hero);
 }
 
-.wi-changes li::before {
-  content: "";
-  position: absolute;
-  top: 16px;
-  left: 13px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--primary);
+.wi-hero__changes details {
+  display: grid;
+  gap: 4px;
+}
+
+.wi-hero__changes summary {
+  width: fit-content;
+  min-height: 24px;
+  font-weight: 650;
+  color: var(--on-hero);
+  cursor: pointer;
 }
 
 /* ------------------------------------------------------------ control widgets */
@@ -624,7 +633,7 @@
     border-radius: 20px;
   }
 
-  .wi-hero .wi-answer {
+  .wi-hero .wi-answer__title {
     font-size: 22px;
   }
 

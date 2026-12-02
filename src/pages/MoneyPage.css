@@ -441,7 +441,7 @@
 .mn-bar.is-pick .mn-bar__value,
 .mn-bar.is-pick .mn-bar__age {
   color: var(--primary-ink);
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .mn-bar.is-pick .mn-bar__value {
@@ -555,3 +555,9 @@
   color: var(--hero-btn-ink);
 }
 
+
+@media (max-width: 860px) {
+  .mn-chip {
+    min-height: 44px;
+  }
+}

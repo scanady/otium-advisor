@@ -1,10 +1,11 @@
 import { Fragment, useMemo, useState } from "react";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Segmented } from "../components/fields";
-import { ageAt, project, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
+import { ageAt, firstRetiree, project, retireMonth, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
 import { estimate, monthLabel, monthLabelLong, rate } from "../format";
 import { yearCommentary } from "../narrative";
 import { nameOf } from "../people";
+import { hasPricedGoal, isBlankPlan } from "../plan";
 import type { PageProps } from "./types";
 import "./YearsPage.css";
 
@@ -60,6 +61,10 @@ const dash = (n: number, format: (n: number) => string = estimate) => (Math.roun
 type Group = "saving" | "freedom";
 const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
 
+/** The band over the freedom years: from the plan's freedom date, or since the first stop when that is already behind. */
+const freedomBandText = (plan: PageProps["plan"], t: PageProps["result"]["timeline"]) =>
+  t.freedom <= t.start ? `Freedom, since ${monthLabelLong(retireMonth(plan.people[firstRetiree(plan.people)]))}` : `Freedom from ${monthLabelLong(t.freedom)}`;
+
 export function YearsPage({ plan, result, today }: PageProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState<Set<Column>>(() => new Set());
@@ -95,7 +100,25 @@ export function YearsPage({ plan, result, today }: PageProps) {
 
   const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
   const yearsToFreedom = Math.max(0, yearOfMonth(t.freedom) - yearOfMonth(t.start));
+  const begun = t.freedom <= t.start;
+  const freedomBand = freedomBandText(plan, t);
   const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
+
+  if (isBlankPlan(plan)) {
+    return (
+      <div className="stack">
+        <header className="page-head">
+          <h1>Year by year</h1>
+        </header>
+        <section className="sec yr-empty" aria-labelledby="yr-empty-title">
+          <h2 className="sec__title" id="yr-empty-title">
+            No years to show yet
+          </h2>
+          <p>Each year's saving, spending and balance appear once the plan has savings and goals. Use "Set up your plan" at the top to start.</p>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
@@ -106,9 +129,9 @@ export function YearsPage({ plan, result, today }: PageProps) {
 
       <section className="yr-hero" aria-label="Freedom and how long the money lasts">
         <div className="yr-hero__main">
-          <span className="yr-hero__label">Freedom begins</span>
-          <b className="yr-hero__big">{monthLabelLong(t.freedom)}</b>
-          <span className="yr-hero__sub num">{agesAt(t.freedom)}</span>
+          <span className="yr-hero__label">{begun ? "Freedom since" : "Freedom begins"}</span>
+          <b className="yr-hero__big">{monthLabelLong(begun ? retireMonth(plan.people[firstRetiree(plan.people)]) : t.freedom)}</b>
+          <span className="yr-hero__sub yr-names">{agesAt(t.freedom)}</span>
         </div>
         <div className="yr-hero__stats">
           <div className="yr-hero__stat">
@@ -121,7 +144,9 @@ export function YearsPage({ plan, result, today }: PageProps) {
           </div>
         </div>
         <div className={`yr-hero__verdict${result.depletion === null ? "" : " is-out"}`}>
-          {result.depletion === null ? (
+          {!hasPricedGoal(plan) ? (
+            <>Add a priced goal to see how long the money lasts.</>
+          ) : result.depletion === null ? (
             <>
               On steady returns everything stays funded <b>through {lastYear}</b>.
             </>
@@ -149,7 +174,7 @@ export function YearsPage({ plan, result, today }: PageProps) {
                   {monthLabel(e.month)}
                 </span>
                 <span className="yr-up__label">{e.label}</span>
-                <span className="yr-up__ages num">{agesAt(e.month)}</span>
+                <span className="yr-up__ages yr-names">{agesAt(e.month)}</span>
               </li>
             ))}
           </ol>
@@ -255,7 +280,7 @@ export function YearsPage({ plan, result, today }: PageProps) {
                     {newGroup && (
                       <tr className={`yr-band yr-band--${group}`}>
                         <th scope="colgroup" colSpan={columns}>
-                          <span className="yr-band__text">{group === "saving" ? "Saving years" : `Freedom from ${monthLabelLong(t.freedom)}`}</span>
+                          <span className="yr-band__text">{group === "saving" ? "Saving years" : freedomBand}</span>
                         </th>
                       </tr>
                     )}
@@ -334,6 +359,7 @@ interface CardsProps {
 /** The table's rows as one card per year, for phones: the year and balance first, the flows beneath, the reason last. Same figures; the table is hidden at that width. */
 function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsProps) {
   const t = result.timeline;
+  const freedomBand = freedomBandText(plan, t);
   return (
     <ol className="yr-cards" aria-label="Every year of the plan, one card each">
       {rows.map(({ row, i, prev }, k) => {
@@ -356,7 +382,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
           <Fragment key={row.year}>
             {newGroup && (
               <li className={`yr-card-band yr-band--${group}`}>
-                <span className="yr-band__text">{group === "saving" ? "Saving years" : `Freedom from ${monthLabelLong(t.freedom)}`}</span>
+                <span className="yr-band__text">{group === "saving" ? "Saving years" : freedomBand}</span>
               </li>
             )}
             <li className={`yr-card${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}`}>
@@ -373,7 +399,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
                 <span className={`yr-card__balance num${row.endBalance <= 0 ? " is-red" : ""}`}>
                   {estimate(row.endBalance)} <small>balance</small>
                 </span>
-                <span className="yr-card__ages num">{plan.people.map((p, pi) => `${nameOf(p, pi)} ${row.ages[pi]}`).join(" · ")}</span>
+                <span className="yr-card__ages yr-names">{plan.people.map((p, pi) => `${nameOf(p, pi)} ${row.ages[pi]}`).join(" · ")}</span>
               </div>
               <dl className="yr-card__figs">
                 {figs.map((f) => (

@@ -1,6 +1,6 @@
 import { Clock, ListChecks, Lock, User, Users, type LucideIcon } from "lucide-react";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
-import { type Plan } from "../../plan";
+import { isBlankPlan, type Plan } from "../../plan";
 
 export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "two"; setWho: (w: "one" | "two") => void }) {
   const facts: { icon: LucideIcon; title: string; text: string }[] = [
@@ -55,9 +55,11 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
           sample is made up.
         </p>
       ) : resuming ? (
-        <p className="su-notice" role="note">
-          <b>Welcome back.</b> What you entered earlier is still here. Carry on from where you left off.
-        </p>
+        isBlankPlan(plan) ? null : (
+          <p className="su-notice" role="note">
+            <b>Welcome back.</b> What you entered earlier is still here. Carry on from where you left off.
+          </p>
+        )
       ) : (
         <p className="su-notice" role="note">
           <b>You already have a plan.</b> Every step is filled in from it, so you can walk through and update what has changed. Nothing is cleared.

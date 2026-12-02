@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { socialSecurityFactor } from "../engine";
+import { firstRetiree, retireMonth, socialSecurityFactor } from "../engine";
 import { ageLabel, estimate, money, monthLabelLong, percent } from "../format";
 import { decideAt } from "../routes";
 import { nameOf } from "../people";
@@ -11,8 +11,8 @@ import { AssetsEditor } from "../components/AssetsEditor";
 import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { PlanThroughField } from "../components/PlanThroughField";
-import { AnnualAmount, AutoName, Field, NumberField, Slider } from "../components/fields";
-import { INCOME_SOURCES, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "../plan";
+import { AnnualAmount, AnnualField, AutoName, Field, NumberField, Slider } from "../components/fields";
+import { INCOME_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "../plan";
 import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
 import { PageTabs } from "../components/PageTabs";
@@ -76,12 +76,15 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
       goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
     }));
 
-  const removePartner = () => update(withoutPartner);
+  const removePartner = () => update(withoutPartner, { undo: `Removed ${nameOf(people[1], 1)} from the plan` });
 
   const setIncome = (id: string, patch: Partial<SocialSecurity> | Partial<OtherIncome>) =>
     update((p) => ({ ...p, income: p.income.map((s) => (s.id === id ? ({ ...s, ...patch } as IncomeStream) : s)) }));
 
-  const removeIncome = (id: string) => update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }));
+  const removeIncome = (id: string) => {
+    const gone = plan.income.find((s) => s.id === id);
+    update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }), { undo: gone ? `Removed ${incomeLabel(gone, people)}` : undefined });
+  };
 
   const addSocialSecurity = (person: PersonIndex) =>
     update((p) => ({
@@ -96,8 +99,10 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
 
   const others = plan.income.filter((s): s is OtherIncome => s.kind === "other");
 
+  const blank = isBlankPlan(plan);
+  const begun = result.timeline.freedom <= result.timeline.start;
   const spending = result.spendingAtFreedom;
-  const share = spending > 0 ? result.incomeAtFreedom / spending : null;
+  const share = hasPricedGoal(plan) && spending > 0 ? result.incomeAtFreedom / spending : null;
   const builtIn = result.costs.filter((c) => c.group === "base").reduce((sum, c) => sum + c.averageAnnual, 0);
   const owned = result.assets.reduce((sum, a) => sum + a.equityToday, 0);
   const cover = plan.policies.reduce((sum, p) => sum + p.benefit, 0);
@@ -106,8 +111,8 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
   return (
     <div className="stack money">
       <header className="page-head">
-        <h1>Who you are and what you have</h1>
-        <p>The people, the savings and the income that pay for freedom. Everything here stays on this machine.</p>
+        <h1>Money</h1>
+        <p>Who you are and what you have: the people, the savings and the income that pay for freedom. Everything here stays on this machine.</p>
       </header>
 
       <PageTabs page="money" tabs={MONEY_TABS} current={tab} label="Money sections" />
@@ -117,13 +122,13 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
           {tab === "people" && (
             <div className="mn-hero__text">
               <h2 id="mn-hero-title" className="mn-hero__title">
-                <span className="mn-hero__lead">Freedom starts</span>
-                <span className="mn-hero__figure num">{monthLabelLong(result.timeline.freedom)}</span>
+                <span className="mn-hero__lead">{blank ? "Who is in the plan" : begun ? "Freedom since" : "Freedom starts"}</span>
+                {!blank && <span className="mn-hero__figure num">{monthLabelLong(begun ? retireMonth(people[firstRetiree(people)]) : result.timeline.freedom)}</span>}
               </h2>
               <ul className="mn-hero__chips">
                 {people.map((p, i) => (
                   <li key={i}>
-                    {nameOf(p, i)} stops at <b>{ageLabel(p.retireAge)}</b>, plans through <b>{p.lifeExpectancy}</b>
+                    {nameOf(p, i)} {retireMonth(p) <= result.timeline.start ? "stopped" : "stops"} at <b>{ageLabel(p.retireAge)}</b>, plans through <b>{p.lifeExpectancy}</b>
                   </li>
                 ))}
               </ul>
@@ -151,13 +156,13 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                   </li>
                 </ul>
               </div>
-              <div className="mn-hero__in">
+              {!blank && <div className="mn-hero__in">
                 <span className="mn-hero__lead">Invested at freedom</span>
                 <p className="mn-hero__income">
                   <b className="num">{estimate(result.projectedAtFreedom)}</b>
                 </p>
                 <p className="mn-hero__cover">On steady returns, by {monthLabelLong(result.timeline.freedom)}</p>
-              </div>
+              </div>}
             </>
           )}
 
@@ -165,10 +170,10 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
             <div className="mn-hero__text">
               <h2 id="mn-hero-title" className="mn-hero__title">
                 <span className="mn-hero__lead">Coming in at freedom, before tax</span>
-                <span className="mn-hero__figure num">{estimate(result.incomeAtFreedom)} a year</span>
+                <span className="mn-hero__figure num">{blank ? "Nothing yet" : `${estimate(result.incomeAtFreedom)} a year`}</span>
               </h2>
-              {share === null ? (
-                <p className="mn-hero__cover">Add goals to see how much of your spending income covers.</p>
+              {blank || share === null ? (
+                <p className="mn-hero__cover">{blank ? "Add savings and a priced goal to see what income at freedom covers." : "Add goals to see how much of your spending income covers."}</p>
               ) : (
                 <>
                   <span className="mn-hero__meter" role="img" aria-label={`Income covers ${percent(share)} of first-year goal spending`}>
@@ -212,7 +217,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
         </div>
       </section>
 
-      {tab === "income" && (
+      {tab === "income" && !blank && (
       <section className="sec" aria-labelledby="m-income">
         <div className="sec__head">
           <h2 className="sec__title" id="m-income">
@@ -299,30 +304,34 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
                   <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
-                <Field label="Take-home pay a year" hint="After tax and before what you save. Used if one of you stops working before the other, and to check life cover">
-                  <AnnualAmount label={`${nameOf(person, i)} take-home pay`} value={person.workIncome} onChange={(workIncome) => setPerson(i, { workIncome })} />
-                </Field>
+                <AnnualField
+                  label="Take-home pay"
+                  amountLabel={`${nameOf(person, i)} take-home pay`}
+                  hint="After tax and after what you save. Used if one of you stops working before the other, and to check life cover."
+                  value={person.workIncome}
+                  onChange={(workIncome) => setPerson(i, { workIncome })}
+                />
               </fieldset>
             ))}
           </div>
           {people.some((p) => p.workIncome > 0) && (
             <p className="note mn-income-sum">
-              Income today, after tax:{" "}
+              Take-home pay a year, after tax and what you save:{" "}
               {people
                 .filter((p) => p.workIncome > 0)
                 .map((p, k, all) => (
                   <span key={k}>
                     <b className="num">{money(p.workIncome)}</b> {nameOf(p, people.indexOf(p))}
-                    {k < all.length - 1 ? " + " : ""}
+                    {k < all.length - 1 ? " and " : ""}
                   </span>
                 ))}
+              .
               {plan.savings.monthlyContribution > 0 && (
                 <>
                   {" "}
-                  + <b className="num">{money(plan.savings.monthlyContribution * 12)}</b> a year you save
+                  What you save, <b className="num">{money(plan.savings.monthlyContribution * 12)}</b> a year, comes on top of that.
                 </>
-              )}{" "}
-              = <b className="num">{money(people.reduce((s, p) => s + p.workIncome, 0) + plan.savings.monthlyContribution * 12)}</b> a year in all.
+              )}
             </p>
           )}
           <div className="mn-actions">

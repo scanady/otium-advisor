@@ -377,3 +377,17 @@
   font-size: 13.5px;
   color: var(--text);
 }
+
+@media (max-width: 860px) {
+  .sav__chip {
+    min-height: 44px;
+  }
+}
+
+@container sav (max-width: 38rem) {
+  @media (max-width: 860px) {
+    .sav__acct {
+      grid-template-columns: minmax(0, 1fr) 44px;
+    }
+  }
+}

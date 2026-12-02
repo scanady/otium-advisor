@@ -1,10 +1,10 @@
 import { bucketTotals } from "../accounts";
 import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING } from "../engine";
-import { ageLabel, estimate, money, percent } from "../format";
+import { ageLabel, estimate, fundedPercent, money, percent } from "../format";
 import { newId, type PersonIndex, type Plan } from "../plan";
 import { nameOf } from "../people";
-import { r2, setBaseline } from "./helpers";
-import { pct, safe } from "./objective";
+import { r2, roundUpShown, setBaseline } from "./helpers";
+import { safe } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
 
 /** Six months of everyday living, to the nearest thousand. */
@@ -20,7 +20,8 @@ function decide(ctx: DecisionContext): Decision[] {
   /* --- basics */
 
   const mix = plan.savings.detail === "total" ? null : bucketTotals(plan.savings);
-  const cushion = cushionOf(plan);
+  // Named to the precision it is shown in, up: the target stated is the target to reach.
+  const cushion = roundUpShown(cushionOf(plan));
   if (working.length && mix && cushion > 0 && mix.cash < cushion) {
     out.push({
       key: "emergency-cash",
@@ -33,7 +34,7 @@ function decide(ctx: DecisionContext): Decision[] {
       provisional: null,
       priced: false,
       options: [
-        { id: "build", label: `Build cash to ${money(cushion)}`, detail: `Move ${estimate(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${money(cushion)}`, who: "you", dueDays: 180 }] },
+        { id: "build", label: `Build cash to ${estimate(cushion)}`, detail: `Move ${estimate(cushion - mix.cash)} from brokerage, or direct new saving there until it's full.`, actions: [{ text: `Bring cash and savings accounts up to ${estimate(cushion)}`, who: "you", dueDays: 180 }] },
         { id: "keep", label: "Keep it as it is", detail: "Rely on brokerage or credit for surprises.", current: true },
       ],
       advise: () => ({ recommended: "build", reason: `Cash is the one asset you can spend at any time without selling. ${estimate(cushion - mix.cash)} more is enough for six months.`, flip: "If you have steady pay, a home-equity line or a large brokerage account, three months may be enough." }),
@@ -57,7 +58,7 @@ function decide(ctx: DecisionContext): Decision[] {
         key: `life-cover:${i}`,
         stage: "basics",
         question: `Protect ${other.name} if ${p.name} dies while working?`,
-        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${pct(check.survivor.fundedRatio)} funded instead of ${pct(check.base.fundedRatio)}: their pay and saving would stop. About ${estimate(cover)} more cover until ${p.name} stops working closes the gap.`,
+        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${fundedWords(check.survivor.fundedRatio)} instead of ${fundedWords(check.base.fundedRatio)}: their pay and saving would stop. About ${estimate(cover)} more cover until ${p.name} stops working closes the gap.`,
         advisor: "insurance",
         needs: ["pay", "policy", "savings", "spending"],
         after: [],
@@ -66,11 +67,11 @@ function decide(ctx: DecisionContext): Decision[] {
         options: [
           {
             id: "term",
-            label: `${money(cover)} of term cover to ${ageLabel(p.retireAge)}`,
+            label: `${estimate(cover)} of term cover to ${ageLabel(p.retireAge)}`,
             detail: "Level term, ending when they'd stop working. Enter the premium once you have quotes.",
             apply: (q) => ({ ...q, policies: [...q.policies, { id: newId(), name: "", insured: i as PersonIndex, kind: "term", benefit: cover, premium: 0, ends: { type: "age", person: i as PersonIndex, age: Math.ceil(p.retireAge) } }] }),
             actions: [
-              { text: `Get quotes for ${money(cover)} of level term life on ${p.name} to ${Math.ceil(p.retireAge)}, from an independent broker`, who: "insurance", dueDays: 60 },
+              { text: `Get quotes for ${estimate(cover)} of level term life on ${p.name} to ${Math.ceil(p.retireAge)}, from an independent broker`, who: "insurance", dueDays: 60 },
               { text: `Enter the premium on Money → Protection once you've chosen a policy`, who: "you", dueDays: 90 },
             ],
           },
@@ -172,6 +173,9 @@ function decide(ctx: DecisionContext): Decision[] {
 
   return out;
 }
+
+/** A steady-path funding share as it is said: capped at "fully funded, with room to spare", never above 100%. */
+const fundedWords = (ratio: number) => (ratio >= 1.005 ? "fully funded, with room to spare" : `${fundedPercent(ratio)} funded`);
 
 export const basics: StageModule = {
   id: "basics", title: "The basics", heading: "Cover the basics first", lead: "Cash for surprises, protection if one of you dies early, care late in life, and the documents that say what you want. None of it is exciting; all of it comes first.",

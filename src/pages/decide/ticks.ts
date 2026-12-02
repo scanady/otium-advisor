@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** A small map kept in this browser (and only there), like the ticks beside a question: it is how the household works through its questions, not part of the plan. */
-function useStored<T>(key: string, empty: T): [T, (update: (v: T) => T) => void] {
+export function useStored<T>(key: string, empty: T): [T, (update: (v: T) => T) => void] {
   const [value, setValue] = useState<T>(() => {
     try {
       const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "null");

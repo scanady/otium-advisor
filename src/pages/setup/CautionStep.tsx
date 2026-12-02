@@ -9,7 +9,7 @@ import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, ty
 import { matchingPreset } from "../../presets";
 import type { UpdatePlan } from "../types";
 import { Q, FUND_FEES } from "./shared";
-import { HeirsRateField, HomeStateField, TaxableNowField } from "../../components/TaxBasics";
+import { HomeStateField } from "../../components/TaxBasics";
 
 const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   { mode: "preserve", title: "Live off the returns", text: "Spend what the money earns and leave the nest egg you retire with untouched. Safest for your heirs, most expensive for you." },
@@ -93,11 +93,9 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
       </div>
 
       <div className="su-group">
-        <h3 className="su-h3">Where you live and what you earn</h3>
-        <p className="comment">The plan works your tax out year by year. These three facts are what it can't see for itself.</p>
+        <h3 className="su-h3">Where you live</h3>
+        <p className="comment">The plan works your tax out year by year. Your state is the one fact it can't see for itself.</p>
         <HomeStateField plan={plan} update={update} />
-        <TaxableNowField plan={plan} update={update} />
-        <HeirsRateField plan={plan} update={update} />
       </div>
 
       <div className="su-group">

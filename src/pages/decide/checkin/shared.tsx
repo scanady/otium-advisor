@@ -196,7 +196,7 @@ export function NoFigures() {
 }
 
 /** Figures now against a reference, each with a green or red pill. */
-export function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; thenWord: string }) {
+export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs; then: Figs | null; thenWord: string; /** False until the market histories have answered: that tile holds a skeleton rather than a dash. */ marketsKnown?: boolean }) {
   const cards: { id: string; label: string; big: string; was?: string; delta?: ReactNode }[] = [
     {
       id: "funded",
@@ -208,9 +208,9 @@ export function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; t
     {
       id: "lasts",
       label: "Everything funded in markets",
-      big: percent(now.lasts),
+      big: marketsKnown ? percent(now.lasts) : "",
       was: then ? percent(then.lasts) : undefined,
-      delta: then && <Delta value={(now.lasts - then.lasts) * 100} format={points} better="up" />,
+      delta: then && marketsKnown && <Delta value={(now.lasts - then.lasts) * 100} format={points} better="up" />,
     },
     {
       id: "nest",
@@ -248,7 +248,7 @@ export function Stats({ now, then, thenWord }: { now: Figs; then: Figs | null; t
       {cards.map((c) => (
         <li key={c.id} className="ci-stat">
           <span className="ci-stat__label">{c.label}</span>
-          <b className="ci-stat__big num">{c.big}</b>
+          <b className={`ci-stat__big num${c.big === "" ? " ci-stat__big--wait" : ""}`} aria-busy={c.big === "" || undefined}>{c.big}</b>
           {c.was !== undefined && (
             <span className="ci-stat__then">
               {thenWord} {c.was}

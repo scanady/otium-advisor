@@ -232,3 +232,13 @@
     grid-column: auto;
   }
 }
+
+@media (max-width: 860px) {
+  .ast__top {
+    grid-template-columns: 34px minmax(0, 1fr) 44px 44px;
+  }
+
+  .ast__chip {
+    min-height: 44px;
+  }
+}

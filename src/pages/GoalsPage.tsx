@@ -6,7 +6,9 @@ import { nameOf } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
-import { Ring } from "../components/viz";
+import { AnswerRing, Define, Sentence } from "../components/answer";
+import { DEFINITIONS, futuresSegments } from "../narrative";
+import { hasPricedGoal } from "../plan";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
 import { costWords } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
@@ -126,7 +128,8 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
   };
 
   const removeGoal = (id: string) => {
-    update((p) => removeGoalAndAsset(p, id));
+    const name = plan.goals.find((g) => g.id === id)?.name.trim();
+    update((p) => removeGoalAndAsset(p, id), { undo: `Removed ${name || "the goal"}` });
     setOpenId((o) => (o === id ? null : o));
   };
 
@@ -175,14 +178,14 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
     );
   };
   const pricedGoals = plan.goals.filter((g) => g.amount > 0).length;
-  const fundedPct = percent(Math.max(0, Math.min(result.fundedRatio, 9.99)));
+  const blank = !hasPricedGoal(plan);
 
   return (
     <div className="stack ge" ref={root}>
       <header className="page-head">
-        <h1>What should freedom hold?</h1>
+        <h1>Goals</h1>
         <p>
-          Sort what you want from freedom into needs, wants and wishes. The plan funds them in that order, so the order you choose decides what is
+          What should freedom hold? Sort what you want into needs, wants and wishes. The plan funds them in that order, so the order you choose decides what is
           protected when money is tight.
         </p>
       </header>
@@ -191,9 +194,19 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
         page="goals"
         label="Goals sections"
         current={tab}
-        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: plan.goals.length } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
+        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: pricedGoals || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
       />
 
+      {blank ? (
+        <section className="sec ge-empty" aria-labelledby="ge-empty-title">
+          <h2 className="sec__title" id="ge-empty-title">
+            Nothing priced yet
+          </h2>
+          <p>
+            Freedom costs nothing until your goals have amounts. Pick a goal and set its cost, or use "Set up your plan" at the top for a guided pass.
+          </p>
+        </section>
+      ) : (
       <section className="ge-hero" aria-labelledby="ge-hero-title">
         <div className="ge-hero__body">
           <div className="ge-hero__text">
@@ -215,17 +228,25 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
               {PRIORITIES.filter((p) => plan.goals.some((g) => g.priority === p && g.amount > 0)).map((p) => (
                 <li key={p}>
                   <span className={`ge-hero__dot ge-hero__dot--${p}`} aria-hidden />
-                  {TIER_TITLE[p]} <b className="num">{percent(result.tiers.find((t) => t.tier === p)?.covered ?? 0)}</b> paid for
+                  {TIER_TITLE[p]} <b className="num">{percent(result.tiers.find((t) => t.tier === p)?.covered ?? 0)}</b> funded
                 </li>
               ))}
             </ul>
+            <Sentence onHero segments={futuresSegments(result)} className="ge-hero__answer">
+              {"\u00a0"}
+              <Define term="Needs safe" onHero>
+                {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
+              </Define>
+            </Sentence>
+            <div className="ge-hero__note">
+              Funded here is the steady path, filling needs first.{"\u00a0"}
+              <Define term="Funded" onHero>{DEFINITIONS.tier}</Define>
+            </div>
           </div>
-          <Ring value={Math.max(0, result.fundedRatio)} size={132} stroke={12} className="ge-hero__ring">
-            <span className="ge-hero__pct">{fundedPct}</span>
-            <span className="ge-hero__pct-label">funded</span>
-          </Ring>
+          <AnswerRing plan={plan} result={result} size={132} stroke={12} className="ge-hero__ring" pctClass="ge-hero__pct" labelClass="ge-hero__pct-label" />
         </div>
       </section>
+      )}
 
       {tab === "words" && (
         <section className="sec" aria-labelledby="ge-words">
@@ -312,7 +333,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
             {PRIORITIES.map((priority) => {
               const all = plan.goals.filter((g) => g.priority === priority);
               const shown = all.filter(visible);
-              if (filtering && shown.length === 0) return null;
+              if ((filtering || blank) && shown.length === 0) return null;
               const tier = result.tiers.find((t) => t.tier === priority);
               const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
               const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
@@ -327,7 +348,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                       </h2>
                       <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
                     </div>
-                    {all.length > 0 ? (
+                    {yearly > 0 || share > 0 ? (
                       <div className="ge-tierhead__sum">
                         <span className="ge-stat">
                           <b className="num">{estimate(yearly)}</b>
@@ -339,12 +360,12 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                         </span>
                       </div>
                     ) : (
-                      <span className="sec__aside">No goals</span>
+                      <span className="sec__aside">{all.length > 0 ? "Not priced yet" : "No goals"}</span>
                     )}
                   </div>
-                  {all.length > 0 && (
+                  {share > 0 && (
                     <div className="ge-tierhead__cover">
-                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} paid for by today's path`}>
+                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} funded on the steady path`}>
                         <i style={{ width: `${covered * 100}%` }} />
                       </span>
                       <span className="ge-tierhead__state">{coverWords(covered)}</span>
@@ -401,9 +422,9 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
 }
 
 function coverWords(covered: number): string {
-  if (covered >= 0.995) return "Paid for";
-  if (covered <= 0.005) return "Not reached yet";
-  return `${percent(covered)} paid for`;
+  if (covered >= 0.995) return "Funded";
+  if (covered <= 0.005) return "Not funded";
+  return `${percent(covered)} funded`;
 }
 
 interface RowProps {

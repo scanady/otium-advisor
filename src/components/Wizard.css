@@ -278,3 +278,14 @@
     font-size: 22px;
   }
 }
+
+@media (max-width: 860px) {
+  .wiz__step {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .wiz__nav .btn {
+    min-height: 44px;
+  }
+}

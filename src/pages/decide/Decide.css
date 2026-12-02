@@ -688,18 +688,16 @@
   color: var(--ink);
 }
 
+/* A sentence, not a row of flex items: the closing ". You can still…" must wrap with the words before it. */
 .gd-after {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
   padding: 9px 12px;
   border-radius: 10px;
   background: var(--wash);
 }
 
 .gd-after svg {
-  flex: none;
+  vertical-align: -2px;
+  margin-right: 2px;
 }
 
 .gd-record {
@@ -840,6 +838,83 @@
 
 .gd-opt__out {
   color: var(--amber-ink);
+}
+
+/* The best of what falls short: named as a compromise, never styled as the advisor's answer. */
+.gd-tag--short {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+/* Nothing keeps needs safe at the household's bar: said first, plainly. */
+.gd-short {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.gd-short p {
+  margin: 0;
+}
+
+.gd-opts__sub {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.gd-opts__sub:first-of-type {
+  margin-top: 0;
+}
+
+.gd-again {
+  margin: 0;
+}
+
+.gd-blank {
+  display: grid;
+  gap: 10px;
+  max-width: 40rem;
+}
+
+.gd-blank p {
+  margin: 0;
+}
+
+.gd-frame--wait {
+  font-weight: 450;
+  color: var(--grey);
+}
+
+/* The agenda while the workers are still answering: shapes, not figures, so nothing moves when they land. */
+.gd-row--wait {
+  opacity: 0.45;
+}
+
+.gd-row--wait .gd-row__body {
+  grid-column: 2;
+}
+
+.gd-row--wait b,
+.gd-row--wait small {
+  display: block;
+  border-radius: 6px;
+  background: var(--wash-2);
+}
+
+.gd-row--wait b {
+  width: 72%;
+  height: 13px;
+}
+
+.gd-row--wait small {
+  width: 42%;
+  height: 10px;
+  margin-top: 6px;
 }
 
 .gd-opt__figs {
@@ -1172,7 +1247,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
+  gap: 8px 18px;
 }
 
 .gd-dock__agree {
@@ -1189,8 +1264,35 @@
 .gd-dock__decide {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px 8px;
   margin-left: auto;
+  max-width: 100%;
+}
+
+/* The button names what it applies, so it may run to two lines. */
+.gd-dock__button {
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 8px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Why the button can't be pressed yet: said to a screen reader and on hover where the ticks beside it say it already; shown on a phone, where the button is on its own. */
+.gd-dock__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.gd-opt__changes b {
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .gd-dock__go {
@@ -1396,6 +1498,11 @@
 /* ---- Phones: the agenda is the first screen; an item opens full screen */
 
 @media (max-width: 860px) {
+  /* On a phone the item fills the screen: the way back to the agenda is shown. */
+  .gd-back {
+    display: inline-flex;
+  }
+
   .gd-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1412,9 +1519,19 @@
   }
 
   .gd[data-view="item"] .gd-agenda,
-  .gd[data-view="item"] .gd-top,
+  .gd[data-view="item"] .gd-links,
+  .gd[data-view="item"] .gd-frame,
   .gd[data-view="item"] .gd-choose {
     display: none;
+  }
+
+  /* The page's heading stays for the outline and a screen reader; only the item shows. */
+  .gd[data-view="item"] .gd-top {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .gd-top h1 {
@@ -1501,12 +1618,8 @@
   .gd-links {
     width: 100%;
     min-width: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
-    margin-inline: -2px;
-    padding: 2px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
   .gd-links .btn {
@@ -1515,45 +1628,101 @@
     font-size: 13px;
   }
 
-  .gd-dock {
-    bottom: var(--tabbar);
-    margin: 0 -16px -20px;
-    padding: 10px 16px 12px;
-  }
-
-  .gd-dock {
-    gap: 6px;
-  }
-
+  /*
+   * On a phone only the button that records the decision sticks, above the tab bar: the agreement and the
+   * note sit in the page just above it, and Not now / Ask a pro / Next below it. The dock is not a quarter of the screen.
+   */
+  .gd-dock,
   .gd-dock__sign {
-    gap: 4px 14px;
+    display: contents;
+  }
+
+  .gd-dock__agree {
+    gap: 0 18px;
+  }
+
+  .gd-dock__agree .dc-agree,
+  .gd-dock__addnote {
+    min-height: 44px;
+  }
+
+  .gd-dock__addnote {
+    justify-self: start;
+  }
+
+  .gd-dock__decide {
+    position: sticky;
+    bottom: var(--tabbar);
+    z-index: 4;
+    display: grid;
+    gap: 4px;
+    max-width: none;
+    margin: 0 -16px;
+    padding: 8px 16px 10px;
+    border-top: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: 0 -10px 18px -14px rgb(16 24 40 / 0.18);
+  }
+
+  .gd-dock__button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .gd-dock__hint--go {
+    min-height: 44px;
+    text-decoration: underline;
+  }
+
+  .gd-dock__hint {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    text-align: center;
+    font-size: 12.5px;
   }
 
   .gd-dock__go {
     flex-wrap: nowrap;
+    padding-top: 10px;
   }
 
   .gd-dock__set {
     flex-wrap: nowrap;
   }
 
-  .gd-dock__decide {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .gd-dock__decide .btn {
-    flex: 1 1 auto;
+  .gd-dock__go .btn {
     min-height: 44px;
   }
 
-  .gd-dock__go .btn {
+  /* Every target is at least 44px: the folded details and the links in the item. */
+  .gd-focus summary,
+  .gd-help__all,
+  .gd-fold,
+  .gd-try {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
   }
 
   .gd-dock__next {
     flex: 1 1 0;
     justify-content: space-between;
+  }
+
+  /* The title may take two lines, and the "Next:" prefix is dropped: the arrow says it. */
+  .gd-dock__next span {
+    white-space: normal;
+    overflow: visible;
+    text-align: left;
+    line-height: 1.25;
+  }
+
+  .gd-dock__next span > .gd-dock__pre {
+    display: none;
   }
 
   .gd-figrow {
@@ -1573,5 +1742,13 @@
   .gd-figrow__btns .btn {
     flex: 1 1 auto;
     min-height: 44px;
+  }
+}
+
+/* A short window (a phone turned on its side, a page zoomed to 200%): nothing sticks, the page keeps its room. */
+@media (max-height: 600px) {
+  .gd-dock,
+  .gd-dock__decide {
+    position: static;
   }
 }

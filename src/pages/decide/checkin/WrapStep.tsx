@@ -64,7 +64,7 @@ export function WrapStep({
             </Ring>
             <p className="note">{start ? "Now, against when this check-in began" : "Working out where you started…"}</p>
           </div>
-          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" />
+          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" marketsKnown={result.odds.runs > 0 && Number.isFinite(result.odds.lasts)} />
         </section>
       )}
 

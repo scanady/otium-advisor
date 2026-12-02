@@ -72,11 +72,12 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   }
 
   const patch = (id: string, change: Partial<Goal>) => update((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...change } : g)) }));
-  const remove = (g: Goal) => {
+  /** `announce`: removed with the remove button, so Undo is offered; unticking a suggestion is its own way back. */
+  const remove = (g: Goal, announce = false) => {
     const t = byGoal.get(g.id);
     if (t) stash.current.set(t.label, g);
     setEditing((e) => (e === g.id ? null : e));
-    update((p) => removeGoal(p, g.id));
+    update((p) => removeGoal(p, g.id), announce ? { undo: `Removed ${g.name.trim() || t?.label || "the goal"}` } : undefined);
   };
 
   const toggle = (t: GoalTemplate) => {
@@ -170,7 +171,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
                 onToggle={() => setEditing((e) => (e === g.id ? null : g.id))}
                 onPatch={(change) => patch(g.id, change)}
                 onPriority={(pr) => setPriority(g, pr)}
-                onRemove={() => remove(g)}
+                onRemove={() => remove(g, true)}
               />
             ))}
           </ul>

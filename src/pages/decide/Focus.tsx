@@ -62,7 +62,7 @@ interface Props {
   onToggle: (key: string) => void;
   hrefOf: (id: string) => string;
   /** Set it down and move on to the next: the item was decided, put off, handed on, handled or finished. */
-  onMove: (how: "decided" | "later" | "asked" | "handled" | "done", asked?: Advisor) => void;
+  onMove: (how: "decided" | "later" | "asked" | "handled" | "done", asked?: Advisor, chose?: string) => void;
   onExplore: (change: (plan: PageProps["plan"]) => PageProps["plan"]) => void;
 }
 
@@ -98,7 +98,8 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
       {next && (
         <a className="btn btn--line gd-dock__next" href={hrefOf(next.id)} title={`Next: ${next.title}`}>
           <span>
-            Next: <b>{next.title}</b>
+            <span className="gd-dock__pre">Next: </span>
+            <b>{next.title}</b>
           </span>
           <ChevronRight size={16} aria-hidden />
         </a>
@@ -112,7 +113,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
     pane = Checkin ? <Checkin plan={plan} update={update} today={today} onDone={() => onMove("done")} /> : null;
   } else if (item.id === GOALS_ID && item.views) {
     docked = true;
-    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} today={today} checked={checked} onToggle={onToggle} onDecided={() => onMove("decided")} actions={actions} />;
+    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
   } else if (item.kind === "decision" && item.view) {
     docked = true;
     const key = item.view.decision.key;
@@ -126,7 +127,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
         today={today}
         checked={checked}
         onToggle={onToggle}
-        onDecided={() => onMove("decided")}
+        onDecided={(chose) => onMove("decided", undefined, chose)}
         onExplore={onExplore}
         hrefOf={hrefOf}
         extra={key === "home-state" ? <TaxSettings plan={plan} update={update} /> : key === "drawdown" ? <TaxYears plan={plan} today={today} /> : undefined}
@@ -195,7 +196,8 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
             <span />
             <a className="btn btn--line gd-dock__next" href={hrefOf(next.id)} title={`Next: ${next.title}`}>
               <span>
-                Next: <b>{next.title}</b>
+                <span className="gd-dock__pre">Next: </span>
+            <b>{next.title}</b>
               </span>
               <ChevronRight size={16} aria-hidden />
             </a>

@@ -1,10 +1,12 @@
 import { ExternalLink, Lock, RotateCcw } from "lucide-react";
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
+import { describeChanges } from "../../changes";
 import { recordDecision, setActionDone, type Option } from "../../decisions";
+import { safe } from "../../decisions/objective";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
-import { duration, estimate, monthLabel, percent, points, signed } from "../../format";
+import { duration, estimate, fundedPercent, monthLabel, outOf100, percent, points, signed } from "../../format";
 import { nameOf } from "../../people";
 import type { Result } from "../../engine";
 import type { DecisionMetrics, Plan } from "../../plan";
@@ -12,10 +14,10 @@ import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";
 import { betweenFor, type Dial } from "./between";
 import { Dock } from "./Dock";
+import { useItemDraft } from "./itemDraft";
 import { Questions } from "./Questions";
 import { AdvisorChip, dateText } from "./shared";
 
-const pct = (n: number) => percent(Math.max(0, Math.min(n, 9.99)));
 
 /** What an option does, as the figures every option is priced in. */
 const metricsOf = (r: Result): DecisionMetrics => ({
@@ -37,6 +39,8 @@ function extras(m: DecisionMetrics): string[] {
 }
 
 const BETWEEN = "between";
+/** How many of what an option changes are listed under it; the rest are counted. */
+const SHOWN_CHANGES = 3;
 
 /** A change against what the plan does today: better in green, worse only as a plain figure, never an alarm on a choice you are weighing. */
 function Change({ value, format, better }: { value: number; format: (n: number) => string; better: "up" | "down" }) {
@@ -77,7 +81,7 @@ interface Props {
   today: Date;
   checked: Record<string, boolean>;
   onToggle: (key: string) => void;
-  /** The decision was recorded. */
+  /** The decision was recorded: the option it recorded, by name. */
   onDecided: (label: string) => void;
   /** Open the sandbox with this change made. */
   onExplore: (change: (plan: Plan) => Plan) => void;
@@ -102,10 +106,21 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const [editing, setEditing] = useState(!record);
   const open = editing || status.revisit.length > 0;
   const current = d.options.find((o) => o.current);
-  const [choice, setChoice] = useState<string | null>(null);
-  const picked = choice ?? advice.recommended ?? current?.id ?? null;
-  const [agreed, setAgreed] = useState<boolean[]>(() => plan.people.map(() => false));
-  const [note, setNote] = useState("");
+  // What the two of you had got to on this item survives a reload, until it is recorded.
+  const [saved, keepDraft, dropDraft] = useItemDraft(d.key);
+  const [dialled, setDialled] = useState(false);
+  const shortfall = advice.shortfall;
+  const pending = d.priced && evaluated.some((e) => !e.metrics);
+  const known = (id: string | null) => id !== null && d.options.some((o) => o.id === id);
+  // Nothing is picked until the figures are in: what is selected never changes under you. The advisor's pick, if it has one; otherwise what the plan does now.
+  const choice = dialled ? BETWEEN : known(saved.choice) ? saved.choice : null;
+  const picked = choice ?? (pending ? null : (advice.recommended ?? current?.id ?? null));
+  const setChoice = (id: string | null) => {
+    setDialled(id === BETWEEN);
+    keepDraft({ choice: id === BETWEEN ? null : id });
+  };
+  const note = saved.note;
+  const setNote = (text: string) => keepDraft({ note: text });
   const [showAll, setShowAll] = useState(false);
 
   const spec = useMemo(() => betweenFor(d.key, plan, result, today), [d.key, plan, result, today]);
@@ -117,12 +132,22 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const betweenMetrics = projection.result ? metricsOf(projection.result) : null;
 
   const base = evaluated.find((e) => e.option.current)?.metrics ?? null;
-  const pending = d.priced && evaluated.some((e) => !e.metrics);
   const betweenOption: Option | null = onBetween && spec ? { id: BETWEEN, label: spec.label(dial), detail: "", apply: (p) => spec.apply(p, dial), actions: spec.actions(dial) } : null;
   const pickedOption = onBetween ? betweenOption : (d.options.find((o) => o.id === picked) ?? null);
   const pickedMetrics = onBetween ? betweenMetrics : (evaluated.find((e) => e.option.id === picked)?.metrics ?? null);
   const settling = onBetween && (projection.settling || !betweenMetrics);
-  const allAgree = agreed.length === plan.people.length && agreed.every(Boolean);
+  // Ticks were given to one option by name: if what is on the table reads differently now, they are not carried over.
+  // While the prices are still coming in nothing is picked to compare with: the ticks kept for it stay shown (and fixed) rather than flashing off on every reload.
+  const sameOption = pickedOption ? saved.agreedTo === pickedOption.label : pending && saved.agreedTo !== null;
+  const agreed = sameOption && saved.agreed.length === plan.people.length ? saved.agreed : plan.people.map(() => false);
+  const allAgree = agreed.every(Boolean);
+  // What recording it will change in the plan, in words: shown beside the button that records it.
+  const applied = useMemo(() => {
+    if (onBetween) return draft;
+    const o = d.options.find((x) => x.id === picked);
+    return o?.apply && !o.current ? o.apply(plan) : null;
+  }, [onBetween, draft, picked, d, plan]);
+  const changes = useMemo(() => (applied ? describeChanges(plan, applied) : []), [plan, applied]);
 
   // Options that come out exactly alike on every figure are one choice: fold them into the first, unless
   // you're on one, it's recommended or it's picked.
@@ -142,22 +167,32 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
 
   const forget = () => {
     setEditing(false);
-    setChoice(null);
-    setAgreed(plan.people.map(() => false));
-    setNote("");
+    setDialled(false);
+    dropDraft();
   };
   const decide = () => {
     if (!pickedOption) return;
-    update((p) => recordDecision(p, d, pickedOption, { agreed, note, advice, metrics: pickedMetrics }, today));
+    update((p) => recordDecision(p, d, pickedOption, { agreed, note, advice, metrics: pickedMetrics }, today), { undo: `Decided: ${pickedOption.label}` });
     forget();
     onDecided(pickedOption.label);
   };
   const keep = () => {
     if (!current) return;
-    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }, today));
+    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }, today), { undo: `Kept: ${current.label}` });
     forget();
     onDecided(current.label);
   };
+
+  // When nothing keeps needs safe, what would is listed first, and everything that falls short beneath it.
+  const rows = showAll ? evaluated : visible;
+  const bar = outOf100(plan.objective.needsSafe);
+  const reaching = (e: (typeof rows)[number]) => !!e.metrics && safe(e.metrics, plan.objective);
+  const groups: { title: string | null; rows: typeof rows }[] = shortfall?.reaches.length
+    ? [
+        { title: `What would keep needs safe in ${bar} futures`, rows: rows.filter(reaching) },
+        { title: `What falls short of ${bar}`, rows: rows.filter((e) => !reaching(e)) },
+      ]
+    : [{ title: null, rows }];
 
   const todos = record ? record.actions : [];
   const day = isoDay(today);
@@ -168,7 +203,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const weighing = (id: string, m: DecisionMetrics | null) => (picked === id && m && base && !d.options.find((o) => o.id === id)?.current ? base : null);
   const fundedNote = (m: DecisionMetrics) => {
     const diff = Math.round((Math.min(m.fundedRatio, 9.99) - Math.min(base!.fundedRatio, 9.99)) * 100);
-    return `Goals paid for ${pct(m.fundedRatio)}${diff !== 0 ? ` (${diff > 0 ? "+" : "−"}${Math.abs(diff)} pts)` : ""}`;
+    return `Funded ${fundedPercent(m.fundedRatio)} on the steady path${diff !== 0 ? ` (${diff > 0 ? "+" : "−"}${Math.abs(diff)} pts)` : ""}`;
   };
   const hasDetails = !!(advice.flip || d.provisional || (pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
 
@@ -214,8 +249,14 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         <section className="gd-record" aria-label="What you decided">
           <p>
             <b>You chose: {record.choiceLabel}</b>
+            {record.metrics && !safe(record.metrics, plan.objective) && <span className="tag gd-tag--short">Compromise</span>}
             {record.recommended !== null && <span className="note">{record.choice === record.recommended ? " — as recommended" : " — the advisor recommended something else"}</span>}
           </p>
+          {record.metrics && !safe(record.metrics, plan.objective) && (
+            <p className="note">
+              Needs were safe in {outOf100(record.metrics.needsLast)} futures when you chose it, short of your {outOf100(plan.objective.needsSafe)}.
+            </p>
+          )}
           <p className="note">
             {dateText(record.date)}
             {couple ? `, agreed by ${plan.people.flatMap((p, i) => (record.agreed[i] ? [nameOf(p, i)] : [])).join(" and ")}` : ""}. {record.reason}
@@ -246,17 +287,34 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             </ul>
           )}
           {!open && (
-            <button type="button" className="btn btn--line btn--sm" onClick={() => setEditing(true)}>
-              Look at it again
-            </button>
+            <>
+              <button type="button" className="btn btn--line btn--sm" onClick={() => setEditing(true)}>
+                Choose again
+              </button>
+              <p className="note gd-again">The plan already has what you chose. Choosing again prices the options from there; it does not take the plan back to how it was.</p>
+            </>
           )}
         </section>
       )}
 
       {open && (
         <>
+          {shortfall && (
+            <section className="gd-short" aria-label="Where this stands">
+              <p>
+                <b>
+                  No option here keeps needs safe in {bar} futures.
+                </b>{" "}
+                The plan as it stands manages <span data-markets>{outOf100(shortfall.now)}</span>, short of the {bar} you set as your bar.
+              </p>
+              <p className="note">
+                {shortfall.reaches.length > 0 ? "What would reach it is priced below. " : "No single change here reaches it. "}
+                {shortfall.compromise ? `If you won't do that, the best compromise is marked: it improves things but doesn't reach ${bar}.` : ""}
+              </p>
+            </section>
+          )}
           <fieldset className="gd-options">
-            <legend className="gd-h">{record ? "Options, if you look again" : "Options, priced on your plan"}</legend>
+            <legend className="gd-h">{record ? "Options, priced from the plan as it is now" : "Options, priced on your plan"}</legend>
             {d.priced && (
               <div className="gd-options__cols" aria-hidden>
                 <i />
@@ -269,27 +327,40 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 </span>
               </div>
             )}
-            {(showAll ? evaluated : visible).map(({ option: o, metrics }) => {
-              const detail = [o.detail, ...(metrics ? extras(metrics) : [])].filter(Boolean).join(" · ");
-              const against = weighing(o.id, metrics);
-              return (
-                <label key={o.id} className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
-                  <input type="radio" name={`gd-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
-                  <span className="gd-opt__main">
-                    <span className="gd-opt__label">
-                      <b>{o.label}</b>
-                      {o.current && <span className="tag">Now</span>}
-                      {advice.recommended === o.id && <span className="tag gd-tag--rec">Advisor suggests</span>}
-                    </span>
-                    {detail && <span className="note">{detail}</span>}
-                    {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
-                    {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
-                    {against && metrics && <span className="note">{fundedNote(metrics)}</span>}
-                  </span>
-                  {d.priced && (metrics ? <Figures m={metrics} base={against} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
-                </label>
-              );
-            })}
+            {groups.map((g) => (
+              <Fragment key={g.title ?? "options"}>
+                {g.title && <p className="gd-opts__sub">{g.title}</p>}
+                {g.rows.map(({ option: o, metrics }) => {
+                  const detail = [o.detail, ...(metrics ? extras(metrics) : [])].filter(Boolean).join(" · ");
+                  const against = weighing(o.id, metrics);
+                  return (
+                    <label key={o.id} className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
+                      <input type="radio" name={`gd-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
+                      <span className="gd-opt__main">
+                        <span className="gd-opt__label">
+                          <b>{o.label}</b>
+                          {o.current && <span className="tag">Now</span>}
+                          {advice.recommended === o.id && <span className="tag gd-tag--rec">Advisor suggests</span>}
+                          {shortfall?.compromise === o.id && <span className="tag gd-tag--short">Best compromise</span>}
+                        </span>
+                        {detail && <span className="note">{detail}</span>}
+                        {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
+                        {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
+                        {advice.recommended === o.id && o.caveat && <span className="note gd-opt__out">{o.caveat}</span>}
+                        {against && metrics && <span className="note">{fundedNote(metrics)}</span>}
+                        {picked === o.id && changes.length > 0 && (
+                          <span className="note gd-opt__changes">
+                            <b>What changes:</b> {changes.slice(0, SHOWN_CHANGES).join(" · ")}
+                            {changes.length > SHOWN_CHANGES ? ` · and ${changes.length - SHOWN_CHANGES} more` : ""}
+                          </span>
+                        )}
+                      </span>
+                      {d.priced && (metrics ? <Figures m={metrics} base={against} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
+                    </label>
+                  );
+                })}
+              </Fragment>
+            ))}
             {spec && (
               <div className={`gd-opt gd-opt--between${onBetween ? " is-picked" : ""}`} data-settling={settling ? "" : undefined}>
                 <label className="gd-opt__pick">
@@ -315,9 +386,11 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {onBetween && settling && <p className="note">Working out the market histories for this point…</p>}
 
           <section className="gd-advice" aria-label="The advisor's view">
-            <p>
-              <b>{advice.recommended ? "Why the advisor suggests it" : "The advisor's view"}</b> {advice.reason}
-            </p>
+            {!shortfall && (
+              <p>
+                <b>{advice.recommended ? "Why the advisor suggests it" : "The advisor's view"}</b> {advice.reason}
+              </p>
+            )}
             {tryable && (
               <button type="button" className="link gd-try" onClick={() => onExplore(tryable)}>
                 <ExternalLink size={13} aria-hidden /> Try it in Explore, with everything else
@@ -366,12 +439,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         plan={plan}
         signing={open}
         agreed={agreed}
-        onAgree={setAgreed}
+        agreeDisabled={pending}
+        onAgree={(a) => keepDraft({ agreed: a, agreedTo: pickedOption?.label ?? null })}
         note={note}
         onNote={setNote}
-        decideLabel={couple ? "We both agree: decide" : "Decide"}
+        decideLabel={pickedOption ? `Decide: ${pickedOption.label.charAt(0).toLowerCase()}${pickedOption.label.slice(1)}` : "Decide"}
         canDecide={!pending && !settling && allAgree && !!pickedOption}
-        hint={pending ? "Working out the figures. You can decide once they're in." : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
+        hint={pending ? "Working out the figures. You can decide once they're in." : !pickedOption ? "Pick an option to record." : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
         onDecide={decide}
         more={
           record && status.revisit.length > 0 && current ? (

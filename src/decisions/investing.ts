@@ -51,14 +51,14 @@ function decide(ctx: DecisionContext): Decision[] {
       key: "fees",
       stage: "investing",
       question: "Pay less to invest?",
-      why: `You pay ${rate(plan.assumptions.fees)} of your savings a year in fund and advice fees, every year, in good markets and bad.`,
+      why: `The plan assumes you pay ${rate(plan.assumptions.fees)} of your savings a year in fund and advice fees, every year, in good markets and bad.`,
       advisor: "planner",
       needs: ["savings"],
       after: [],
       provisional: null,
       priced: true,
       options: [
-        { id: "keep", label: `Keep ${rate(plan.assumptions.fees)}`, detail: "What you pay today.", current: true },
+        { id: "keep", label: `Keep ${rate(plan.assumptions.fees)}`, detail: "What the plan assumes today.", current: true },
         {
           id: "lower",
           label: "Cut to about 0.25%",

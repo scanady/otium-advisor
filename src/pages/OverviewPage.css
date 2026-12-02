@@ -77,9 +77,26 @@
   font-weight: 500;
 }
 
+.ov-hero__steady {
+  font-size: 15px;
+  color: var(--on-hero-2);
+}
+
 .ov-hero__status .em--strong {
   color: var(--on-hero);
-  font-weight: 750;
+  font-weight: 700;
+}
+
+.ov-hero__link {
+  color: var(--on-hero);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* With no priced goal only the nest egg is left in the row: it takes the whole width. */
+.ov-stat:only-child {
+  grid-column: 1 / -1;
 }
 
 .ov-hero__visions {
@@ -117,7 +134,7 @@
   background: var(--hero-btn);
   color: var(--hero-btn-ink);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .ov-hero__ring .ring__track {
@@ -130,7 +147,7 @@
 
 .ov-hero__pct {
   font-size: 38px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1;
 }
@@ -201,7 +218,7 @@
 
 /* ---- Stats */
 .ov-stat {
-  grid-column: span 4;
+  grid-column: span 6;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -209,7 +226,7 @@
 
 .ov-stat__big {
   font-size: 30px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--ink);
   line-height: 1.1;
@@ -244,21 +261,6 @@
   bottom: -2px;
   font-size: 28px;
   text-align: center;
-}
-
-.ov-meter {
-  height: 12px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  overflow: hidden;
-}
-
-.ov-meter span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary);
-  transition: width 500ms var(--ease);
 }
 
 /* ---- Road */
@@ -724,6 +726,8 @@
 
 /* ---- Empty plan */
 .ov-empty {
+  display: grid;
+  gap: 8px;
   max-width: 40rem;
 }
 

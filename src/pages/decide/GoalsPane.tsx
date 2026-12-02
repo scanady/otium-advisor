@@ -7,6 +7,7 @@ import { nameOf } from "../../people";
 import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { Dock } from "./Dock";
+import { useItemDraft } from "./itemDraft";
 import { Questions } from "./Questions";
 import { dateText } from "./shared";
 
@@ -19,7 +20,7 @@ interface Props {
   today: Date;
   checked: Record<string, boolean>;
   onToggle: (key: string) => void;
-  onDecided: () => void;
+  onDecided: (chose: string) => void;
   actions: ReactNode;
 }
 
@@ -31,23 +32,29 @@ export function GoalsPane({ item, plan, update, today, checked, onToggle, onDeci
   const views = item.views ?? [];
   const open = views.filter((v) => !v.status.record || v.status.revisit.length > 0);
   const [choice, setChoice] = useState<Record<string, string>>({});
-  const [agreed, setAgreed] = useState<boolean[]>(() => plan.people.map(() => false));
-  const [note, setNote] = useState("");
+  const [saved, keepDraft, dropDraft] = useItemDraft(item.id);
   const couple = plan.people.length > 1;
   const pickedOf = (v: DecisionView) => choice[v.decision.key] ?? v.advice.recommended ?? v.decision.options.find((o) => o.current)?.id ?? null;
   const pending = open.some((v) => v.evaluated.some((e) => !e.metrics));
-  const allAgree = agreed.length === plan.people.length && agreed.every(Boolean);
+  // The ticks are for the goals as marked: mark one differently and they are asked for again.
+  const marked = open.map((v) => `${v.decision.key}=${pickedOf(v)}`).join(",");
+  const sameMarks = pending ? saved.agreedTo !== null : saved.agreedTo === marked;
+  const agreed = sameMarks && saved.agreed.length === plan.people.length ? saved.agreed : plan.people.map(() => false);
+  const allAgree = agreed.every(Boolean);
   const settled = open.length === 0;
 
   const decide = () => {
-    update((p) =>
-      open.reduce((acc, v) => {
-        const option = v.decision.options.find((o) => o.id === pickedOf(v));
-        if (!option) return acc;
-        return recordDecision(acc, v.decision, option, { agreed, note, advice: v.advice, metrics: v.evaluated.find((e) => e.option.id === option.id)?.metrics ?? null }, today);
-      }, p),
+    update(
+      (p) =>
+        open.reduce((acc, v) => {
+          const option = v.decision.options.find((o) => o.id === pickedOf(v));
+          if (!option) return acc;
+          return recordDecision(acc, v.decision, option, { agreed, note: saved.note, advice: v.advice, metrics: v.evaluated.find((e) => e.option.id === option.id)?.metrics ?? null }, today);
+        }, p),
+      { undo: `Decided: ${open.length === 1 ? "one goal" : `${open.length} goals`}` },
     );
-    onDecided();
+    dropDraft();
+    onDecided(open.length === 1 ? "one goal as marked" : `${open.length} goals as marked`);
   };
 
   return (
@@ -116,10 +123,11 @@ export function GoalsPane({ item, plan, update, today, checked, onToggle, onDeci
         plan={plan}
         signing={!settled}
         agreed={agreed}
-        onAgree={setAgreed}
-        note={note}
-        onNote={setNote}
-        decideLabel={couple ? `We both agree: decide ${open.length === 1 ? "it" : `all ${open.length}`}` : "Decide"}
+        agreeDisabled={pending}
+        onAgree={(a) => keepDraft({ agreed: a, agreedTo: marked })}
+        note={saved.note}
+        onNote={(text) => keepDraft({ note: text })}
+        decideLabel={`Decide: ${open.length === 1 ? "the goal" : `all ${open.length} goals`} as marked`}
         canDecide={!pending && allAgree}
         hint={pending ? "Working out the figures. You can decide once they're in." : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
         onDecide={decide}

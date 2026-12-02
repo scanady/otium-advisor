@@ -2,7 +2,7 @@ import type { Advisor, LeverImpact } from "../engine";
 import type { Check } from "../figures";
 import { ADVISORS, type Recommendation } from "../guidance";
 import { nameOf } from "../people";
-import type { Plan } from "../plan";
+import { isBlankPlan, type Plan } from "../plan";
 import { isOpen, type DecisionView, type StageId, type Urgency } from "../decisions";
 
 /*
@@ -247,6 +247,8 @@ type Draft = Omit<AgendaItem, "group" | "state" | "asked" | "holdsUp" | "bestAft
 /** Builds the agenda: see the file comment. */
 export function buildAgenda(input: AgendaInput): Agenda {
   const { plan, view, reminders, levers, checkin, parked, held = [], finished = [] } = input;
+  // Nothing entered yet: any advice would be built from nothing, so nothing is put on the table.
+  if (isBlankPlan(plan)) return { items: [], checkin: [], now: [], later: [], decided: [], count: 0, framing: "", first: null, byId: new Map() };
   const leverOf = (id: string | undefined) => (id ? levers.find((l) => l.lever.id === id) : undefined);
   const isParked = (id: string) => id in parked.later || id in parked.asked;
 
@@ -560,8 +562,8 @@ function frame(a: Agenda): string {
   }
   const lead = a.now[0];
   if (!lead) {
-    if (a.later[0]) return "Nothing is pressing. The plan is in good shape as it stands; take up whatever you like from the agenda.";
-    return a.decided.length ? "Everything the plan calls for is decided. Open any of it to look again, or explore freely." : "Nothing stands out right now. The plan is in good shape as it stands.";
+    if (a.later[0]) return "Nothing is pressing right now. Take up whatever you like from the agenda.";
+    return a.decided.length ? "Everything the plan calls for is decided. Open any of it to look again, or explore freely." : "Nothing stands out right now.";
   }
   return `${n === 1 ? "One thing matters" : `${word(n)} things matter`} most right now. Start with ${lead.lead}: ${reasonFor(a, lead)}.`;
 }
@@ -575,11 +577,11 @@ export function resolveItem(a: Agenda, segment: string | undefined): AgendaItem 
   return all.find((i) => i.members?.includes(segment)) ?? all.find((i) => i.stage === segment) ?? null;
 }
 
-/** The sequence "Next" walks: the check-in's steps still to do, then Now, then Later. */
-const walk = (a: Agenda) => [...a.checkin.filter((i) => i.state !== "done"), ...a.now, ...a.later];
+/** The sequence "Next" walks: the check-in's steps still to do, then Now. Later is for what you choose to open, never what "Next" sends you to. */
+const walk = (a: Agenda) => [...a.checkin.filter((i) => i.state !== "done"), ...a.now];
 
 /**
- * The item after this one in the order to take them, wrapping round; null when there is nothing else to take.
+ * The item after this one in the order to take them, wrapping round; null when Now holds nothing else.
  * `before` is the agenda as it was while `id` was in front of you: the order to follow, when `a` is what it became after.
  */
 export function nextAfter(a: Agenda, id: string, before: Agenda = a): AgendaItem | null {
@@ -608,14 +610,15 @@ export function whyNext(from: AgendaItem, next: AgendaItem): string {
  * What to say, and where to go, after setting an item down. `a` is the agenda as it is now, after what
  * you did; `before` the agenda you were looking at, which says where "next" was.
  */
-export function moveOn(a: Agenda, from: AgendaItem, how: MovedOn, before: Agenda = a): { next: AgendaItem | null; text: string } {
+export function moveOn(a: Agenda, from: AgendaItem, how: MovedOn, before: Agenda = a, chose?: string): { next: AgendaItem | null; text: string } {
   const next = nextAfter(a, from.id, before);
   const did: Record<MovedOn, string> = {
-    decided: `Decided: ${from.label}.`,
+    decided: chose ? `Decided: ${from.label}. You chose: ${chose}.` : `Decided: ${from.label}.`,
     later: `${from.label} is in Later.`,
     asked: `${from.label} is marked for your ${(from.asked ? ADVISORS[from.asked].title : "advisor").toLowerCase()}.`,
     handled: `${from.label} is handled.`,
     done: from.kind === "figure" ? "The figures are checked." : `${from.label} is done.`,
   };
-  return { next, text: next ? `${did[how]} ${whyNext(from, next)}` : `${did[how]} That was the last thing on the agenda.` };
+  const last = a.later.length > 0 ? "Nothing else is in Now; open anything from Later when you like." : "That was the last thing on the agenda.";
+  return { next, text: next ? `${did[how]} ${whyNext(from, next)}` : `${did[how]} ${last}` };
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabel, plural, rate } from "../format";
@@ -19,29 +19,22 @@ import { PlanStep } from "./setup/PlanStep";
 import { WelcomeStep } from "./setup/WelcomeStep";
 import { blankFor, summaryLines, withPartner, withoutPartner } from "./setup/plan-edits";
 import { birthYearOk, isOther, isSocialSecurity } from "./setup/shared";
+import { SETUP_STEPS, rememberStep, setupStepIndex } from "./setup/steps";
 import "./SetupPage.css";
 
-const STEP_COUNT = 9;
-const STEP_KEY = "otium-setup-step";
-
-const savedStep = (max: number): number => {
-  try {
-    const n = Number(localStorage.getItem(STEP_KEY));
-    return Number.isInteger(n) && n >= 0 && n <= max ? n : 0;
-  } catch {
-    return 0;
-  }
-};
+const STEP_COUNT = SETUP_STEPS.length;
 
 /* ---------------------------------------------------------------- the page */
 
-export function SetupPage({ plan, result, update, levers, recs, go, advisor, today }: PageProps) {
+export function SetupPage({ plan, result, update, levers, recs, go, advisor, today, section }: PageProps) {
   const [start] = useState(() => ({ plan: structuredClone(plan), rerun: plan.setupDone && !plan.synthetic }));
-  const [step, setStep] = useState(() => (plan.synthetic ? 0 : savedStep(STEP_COUNT - 1)));
-  const [reached, setReached] = useState(() => (plan.setupDone ? STEP_COUNT - 1 : step));
+  // The step is in the address (`#/setup/about`), so Back and Forward move between steps. It opens where the address says, else where it was left.
+  const requested = Math.max(0, setupStepIndex(section));
+  const [opened] = useState(() => (plan.synthetic ? 0 : requested));
+  const [reached, setReached] = useState(() => (plan.setupDone ? STEP_COUNT - 1 : opened));
   const [who, setWho] = useState<"one" | "two">(plan.people.length === 1 ? "one" : "two");
   const [yearText, setYearText] = useState<string[]>(() =>
-    plan.people.map((p) => (plan.setupDone || p.birthYear !== placeholderBirthYear(today) || step > 1 ? String(p.birthYear) : "")),
+    plan.people.map((p) => (plan.setupDone || p.birthYear !== placeholderBirthYear(today) || opened > 1 ? String(p.birthYear) : "")),
   );
   const [notes, setNotes] = useState("");
 
@@ -55,6 +48,16 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
     if (!yearOk(i)) missing.push(`year ${i}`);
   });
 
+  // The sample household starts at the welcome; About holds the facts the timeline needs, so later steps wait for them.
+  const step = plan.synthetic ? 0 : requested > 1 && missing.length > 0 ? 1 : requested;
+  useEffect(() => {
+    setReached((r) => Math.max(r, step));
+    rememberStep(step);
+    // An address that asked for a step it can't open yet is corrected in place.
+    const want = `#/setup/${SETUP_STEPS[step].id}`;
+    if (location.hash !== want) history.replaceState(history.state, "", want);
+  }, [step]);
+
   const commitWelcome = () => {
     const n = who === "one" ? 1 : 2;
     if (plan.synthetic) {
@@ -63,31 +66,22 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
       clearDraft();
       setYearText(Array.from({ length: n }, () => ""));
     } else if (people.length !== n) {
-      update(n === 1 ? withoutPartner : withPartner);
+      update(n === 1 ? withoutPartner : withPartner, n === 1 ? { undo: `Removed ${nameOf(people[1], 1)} from the plan` } : undefined);
     }
   };
 
   const goStep = (i: number) => {
     const next = Math.max(0, Math.min(STEP_COUNT - 1, i));
+    if (next === step) return;
     // The step list can jump ahead too; About holds the facts the timeline needs, so it can't be left without them.
     if (step === 1 && next > 1 && missing.length > 0) return;
     if (step === 0 && next > 0) commitWelcome();
-    setStep(next);
-    setReached((r) => Math.max(r, next));
-    try {
-      localStorage.setItem(STEP_KEY, String(next));
-    } catch {
-      /* progress is a convenience; the plan itself is saved by update */
-    }
+    go("setup", SETUP_STEPS[next].id);
   };
 
   const finish = () => {
     update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today));
-    try {
-      localStorage.removeItem(STEP_KEY);
-    } catch {
-      /* ignore */
-    }
+    rememberStep(null);
     go("overview");
   };
 
@@ -96,25 +90,18 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
   const costsOn = plan.baseline.filter((b) => b.enabled).length;
   const preset = matchingPreset(plan.assumptions);
 
-  const steps: WizardStep[] = [
-    { id: "welcome", title: "Welcome", summary: couple ? "The two of you" : "Just you" },
-    { id: "about", title: "About you", summary: people.map((p, i) => nameOf(p, i)).join(" & ") },
-    { id: "freedom", title: "Your freedom", summary: `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}` },
-    { id: "goals", title: "What freedom holds", summary: `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}` },
-    { id: "money", title: "Assets", summary: `${money(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo` },
-    {
-      id: "income",
-      title: "Income",
-      summary:
-        income > 0 || lumpSums > 0
-          ? [income > 0 && `${money(income)} a year`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ")
-          : "None counted yet",
-    },
-    { id: "costs", title: "Costs you might not list", summary: `${costsOn} of ${plan.baseline.length} included` },
-    { id: "caution", title: "How cautious to be", summary: `${preset?.label ?? "Custom"} · ${rate(plan.assumptions.withdrawalTax)} tax` },
-    { id: "plan", title: "Your plan" },
+  const summaries: (string | undefined)[] = [
+    couple ? "The two of you" : "Just you",
+    people.map((p, i) => nameOf(p, i)).join(" & "),
+    `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}`,
+    `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}`,
+    `${money(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo`,
+    income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "None counted yet",
+    `${costsOn} of ${plan.baseline.length} included`,
+    `${preset?.label ?? "Custom"} · ${rate(plan.assumptions.withdrawalTax)} tax`,
+    undefined,
   ];
-
+  const steps: WizardStep[] = SETUP_STEPS.map((s, i) => ({ id: s.id, title: s.title, summary: summaries[i] }));
 
   const body: { heading: string; lead: ReactNode; content: ReactNode; next: string; disabled?: boolean } = (() => {
     switch (step) {

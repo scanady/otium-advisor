@@ -47,14 +47,14 @@ function Row({ item, current, href }: { item: AgendaItem; current: boolean; href
 function Fold({ title, count, note, open, onToggle, children }: { title: string; count: number; note?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <section className="gd-group">
-      <h3 className="gd-group__h">
+      <h2 className="gd-group__h">
         <button type="button" aria-expanded={open} onClick={onToggle}>
           {open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
           {title}
           <span className="gd-group__n">{count}</span>
           {note && <small>{note}</small>}
         </button>
-      </h3>
+      </h2>
       {open && children}
     </section>
   );
@@ -64,12 +64,33 @@ function Fold({ title, count, note, open, onToggle, children }: { title: string;
  * Everything on the table, in the order to take it: a check-in's steps when one is due, then Now, then
  * Later and Decided, folded away. Any item opens at any time; the one in focus is marked.
  */
-export function Agenda({ agenda, currentId, hrefOf, done }: { agenda: AgendaModel; currentId: string | null; hrefOf: (id: string) => string; done: number }) {
+export function Agenda({ agenda, currentId, hrefOf, done, loading }: { agenda: AgendaModel; currentId: string | null; hrefOf: (id: string) => string; done: number; loading: boolean }) {
   const [later, setLater] = useState(false);
   const [decided, setDecided] = useState(false);
   const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} />;
   const holds = (list: AgendaItem[]) => currentId !== null && list.some((i) => i.id === currentId);
   const todos = agenda.decided.reduce((n, i) => n + i.todos, 0);
+
+  // Every worker behind the agenda answers before it is drawn, so it never changes under the first thing you read.
+  if (loading) {
+    return (
+      <nav className="gd-agenda sec no-print" aria-label="Agenda" aria-busy="true">
+        <section className="gd-group">
+          <h2 className="gd-group__h gd-group__h--plain">Now</h2>
+          <ul className="gd-rows" aria-hidden>
+            {[0, 1, 2].map((n) => (
+              <li key={n} className="gd-row gd-row--wait">
+                <span className="gd-row__body">
+                  <b />
+                  <small />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </nav>
+    );
+  }
 
   return (
     <nav className="gd-agenda sec no-print" aria-label="Agenda">
@@ -80,14 +101,14 @@ export function Agenda({ agenda, currentId, hrefOf, done }: { agenda: AgendaMode
       )}
       {agenda.checkin.length > 0 && (
         <section className="gd-group">
-          <h3 className="gd-group__h gd-group__h--plain">Check-in due</h3>
+          <h2 className="gd-group__h gd-group__h--plain">Check-in due</h2>
           <ul className="gd-rows">{agenda.checkin.map(row)}</ul>
         </section>
       )}
       <section className="gd-group">
-        <h3 className="gd-group__h gd-group__h--plain">
+        <h2 className="gd-group__h gd-group__h--plain">
           Now<span className="gd-group__n">{agenda.now.length}</span>
-        </h3>
+        </h2>
         {agenda.now.length > 0 ? <ul className="gd-rows">{agenda.now.map(row)}</ul> : <p className="note gd-empty">Nothing is pressing.</p>}
       </section>
       {agenda.later.length > 0 && (

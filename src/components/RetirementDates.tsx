@@ -1,4 +1,5 @@
 import { ageAt, firstRetiree, monthOf, retireMonth, type Month } from "../engine";
+import { useState } from "react";
 import { ageLabel, duration, monthLabel, monthLabelLong } from "../format";
 import { nameOf } from "../people";
 import type { Person, Plan } from "../plan";
@@ -32,6 +33,10 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
   const later = couple ? (first === 0 ? 1 : 0) : null;
   const gap = later === null ? 0 : months[later] - freedom;
 
+  // Someone who has already stopped has no date to move, so their slider waits behind "Change".
+  const [changing, setChanging] = useState<number[]>([]);
+  const stopped = (i: number) => months[i] <= now && !changing.includes(i);
+
   const setPerson = (i: number, patch: Partial<Person>) => update((p) => ({ ...p, people: p.people.map((q, k) => (k === i ? { ...q, ...patch } : q)) }));
 
   // The lanes run from today to a little past the last stop.
@@ -39,8 +44,18 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
   const to = Math.max(...months, now + 12) + 18;
   /** CSS position along the timeline. */
   const at = (m: Month) => `${((Math.min(to, Math.max(from, m)) - from) / (to - from)) * 100}%`; // CSS
+  const bandFrac = (Math.min(to, Math.max(from, freedom)) - from) / (to - from);
   // The 59½ and 65 rules apply to whoever is youngest when withdrawals begin.
   const youngest = Math.min(...people.map((p) => ageAt(p, freedom)));
+
+  const begun = freedom <= now;
+  const name = (i: number) => nameOf(people[i], i);
+  let summary: string;
+  if (!couple) summary = `${fromNow(freedom, now)}.`;
+  else if (gap === 0) summary = begun ? "You both stopped working that month." : "You both stop working that month.";
+  else if (months[later!] <= now) summary = `${name(first)} stopped working ${fromNow(freedom, now)}, ${name(later!)} ${fromNow(months[later!], now)}.`;
+  else
+    summary = `${begun ? `${name(first)} stopped working ${fromNow(freedom, now)}` : `when ${name(first)} stops working`}. ${name(later!)} keeps working ${duration(months[later!] - Math.max(freedom, now))} more, until ${monthLabelLong(months[later!])}.`;
 
   return (
     <div className="rd">
@@ -49,25 +64,36 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
           <div key={i} className="rd-person">
             <div className="rd-person__head">
               <Avatar index={i} name={p.name} size={36} className="rd-avatar" />
-              <span className="rd-person__name">{couple ? `${nameOf(p, i)} stops working` : "You stop working"}</span>
+              <span className="rd-person__name">
+                {couple ? `${nameOf(p, i)} ${stopped(i) ? "stopped" : "stops"} working` : stopped(i) ? "You stopped working" : "You stop working"}
+              </span>
               <span className="rd-person__when">
                 <b>{monthLabel(months[i])}</b> · {fromNow(months[i], now)}
               </span>
             </div>
-            <Slider
-              label={`${nameOf(p, i)}'s age when they stop working`}
-              value={p.retireAge}
-              min={Math.min(MIN_AGE, Math.floor(p.retireAge))}
-              max={retireAgeMax(p, 0.25, p.retireAge)}
-              step={0.25}
-              onChange={(retireAge) => setPerson(i, { retireAge })}
-              format={(n) => `age ${ageLabel(n)}`}
-            />
+            {stopped(i) ? (
+              <p className="rd-person__done">
+                Stopped at age {ageLabel(p.retireAge)}.{" "}
+                <button type="button" className="link" onClick={() => setChanging((c) => [...c, i])}>
+                  Change
+                </button>
+              </p>
+            ) : (
+              <Slider
+                label={`${nameOf(p, i)}'s age when they stop working`}
+                value={p.retireAge}
+                min={Math.min(MIN_AGE, Math.floor(p.retireAge))}
+                max={retireAgeMax(p, 0.25, p.retireAge)}
+                step={0.25}
+                onChange={(retireAge) => setPerson(i, { retireAge })}
+                format={(n) => `age ${ageLabel(n)}`}
+              />
+            )}
           </div>
         ))}
       </div>
 
-      {couple && (
+      {couple && months.some((m) => m > now) && (
         <div className="rd-lanes" aria-hidden>
           {people.map((p, i) => (
             <div key={i} className="rd-lane">
@@ -81,7 +107,18 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
           <div className="rd-lane rd-lane--axis">
             <span />
             <span className="rd-lane__track">
-              {gap > 0 && <i className="rd-lane__overlap" style={{ left: at(freedom), width: `calc(${at(freedom + gap)} - ${at(freedom)})` }} />}
+              {gap > 0 && months[later!] > now && (
+                <>
+                  <i className="rd-lane__overlap" style={{ left: at(freedom), width: `calc(${at(freedom + gap)} - ${at(freedom)})` }} />
+                  <span
+                    className={`rd-lane__tick rd-lane__tick--band${bandFrac > 0.5 ? " rd-lane__tick--end" : ""}`}
+                    style={bandFrac > 0.5 ? undefined : { left: at(freedom), maxWidth: `calc(${100 - bandFrac * 100}% - 44px)` }}
+                  >
+                    <span className="rd-lane__who">{nameOf(people[later!], later!)} still working</span>
+                    <span className="rd-lane__who-short">Still working</span>
+                  </span>
+                </>
+              )}
               <i className="rd-lane__mark" style={{ left: at(freedom) }} />
               <span className="rd-lane__tick rd-lane__tick--today" style={{ left: at(now) }}>
                 Today
@@ -95,15 +132,9 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
       )}
 
       <div className="rd-sum" aria-live="polite">
-        <span className="rd-sum__label">Freedom begins</span>
+        <span className="rd-sum__label">{freedom <= now ? "Freedom began" : "Freedom begins"}</span>
         <b className="rd-sum__date">{monthLabelLong(freedom)}</b>
-        <span className="rd-sum__text">
-          {!couple
-            ? `${fromNow(freedom, now)}.`
-            : gap === 0
-              ? "You both stop working that month."
-              : `when ${nameOf(people[first], first)} stops working. ${nameOf(people[later!], later!)} keeps working ${duration(gap)} more, until ${monthLabelLong(months[later!])}.`}
-        </span>
+        <span className="rd-sum__text">{summary}</span>
       </div>
 
       <p className="note">

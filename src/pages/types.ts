@@ -6,7 +6,14 @@ import type { Recommendation } from "../guidance";
 import type { Plan } from "../plan";
 import type { AdvisorState } from "../useAdvisor";
 
-export type UpdatePlan = (fn: (p: Plan) => Plan) => void;
+export interface UpdateOptions {
+  /** What was done, in plain words ("Removed Big trips"). Shown as a toast with Undo, which puts the plan back as it was before this update. */
+  undo?: string;
+  /** Runs when Undo is pressed, for state kept outside the plan (what the Decide session has counted, what it set aside). */
+  onUndo?: () => void;
+}
+
+export type UpdatePlan = (fn: (p: Plan) => Plan, options?: UpdateOptions) => void;
 
 export const PAGES = [
   { id: "overview", label: "Overview" },

@@ -21,7 +21,7 @@ export const funded = (m: DecisionMetrics) => Math.min(1, m.fundedRatio);
  * transitive (a pairwise "within a point" test isn't: a≈b and b≈c while a≠c).
  */
 export const band = (x: number) => Math.round(x / SAME_SHARE);
-const differs = (x: number, y: number) => band(x) !== band(y);
+export const differs = (x: number, y: number) => band(x) !== band(y);
 
 /**
  * Negative when `a` is better: needs safe in at least the objective's share of market histories;
@@ -39,7 +39,7 @@ export function compareMetrics(a: DecisionMetrics, b: DecisionMetrics, obj: Obje
   return b.legacy - a.legacy;
 }
 
-export const pct = (n: number) => percent(Math.max(0, Math.min(n, 9.99)));
+export const pct = (n: number) => percent(Math.max(0, Math.min(n, 1)));
 
 /** Why `best` beats `next` on the objective, and what `next` has going for it. */
 export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objective): Omit<Advice, "recommended"> {

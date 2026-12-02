@@ -33,7 +33,10 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
       return { ...p, income: [...p.income, created] };
     });
   const setOther = (id: string, change: Partial<OtherIncome>) => update((p) => ({ ...p, income: p.income.map((s) => (s.id === id && isOther(s) ? { ...s, ...change } : s)) }));
-  const removeIncome = (id: string) => update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }));
+  const removeIncome = (id: string) => {
+    const gone = plan.income.find((s) => s.id === id);
+    update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }), { undo: gone ? `Removed ${incomeLabel(gone, people)}` : undefined });
+  };
   const addOther = (source: IncomeSource) => update((p) => ({ ...p, income: [...p.income, newIncome(source)] }));
 
   return (

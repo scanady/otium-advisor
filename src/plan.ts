@@ -1320,7 +1320,10 @@ export const placeholderBirthYear = (today: Date) => today.getFullYear() - 45;
 
 /** Nothing entered yet: no priced goal, no savings and no assets, so any outcome figure would be made up. */
 export const isBlankPlan = (p: Plan) =>
-  p.savings.balance <= 0 && p.savings.monthlyContribution <= 0 && p.assets.length === 0 && p.goals.every((g) => !(g.amount > 0));
+  p.savings.balance <= 0 && p.savings.monthlyContribution <= 0 && p.assets.length === 0 && !hasPricedGoal(p);
+
+/** At least one goal has an amount; without one there is nothing for an outcome figure to measure. */
+export const hasPricedGoal = (p: Plan) => p.goals.some((g) => g.amount > 0);
 
 export function blankPlan(today: Date): Plan {
   const year = placeholderBirthYear(today);

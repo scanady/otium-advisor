@@ -175,7 +175,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
         <button type="button" className="icon-btn ast__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
           <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
         </button>
-        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => removeAsset(p, a.id))}>
+        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => removeAsset(p, a.id), { undo: `Removed ${label}` })}>
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>

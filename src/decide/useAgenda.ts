@@ -9,6 +9,17 @@ import { buildAgenda, type Agenda, type AgendaItem, type Finished } from "./agen
 import { stableView, type Said } from "./stableView";
 import { useParking, type Parking } from "./parking";
 
+const HELD_KEY = "otium-agenda-now";
+
+function loadHeld(): string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(HELD_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** How long an edit has to sit still before the agenda is worked out again: it is a hundred milliseconds of work, not something to repeat for every keystroke. */
 const SETTLE_MS = 300;
 
@@ -47,6 +58,11 @@ export interface Progress {
   done: number;
   /** Notes that this item has been dealt with. */
   finish: (item: AgendaItem) => void;
+  /** Takes `finish` back: the item was undone. */
+  unfinish: (item: AgendaItem) => void;
+  /** What Now holds, in order, to put back if a move is undone. */
+  nowHeld: () => string[];
+  restoreNow: (ids: string[]) => void;
 }
 
 /** The agenda for the page and for the count in the navigation, the household's shelf of what it has set aside, and progress this session. */
@@ -65,7 +81,9 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   const steps = useMemo(() => (steady ? checkinItems(steady, today) : []), [steady, today, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What has been in Now stays there until it is dealt with; what joins comes after.
-  const held = useRef<string[]>([]);
+  // Kept in this browser, like the shelf: Now holds the same items in the same order after a reload.
+  const held = useRef<string[]>(loadHeld());
+  const [heldVersion, setHeldVersion] = useState(0);
   const [finished, setFinished] = useState<Finished[]>([]);
   const [done, setDone] = useState(0);
   const agenda = useMemo(
@@ -73,10 +91,16 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
       steady && view
         ? buildAgenda({ plan: steady, view, reminders, levers, checkin: steps.map(({ id, title, why, done: d }) => ({ id, title, why, done: d })), parked: parking.parked, held: held.current, finished })
         : null,
-    [steady, view, reminders, levers, steps, parking.parked, finished],
+    [steady, view, reminders, levers, steps, parking.parked, finished, heldVersion],
   );
   useEffect(() => {
-    if (agenda && ready) held.current = agenda.now.filter((i) => !i.checkin).map((i) => i.id);
+    if (!agenda || !ready) return;
+    held.current = agenda.now.filter((i) => !i.checkin).map((i) => i.id);
+    try {
+      localStorage.setItem(HELD_KEY, JSON.stringify(held.current));
+    } catch {
+      /* storage unavailable: it lasts until the page closes */
+    }
   }, [agenda, ready]);
 
   const finish = useCallback((item: AgendaItem) => {
@@ -84,5 +108,14 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
     // A figure check or a reminder leaves the agenda altogether; keep a note of it.
     if (item.kind === "figure") setFinished((f) => (f.some((x) => x.id === item.id) ? f : [...f, { id: item.id, title: item.label, kind: item.kind }]));
   }, []);
-  return { agenda, parking, progress: { done, finish } };
+  const unfinish = useCallback((item: AgendaItem) => {
+    setDone((n) => Math.max(0, n - 1));
+    if (item.kind === "figure") setFinished((f) => f.filter((x) => x.id !== item.id));
+  }, []);
+  const nowHeld = useCallback(() => [...held.current], []);
+  const restoreNow = useCallback((ids: string[]) => {
+    held.current = ids;
+    setHeldVersion((v) => v + 1);
+  }, []);
+  return { agenda, parking, progress: { done, finish, unfinish, nowHeld, restoreNow } };
 }

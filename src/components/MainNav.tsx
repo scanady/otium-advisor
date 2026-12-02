@@ -20,7 +20,7 @@ const DETAIL: PageId[] = ["years", "assumptions"];
  * (Overview, Goals, Money, Decide, More) so every destination is one tap away without sideways scrolling;
  * the Detail pages open from More as a short list above the bar.
  */
-export function MainNav({ page, decideCount }: { page: PageId; decideCount: number }) {
+export function MainNav({ page, decideCount }: { page: PageId | null; decideCount: number }) {
   const [more, setMore] = useState(false);
   const id = useId();
   const root = useRef<HTMLElement>(null);
@@ -67,7 +67,7 @@ export function MainNav({ page, decideCount }: { page: PageId; decideCount: numb
     );
   };
 
-  const onDetail = DETAIL.includes(page);
+  const onDetail = page !== null && DETAIL.includes(page);
   const detailLabel = PAGES.find((p) => p.id === page)?.label;
 
   return (

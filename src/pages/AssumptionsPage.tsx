@@ -1,6 +1,7 @@
 import { taxPlan } from "../taxplan";
 import { useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
+import { DEFINITIONS } from "../narrative";
 import { NumberField, Segmented } from "../components/fields";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
 import { LEVER_RUNS, MAX_RUNS } from "../engine";
@@ -430,6 +431,12 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
         <summary>How the plan works</summary>
         <dl className="as-how">
           <div>
+            <dt>The three answers to "are we OK?"</dt>
+            <dd>
+              {DEFINITIONS.needsSafe} {DEFINITIONS.everything} {DEFINITIONS.steady} The first is the headline: it says how things go when markets don't cooperate. The last is the steady path behind it.
+            </dd>
+          </div>
+          <div>
             <dt>The steady projection</dt>
             <dd>
               Month by month, your savings grow at the typical (median) return less fees, you add your monthly saving until freedom, and pay for each goal and built-in cost, and the tax on what you withdraw, when it falls due. Everything is in today's dollars,
@@ -446,7 +453,7 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
           <div>
             <dt>Built-in costs, needs, wants and wishes</dt>
             <dd>
-              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers today's path pays for, and the odds are checked for needs alone ("Needs safe") as
+              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers the steady path pays for, and the odds are checked for needs alone ("Needs safe") as
               well as for everything ("Everything funded").
             </dd>
           </div>

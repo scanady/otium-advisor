@@ -35,6 +35,11 @@
   color: var(--grey);
 }
 
+.rd-person__done {
+  font-size: 14px;
+  color: var(--text);
+}
+
 .rd-person__when b {
   color: var(--ink);
   font-weight: 700;
@@ -49,6 +54,7 @@
 .rd-lanes {
   display: grid;
   gap: 8px;
+  isolation: isolate;
 }
 
 .rd-lane {
@@ -99,10 +105,12 @@
   height: 30px;
 }
 
+/* Behind the bars: the part of the timeline after freedom in which someone is still working, shaded under their bar, not over it. */
 .rd-lane__overlap {
   position: absolute;
-  top: -44px;
-  bottom: 18px;
+  z-index: -1;
+  top: -48px;
+  bottom: 0;
   border-radius: 6px;
   background: var(--primary-soft);
   transition:
@@ -132,6 +140,42 @@
 
 .rd-lane__tick--today {
   transform: none;
+}
+
+.rd-lane__tick--band {
+  transform: none;
+  margin-left: 44px;
+  font-weight: 600;
+  color: var(--primary-ink);
+}
+
+.rd-lane__tick--band {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+/* Late in the timeline the label hangs off the right edge instead of past it. */
+.rd-lane__tick--end {
+  right: 0;
+  bottom: 16px;
+  max-width: 60%;
+  margin-left: 0;
+  text-align: right;
+}
+
+.rd-lane__who-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .rd-lane__who {
+    display: none;
+  }
+
+  .rd-lane__who-short {
+    display: inline;
+  }
 }
 
 .rd-lane__tick--freedom {

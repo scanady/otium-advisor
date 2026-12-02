@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { TIER_LABEL, type Result, type Tier } from "../engine";
+import { retireMonth, TIER_LABEL, type Result, type Tier } from "../engine";
 import { estimate, percent } from "../format";
-import type { Plan } from "../plan";
+import { hasPricedGoal, type Plan } from "../plan";
 import "./PlanFlow.css";
 
 /**
@@ -33,7 +33,7 @@ interface FlowLink {
 }
 
 const SOURCE_LABEL: Record<SourceId, string> = {
-  income: "Social Security & income",
+  income: "Income",
   assets: "Rent, distributions and sales",
   saved: "Saved so far",
   future: "Saving until freedom",
@@ -43,6 +43,17 @@ const SOURCE_LABEL: Record<SourceId, string> = {
 
 const USE_LABEL: Record<UseId, string> = { ...TIER_LABEL, legacy: "Set aside to leave", cushion: "Room to spare" };
 const USE_ORDER: UseId[] = ["base", "need", "want", "wish", "legacy", "cushion"];
+
+/** What the income band is made of, named from the plan: pay (only if someone still works past freedom), Social Security, anything else. */
+export function incomeBandLabel(plan: Plan, freedom: number): string {
+  const parts: string[] = [];
+  if (plan.people.some((p) => p.workIncome > 0 && retireMonth(p) > freedom)) parts.push("Pay");
+  if (plan.income.some((i) => i.kind === "social-security" && i.amount > 0)) parts.push("Social Security");
+  if (plan.income.some((i) => i.kind === "other" && i.amount > 0)) parts.push("other income");
+  if (parts.length === 0) return "Other income";
+  const text = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return text[0].toUpperCase() + text.slice(1);
+}
 
 export function buildFlow(plan: Plan, r: Result): Flow {
   const t = r.timeline;
@@ -109,7 +120,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   }
 
   const nodes: FlowNode[] = [];
-  for (const s of SOURCES) if (sourceValue[s] > 1) nodes.push({ id: `s-${s}`, label: SOURCE_LABEL[s], value: sourceValue[s], col: 0, kind: s });
+  for (const s of SOURCES) if (sourceValue[s] > 1) nodes.push({ id: `s-${s}`, label: s === "income" ? incomeBandLabel(plan, t.freedom) : SOURCE_LABEL[s], value: sourceValue[s], col: 0, kind: s });
   for (const u of USE_ORDER) {
     if (useValue[u] <= 1) continue;
     nodes.push({ id: `u-${u}`, label: USE_LABEL[u], value: useValue[u], col: 1, kind: u, funded: 1 - shortTo[u] / useValue[u] });
@@ -128,10 +139,62 @@ const H = 460;
 const GAP = 8;
 const BAR = 14;
 
+let measurer: CanvasRenderingContext2D | null | undefined;
+/** Width of a label as drawn (the page's own font), so labels are cut only where they really don't fit. */
+function textWidth(text: string, px: number, weight: number): number {
+  if (measurer === undefined) measurer = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (!measurer) return text.length * px * 0.54;
+  measurer.font = `${weight} ${px}px ${getComputedStyle(document.body).fontFamily}`;
+  return measurer.measureText(text).width * 1.03;
+}
+
+/** Breaks a name at spaces into at most `maxLines` lines no wider than `room`; what still doesn't fit ends in an ellipsis. */
+function wrapName(name: string, room: number, px: number, weight: number, maxLines: number): string[] {
+  const words = name.split(" ");
+  const lines: string[] = [];
+  let i = 0;
+  while (i < words.length) {
+    if (lines.length === maxLines - 1) {
+      lines.push(words.slice(i).join(" "));
+      break;
+    }
+    let line = words[i++];
+    while (i < words.length && textWidth(`${line} ${words[i]}`, px, weight) <= room) line += ` ${words[i++]}`;
+    lines.push(line);
+  }
+  let tail = lines[lines.length - 1];
+  if (textWidth(tail, px, weight) > room) {
+    while (tail.length > 1 && textWidth(`${tail}…`, px, weight) > room) tail = tail.slice(0, -1);
+    lines[lines.length - 1] = `${tail.trimEnd()}…`;
+  }
+  return lines;
+}
+
+interface LabelLine {
+  text: string;
+  /** The figure follows the text on this line. */
+  value?: string;
+}
+
+/** The lines a band's label is set in: name and figure on one line when they fit, else the name over two lines or the figure beneath it. */
+function labelLines(n: FlowNode & { h: number }, room: number, px: number, weight: number): LabelLine[] {
+  const value = estimate(n.value);
+  const vw = textWidth(value, px, 700) + 6;
+  if (textWidth(n.label, px, weight) + vw <= room) return [{ text: n.label, value }];
+  if (n.h < 26) return [{ text: wrapName(n.label, room - vw, px, weight, 1)[0], value }];
+  const lines = wrapName(n.label, room, px, weight, n.h >= 40 ? 2 : 1).map((text): LabelLine => ({ text }));
+  const last = lines[lines.length - 1];
+  if (textWidth(last.text, px, weight) + vw <= room) last.value = value;
+  else lines.push({ text: "", value });
+  return lines;
+}
+
 interface Positioned extends FlowNode {
   x: number;
   y: number;
   h: number;
+  /** The label, set to the room beside the band. */
+  lines: LabelLine[];
 }
 
 /** The flow drawn on Overview: bands (nodes), what passes between them (links) and the totals. */
@@ -164,18 +227,25 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
 
   const story =
     flow.shortfall > 1
-      ? `${estimate(flow.shortfall)} isn't funded yet. Poured in the order the plan protects things, it falls on ${
+      ? `Poured in the order the plan protects things, the part that isn't funded yet falls on ${
           flow.nodes
             .filter((n) => n.col === 1 && (n.funded ?? 1) < 0.995)
             .map((n) => n.label.toLowerCase())
             .join(", ") || "the last layers"
         }.`
       : "Everything funded, with room to spare.";
+  const priced = hasPricedGoal(plan);
 
   return (
     <div className="pflow" ref={wrap}>
-      <p className="pflow__story">{story}</p>
-      {width < CHART_MIN ? <FlowList flow={flow} /> : <FlowChart flow={flow} width={width} story={story} />}
+      {!priced ? (
+        <p className="pflow__story">Add a priced goal to see where the money goes and whether it is enough.</p>
+      ) : (
+        <>
+          <p className="pflow__story">{story}</p>
+          {width < CHART_MIN ? <FlowList flow={flow} /> : <FlowChart flow={flow} width={width} story={story} />}
+        </>
+      )}
     </div>
   );
 }
@@ -246,12 +316,14 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
   const [active, setActive] = useState<string | null>(null);
 
   const layout = useMemo(() => {
-    // Below ~900px the label gutters shrink and the middle layer's labels stack, so nothing runs under a band or another label.
+    // Below ~900px the label gutters and the middle layer shrink.
     const narrow = width < 900;
-    const labelL = narrow ? 190 : 220;
-    // Room for a 24-character name and a figure with cents ($2,226,163.58).
-    const labelR = narrow ? 250 : 310;
-    const xs = [labelL, Math.round(labelL + (width - labelL - labelR) * (narrow ? 0.3 : 0.42)), width - labelR - BAR];
+    const labelL = narrow ? 170 : 210;
+    const labelR = narrow ? 230 : 300;
+    // The middle layer is a band with a flat stretch beside it that carries its label, so no label sits on a flowing line.
+    const tier = narrow ? 144 : 150;
+    const right = width - labelR - BAR;
+    const xs = [labelL, Math.round(labelL + BAR + (right - labelL - BAR - tier) / 2), right];
     const cols = [0, 1, 2].map((c) => flow.nodes.filter((n) => n.col === c));
     const maxCount = Math.max(...cols.map((c) => c.length));
     const k = (H - (maxCount - 1) * GAP) / Math.max(1, flow.total);
@@ -261,7 +333,8 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
       let y = (H - used) / 2;
       for (const n of col) {
         const h = Math.max(2, n.value * k);
-        pos[n.id] = { ...n, x: xs[n.col], y, h };
+        const room = n.col === 0 ? labelL - 10 : n.col === 1 ? tier - BAR - 12 : labelR - 8;
+        pos[n.id] = { ...n, x: xs[n.col], y, h, lines: labelLines({ ...n, h }, room, n.col === 1 ? 13.5 : 12.5, n.col === 1 ? 700 : 400) };
         y += h + GAP;
       }
     }
@@ -278,13 +351,13 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
       const y1 = tg.y + (inOff[l.target] ?? 0);
       outOff[l.source] = (outOff[l.source] ?? 0) + h;
       inOff[l.target] = (inOff[l.target] ?? 0) + h;
-      const x0 = s.x + BAR;
+      const x0 = s.x + (s.col === 1 ? tier : BAR);
       const x1 = tg.x;
       const xm = (x0 + x1) / 2;
       const d = `M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}L${x1},${y1 + h}C${xm},${y1 + h} ${xm},${y0 + h} ${x0},${y0 + h}Z`;
       return { ...l, d, h };
     });
-    return { pos, paths };
+    return { pos, paths, tier };
   }, [flow, width]);
 
   const related = (l: { source: string; target: string }) => focus === null || l.source === focus || l.target === focus;
@@ -360,13 +433,8 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
           <g role="listbox" aria-label="Bands, from where the money comes from to what it pays for. Arrow keys move between them.">
             {nodes.map((n) => {
               const unfunded = n.funded !== undefined ? 1 - n.funded : 0;
-              const labelLeft = n.col === 0;
-              const narrow = width < 900;
-              const stacked = narrow && n.col !== 2 && n.h >= 30;
-              const lx = labelLeft ? n.x - 10 : n.x + BAR + 8;
-              const limit = narrow ? 18 : 24;
-              const name = n.col === 2 && n.label.length > limit ? `${n.label.slice(0, limit - 2).trimEnd()}…` : n.label;
-              const showValue = !(narrow && n.col === 1 && !stacked);
+              const left = n.col === 0;
+              const lx = left ? n.x - 10 : n.x + BAR + 8;
               return (
                 <g
                   key={n.id}
@@ -386,23 +454,26 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
                   onKeyDown={(e) => onKeyDown(e, n)}
                 >
                   <rect x={n.x} y={n.y} width={BAR} height={n.h} rx={3} className="pflow__bar" />
+                  {n.col === 1 && <rect x={n.x + BAR} y={n.y} width={layout.tier - BAR} height={n.h} className={`pflow__stub pflow__stub--${n.kind}`} />}
                   {unfunded > 0.005 && <rect x={n.x} y={n.y + n.h * (1 - unfunded)} width={BAR} height={n.h * unfunded} rx={3} fill="url(#pflow-hatch)" />}
                   {(n.h >= 11 || focus === n.id) && (
                     <text
                       x={lx}
                       y={n.y + n.h / 2}
-                      textAnchor={labelLeft ? "end" : "start"}
+                      textAnchor={left ? "end" : "start"}
                       dominantBaseline="middle"
                       className={`pflow__label${n.col === 1 ? " pflow__label--tier" : ""}`}
                     >
-                      <tspan className="pflow__name" x={stacked ? lx : undefined} dy={stacked ? "-0.6em" : undefined}>
-                        {name}
-                      </tspan>
-                      {showValue && (
-                        <tspan className="pflow__value" x={stacked ? lx : undefined} dx={stacked ? undefined : 6} dy={stacked ? "1.25em" : undefined}>
-                          {estimate(n.value)}
+                      {n.lines.map((line, i) => (
+                        <tspan key={i} x={lx} dy={i === 0 ? `${-(n.lines.length - 1) * 0.6}em` : "1.2em"}>
+                          <tspan className="pflow__name">{line.text}</tspan>
+                          {line.value && (
+                            <tspan className="pflow__value" dx={line.text ? 6 : 0}>
+                              {line.value}
+                            </tspan>
+                          )}
                         </tspan>
-                      )}
+                      ))}
                     </text>
                   )}
                 </g>
@@ -447,6 +518,9 @@ export const Futures = memo(function Futures({ lasts, needsLast }: { lasts: numb
           <i key={i} className={`futures__dot ${i < green ? "is-lasts" : i < green + amber ? "is-needs" : "is-short"}`} style={{ transitionDelay: `${i * 4}ms` }} />
         ))}
       </div>
+      <p className="futures__sum">
+        <b>{green + amber} of 100</b> keep needs safe
+      </p>
       <ul className="futures__key">
         <li>
           <i className="futures__dot is-lasts" /> <b>{green}</b> everything funded

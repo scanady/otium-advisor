@@ -105,7 +105,7 @@
 
 .ci-stat__big {
   font-size: 24px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.1;
   color: var(--ink);
@@ -173,7 +173,7 @@
 
 .ci-health__figure {
   font-size: 30px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.1;
 }
@@ -819,7 +819,7 @@
 
 .ci-ring__pct {
   font-size: 28px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--ink);
 }
@@ -932,7 +932,7 @@
 
 .ci-dest__pct {
   font-size: 20px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1;
 }
@@ -966,7 +966,7 @@
 
 .ci-sofar b {
   font-size: 24px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--ink);
 }
@@ -1160,4 +1160,21 @@
 .ci-pane__foot {
   display: flex;
   justify-content: flex-end;
+}
+
+/* Held until the market histories answer: a quiet bar the height of the figure, not a dash. */
+.ci-stat__big--wait {
+  display: block;
+  width: 3.2ch;
+  height: 1em;
+  margin-block: 0.15em;
+  border-radius: 4px;
+  background: var(--line, rgba(128, 128, 128, 0.25));
+  opacity: 0.6;
+}
+
+/* The change pills sit on a grey tile: the soft fills need an edge to read there, and no fade-in that leaves them pale when looked at. */
+.ci-stat__then .delta {
+  animation: none;
+  box-shadow: inset 0 0 0 1px currentColor;
 }

@@ -144,6 +144,36 @@
 
 .pflow__label--tier {
   font-size: 13.5px;
+  stroke: none;
+}
+
+.pflow__stub {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.pflow__stub--base {
+  fill: var(--tier-base);
+}
+
+.pflow__stub--need {
+  fill: var(--tier-need);
+}
+
+.pflow__stub--want {
+  fill: var(--tier-want);
+}
+
+.pflow__stub--wish {
+  fill: var(--tier-wish);
+}
+
+.pflow__stub--legacy {
+  fill: var(--teal);
+}
+
+.pflow__stub--cushion {
+  fill: var(--green-mid);
 }
 
 .pflow__label--tier .pflow__name {
@@ -400,6 +430,11 @@
 
 .futures__dot.is-short {
   background: var(--red-line);
+}
+
+.futures__sum {
+  font-size: 15px;
+  color: var(--ink);
 }
 
 .futures__key {

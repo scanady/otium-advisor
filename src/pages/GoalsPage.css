@@ -118,6 +118,19 @@
   background: var(--tier-wish);
 }
 
+.ge-hero__answer {
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--on-hero);
+}
+
+.ge-hero__note {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--on-hero-3);
+}
+
 .ge-hero__ring .ring__track {
   stroke: var(--hero-line);
 }
@@ -128,7 +141,7 @@
 
 .ge-hero__pct {
   font-size: 32px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1;
 }
@@ -137,6 +150,12 @@
   margin-top: 3px;
   font-size: 12.5px;
   color: var(--on-hero-3);
+}
+
+.ge-empty {
+  display: grid;
+  gap: 6px;
+  max-width: 44rem;
 }
 
 /* ------------------------------------------------------------ the two visions */

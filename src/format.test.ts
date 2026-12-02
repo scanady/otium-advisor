@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, axisMoney, count, csvNumber, csvRate, duration, estimate, money, monthLabel, monthLabelLong, percent, points, rate, signed } from "./format";
+import { ageLabel, axisMoney, count, csvNumber, csvRate, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, outOf100, percent, points, rate, signed } from "./format";
 
 describe("money", () => {
   it("always shows dollars and cents with grouping", () => {
@@ -100,6 +100,20 @@ describe("rates and shares", () => {
     expect(points(6.2)).toBe("+6 pts");
     expect(points(-1)).toBe("−1 pt");
     expect(points(0.4)).toBe("0 pts");
+  });
+});
+
+describe("funded share and futures", () => {
+  it("never shows a funded share above 100% or below 0%", () => {
+    expect(fundedPercent(1.01)).toBe("100%");
+    expect(fundedPercent(0.504)).toBe("50%");
+    expect(fundedPercent(-0.3)).toBe("0%");
+  });
+
+  it("counts a chance out of 100 futures", () => {
+    expect(outOf100(0.674)).toBe("67 of 100");
+    expect(outOf100(1)).toBe("100 of 100");
+    expect(outOf100(Number.NaN)).toBe("—");
   });
 });
 

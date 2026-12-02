@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
-import { Field, NumberField } from "../../components/fields";
+import { AnnualField, Field } from "../../components/fields";
 import { nameOf } from "../../people";
 import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -89,16 +89,17 @@ export function AboutStep({
             >
               <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
             </Field>
-            <Field
-              label="Take-home pay a year"
+            <AnnualField
+              label="Take-home pay"
+              amountLabel={`${nameOf(person, i)} take-home pay`}
               hint={
                 couple
-                  ? "After tax and what you save. It sets the most you could save a month, covers a stretch where one of you works on after the other stops, and checks life cover. Leave it at zero if you'd rather not say."
-                  : "After tax and what you save. It sets the most you could save a month. Leave it at zero if you'd rather not say."
+                  ? "After tax and after what you save. It sets the most you could save a month, covers a stretch where one of you works on after the other stops, and checks life cover. Leave it at zero if you'd rather not say."
+                  : "After tax and after what you save. It sets the most you could save a month. Leave it at zero if you'd rather not say."
               }
-            >
-              <NumberField kind="money" label={`${nameOf(person, i)} take-home pay a year`} value={person.workIncome} min={0} width="8.5rem" onChange={(workIncome) => setPerson(i, { workIncome })} />
-            </Field>
+              value={person.workIncome}
+              onChange={(workIncome) => setPerson(i, { workIncome })}
+            />
           </fieldset>
         ))}
       </div>

@@ -67,7 +67,7 @@
 .donut__center b {
   /* Sized for a full figure with cents ($258,693.29) inside the ring's hole. */
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
@@ -101,3 +101,108 @@
   stroke: var(--tier-tax);
 }
 
+
+/* A definition one step away: an info button that opens its words beneath it. */
+
+.def {
+  display: inline;
+}
+
+.def__button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--grey);
+  cursor: pointer;
+  list-style: none;
+  vertical-align: -4px;
+}
+
+/* A bigger target than the icon: 24px, 44px on a phone. */
+.def__button::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .def__button::after {
+    inset: -13px;
+  }
+}
+
+.def__button::-webkit-details-marker {
+  display: none;
+}
+
+.def__button:hover,
+.def[open] > .def__button {
+  color: var(--primary-ink);
+  background: var(--wash);
+}
+
+.def__text {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+  color: var(--text);
+  white-space: normal;
+}
+
+/* On a hero card: light on the blue. */
+.def--hero .def__button {
+  color: var(--on-hero-3);
+}
+
+.def--hero .def__button:hover,
+.def--hero[open] > .def__button {
+  color: var(--on-hero);
+  background: var(--hero-line);
+}
+
+.def--hero .def__text {
+  max-width: 46ch;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--hero-line);
+  color: var(--on-hero);
+  font-size: 13px;
+}
+
+/* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */
+.sentence--hero .em {
+  color: var(--on-hero);
+  font-weight: 700;
+}
+
+/* In the sticky strip the words open as a card under the whole strip, not inside one narrow figure. */
+.outcome {
+  position: relative;
+}
+
+.outcome .def__text {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+}
+
+@media (max-width: 860px) {
+  .def__button::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+}

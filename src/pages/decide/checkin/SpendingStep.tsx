@@ -1,7 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Delta } from "../../../components/answer";
-import { AnnualAmount, NumberField } from "../../../components/fields";
+import { AnnualAmount, NumberField, usePeriod } from "../../../components/fields";
 import { estimate, money, percent, rate, signed } from "../../../format";
 import { BASELINE_INFO, BASELINE_ORDER, PRIORITIES, PRIORITY_LABEL, type BaselineCost, type Goal } from "../../../plan";
 import type { UpdatePlan } from "../../types";
@@ -60,6 +60,9 @@ export function AmountRow({
 
 export function LivingCheck({ goal: g, update }: { goal: Goal; update: UpdatePlan }) {
   const [actual, setActual] = useState(0);
+  // Said in the unit the field is typed in: a month or a year, as chosen beside it.
+  const [period] = usePeriod();
+  const per = (yearly: number) => (period === "month" ? `${money(yearly / 12)} a month` : `${money(yearly)} a year`);
   const planned = (g.amount * g.count) / g.everyYears;
   const diff = actual - planned;
   return (
@@ -71,11 +74,10 @@ export function LivingCheck({ goal: g, update }: { goal: Goal; update: UpdatePla
       <div className="ci-ask">
         <span className="ci-ask__label">
           Actual spending, last 12 months
-          <small>The plan has {money(planned)} a year.</small>
+          <small>The plan has {per(planned)}.</small>
         </span>
         <span className="ci-ask__control">
           <AnnualAmount label="Actual spending over the last 12 months" width="10rem" value={actual} onChange={setActual} />
-          <small>a year</small>
         </span>
       </div>
       {actual > 0 && (
@@ -84,10 +86,10 @@ export function LivingCheck({ goal: g, update }: { goal: Goal; update: UpdatePla
             <>That's within 3% of what the plan assumes. The amount looks right.</>
           ) : (
             <>
-              That's <b>{money(Math.abs(diff))}</b> {diff > 0 ? "more" : "less"} than the plan assumes ({percent(Math.abs(diff) / (planned || 1))}).{" "}
+              That's <b>{per(Math.abs(diff))}</b> {diff > 0 ? "more" : "less"} than the plan assumes ({percent(Math.abs(diff) / (planned || 1))}).{" "}
               {diff > 0 ? "If this is what life costs, the plan is underestimating it." : "If it's a real change, the plan is giving you more room than it needs."}{" "}
               <button type="button" className="link" onClick={() => patchGoalIn(update, g.id, { amount: Math.round((actual * g.everyYears) / g.count) })}>
-                Use {money(actual)}
+                Use {per(actual)}
               </button>
             </>
           )}

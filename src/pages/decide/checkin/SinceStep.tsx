@@ -89,7 +89,7 @@ export function SinceStep({ plan, result, last, today, update }: Ctx) {
           <NoFigures />
         ) : (
           <>
-            <Stats now={now} then={last ? last.snapshot : null} thenWord="Then" />
+            <Stats now={now} then={last ? last.snapshot : null} thenWord="Then" marketsKnown={result.odds.runs > 0 && Number.isFinite(result.odds.lasts)} />
             <p className="note ci-stats__note">
               {last
                 ? "Today's figures use the plan as it stands. They'll move as you update it in the other check-in items; the last one shows the final comparison."

@@ -64,7 +64,7 @@ export function FiguresPane({ item, plan, update, go, today, material, parking, 
   const finishIfLast = (c: Check) => {
     if (checks.every((x) => x.id === c.id || settled(x))) onDone();
   };
-  const confirm = (fig: Figure, kind: SourceKind, asOf: string) => update((p) => ({ ...p, sources: { ...p.sources, [fig.key]: { kind, asOf } } }));
+  const confirm = (fig: Figure, kind: SourceKind, asOf: string) => update((p) => ({ ...p, sources: { ...p.sources, [fig.key]: { kind, asOf } } }), { undo: `Checked ${fig.label}` });
 
   return (
     <article className="gd-figures" aria-labelledby="gd-figures-h">

@@ -1,11 +1,13 @@
 import { ClipboardCheck, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { moveOn, nextAfter, resolveItem, type Agenda as AgendaModel, type AgendaItem, type MovedOn } from "../../decide/agenda";
 import type { Advisor } from "../../engine";
+import { ADVISORS } from "../../guidance";
+import { isBlankPlan, type Plan } from "../../plan";
 import { reviewState } from "../../review";
 import { decideAt } from "../../routes";
-import type { Plan } from "../../plan";
-import type { ExploreProps } from "../types";
+import { shelved } from "../../decide/parking";
+import type { ExploreProps, UpdatePlan } from "../types";
 import { Agenda } from "./Agenda";
 import { patchDraft } from "./checkin/draft";
 import { Focus } from "./Focus";
@@ -21,15 +23,17 @@ const hrefOf = (id: string) => `#/decide/${decideAt.item(id)}`;
  * down (decided, not now, handed to someone who can help) moves on to the next with a line on why.
  */
 export function Session(props: ExploreProps) {
-  const { agenda, parking, progress, plan, result, update, go, openWhatIf, scenario, path, agendaReady } = props;
+  const { agenda, parking, progress, plan, result, go, openWhatIf, scenario, path, agendaReady } = props;
   const [checked, toggleChecked] = useTicks();
   const [choosing, setChoosing] = useState(false);
   const [lead, setLead] = useState<{ text: string; to: string | undefined } | null>(null);
   // Something just set down: moving on waits for the agenda to answer it, so "next" is the next of what the agenda has become.
-  const [pending, setPending] = useState<{ from: AgendaItem; how: MovedOn; before: AgendaModel } | null>(null);
+  const [pending, setPending] = useState<{ from: AgendaItem; how: MovedOn; before: AgendaModel; chose?: string } | null>(null);
 
   const asked = resolveItem(agenda, path[0]);
-  const item = asked ?? agenda.first;
+  // Until every worker has answered, Now is not the whole of it: it is shown as loading rather than built and then rearranged.
+  const waiting = !agendaReady && !asked;
+  const item = waiting ? null : (asked ?? agenda.first);
   const next = item ? nextAfter(agenda, item.id) : null;
   const id = item?.id;
 
@@ -38,23 +42,56 @@ export function Session(props: ExploreProps) {
     setLead((l) => (l && l.to !== id ? null : l));
   }, [id]);
 
-  const onMove = (how: MovedOn, who?: Advisor) => {
+  // Undo puts the session back as it was: the count, the shelf, the banner, and the view returns to the item.
+  const slot = useRef<{ restore: (() => void) | null } | null>(null);
+  const { update: planUpdate } = props;
+  const update: UpdatePlan = useCallback(
+    (fn, options) => {
+      if (!options?.undo) return planUpdate(fn, options);
+      const mine: { restore: (() => void) | null } = { restore: null };
+      slot.current = mine;
+      // The move that follows in the same handler fills in what to restore.
+      queueMicrotask(() => {
+        if (slot.current === mine) slot.current = null;
+      });
+      planUpdate(fn, { ...options, onUndo: () => mine.restore?.() });
+    },
+    [planUpdate],
+  );
+
+  const onMove = (how: MovedOn, who?: Advisor, chose?: string) => {
     if (!item || pending) return;
+    const was = shelved(parking.parked, item.id);
+    const nowWas = progress.nowHeld();
+    const moved = item;
+    const restore = () => {
+      parking.restore(moved.id, was);
+      progress.restoreNow(nowWas);
+      if (how !== "later" && how !== "asked") progress.unfinish(moved);
+      setPending(null);
+      setLead(null);
+      go("decide", decideAt.item(moved.id));
+    };
+    if (slot.current) slot.current.restore = restore;
+    else if (how !== "done" && how !== "decided") {
+      const text = { later: `Moved to Later: ${item.label}`, asked: `Marked for your ${(who ? ADVISORS[who].title : "advisor").toLowerCase()}: ${item.label}`, handled: `Handled: ${item.label}` }[how];
+      planUpdate((p) => p, { undo: text, onUndo: restore });
+    }
     if (how === "later") parking.later(item.id);
     else if (how === "asked") parking.ask(item.id, who!);
     else if (how === "handled") parking.handle(item.id);
     else if (how === "decided") parking.clear(item.id);
     if (how !== "later" && how !== "asked") progress.finish(item);
-    setPending({ from: who ? { ...item, asked: who } : item, how, before: agenda });
+    setPending({ from: who ? { ...item, asked: who } : item, how, before: agenda, chose });
   };
 
   useEffect(() => {
     if (!pending) return;
-    const { from, how, before } = pending;
+    const { from, how, before, chose } = pending;
     const now = agenda.byId.get(from.id);
     const answered = { decided: !now || now.group === "decided", later: now?.state === "later", asked: now?.state === "asked", handled: !now || now.group === "decided", done: !now || now.group === "decided" || now.state === "done" }[how];
     const moveOnNow = () => {
-      const { next: to, text } = moveOn(agenda, from, how, before);
+      const { next: to, text } = moveOn(agenda, from, how, before, chose);
       setLead({ text, to: to?.id ?? agenda.first?.id });
       setPending(null);
       go("decide", to ? decideAt.item(to.id) : undefined);
@@ -68,14 +105,42 @@ export function Session(props: ExploreProps) {
   const review = reviewState(plan, props.today);
   const checkInEarly = (review.state === "soon" || review.state === "ok") && agenda.checkin.length === 0;
 
+  // Nothing entered yet: any advice would be built from nothing, so there is none to give.
+  if (isBlankPlan(plan)) {
+    return (
+      <div className="gd">
+        <header className="gd-top">
+          <div className="gd-top__lead">
+            <h1>Decide</h1>
+          </div>
+        </header>
+        <section className="sec gd-blank" aria-labelledby="gd-blank-title">
+          <h2 className="sec__title" id="gd-blank-title">
+            Nothing to decide yet
+          </h2>
+          <p>
+            Decide weighs what you want freedom to hold against what you have, so it needs your savings and at least one goal with a price first. Until then anything it said would be made up.
+          </p>
+          <p>
+            <a className="link" href="#/setup">
+              Set up your plan
+            </a>{" "}
+            takes about 20 minutes and saves as you go. The first things to decide appear here once it does.
+          </p>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="gd" data-view={asked && path[0] ? "item" : "agenda"}>
       <header className="gd-top no-print">
         <div className="gd-top__lead">
           <h1>Decide</h1>
-          <p className="gd-frame">{agenda.framing}</p>
-          {!agendaReady && (
-            <p className="note" role="status">
+          {agendaReady ? (
+            <p className="gd-frame">{agenda.framing}</p>
+          ) : (
+            <p className="gd-frame gd-frame--wait" role="status">
               Weighing your plan…
             </p>
           )}
@@ -114,10 +179,10 @@ export function Session(props: ExploreProps) {
       )}
 
       <div className="gd-layout">
-        <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} />
+        <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} />
         {item ? (
           <Focus
-            page={props}
+            page={{ ...props, update }}
             parking={parking}
             item={item}
             next={next}
@@ -128,9 +193,13 @@ export function Session(props: ExploreProps) {
             onMove={onMove}
             onExplore={(change: (p: Plan) => Plan) => openWhatIf(change(scenario ?? plan), item.id)}
           />
+        ) : waiting ? (
+          <section className="gd-focus sec" aria-busy="true" data-settling="">
+            <p className="comment">Weighing your plan. The first thing to look at appears here in a moment.</p>
+          </section>
         ) : (
           <section className="gd-focus sec">
-            <p className="comment">Nothing on the agenda. The plan is in good shape as it stands; explore freely when you want to try something.</p>
+            <p className="comment">Nothing on the agenda. Explore freely when you want to try something.</p>
           </section>
         )}
       </div>

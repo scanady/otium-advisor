@@ -1,14 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useProjection } from "../../useProjection";
 import { useSettled } from "../../useSettled";
-import { Delta, OutcomeBar, Sentence, TierBar } from "../../components/answer";
+import { AnswerRing, Delta, OutcomeBar, Sentence, TierBar } from "../../components/answer";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../../components/BalanceChart";
 import { NumberField, Segmented, Slider } from "../../components/fields";
 import { matchingPreset, sameNumber } from "../../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, TIER_LABEL, yearOfMonth, type LeverImpact, type Result } from "../../engine";
-import { ageLabel, duration, estimate, money, monthLabel, percent, points, rate } from "../../format";
+import { ageLabel, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate } from "../../format";
 import { nameOf } from "../../people";
-import { headline } from "../../narrative";
+import { futuresSegments, steadyPathSegments, type Segment } from "../../narrative";
 import { cancelSale, downsize, downsizeOf, removeAsset, upkeepOf, type Downsize } from "../../assets";
 import {
   ASSUMPTION_PRESETS,
@@ -23,11 +23,11 @@ import {
   type LegacyMode,
   type Plan,
   type Priority,
+  hasPricedGoal,
 } from "../../plan";
 import type { ExploreProps } from "../types";
 import { retireAgeMax } from "../../components/PlanThroughField";
 import { withMonthlySaving } from "../../decisions/helpers";
-import { Ring } from "../../components/viz";
 import "./Explore.css";
 import { describeChanges } from "../../changes";
 
@@ -134,6 +134,9 @@ function drivers(plan: Plan, scenario: Plan, base: Result, today: Date): Driver[
  * The plan with the draft's What-if choices applied, and nothing else from the draft: only the
  * choices the draft changed from where it began (`base`), so edits made elsewhere since then stay.
  */
+/** How many of the changes are listed beside the button that makes them the plan; the rest fold under it. */
+const SHOWN_CHANGES = 4;
+
 export function adoptScenario(plan: Plan, scenario: Plan, base: Plan): Plan {
   const adopted = DIMENSIONS.reduce((p, d) => (differs(d.piece(base), d.piece(scenario)) ? d.take(p, scenario, base) : p), plan);
   // A purchase left out of the draft takes the asset it buys with it, as removing the goal does.
@@ -166,10 +169,24 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   }
   return (
     <p className="comment" data-markets>
-      Funding goes from <b>{percent(Math.max(0, base.fundedRatio))}</b> to <b>{percent(Math.max(0, now.fundedRatio))}</b>, and everything funded in market histories from <b>{percent(base.odds.lasts)}</b> to{" "}
-      <b>{percent(now.odds.lasts)}</b>.{" "}
+      {fundedPercent(base.fundedRatio) === fundedPercent(now.fundedRatio) ? (
+        <>
+          Funding stays at <b>{fundedPercent(now.fundedRatio)}</b>
+        </>
+      ) : (
+        <>
+          Funding goes from <b>{fundedPercent(base.fundedRatio)}</b> to <b>{fundedPercent(now.fundedRatio)}</b>
+        </>
+      )}
+      , and everything funded in market histories {percent(base.odds.lasts) === percent(now.odds.lasts) ? "stays at " : "goes "}
+      {percent(base.odds.lasts) === percent(now.odds.lasts) ? <b>{percent(now.odds.lasts)}</b> : (
+        <>
+          from <b>{percent(base.odds.lasts)}</b> to <b>{percent(now.odds.lasts)}</b>
+        </>
+      )}
+      .{" "}
       {list.length === 0 ? null : list.length === 1 ? (
-        <>That is all {top.label}.</>
+        <>All of it comes from {top.label}.</>
       ) : (
         <>
           {Math.abs(top.funded) >= total / 2 ? "Most of it" : "The biggest single piece"} comes from {top.label}, which on its own moves funding {points(top.funded)}
@@ -241,7 +258,7 @@ const MOVES_SHOWN = 5;
 
 /* ------------------------------------------------------------ page */
 
-export function Explore({ plan, result, update, levers, today, scenario, scenarioBase, setScenario }: ExploreProps) {
+function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBase, setScenario }: ExploreProps) {
   // Compact: the whole ranked list, with what each does, lives on Next up.
   const moves = levers.filter((l) => Math.abs(l.dFunded) >= 0.5 || Math.abs(l.dLasts) >= 0.5).slice(0, MOVES_SHOWN);
   const draft = scenario ?? plan;
@@ -405,12 +422,14 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
    */
   const adopt = () => {
     if (!scenario) return;
-    update((p) => adoptScenario(p, scenario, scenarioBase ?? p));
+    update((p) => adoptScenario(p, scenario, scenarioBase ?? p), { undo: `Made this the plan: ${changes.length} ${changes.length === 1 ? "change" : "changes"}` });
     setScenario(null);
   };
 
   const dLasts = (out.odds.lasts - result.odds.lasts) * 100;
   const dFunded = (out.fundedRatio - result.fundedRatio) * 100;
+  const dNeeds = (out.odds.needsLast - result.odds.needsLast) * 100;
+  const begun = out.timeline.freedom <= out.timeline.start;
 
   return (
     <div className="stack wi" data-settling={settling ? "" : undefined}>
@@ -432,14 +451,34 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
                   </button>
                 </div>
               </div>
+              {changes.length > 0 && (
+                <div className="wi-hero__changes">
+                  <ul aria-label="What making this the plan changes">
+                    {changes.slice(0, SHOWN_CHANGES).map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                  {changes.length > SHOWN_CHANGES && (
+                    <details>
+                      <summary>and {changes.length - SHOWN_CHANGES} more</summary>
+                      <ul>
+                        {changes.slice(SHOWN_CHANGES).map((c) => (
+                          <li key={c}>{c}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
               <div className="wi-hero__body">
-                <Sentence as="h2" className="answer wi-answer" segments={headline(outPlan, out)} />
+                <div className="wi-answer">
+                  <h2 className="answer wi-answer__title">{begun ? `Freedom since ${monthLabelLong(retireMonth(outPlan.people[firstRetiree(outPlan.people)]))}` : `Freedom in ${monthLabelLong(out.timeline.freedom)}`}</h2>
+                  <Sentence className="wi-answer__line wi-answer__line--odds" segments={futuresSegments(out)} />
+                  <Sentence className="wi-answer__line" segments={[...steadyPathSegments(out), ...reachSegments(outPlan, out)]} />
+                </div>
                 <div className="wi-hero__ringcol">
-                  <Ring value={out.fundedRatio} size={124} stroke={11} className="wi-ring">
-                    <span className="wi-ring__pct">{percent(Math.max(0, out.fundedRatio))}</span>
-                    <span className="wi-ring__label">funded</span>
-                  </Ring>
-                  {active && <Delta value={dFunded} format={points} better="up" />}
+                  <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
+                  {active && <Delta value={dNeeds} format={points} better="up" />}
                 </div>
               </div>
               <Commentary active={changes.length > 0} base={result} now={out} list={list} />
@@ -477,18 +516,6 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
               </figure>
             </section>
 
-            {changes.length > 0 && (
-              <section className="sec wi-changes" aria-labelledby="wi-changes">
-                <h3 id="wi-changes" className="sec__title">
-                  Changes from your plan <small>{changes.length}</small>
-                </h3>
-                <ul>
-                  {changes.map((c) => (
-                    <li key={c}>{c}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
           </div>
         </aside>
 
@@ -502,6 +529,13 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
           >
             {draft.people.map((person, i) => {
               const was = plan.people[i]?.retireAge ?? person.retireAge;
+              // Someone who has already stopped working has no date left to move.
+              if (retireMonth(person) <= out.timeline.start)
+                return (
+                  <Control key={i} label={`${nameOf(person, i)} has stopped working`} hint={`Since ${monthLabelLong(retireMonth(person))}.`}>
+                    {null}
+                  </Control>
+                );
               return (
                 <Control
                   key={i}
@@ -805,7 +839,7 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
             <Group
               id="wi-early"
               title="If one of you dies early"
-              summary={`${deadName} at ${death.age}: ${percent(Math.max(0, check.survivor.fundedRatio))} funded`}
+              summary={`${deadName} at ${death.age}: ${fundedPercent(check.survivor.fundedRatio)} funded`}
               note="A stress test of the plan above, not a decision. Nothing here changes your plan unless you add the cover."
             >
               <Control label="Who">
@@ -827,9 +861,9 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
                 <NumberField label={`${deadName}'s take-home pay a year`} kind="money" min={0} value={draft.people[death.person].workIncome} onChange={(workIncome) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === death.person ? { ...q, workIncome } : q)) }))} />
               </Control>
               <p className="wi-death__result" data-markets aria-live="polite">
-                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{percent(Math.max(0, check.survivor.fundedRatio))}</b> funded, against {percent(Math.max(0, check.base.fundedRatio))} as it stands.
+                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{fundedPercent(check.survivor.fundedRatio)}</b> funded, against {fundedPercent(check.base.fundedRatio)} as it stands.
                 {freedomDiffers && <> {survivorName}'s freedom would start {monthLabel(check.survivor.timeline.freedom)} instead of {monthLabel(check.base.timeline.freedom)}.</>}
-                {insurancePaid > 0 && <> Life insurance would pay out {money(insurancePaid)}.</>}
+                {insurancePaid > 0 && <> Life insurance would pay out {estimate(insurancePaid)}.</>}
               </p>
               {check.coverNeeded > 0 ? (
                 <p className="wi-death__result" data-markets>
@@ -876,11 +910,51 @@ export function Explore({ plan, result, update, levers, today, scenario, scenari
               Everything funded <b data-markets>{percent(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={points} better="up" />}
             </span>
             <span>
-              Funded <b>{percent(Math.max(0, out.fundedRatio))}</b> {active && <Delta value={dFunded} format={points} better="up" />}
+              Funded <b>{fundedPercent(out.fundedRatio)}</b> {active && <Delta value={dFunded} format={points} better="up" />}
             </span>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+/**
+ * What it would take, in the advisor's words: the saving that funds it only when it is within what pay allows,
+ * otherwise the plain fact that it is beyond that, with the way out on Decide.
+ */
+function reachSegments(plan: Plan, r: Result): Segment[] {
+  if (r.gap <= 0 || r.requiredMonthly === null) return [];
+  const contribution = plan.savings.monthlyContribution;
+  const more = r.requiredMonthly - contribution;
+  const need = r.requiredMonthly;
+  const limit = plan.objective.maxMonthlySaving;
+  if (limit !== null && need > limit) {
+    const from = plan.objective.maxMonthlySavingAuto ? "your pay suggests you could save" : "you set as what you could save";
+    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, beyond the ${estimate(limit)} a month ${from}. Decide shows what would reach it, and the best compromise.` }];
+  }
+  // Pay entered so far (take-home, for those still working): saving more than it brings in is not a plan.
+  const pay = plan.people.reduce((n, p) => n + (p.retireAge > ageAt(p, r.timeline.start) ? p.workIncome : 0), 0) / 12;
+  if (pay > 0 && more > pay)
+    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, ${estimate(more)} more than today and beyond the ${estimate(pay)} a month of pay entered. Decide shows what would reach it, and the best compromise.` }];
+  return [{ text: ` Saving ${estimate(need)} a month would fund it, ${estimate(more)} more than today, if you can find that from pay without strain.` }];
+}
+
+/** Explore tries changes against a plan, so it needs a priced goal to try them on. */
+export function Explore(props: ExploreProps) {
+  if (!hasPricedGoal(props.plan))
+    return (
+      <section className="sec wi-empty" aria-labelledby="wi-empty-title">
+        <h2 className="sec__title" id="wi-empty-title">
+          Nothing to explore yet
+        </h2>
+        <p>Explore tries changes against your plan, so it needs savings and at least one goal with a price first.</p>
+        <p>
+          <a className="link" href="#/setup">
+            Set up your plan
+          </a>
+        </p>
+      </section>
+    );
+  return <ExploreBody {...props} />;
 }

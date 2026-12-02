@@ -90,6 +90,12 @@
   color: var(--on-hero);
 }
 
+/* Names and ages as running text: they may wrap, so a long name never widens the page. */
+.yr-names {
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .yr-hero__sub {
   font-size: 14.5px;
   color: var(--on-hero-2);
@@ -130,7 +136,7 @@
 }
 
 .yr-hero__verdict b {
-  font-weight: 750;
+  font-weight: 700;
   color: inherit;
 }
 
@@ -193,6 +199,12 @@
   color: var(--grey);
 }
 
+.yr-empty {
+  display: grid;
+  gap: 6px;
+  max-width: 44rem;
+}
+
 /* ---------------------------------------------------------------- table widget */
 
 .yr-legend {
@@ -242,12 +254,10 @@
   cursor: pointer;
 }
 
-/* The table scrolls inside its own frame so the header and year column can stay put. */
+/* Only sideways, and only when the columns don't fit: the page does the vertical scrolling, so a wheel over the table moves the page. The year column stays put. */
 .yr-scroll {
-  overflow: auto;
-  max-height: min(78vh, 920px);
+  overflow-x: auto;
   border-radius: 14px;
-  overscroll-behavior: contain;
 }
 
 .yr-table {
@@ -267,9 +277,6 @@
 }
 
 .yr-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   line-height: 1.25;
   padding-top: 10px;
   padding-bottom: 10px;
@@ -447,14 +454,17 @@
     min-width: 0;
   }
 
+  /* One column: a row of cards cut off at the edge gave no cue that there was more. */
   .yr-up__list {
-    margin: 0 -16px;
-    padding: 2px 16px 8px;
-    scroll-padding: 0 16px;
+    flex-direction: column;
+    margin: 0;
+    padding: 2px 0 8px;
+    overflow-x: visible;
   }
 
   .yr-up__card {
-    flex-basis: 220px;
+    flex: 0 0 auto;
+    max-width: none;
   }
 
   /* On a phone the table gives way to one card per year; the same rows, nothing hidden. */

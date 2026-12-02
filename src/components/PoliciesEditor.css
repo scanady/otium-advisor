@@ -145,3 +145,13 @@
 .pol__chip:hover {
   background: var(--primary-soft-2);
 }
+
+@media (max-width: 860px) {
+  .pol__top {
+    grid-template-columns: 34px minmax(0, 1fr) 44px 44px;
+  }
+
+  .pol__chip {
+    min-height: 44px;
+  }
+}

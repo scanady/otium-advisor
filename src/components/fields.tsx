@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
-import { money } from "../format";
+import { money, rate } from "../format";
 import { nameOf } from "../people";
 import { useToday } from "./today";
 
@@ -47,43 +47,119 @@ export function parseNumber(raw: string, kind: NumberFieldProps["kind"] = "plain
   return n + 0; // no negative zero
 }
 
-/** Text input that accepts "1,250,000" or "1.25m" and reports numbers as you type. */
+/** What a good entry looks like, for the message that says it wasn't one. */
+const EXAMPLE = { money: "85,000 or 85k", percent: "7.5", plain: "62" } as const;
+
+/** A limit as the field shows it: $85,000.00, 7.50%, 62. */
+function limit(n: number, kind: NumberFieldProps["kind"]): string {
+  return kind === "money" ? money(n) : kind === "percent" ? rate(n) : String(n);
+}
+
+/**
+ * Says what is wrong with what was typed, in a few words, or null when it is a good entry.
+ * An empty box is not a number either: the field keeps its last value until this is fixed.
+ */
+export function explainNumber(raw: string, kind: NumberFieldProps["kind"] = "plain", min?: number, max?: number): string | null {
+  if (parseNumber(raw, kind, min, max) !== null) return null;
+  const example = EXAMPLE[kind];
+  const cleaned = raw.replace(/[$%\s]/g, "").toLowerCase();
+  if (cleaned === "") return `Enter a number, like ${example}.`;
+  if (cleaned.includes(",") && !/^-?\d{1,3}(,\d{3})+(\.\d*)?[km]?$/.test(cleaned)) return "Commas group thousands, like 85,000.";
+  if (!/^-?(?:\d+\.?\d*|\.\d+)[km]?$/.test(cleaned.replace(/,/g, ""))) return `Use digits, like ${example}.`;
+  if (parseNumber(raw, kind) === null) return "That is too large to plan with.";
+  if (min !== undefined && max !== undefined) return `Between ${limit(min, kind)} and ${limit(max, kind)}.`;
+  if (min !== undefined) return `${limit(min, kind)} or more.`;
+  return `${limit(max!, kind)} or less.`;
+}
+
+/**
+ * What typing does to the plan. A text that reads whole as a number in range is committed at once, so the figures move
+ * as you type. A text that doesn't read puts the plan back to `start`, the value the field had when it was focused, and
+ * says what is wrong: half of 12x4 is never left behind. Text equal to what the box showed at focus is that value
+ * again, untouched, so a figure the plan holds more exactly than the box displays is not rounded by passing through.
+ * `commit` is null when the plan already holds the right value.
+ */
+export function typedEntry(
+  raw: string,
+  held: number,
+  start: number,
+  kind: NumberFieldProps["kind"] = "plain",
+  min?: number,
+  max?: number,
+): { commit: number | null; error: string | null } {
+  const to = (n: number) => (n !== held ? n : null);
+  if (raw === display(start, kind)) return { commit: to(start), error: null };
+  const error = explainNumber(raw, kind, min, max);
+  if (error !== null) return { commit: to(start), error };
+  return { commit: to(parseNumber(raw, kind, min, max)!), error: null };
+}
+
+/**
+ * Text input that accepts "1,250,000" or "1.25m". Figures follow as you type, whenever the whole text is a number in
+ * range. When it isn't, the field shows what is wrong beneath it and the plan holds the value the field had when it was
+ * focused (also after leaving the box); Escape goes back to that value.
+ */
 export function NumberField({ value, onChange, kind = "plain", min, max, label, width }: NumberFieldProps) {
   const [text, setText] = useState(() => display(value, kind));
-  const [focused, setFocused] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const focused = useRef(false);
+  /** The value when the box was focused: what an invalid or abandoned entry goes back to. */
+  const start = useRef(value);
+  const errorId = useId();
 
+  // The value moved (an undo, another control): show it, unless the person is in the middle of typing.
   useEffect(() => {
-    if (!focused) setText(display(value, kind));
-  }, [value, kind, focused]);
+    if (!focused.current) {
+      setText(display(value, kind));
+      setError(null);
+    }
+  }, [value, kind]);
 
-  const parse = (raw: string) => parseNumber(raw, kind, min, max);
+  const type = (raw: string) => {
+    setText(raw);
+    const entry = typedEntry(raw, value, start.current, kind, min, max);
+    setError(entry.error);
+    if (entry.commit !== null) onChange(entry.commit);
+  };
 
   return (
-    <span className={`num-field num-field--${kind}${invalid ? " is-invalid" : ""}`} style={width ? { width } : undefined}>
-      {kind === "money" && <span className="num-field__affix" aria-hidden>$</span>}
-      <input
-        inputMode="decimal"
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        value={text}
-        onFocus={(e) => {
-          setFocused(true);
-          e.currentTarget.select();
-        }}
-        onBlur={() => {
-          setFocused(false);
-          setInvalid(false);
-          setText(display(value, kind));
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          const n = parse(e.target.value);
-          setInvalid(n === null && e.target.value.trim() !== "");
-          if (n !== null) onChange(n);
-        }}
-      />
-      {kind === "percent" && <span className="num-field__affix" aria-hidden>%</span>}
+    <span className="num-field-wrap">
+      <span className={`num-field num-field--${kind}${error ? " is-invalid" : ""}`} style={width ? { width } : undefined}>
+        {kind === "money" && <span className="num-field__affix" aria-hidden>$</span>}
+        <input
+          inputMode="decimal"
+          aria-label={label}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          value={text}
+          onFocus={(e) => {
+            focused.current = true;
+            start.current = value;
+            e.currentTarget.select();
+          }}
+          onBlur={() => {
+            focused.current = false;
+            // An entry that isn't a number stays as typed beside its message; the plan already holds the value from before.
+            if (!error) setText(display(value, kind));
+          }}
+          onChange={(e) => type(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              if (!error) setText(display(value, kind));
+            } else if (e.key === "Escape") {
+              setText(display(start.current, kind));
+              setError(null);
+              if (value !== start.current) onChange(start.current);
+            }
+          }}
+        />
+        {kind === "percent" && <span className="num-field__affix" aria-hidden>%</span>}
+      </span>
+      {error && (
+        <span className="num-field__error" id={errorId} role="alert">
+          {error}
+        </span>
+      )}
     </span>
   );
 }
@@ -369,5 +445,15 @@ export function AnnualAmount({ value, onChange, label, width }: AnnualAmountProp
         = {money(monthly ? value : value / 12)} {monthly ? "a year" : "a month"}
       </span>
     </span>
+  );
+}
+
+/** An `AnnualAmount` with its visible label, which names the period being typed: "Take-home pay a month", "…a year". */
+export function AnnualField({ label, amountLabel = label, hint, ...amount }: Omit<AnnualAmountProps, "label"> & { label: string; amountLabel?: string; hint?: ReactNode }) {
+  const [period] = usePeriod();
+  return (
+    <Field label={`${label} a ${period}`} hint={hint}>
+      <AnnualAmount label={amountLabel} {...amount} />
+    </Field>
   );
 }

@@ -90,7 +90,7 @@ label.su-h3 {
 
 .su-big {
   font-size: 30px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.05;
   color: var(--ink);
@@ -365,7 +365,7 @@ label.su-h3 {
 .su-when__date {
   display: block;
   font-size: 28px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.1;
   color: var(--ink);
@@ -949,7 +949,7 @@ label.su-h3 {
 
 .su-reveal__status b {
   color: var(--on-hero);
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .su-ring .ring__track {
@@ -962,7 +962,7 @@ label.su-h3 {
 
 .su-ring__pct {
   font-size: 22px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1;
   color: var(--on-hero);
@@ -1112,7 +1112,7 @@ label.su-h3 {
 
 .su-dest__facts b {
   color: var(--on-hero);
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .su-dest__wait {

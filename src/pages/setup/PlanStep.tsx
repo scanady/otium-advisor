@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
-import { Gauge, Ring } from "../../components/viz";
+import { AnswerRing, Define, Sentence } from "../../components/answer";
+import { Futures } from "../../components/PlanFlow";
 import { URGENCY_LABEL } from "../../decide/agenda";
 import { decideAt } from "../../routes";
 import { nextDecision } from "../../decisions";
-import { ageAt } from "../../engine";
-import { ageLabel, duration, estimate, monthLabelLong, percent, points } from "../../format";
-import { oddsSentence } from "../../narrative";
+import { ageAt, firstRetiree, retireMonth } from "../../engine";
+import { ageLabel, duration, estimate, monthLabelLong, points } from "../../format";
+import { DEFINITIONS, futuresSegments, movesTitle, steadyPathSegments } from "../../narrative";
+import { hasPricedGoal } from "../../plan";
 import type { PageProps } from "../types";
 import { nameOf } from "../../people";
-import { HomeStateField } from "../../components/TaxBasics";
 
 const CADENCES: { months: 3 | 6 | 12; title: string; text: string }[] = [
   { months: 3, title: "Every 3 months", text: "Best when freedom is close or things are changing fast." },
@@ -35,7 +36,8 @@ export function PlanStep({
   const away = t.freedom - t.start;
   const soon = away <= 36;
   const recommended: 3 | 6 | 12 = soon ? 3 : 6;
-  const lasts = Number.isFinite(r.odds.lasts) ? r.odds.lasts : null;
+  const counted = r.odds.runs > 0 && Number.isFinite(r.odds.lasts);
+  const lead = firstRetiree(plan.people);
   const topLevers = levers.slice(0, 3);
   const topRecs = recs.slice(0, 3);
   const cadence = plan.reviews.cadenceMonths;
@@ -58,51 +60,51 @@ export function PlanStep({
         </svg>
         <div className="su-reveal__body">
           <div className="su-reveal__text">
-            <h3 className="su-reveal__title">Freedom in {monthLabelLong(t.freedom)}</h3>
+            <h3 className="su-reveal__title">{away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[lead]))}`}</h3>
             <p className="su-reveal__sub">
-              {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")} · {away > 0 ? `${duration(away)} away` : "already here"}
+              {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
+              {away > 0 ? ` · ${duration(away)} away` : " today"}
             </p>
-            <p className="su-reveal__status">
-              {r.gap <= 0 ? (
-                <>
-                  Everything funded, with <b>{estimate(-r.gap)}</b> to spare.
-                </>
-              ) : (
-                <>
-                  You're <b>{estimate(r.gap)}</b> short of the {estimate(r.requirement.nestEgg)} it takes. That's normal at the start; the moves below show how to close it.
-                </>
-              )}
-            </p>
+            {hasPricedGoal(plan) ? (
+              <>
+                <Sentence onHero segments={futuresSegments(r)} className="su-reveal__status">
+                  {"\u00a0"}
+                  <Define term="Needs safe" onHero>
+                    {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
+                  </Define>
+                </Sentence>
+                <Sentence onHero segments={steadyPathSegments(r)} className="su-reveal__status">
+                  {"\u00a0"}
+                  <Define term="Steady path" onHero>
+                    {DEFINITIONS.steady}
+                  </Define>
+                </Sentence>
+              </>
+            ) : (
+              <p className="su-reveal__status">Add a priced goal to see whether needs are safe and what it takes.</p>
+            )}
+            {r.gap > 0 && <p className="su-reveal__status">Being short at the start is normal; the moves below show how to close it.</p>}
           </div>
-          <Ring value={Math.max(0, r.fundedRatio)} size={150} stroke={13} className="su-ring">
-            <span className="su-ring__pct su-ring__pct--lg">{percent(Math.max(0, Math.min(r.fundedRatio, 9.99)))}</span>
-            <span className="su-ring__label">funded</span>
-          </Ring>
+          <AnswerRing plan={plan} result={r} size={150} stroke={13} className="su-ring" pctClass="su-ring__pct su-ring__pct--lg" labelClass="su-ring__label" />
         </div>
       </section>
 
       {!plan.tax.homeSaid && (
-        <div className="su-group">
-          <h3 className="su-h3">One thing left: where do you live?</h3>
-          <p className="comment">Until you say, the plan counts state income tax as nothing, which flatters the result.</p>
-          <HomeStateField plan={plan} update={update} />
-        </div>
+        <p className="note">
+          Home state not chosen, so state income tax counts as nothing, which flatters the result.{" "}
+          <a className="link" href="#/setup/caution">
+            Choose it
+          </a>
+        </p>
       )}
 
       <div className="su-two">
         <div className="su-group">
-          <h3 className="su-h3">Everything funded in markets</h3>
-          {lasts !== null ? (
-            <>
-              <div className="su-lasts" data-markets>
-                <Gauge value={lasts} label={`Everything funded in ${percent(lasts)} of simulated markets`} />
-                <p>
-                  <b className="su-big">{percent(lasts)}</b>
-                  <span>of simulated markets</span>
-                </p>
-              </div>
-              <p className="note" data-markets>{oddsSentence(r)}</p>
-            </>
+          <h3 className="su-h3">Across 100 possible futures</h3>
+          {!hasPricedGoal(plan) ? (
+            <p className="note">Add a priced goal to see how many futures it holds up in.</p>
+          ) : counted ? (
+            <Futures lasts={r.odds.lasts} needsLast={r.odds.needsLast} />
           ) : (
             <p className="note">The odds are still being worked out.</p>
           )}
@@ -133,7 +135,7 @@ export function PlanStep({
 
       {topLevers.length > 0 && (
         <div className="su-group">
-          <h3 className="su-h3">The three moves that matter most</h3>
+          <h3 className="su-h3">{movesTitle(topLevers.length)}</h3>
           <ol className="su-list">
             {topLevers.map((l) => (
               <li key={l.lever.id}>

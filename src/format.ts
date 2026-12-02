@@ -83,6 +83,16 @@ export function percent(n: number): string {
   return r < 0 ? `${MINUS}${share.format(-r)}` : share.format(r === 0 ? 0 : r);
 }
 
+/** A share of funding as shown: a whole percent that never passes 100% (room to spare is said in dollars, not as 101%). */
+export function fundedPercent(ratio: number): string {
+  return percent(Math.min(1, Math.max(0, ratio)));
+}
+
+/** A chance from the market histories as a count of 100 possible futures: "67 of 100". */
+export function outOf100(p: number): string {
+  return Number.isFinite(p) ? `${Math.min(100, Math.max(0, Math.round(p * 100)))} of 100` : "—";
+}
+
 /** A count: 1,000; −5. */
 export function count(n: number): string {
   if (!Number.isFinite(n)) return "—";

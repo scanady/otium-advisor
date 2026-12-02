@@ -21,7 +21,7 @@ import { downsize, tiedGoals } from "./assets";
 import { freedomMarkets } from "./investing";
 import { HEIRS_TAX, taxPlan, type TaxPlan } from "./taxplan";
 import { stateAt, stateRules } from "./states";
-import { estimate, money, percent, rate } from "./format";
+import { estimate, money, monthLabel, percent, rate } from "./format";
 import { nameOf } from "./people";
 import { rmdAge } from "./tax";
 
@@ -1377,7 +1377,10 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
   const ev: PlanEvent[] = [];
   const within = (m: Month) => m >= t.start && m < t.end;
   const firstIdx = firstRetiree(plan.people);
-  ev.push({ month: t.freedom, kind: "freedom", label: plan.people.length > 1 ? `Freedom begins: ${nameOf(plan.people[firstIdx], firstIdx)} stops working` : "Freedom begins" });
+  // Freedom that began before today shows as where the plan stands, not as something still to come.
+  const began = t.freedom < t.start;
+  const who = plan.people.length > 1 ? `: ${nameOf(plan.people[firstIdx], firstIdx)} stopped working` : "";
+  ev.push({ month: Math.max(t.freedom, t.start), kind: "freedom", label: began ? `In freedom since ${monthLabel(t.freedom)}${who}` : plan.people.length > 1 ? `Freedom begins: ${nameOf(plan.people[firstIdx], firstIdx)} stops working` : "Freedom begins" });
   plan.people.forEach((p, i) => {
     const m = retireMonth(p);
     if (i !== firstIdx && within(m) && m > t.freedom) ev.push({ month: m, kind: "retire", label: `${nameOf(p, i)} stops working` });

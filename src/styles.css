@@ -1132,8 +1132,11 @@ textarea:focus,
   flex: none;
 }
 
-.annual__row .num-field {
+.annual__row .num-field-wrap {
   flex: none;
+}
+
+.annual__row .num-field {
   width: 9rem;
 }
 
@@ -2388,4 +2391,276 @@ details > summary::-webkit-details-marker {
 
 [data-settling] [data-markets] {
   opacity: 0.45;
+}
+
+/* ------------------------------------------------------------ number fields: what's wrong, beneath the box */
+
+/* The box and its message stay one layout item, so a message appearing never moves a neighbour. */
+.num-field-wrap {
+  display: inline-grid;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.num-field__error {
+  max-width: 16rem;
+  font-size: 12.5px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--red-ink);
+}
+
+/* ------------------------------------------------------------ notices at the foot of the content */
+
+/* Undo and a failed save. Above the phone tab bar and the Decide dock (which sets --dock-h), never over the sidebar. */
+.toasts {
+  position: fixed;
+  z-index: 35;
+  left: var(--sidebar);
+  right: 0;
+  bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + 16px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0 var(--pad);
+  pointer-events: none;
+}
+
+.toast-region {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.toast--error + .toast-region:not(:empty) {
+  margin-top: 8px;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  max-width: min(480px, 100% - 32px);
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--readout-line);
+  border-radius: 12px;
+  background: var(--readout-bg);
+  color: var(--readout-ink);
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow: var(--shadow-lift);
+  animation: toast-in 0.25s var(--ease) both;
+}
+
+.toast--error {
+  align-items: center;
+  padding-block: 8px;
+  border-color: transparent;
+  background: var(--red-fill);
+  color: var(--on-accent);
+}
+
+.toast__body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.toast__body b {
+  font-weight: 700;
+}
+
+.toast__text {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast__undo,
+.toast__action {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hero-glass);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast__undo {
+  color: var(--hero-btn);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toast__undo:hover,
+.toast__action:hover:not(:disabled) {
+  background: var(--hero-glass-strong);
+}
+
+.toast__action:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.toast :focus-visible {
+  outline-color: var(--on-hero);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* What is focused is never left under a notice, the phone tab bar or the Decide dock. */
+html {
+  scroll-padding-bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + var(--toast-h, 0px) + 16px);
+}
+
+/* ------------------------------------------------------------ first-run states of the frame */
+
+.boot__error {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  max-width: 34rem;
+}
+
+.boot__error h1 {
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.boot__error p {
+  max-width: 62ch;
+}
+
+.not-found {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 40rem;
+  padding: 48px 0;
+}
+
+.not-found h1 {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+
+.not-found p {
+  color: var(--grey);
+}
+
+@media (max-width: 860px) {
+  .toasts {
+    left: 0;
+    bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + 10px);
+    padding: 0 12px;
+  }
+
+  .toast {
+    max-width: 100%;
+  }
+
+  .toast--error {
+    width: 100%;
+  }
+
+  .toast__text {
+    flex: 1;
+  }
+
+  .toast__body {
+    flex: 1;
+  }
+
+  /* Every target is at least 44px on a phone (DESIGN.md). Inline links in a sentence are left to the text. */
+  .btn,
+  .btn--sm {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .brand {
+    min-height: 44px;
+  }
+
+  .text-input,
+  select,
+  textarea,
+  .num-field {
+    min-height: 44px;
+  }
+
+  .seg__opt,
+  .seg--sm .seg__opt {
+    min-height: 44px;
+  }
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.num-field input {
+  align-self: stretch;
+}
+
+@media (max-width: 860px) {
+  .page-tab {
+    min-height: 44px;
+  }
+
+  /* Small text actions keep their look; the touch area reaches 44px around them. */
+  .autoname__btn {
+    position: relative;
+  }
+
+  .autoname__btn::after {
+    content: "";
+    position: absolute;
+    inset: -13px -4px;
+  }
+
+  .slider input[type="range"] {
+    height: 44px;
+  }
+}
+
+.autoname__btn {
+  text-align: left;
+}
+
+.toast__details summary {
+  cursor: pointer;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.toast__details code {
+  display: block;
+  max-height: 4.2em;
+  line-height: 1.4;
+  overflow: auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
