@@ -324,8 +324,13 @@ function YearCost({ r, go }: { r: Result; go: PageProps["go"] }) {
 }
 
 function Steps({ agenda, ready, go }: Pick<PageProps, "agenda" | "go"> & { ready: boolean }) {
-  // What the session would take up first: a check-in's steps still to do, then Now.
-  const first = [...agenda.checkin.filter((i) => i.state !== "done"), ...agenda.now];
+  // What the session would take up first: a due check-in as one row (its steps live on Decide), then Now.
+  const steps = agenda.checkin;
+  const left = steps.filter((i) => i.state !== "done");
+  const rows = [
+    ...(left.length > 0 ? [{ id: left[0].id, advisor: left[0].advisor, title: "Your check-in", sub: `${left.length} of ${steps.length} steps left`, tag: "Due", tone: "soon" }] : []),
+    ...agenda.now.map((r) => ({ id: r.id, advisor: r.advisor, title: r.title, sub: ADVISORS[r.advisor].title, tag: URGENCY_LABEL[r.urgency], tone: r.urgency })),
+  ].slice(0, 4);
   return (
     <section className="sec ov-steps" aria-labelledby="ov-steps-title">
       <div className="sec__head">
@@ -337,16 +342,16 @@ function Steps({ agenda, ready, go }: Pick<PageProps, "agenda" | "go"> & { ready
         </button>
       </div>
       <ul className="ov-steps__list">
-        {first.slice(0, 4).map((r) => (
+        {rows.map((r) => (
           <li key={r.id}>
-            <AdvisorAvatar who={r.advisor} size={34} />
-            <span className="ov-steps__text">
-              <button type="button" className="link" onClick={() => go("decide", decideAt.item(r.id))}>
+            <button type="button" className="ov-steps__row" onClick={() => go("decide", decideAt.item(r.id))}>
+              <AdvisorAvatar who={r.advisor} size={34} />
+              <span className="ov-steps__text">
                 <b>{r.title}</b>
-              </button>
-              <small>{ADVISORS[r.advisor].title}</small>
-            </span>
-            <span className={`tag tag--${r.checkin ? "soon" : r.urgency}`}>{r.checkin ? "Due" : URGENCY_LABEL[r.urgency]}</span>
+                <small>{r.sub}</small>
+              </span>
+              <span className={`tag tag--${r.tone}`}>{r.tag}</span>
+            </button>
           </li>
         ))}
       </ul>

@@ -13,7 +13,7 @@
     "check:format": "node scripts/check-format.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/onest": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
     "lucide-react": "^1.84.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

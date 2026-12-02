@@ -86,7 +86,7 @@
   font-size: 40px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
   color: var(--on-hero);
 }
 
@@ -114,7 +114,7 @@
   font-size: 30px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--on-hero);
 }
 
@@ -176,7 +176,7 @@
   font-size: 15px;
   font-weight: 650;
   line-height: 1.3;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 

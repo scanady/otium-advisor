@@ -3,7 +3,7 @@
 .su-h3 {
   font-size: 15px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 
@@ -91,7 +91,7 @@ label.su-h3 {
 .su-big {
   font-size: 30px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.05;
   color: var(--ink);
 }
@@ -366,7 +366,7 @@ label.su-h3 {
   display: block;
   font-size: 28px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   color: var(--ink);
 }
@@ -745,7 +745,7 @@ label.su-h3 {
 
 .su-ss__out b {
   font-size: 20px;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.008em;
 }
 
 .su-others {
@@ -931,7 +931,7 @@ label.su-h3 {
   font-size: 38px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
 }
 
 .su-reveal__sub {
@@ -963,7 +963,7 @@ label.su-h3 {
 .su-ring__pct {
   font-size: 22px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1;
   color: var(--on-hero);
 }
@@ -1025,7 +1025,7 @@ label.su-h3 {
   margin: 0;
   font-size: 17px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 
@@ -1088,7 +1088,7 @@ label.su-h3 {
   font-size: 22px;
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 
 .su-dest__sub {

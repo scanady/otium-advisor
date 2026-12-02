@@ -55,13 +55,13 @@
   font-size: 46px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
 }
 
 .ge-hero__figure small {
   font-size: 20px;
   font-weight: 550;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--on-hero-3);
 }
 
@@ -129,7 +129,7 @@
 .ge-hero__pct {
   font-size: 32px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1;
 }
 
@@ -323,7 +323,7 @@
 .ge-tierhead__title .sec__title {
   font-size: 19px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.008em;
 }
 
 .ge-tierhead__hint {
@@ -354,7 +354,7 @@
   font-size: 26px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.012em;
   color: var(--ink);
 }
 
@@ -455,7 +455,7 @@
   font: inherit;
   font-size: 16px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
@@ -515,7 +515,7 @@
   font-size: 22px;
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -690,7 +690,7 @@
   font-size: 15px;
   font-weight: 650;
   line-height: 1.3;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 
@@ -706,7 +706,7 @@
   font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.012em;
   color: var(--ink);
 }
 

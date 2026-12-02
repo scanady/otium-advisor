@@ -396,7 +396,7 @@
 .gd-top h1 {
   font-size: 30px;
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.012em;
 }
 
 /* The advisor speaks first. */
@@ -405,7 +405,7 @@
   font-size: 19px;
   font-weight: 540;
   line-height: 1.4;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
   text-wrap: pretty;
 }
@@ -669,7 +669,7 @@
 .gd-head h2 {
   font-size: 21px;
   line-height: 1.25;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.01em;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -851,7 +851,7 @@
   font-size: 15px;
   font-weight: 650;
   font-variant-numeric: tabular-nums lining-nums;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
 

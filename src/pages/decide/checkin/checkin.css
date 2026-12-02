@@ -106,7 +106,7 @@
 .ci-stat__big {
   font-size: 24px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   color: var(--ink);
 }
@@ -174,7 +174,7 @@
 .ci-health__figure {
   font-size: 30px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
 }
 
@@ -462,7 +462,7 @@
 
 .ci-cost b {
   font-size: 20px;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -820,7 +820,7 @@
 .ci-ring__pct {
   font-size: 28px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
@@ -912,7 +912,7 @@
   margin-top: 2px;
   font-size: 21px;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   color: var(--on-hero);
 }
 
@@ -933,7 +933,7 @@
 .ci-dest__pct {
   font-size: 20px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1;
 }
 
@@ -967,7 +967,7 @@
 .ci-sofar b {
   font-size: 24px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 

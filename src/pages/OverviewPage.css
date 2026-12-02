@@ -63,7 +63,7 @@
   font-size: 40px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
 }
 
 .ov-hero__sub {
@@ -131,7 +131,7 @@
 .ov-hero__pct {
   font-size: 38px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   line-height: 1;
 }
 
@@ -210,7 +210,7 @@
 .ov-stat__big {
   font-size: 30px;
   font-weight: 750;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--ink);
   line-height: 1.1;
 }
@@ -557,11 +557,6 @@
 }
 
 .ov-steps__list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 9px 4px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -569,8 +564,31 @@
   border-bottom: 0;
 }
 
+/* The whole row opens the item: one large target, text left-aligned like any list. */
+.ov-steps__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.ov-steps__row:hover {
+  background: var(--wash);
+}
+
 .ov-steps__text {
   display: grid;
+  gap: 1px;
   font-size: 13.5px;
   line-height: 1.35;
 }

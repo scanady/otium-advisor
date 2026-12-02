@@ -55,7 +55,7 @@
   font-size: 50px;
   font-weight: 700;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
 }
 
 .mn-hero__chips {
@@ -102,7 +102,7 @@
   font-size: 34px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
 }
 
 .mn-hero__income span {
@@ -166,7 +166,7 @@
   font-size: 28px;
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.012em;
   color: var(--ink);
 }
 
@@ -301,7 +301,7 @@
   white-space: nowrap;
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.008em;
   color: var(--ink);
 }
 
@@ -369,7 +369,7 @@
   font-size: 30px;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 
