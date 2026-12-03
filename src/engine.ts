@@ -1828,7 +1828,7 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
   }
   levers.push({
     id: "save-more",
-    label: "Save $1,000 more a month",
+    label: `Save ${estimate(1000)} more a month`,
     detail: plan.people.length > 1 ? "Until each of you stops working, in today's dollars." : "Until the freedom date, in today's dollars.",
     advisor: "you",
     apply: (p) => withContribution(p, p.savings.monthlyContribution + 1000),
@@ -1836,8 +1836,8 @@ export function availableLevers(plan: Plan, today: Date): Lever[] {
   if (plan.goals.some((g) => g.priority === "wish")) {
     levers.push({
       id: "drop-wishes",
-      label: "Fund wishes only if markets are kind",
-      detail: "Take wishes out of the base plan; add them back in good years.",
+      label: "Fund wishes only if there is room",
+      detail: "Take wishes out of the plan; add them back later if savings run ahead of it.",
       advisor: "you",
       apply: (p) => ({ ...p, goals: p.goals.filter((g) => g.priority !== "wish") }),
     });

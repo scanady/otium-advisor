@@ -54,7 +54,7 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
                       <NumberField label="Care starts at age" min={50} max={110} width="4.5rem" value={b.startAge ?? 85} onChange={(startAge) => patch(b.id, { startAge })} />
                     </Field>
                     <Field label="Years of care">
-                      <NumberField label="Years of care" min={0} max={20} width="4.5rem" value={b.years ?? 2} onChange={(years) => patch(b.id, { years })} />
+                      <NumberField label="Years of care" unit="years" min={0} max={20} value={b.years ?? 2} onChange={(years) => patch(b.id, { years })} />
                     </Field>
                   </>
                 )}
@@ -67,7 +67,7 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
               <span className={`tag${changed ? " tag--soon" : ""}`}>{changed ? "Changed by you" : "Kept as suggested"}</span>
               {changed && (
                 <button type="button" className="link" onClick={() => patch(b.id, { enabled: d.enabled, amount: d.amount, startAge: d.startAge, years: d.years })}>
-                  Use suggested
+                  Use the suggested values
                 </button>
               )}
             </div>

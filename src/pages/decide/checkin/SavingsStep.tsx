@@ -108,7 +108,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
       )}
 
       {plan.savings.detail !== "accounts" && (
-      <section className="ci-group" aria-label="Monthly saving">
+      <section className="ci-group" aria-label="Saving a month">
         <div className="ci-ask">
           <span className="ci-ask__label">
             Still saving {money(plan.savings.monthlyContribution)} a month?
@@ -118,7 +118,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
             </small>
           </span>
           <span className="ci-ask__control">
-            <NumberField kind="money" label="Saved each month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))} />
+            <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))} />
             <small>a month</small>
             {then && <Delta value={plan.savings.monthlyContribution - then.monthlyContribution} format={(n) => signed(n)} better="up" />}
           </span>

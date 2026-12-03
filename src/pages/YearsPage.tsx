@@ -1,11 +1,16 @@
 import { Fragment, useMemo, useState } from "react";
+import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
+import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { Segmented } from "../components/fields";
-import { ageAt, firstRetiree, project, retireMonth, yearOfMonth, type Month, type PlanEvent, type YearRow } from "../engine";
+import { PageTabs } from "../components/PageTabs";
+import { PlanFlow } from "../components/PlanFlow";
+import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type Result, type YearRow } from "../engine";
 import { estimate, monthLabel, monthLabelLong, rate } from "../format";
-import { yearCommentary } from "../narrative";
+import { balanceChartSays, DEFINITIONS, yearCommentary } from "../narrative";
 import { nameOf } from "../people";
-import { hasPricedGoal, isBlankPlan } from "../plan";
+import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
+import { useDrivers } from "../useDrivers";
 import type { PageProps } from "./types";
 import "./YearsPage.css";
 
@@ -16,7 +21,7 @@ type Column = "builtIn" | "assets" | "bad" | "nominal";
 const COLUMN_OPTIONS: { id: Column; label: string }[] = [
   { id: "builtIn", label: "Built-in costs" },
   { id: "assets", label: "Home and assets" },
-  { id: "bad", label: "Bad markets" },
+  { id: "bad", label: "Bad futures" },
   { id: "nominal", label: "That year's dollars" },
 ];
 
@@ -25,7 +30,13 @@ const FILTER_OPTIONS: { value: Filter; label: string }[] = [
   { value: "events", label: "Event years" },
 ];
 
-/** Dot colours match the road on Overview. */
+/** The Years page's two views of the same years: the table, and the picture of it. */
+export const YEARS_TABS = [
+  { id: "table", label: "Table", href: "#/years" },
+  { id: "picture", label: "Picture" },
+] as const;
+
+/** Dot colours name the same kinds of milestone in the legend and the rows. */
 type Kind = "freedom" | "purchase" | "sale" | "income" | "health" | "out" | "goal" | "other";
 const KIND_LABEL: Record<Kind, string> = { freedom: "Freedom", purchase: "Purchase", sale: "Sale", income: "Income starts", health: "Health", out: "Money runs out", goal: "Goal starts or ends", other: "Other milestone" };
 const KIND_ORDER: Kind[] = ["out", "freedom", "purchase", "sale", "income", "health", "goal", "other"];
@@ -65,7 +76,82 @@ const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "f
 const freedomBandText = (plan: PageProps["plan"], t: PageProps["result"]["timeline"]) =>
   t.freedom <= t.start ? `Freedom, since ${monthLabelLong(retireMonth(plan.people[firstRetiree(plan.people)]))}` : `Freedom from ${monthLabelLong(t.freedom)}`;
 
-export function YearsPage({ plan, result, today }: PageProps) {
+/** The balance year by year, and where the money comes from and what it pays for: the table's years drawn. */
+function Picture({ plan, result, today }: { plan: Plan; result: Result; today: Date }) {
+  const o = result.odds;
+  const required = result.requiredMonthly;
+  const freedomYear = yearOfMonth(result.timeline.freedom);
+  // The "everything funded" path is another projection, drawn once the picture is open.
+  const priced = hasPricedGoal(plan);
+  const funded = useMemo(
+    () => (priced && required !== null && Math.abs(required - plan.savings.monthlyContribution) >= 1 ? project(withContribution(plan, required), { runs: 0, skipEarliest: true, today }) : null),
+    [plan, priced, required, today],
+  );
+  const chart = useMemo(() => {
+    const years = result.years.map((y) => y.year);
+    const series: ChartSeries[] = [{ id: "steady", label: "Today's saving", values: result.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "ink" }];
+    if (funded && required !== null && funded.years.length === years.length) {
+      series.push({ id: "funded", label: `Everything funded (${estimate(required)} a month)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
+    }
+    const band = o.p10.length === years.length ? { low: o.p10.map((v) => Math.max(0, v)), high: o.p90, label: "Middle 80% of futures" } : undefined;
+    const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }];
+    if (result.depletion !== null) markers.push({ year: yearOfMonth(result.depletion), label: "Runs out", tone: "red" });
+    const notes: Record<number, string[]> = {};
+    for (const y of result.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
+    const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.map((y) => y.ages[i]) }));
+    return { years, series, band, markers, notes, ages };
+  }, [result, funded, required, o, plan.people, freedomYear]);
+  const says = balanceChartSays(result);
+
+  return (
+    <>
+      <section className="sec" aria-labelledby="yr-chart">
+        <div className="sec__head">
+          <h2 className="sec__title" id="yr-chart">
+            Your nest egg over time
+          </h2>
+          <ChartLegend
+            items={[
+              ...chart.series.map((s) => ({ label: s.label, kind: s.kind, tone: s.tone })),
+              ...(chart.band ? [{ label: chart.band.label, kind: "band" as const }] : []),
+            ]}
+          />
+        </div>
+        <p className="yr-says">{says}</p>
+        <BalanceChart
+          years={chart.years}
+          series={chart.series}
+          band={chart.band}
+          markers={chart.markers}
+          target={priced ? { year: freedomYear, value: result.requirement.nestEgg, label: `Needed ${estimate(result.requirement.nestEgg)}` } : undefined}
+          reached={{ year: freedomYear, value: result.projectedAtFreedom, label: `${estimate(result.projectedAtFreedom)} at freedom` }}
+          ages={chart.ages}
+          notes={chart.notes}
+          height={300}
+          ariaLabel={says}
+        />
+        <p className="note">Hover or use the arrow keys to read any year; the table has the same years, with the reason for each figure.</p>
+      </section>
+
+      {hasPricedGoal(plan) && (
+        <section className="sec" aria-labelledby="yr-flow">
+          <div className="sec__head">
+            <h2 className="sec__title" id="yr-flow">
+              How it all comes together
+            </h2>
+            <span className="sec__aside">The whole cost of freedom, before income pays its share</span>
+          </div>
+          <PlanFlow plan={plan} result={result} />
+        </section>
+      )}
+    </>
+  );
+}
+
+export function YearsPage({ plan, result, today, section }: PageProps) {
+  const tab: (typeof YEARS_TABS)[number]["id"] = section === "picture" ? "picture" : "table";
+  // What the money running out rests on is worked out in the background from the moment the page opens.
+  useDrivers(plan, today);
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState<Set<Column>>(() => new Set());
   const toggle = (c: Column, on: boolean) =>
@@ -124,7 +210,7 @@ export function YearsPage({ plan, result, today }: PageProps) {
     <div className="stack">
       <header className="page-head">
         <h1>Year by year</h1>
-        <p>One row per year with the reason for each figure beside it. Amounts are in today's dollars unless a column says otherwise.</p>
+        <p>What happens in each year of the plan, and why. Amounts are in today's dollars unless a column says otherwise.</p>
       </header>
 
       <section className="yr-hero" aria-label="Freedom and how long the money lasts">
@@ -146,18 +232,31 @@ export function YearsPage({ plan, result, today }: PageProps) {
         <div className={`yr-hero__verdict${result.depletion === null ? "" : " is-out"}`}>
           {!hasPricedGoal(plan) ? (
             <>Add a priced goal to see how long the money lasts.</>
-          ) : result.depletion === null ? (
-            <>
-              On steady returns everything stays funded <b>through {lastYear}</b>.
-            </>
           ) : (
             <>
-              On steady returns the money <b>runs out in {monthLabelLong(result.depletion)}</b>.
+              {result.depletion === null ? (
+                <>
+                  On the steady path everything stays funded <b>through {lastYear}</b>.
+                </>
+              ) : (
+                <>
+                  On the steady path the money <b>runs out in {monthLabelLong(result.depletion)}</b>.
+                </>
+              )}{" "}
+              <DefineFigure term="Money runs out" plan={plan} metric="runsOut" today={today}>
+                {DEFINITIONS.runsOut}
+              </DefineFigure>
             </>
           )}
         </div>
       </section>
 
+      <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
+
+      {tab === "picture" && <Picture plan={plan} result={result} today={today} />}
+
+      {tab === "table" && (
+        <>
       <section className="sec yr-up" aria-labelledby="yr-up">
         <div className="sec__head">
           <h2 className="sec__title" id="yr-up">
@@ -234,7 +333,7 @@ export function YearsPage({ plan, result, today }: PageProps) {
                 )}
                 <th scope="col" className="num">
                   Income
-                  <span className="yr-sub">Social Security etc.</span>
+                  <span className="yr-sub">Social Security and more</span>
                 </th>
                 <th scope="col" className="num">
                   Withdrawn
@@ -251,8 +350,8 @@ export function YearsPage({ plan, result, today }: PageProps) {
                   </th>
                 )}
                 {showBad && (
-                  <th scope="col" className="num" title="The balance that nine in ten simulated market histories beat">
-                    Bad markets
+                  <th scope="col" className="num" title="The balance that nine in ten futures beat">
+                    Bad futures
                     <span className="yr-sub">1 in 10 do worse</span>
                   </th>
                 )}
@@ -334,15 +433,21 @@ export function YearsPage({ plan, result, today }: PageProps) {
         </div>
         <YearCards rows={rows} plan={plan} result={result} shown={shown} showBad={showBad} builtInByYear={builtInByYear} />
         <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />
-        <p className="note yr-foot">
-          Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
-        </p>
-        <p className="note yr-foot">
-          Steady balance uses {rate(plan.assumptions.returnBefore)} a year after inflation while saving and {rate(plan.assumptions.returnAfter)} in freedom. In that
-          year's dollars grows it by {rate(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the unplanned; they are counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the{" "}
-          {rate(result.taxRate)} of it that goes to tax.
-        </p>
+        <details className="yr-foot">
+          <summary>How the columns are worked out</summary>
+          <p className="note">
+            Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
+          </p>
+          <p className="note">
+            The steady balance uses {rate(plan.assumptions.returnBefore)} a year after inflation while saving and {rate(plan.assumptions.returnAfter)} in freedom; in
+            that year's dollars it grows by {rate(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the
+            unplanned, counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the {rate(result.taxRate)} of it that
+            goes to tax.
+          </p>
+        </details>
       </section>
+        </>
+      )}
     </div>
   );
 }
@@ -375,7 +480,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
           { label: "Income", value: dash(row.income) },
           { label: "Withdrawn", value: dash(row.withdrawals) },
           ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
-          ...(p10 !== null ? [{ label: "Bad markets", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
+          ...(p10 !== null ? [{ label: "Bad futures", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
           ...(shown.has("nominal") ? [{ label: "Balance, that year's $", value: estimate(row.endBalanceNominal), red: row.endBalanceNominal <= 0 }] : []),
         ];
         return (

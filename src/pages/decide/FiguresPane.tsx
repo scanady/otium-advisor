@@ -4,9 +4,10 @@ import { Segmented } from "../../components/fields";
 import type { AgendaItem } from "../../decide/agenda";
 import type { Parking } from "../../decide/parking";
 import { figureStatus, isoDay, listFigures, type Check, type Figure } from "../../figures";
-import { money } from "../../format";
+import { money, pointsEither } from "../../format";
 import type { Plan, SourceKind } from "../../plan";
 import type { PageProps } from "../types";
+import { hrefTo } from "../../routes";
 
 /** A figure as it would be said out loud, not as it is filed. */
 export function plainLabel(fig: Figure): string {
@@ -33,7 +34,6 @@ interface Props {
   item: AgendaItem;
   plan: Plan;
   update: PageProps["update"];
-  go: PageProps["go"];
   today: Date;
   /** How many points of funding each figure moves at ±10%. */
   material: Map<string, number> | null;
@@ -46,7 +46,7 @@ interface Props {
  * Every figure the plan rests on that needs a look, as rows in one place: what it is, what it says,
  * why it matters, and one click to say it's right. The item is done when each is confirmed or set aside.
  */
-export function FiguresPane({ item, plan, update, go, today, material, parking, onDone }: Props) {
+export function FiguresPane({ item, plan, update, today, material, parking, onDone }: Props) {
   // Rows stay while the pane is open, so a confirmed one shows as checked rather than vanishing.
   const shown = useRef(new Map<string, Check>());
   for (const c of item.checks ?? []) shown.current.set(c.id, c);
@@ -77,7 +77,7 @@ export function FiguresPane({ item, plan, update, go, today, material, parking, 
         </div>
       </header>
       <p className="comment gd-why">
-        <b>Why now.</b> {item.why}
+        <b>Why now:</b> {item.why}
       </p>
       {checks.length === 0 ? (
         <p className="comment">Every figure is checked.</p>
@@ -95,7 +95,7 @@ export function FiguresPane({ item, plan, update, go, today, material, parking, 
                 <div className="gd-figrow__what">
                   <b>{fig ? plainLabel(fig) : c.title}</b>
                   <span className="note">{fig ? `Compare it with ${fig.statement}.` : c.detail}</span>
-                  {fig && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ±${Math.round(pts)} ${Math.round(pts) === 1 ? "point" : "points"} if it's 10% off`}.</span>}
+                  {fig && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ${pointsEither(pts)} if it's 10% off`}.</span>}
                 </div>
                 {fig && (
                   <span className="gd-figrow__value num">
@@ -124,9 +124,9 @@ export function FiguresPane({ item, plan, update, go, today, material, parking, 
                     </span>
                   )}
                   {!fig && !done && (
-                    <button type="button" className="btn btn--line btn--sm" onClick={() => go(c.where.page, c.where.section)}>
+                    <a className="btn btn--line btn--sm" href={hrefTo(c.where.page, c.where.section)}>
                       {c.where.page === "goals" ? "Open Goals" : "Open Money"}
-                    </button>
+                    </a>
                   )}
                   {done && !isDeferred && (
                     <span className="tag dc-tag--ok">

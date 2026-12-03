@@ -75,9 +75,9 @@ function whenText(w: When | Until, people: Person[]): string {
     case "freedom":
       return "freedom";
     case "retire":
-      return `${personText(w.person, people)} retires`;
+      return `${personText(w.person, people)} stops working`;
     case "all-retired":
-      return "both retired";
+      return "both stopped working";
     case "end":
       return "life";
     case "year":
@@ -308,8 +308,8 @@ function when(s: string, people: Person[], fallback: When | Until): When | Until
   const t = s.trim().toLowerCase();
   if (t === "") return fallback;
   if (t === "freedom" || t === "at freedom") return { type: "freedom" };
-  if (t === "both retired" || t === "all retired" || t === "both retire") return { type: "all-retired" };
-  const r = /^(.+?)\s+retires?$/i.exec(s.trim());
+  if (t === "both stopped working" || t === "both retired" || t === "all retired" || t === "both retire") return { type: "all-retired" };
+  const r = /^(.+?)\s+(?:stops working|retires?)$/i.exec(s.trim());
   if (r) {
     const who = owner(r[1], people, false);
     if (who !== null && who !== "joint") return { type: "retire", person: who };

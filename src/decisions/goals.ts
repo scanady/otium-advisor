@@ -1,5 +1,5 @@
 import { removeGoal } from "../assets";
-import { percent } from "../format";
+import { outOf100 } from "../format";
 import { nameOf } from "../people";
 import { PRIORITY_LABEL, type Priority, type Vote } from "../plan";
 import { r2, PRIORITY_RANK } from "./helpers";
@@ -33,7 +33,7 @@ function decide(ctx: DecisionContext): Decision[] {
         key: `goal-priority:${g.id}`,
         stage: "goals",
         question: `What is ${g.name.trim() ? `"${g.name}"` : "this goal"} to the plan?`,
-        why: `${names[0]} sees it as ${PRIORITY_LABEL[a].toLowerCase()}, ${names[1]} as ${PRIORITY_LABEL[b].toLowerCase()}. The plan uses one priority; a need is paid before anything else.`,
+        why: `${names[0]} sees it as ${PRIORITY_LABEL[a].toLowerCase()}, ${names[1]} as ${PRIORITY_LABEL[b].toLowerCase()}. The plan uses one priority; a need is funded before anything else.`,
         advisor: "you",
         needs: ["spending"],
         after: [],
@@ -41,7 +41,7 @@ function decide(ctx: DecisionContext): Decision[] {
         priced: true,
         options,
         advise: (ev, obj) => {
-          // Moving a goal down a tier makes needs look safer without paying for anything more, so the
+          // Moving a goal down a tier makes needs look safer without funding anything more, so the
           // advice never trades a view for a better needs figure: it keeps the more cautious view and
           // says what that costs.
           const first = ev.find((x) => x.option.id === order[0]);
@@ -49,9 +49,9 @@ function decide(ctx: DecisionContext): Decision[] {
           if (!first || !m) return { recommended: null, reason: "Working out the figures…", flip: null };
           const lower = order[1] ? ev.find((x) => x.option.id === order[1])?.metrics : undefined;
           const reason = safe(m, obj)
-            ? `The higher of your two views, and needs are still safe in ${percent(m.needsLast)} of market histories.`
-            : `The higher of your two views. Needs are safe in only ${percent(m.needsLast)} of market histories, short of your ${percent(obj.needsSafe)}; calling it something lower would raise that figure without paying for anything more, so close the gap with the freedom date or saving instead.`;
-          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan pays for ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
+            ? `The higher of your two views, and needs are still safe in ${outOf100(m.needsLast)} futures.`
+            : `The higher of your two views. Needs are safe in only ${outOf100(m.needsLast)} futures, short of your ${outOf100(obj.needsSafe)}; calling it something lower would raise that figure without funding anything more, so close the gap with the freedom date or saving instead.`;
+          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan funds ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
           return { recommended: first.option.id, reason, flip };
         },
         urgency: "soon",
@@ -69,6 +69,6 @@ function decide(ctx: DecisionContext): Decision[] {
 }
 
 export const goals: StageModule = {
-  id: "goals", title: "Goals", heading: "Agree what the plan pays for", lead: "Where you see a goal differently, settle the priority the plan should use. Each choice shows what it does to the rest.",
+  id: "goals", title: "Goals", heading: "Agree what the plan funds", lead: "Where you see a goal differently, settle the priority the plan should use. Each choice shows what it does to the rest.",
   decide,
 };

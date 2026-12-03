@@ -13,7 +13,7 @@ const spawn = () => new Worker(new URL("./levers.worker.ts", import.meta.url), {
  * first ranking has landed, so nothing built on it is shown half-finished.
  */
 export function useLevers(plan: Plan | null, today: Date): { impacts: LeverImpact[]; ready: boolean } {
-  const done = usePlanJob<Posted[]>(spawn, plan, today, { delayMs: 150, interrupt: true });
+  const done = usePlanJob<Posted[]>(spawn, plan, today, { delayMs: 150, interrupt: true, cache: { name: "levers", version: import.meta.env.PROD ? __BUILD_ID__ : null } });
   return useMemo(() => {
     if (!done) return { impacts: [], ready: false };
     const byId = new Map(availableLevers(done.plan, today).map((l) => [l.id, l]));

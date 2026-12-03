@@ -20,7 +20,7 @@ export const PAGES = [
   { id: "goals", label: "Goals" },
   { id: "money", label: "Money" },
   { id: "decide", label: "Decide" },
-  { id: "years", label: "Year by year" },
+  { id: "years", label: "Year by Year" },
   { id: "assumptions", label: "Assumptions" },
   { id: "setup", label: "Set up" },
 ] as const;

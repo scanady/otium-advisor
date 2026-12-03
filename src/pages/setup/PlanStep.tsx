@@ -1,15 +1,19 @@
 import { useEffect } from "react";
+import { CharCount } from "../../components/fields";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
-import { AnswerRing, Define, Sentence } from "../../components/answer";
+import { AnswerRing, DefineFigure, Sentence } from "../../components/answer";
 import { Futures } from "../../components/PlanFlow";
 import { URGENCY_LABEL } from "../../decide/agenda";
-import { decideAt } from "../../routes";
+import { decideAt, hrefTo } from "../../routes";
 import { nextDecision } from "../../decisions";
 import { ageAt, firstRetiree, retireMonth } from "../../engine";
-import { ageLabel, duration, estimate, monthLabelLong, points } from "../../format";
+import { ageLabel, dateMonthLong, duration, estimate, monthLabelLong, points } from "../../format";
 import { DEFINITIONS, futuresSegments, movesTitle, steadyPathSegments } from "../../narrative";
 import { hasPricedGoal } from "../../plan";
 import type { PageProps } from "../types";
+
+/** The most a setup note holds. */
+const NOTES_MAX = 2000;
 import { nameOf } from "../../people";
 
 const CADENCES: { months: 3 | 6 | 12; title: string; text: string }[] = [
@@ -25,12 +29,11 @@ export function PlanStep({
   levers,
   recs,
   update,
-  go,
   advisor,
   today,
   notes,
   setNotes,
-}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "go" | "advisor" | "today"> & { notes: string; setNotes: (s: string) => void }) {
+}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "advisor" | "today"> & { notes: string; setNotes: (s: string) => void }) {
   const next = nextDecision(advisor);
   const t = r.timeline;
   const away = t.freedom - t.start;
@@ -62,22 +65,22 @@ export function PlanStep({
           <div className="su-reveal__text">
             <h3 className="su-reveal__title">{away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[lead]))}`}</h3>
             <p className="su-reveal__sub">
-              {plan.people.map((p, i) => `${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
+              {plan.people.map((p, i) => `${nameOf(p, i)} age ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
               {away > 0 ? ` · ${duration(away)} away` : " today"}
             </p>
             {hasPricedGoal(plan) ? (
               <>
                 <Sentence onHero segments={futuresSegments(r)} className="su-reveal__status">
                   {"\u00a0"}
-                  <Define term="Needs safe" onHero>
+                  <DefineFigure term="Needs safe" plan={plan} metric="needsSafe" onHero>
                     {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
-                  </Define>
+                  </DefineFigure>
                 </Sentence>
                 <Sentence onHero segments={steadyPathSegments(r)} className="su-reveal__status">
                   {"\u00a0"}
-                  <Define term="Steady path" onHero>
+                  <DefineFigure term="Steady path" plan={plan} metric="funded" onHero>
                     {DEFINITIONS.steady}
-                  </Define>
+                  </DefineFigure>
                 </Sentence>
               </>
             ) : (
@@ -106,7 +109,7 @@ export function PlanStep({
           ) : counted ? (
             <Futures lasts={r.odds.lasts} needsLast={r.odds.needsLast} />
           ) : (
-            <p className="note">The odds are still being worked out.</p>
+            <p className="note">Working out how safe the needs are…</p>
           )}
         </div>
         <div className="su-group">
@@ -170,9 +173,9 @@ export function PlanStep({
       {next && (
         <p className="note">
           Next decision:{" "}
-          <button type="button" className="link" onClick={() => go("decide", decideAt.item(next.key))}>
+          <a className="link" href={hrefTo("decide", decideAt.item(next.key))}>
             {next.question}
-          </button>
+          </a>
         </p>
       )}
 
@@ -200,7 +203,7 @@ export function PlanStep({
         </RadioGroup>
         <p className="note">
           {soon ? "Freedom is within three years, so every 3 months is recommended. " : "Every 6 months is recommended. "}Your first check-in would be around{" "}
-          <b>{nextDate.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</b>.
+          <b>{dateMonthLong(nextDate)}</b>.
         </p>
       </div>
 
@@ -208,8 +211,9 @@ export function PlanStep({
         <label className="su-h3" htmlFor="su-notes">
           Anything to remember?
         </label>
-        <textarea id="su-notes" rows={3} value={notes} placeholder="Something you decided today, a question for an advisor, what you'll look at next time." onChange={(e) => setNotes(e.target.value)} />
-        <p className="note">Saved with this session so you'll see it at your next check-in.</p>
+        <textarea id="su-notes" rows={3} maxLength={NOTES_MAX} value={notes} placeholder="Something you decided today, a question for a professional, what you'll look at next time." onChange={(e) => setNotes(e.target.value)} />
+        <CharCount value={notes} max={NOTES_MAX} />
+        <p className="note">Kept in this browser as you type, and saved with your plan when you finish, so you'll see it at your next check-in.</p>
       </div>
     </>
   );

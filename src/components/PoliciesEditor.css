@@ -6,7 +6,7 @@
 
 .pol__empty {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   color: var(--grey);
 }
 
@@ -22,7 +22,7 @@
   display: grid;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--wash);
   min-width: 0;
 }
@@ -44,7 +44,7 @@
 
 .pol__summary {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -53,7 +53,7 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
   color: var(--primary-ink);
 }
@@ -82,7 +82,7 @@
 }
 
 .pol__was {
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -102,13 +102,13 @@
 }
 
 .pol__none {
-  font-size: 14px;
+  font-size: var(--text-base);
   color: var(--grey);
 }
 
 .pol__outlook {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   color: var(--text);
 }
 
@@ -117,7 +117,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink);
 }
@@ -133,11 +133,11 @@
   min-height: 30px;
   padding: 0 11px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary-soft);
   color: var(--primary-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }

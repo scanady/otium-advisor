@@ -10,6 +10,9 @@ import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, 
 import type { UpdatePlan } from "../types";
 import { Q, isOther, isSocialSecurity, type OtherIncome, type SocialSecurity } from "./shared";
 
+/** No benefit at 67 is near this a month; a larger figure is a slip, and the field says so. */
+const SS_MOST_MONTHLY = 6_000;
+
 const OTHER_SOURCES: IncomeSource[] = ["pension", "work", "annuity", "other"];
 
 export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
@@ -49,14 +52,14 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
             size="sm"
             value={unit}
             options={[
-              { value: "month", label: "Per month" },
-              { value: "year", label: "Per year" },
+              { value: "month", label: "By the month" },
+              { value: "year", label: "By the year" },
             ]}
             onChange={setUnit}
           />
         </div>
         <p className="comment">
-          Each of you has your own record. Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown per month, in today's dollars.
+          Each of you has your own record. Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars.
         </p>
         <div className="su-people">
           {people.map((person, i) => {
@@ -71,11 +74,12 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                   <Avatar index={i} name={person.name} size={40} />
                   <b>{nameOf(person, i)}</b>
                 </div>
-                <Field label={unit === "month" ? "Benefit at 67, per month" : "Benefit at 67, per year"}>
+                <Field label={unit === "month" ? "Benefit at 67 a month" : "Benefit at 67 a year"} hint="From your statement, at full retirement age. About $2,000 a month is typical; the most anyone gets is a little over $4,000.">
                   <NumberField
                     label={`${nameOf(person, i)}: benefit at 67`}
                     kind="money"
                     min={0}
+                    max={unit === "month" ? SS_MOST_MONTHLY : SS_MOST_MONTHLY * 12}
                     width="9rem"
                     value={unit === "month" ? Math.round(amount / 12) : amount}
                     onChange={(n) => setSS(i, { amount: unit === "month" ? n * 12 : n })}

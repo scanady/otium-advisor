@@ -1,12 +1,11 @@
 /// <reference lib="webworker" />
-import { advisorSnapshot } from "./decisions";
-import type { Plan } from "./plan";
+import { doAdvisorWork, type AdvisorRequest } from "./advisorWork";
 
 /**
- * Prices every decision's options and weighs every figure off the main thread; posts back plain
- * data, tagged with the request it answers. A run can't be interrupted, so the page ends a worker
- * whose plan has been edited since rather than queueing stale runs behind it.
+ * Prices a share of the decisions, weighs the figures, or puts the finished snapshot together; posts back plain data
+ * tagged with the request it answers. A run can't be interrupted, so the page ends the workers of a plan that has been
+ * edited since rather than queueing stale runs behind them.
  */
-self.onmessage = (e: MessageEvent<{ id: number; plan: Plan; today: number }>) => {
-  self.postMessage({ id: e.data.id, value: advisorSnapshot(e.data.plan, new Date(e.data.today)) });
+self.onmessage = (e: MessageEvent<AdvisorRequest>) => {
+  self.postMessage({ id: e.data.id, value: doAdvisorWork(e.data) });
 };

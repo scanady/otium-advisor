@@ -1,4 +1,4 @@
-/* Ring, gauge and donut: shared by Overview, What if, Goals, Setup and Check-in. */
+/* Ring: shared by Overview, What if, Goals, Setup and Check-in. */
 
 .ring {
   position: relative;
@@ -22,86 +22,6 @@
   transition: stroke-dasharray 600ms var(--ease);
 }
 
-.gauge {
-  display: block;
-  width: 200px;
-  height: 112px;
-}
-
-.gauge__track {
-  stroke: var(--wash-2);
-}
-
-.gauge__value {
-  stroke: var(--red);
-  transition: d 500ms var(--ease);
-}
-
-.gauge--mid .gauge__value {
-  stroke: var(--tier-want);
-}
-
-.gauge--good .gauge__value {
-  stroke: var(--green);
-}
-
-.gauge__knob {
-  fill: var(--surface);
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-
-.donut {
-  position: relative;
-  flex: none;
-}
-
-.donut__center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-}
-
-.donut__center b {
-  /* Sized for a full figure with cents ($258,693.29) inside the ring's hole. */
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-.donut__center span {
-  font-size: 12.5px;
-  color: var(--grey);
-}
-
-.donut__slice {
-  transition: stroke-dasharray 500ms var(--ease);
-}
-
-.donut__slice--base {
-  stroke: var(--tier-base);
-}
-
-.donut__slice--need {
-  stroke: var(--tier-need);
-}
-
-.donut__slice--want {
-  stroke: var(--tier-want);
-}
-
-.donut__slice--wish {
-  stroke: var(--tier-wish);
-}
-
-.donut__slice--tax {
-  stroke: var(--tier-tax);
-}
-
-
 /* A definition one step away: an info button that opens its words beneath it. */
 
 .def {
@@ -114,7 +34,7 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   color: var(--grey);
   cursor: pointer;
   list-style: none;
@@ -147,10 +67,10 @@
 .def__text {
   display: block;
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   font-weight: 400;
-  line-height: 1.45;
-  letter-spacing: 0;
+  line-height: var(--lh-body);
+  letter-spacing: var(--track-normal);
   color: var(--text);
   white-space: normal;
 }
@@ -169,10 +89,94 @@
 .def--hero .def__text {
   max-width: 46ch;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--hero-line);
   color: var(--on-hero);
-  font-size: 13px;
+  font-size: var(--text-note);
+}
+
+/* What a figure rests on, under its definition: the inputs, and how far the figure moves if each is off. */
+.rests {
+  display: block;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  transition: opacity 200ms var(--ease);
+}
+
+.rests.is-stale {
+  opacity: 0.45;
+}
+
+.rests__title {
+  display: block;
+  color: var(--ink);
+}
+
+.rests__lead,
+.rests__note {
+  display: block;
+  margin-top: 2px;
+  color: var(--grey);
+}
+
+.rests__list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
+.rests__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.rests__what {
+  display: grid;
+  min-width: 0;
+}
+
+.rests__what a {
+  /* A target bigger than the words, with nothing moved: 24px, 44px on a phone. Positioned, so it sits over the line under it. */
+  position: relative;
+  margin-block: -2px;
+  padding-block: 2px;
+  color: var(--primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rests__what a:hover {
+  text-decoration: underline;
+}
+
+.rests__what small {
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+.rests__row b {
+  flex: none;
+  color: var(--ink);
+  text-align: right;
+}
+
+.def--hero .rests {
+  border-top-color: var(--hero-line);
+}
+
+.def--hero .rests__title,
+.def--hero .rests__row b,
+.def--hero .rests__what a {
+  color: var(--on-hero);
+}
+
+.def--hero .rests__lead,
+.def--hero .rests__note,
+.def--hero .rests__what small {
+  color: var(--on-hero-2);
 }
 
 /* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */
@@ -194,7 +198,7 @@
   right: 0;
   padding: 12px 14px;
   border: 1px solid var(--rule);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-lift);
 }
@@ -204,5 +208,10 @@
     content: "";
     position: absolute;
     inset: -13px;
+  }
+
+  .rests__what a {
+    margin-block: -12px;
+    padding-block: 12px;
   }
 }

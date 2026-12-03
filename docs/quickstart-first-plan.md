@@ -35,7 +35,7 @@ On **Welcome**, choose **Just me** or **The two of us**. Starting clears the sam
 | What freedom holds | Goals (homes, travel, lifestyle, family), each a need, want or wish |
 | Assets | Savings by account, your home and other assets |
 | Income | Social Security with claiming age, pensions and other income |
-| Costs you might not list | Built-in costs: health before and on Medicare, long-term care, a cushion. On by default, adjustable |
+| Built-in costs | Built-in costs: health before and on Medicare, long-term care, a cushion. On by default, adjustable |
 | How cautious to be | Cautious, middle or optimistic assumptions |
 | Your plan | Where you stand today, and how often to check in |
 
@@ -45,7 +45,7 @@ Everything saves as you type. **Finish later** leaves at any point; Set up picks
 
 ## 3. Read the answer
 
-**Overview** leads with one answer: **needs safe in N of 100 futures**, the share of 1,000 simulated markets in which your needs stay paid for. Beside it:
+**Overview** leads with one answer: **needs safe in N of 100 futures**, how many of the 100 futures (1,000 made-up market histories) keep your needs funded. Beside it:
 
 - your **freedom date**
 - what today's path funds: **needs**, **wants** and **wishes**
@@ -68,7 +68,7 @@ Open **Decide**. It works like a sitting with an advisor:
 
 ![A decision with four priced options, the advisor's suggestion, and a tick box for each partner](images/decision.png)
 
-Want to try things without committing? **Explore freely** is a sandbox; **Make this the plan** adopts it. **Questions to ask** collects every question to bring to your professionals, ready to print.
+Want to try things without committing? **Explore freely** holds what-ifs; **Make this the plan** keeps one. **Questions to ask** collects every question to bring to your professionals, ready to print.
 
 ✅ The decided item moves under **Decided**, with its to-dos and a date to revisit it.
 

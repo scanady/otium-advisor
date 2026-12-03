@@ -55,7 +55,7 @@ export function Settings() {
         <div className="settings__panel" id={id} ref={panel} role="dialog" aria-label="Settings">
           <p className="settings__title">Settings</p>
           <Appearance />
-          <p className="settings__note">Kept in this browser only, not in your plan.</p>
+          <p className="settings__note">Kept in this browser only, never in your plan: your theme, changes you haven't kept, a recovery copy of an unsaved plan, your place in set up and check-ins, what you set aside or ticked on Decide, and figures worked out for your plan. Nothing leaves this computer.</p>
         </div>
       )}
     </div>

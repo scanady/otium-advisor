@@ -1,5 +1,5 @@
 import { NumberField, Slider } from "../../components/fields";
-import { money, percent } from "../../format";
+import { money, outOf100 } from "../../format";
 import type { Plan } from "../../plan";
 import type { PageProps } from "../types";
 
@@ -14,13 +14,13 @@ export function HowWeChoose({ plan, update, needsNow }: { plan: Plan; update: Pa
         </h3>
         <ol className="dc-rules">
           <li>
-            <b>Needs are safe.</b> Your needs and built-in costs are paid in at least the share of market histories you set below. An option that misses it loses to one that makes it.
+            <b>Needs are safe:</b> your needs and built-in costs are funded in at least the share of futures you set below. An option that misses it loses to one that makes it.
           </li>
           <li>
-            <b>Everything is funded, as early as possible.</b> Then the most of your wants and wishes paid for, at the earliest freedom date.
+            <b>Everything is funded, as early as possible:</b> then the most of your wants and wishes funded, at the earliest freedom date.
           </li>
           <li>
-            <b>The most is left for your heirs.</b> What's left at the end, after the tax your heirs would pay on retirement accounts.
+            <b>The most is left for your heirs:</b> what's left at the end, after the tax your heirs would pay on retirement accounts.
           </li>
         </ol>
         <p className="note">Some choices are yours alone, like whether a goal is a need, or how much to leave. There the advisor starts from what you say and only steers you off it when needs wouldn't be safe.</p>
@@ -28,12 +28,12 @@ export function HowWeChoose({ plan, update, needsNow }: { plan: Plan; update: Pa
 
       <section className="dc-group" aria-labelledby="dc-safe">
         <h3 id="dc-safe" className="dc-group__title">
-          How sure do you want to be that needs are paid?
+          How sure do you want to be that needs are safe?
         </h3>
         <div className="dc-ask">
-          <Slider label="Needs safe in this share of market histories" value={obj.needsSafe} min={0.7} max={0.95} step={0.05} onChange={(v) => setObj({ needsSafe: Math.round(v * 100) / 100 })} format={percent} />
+          <Slider label="Needs safe in this many of 100 futures" value={obj.needsSafe} min={0.7} max={0.95} step={0.05} onChange={(v) => setObj({ needsSafe: Math.round(v * 100) / 100 })} format={outOf100} />
           <p className="note">
-            Today needs are safe in <b data-markets>{percent(needsNow)}</b> of 1,000 market histories. 85% is a common bar: high enough to sleep at night, without working years longer for the last few bad histories, where you'd cut back anyway.
+            Today needs are safe in <b data-markets>{outOf100(needsNow)}</b> futures. 85 of 100 is a common bar: high enough to sleep at night, without working years longer for the last few bad futures, where you'd cut back anyway.
           </p>
         </div>
       </section>

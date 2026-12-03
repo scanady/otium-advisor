@@ -1,0 +1,183 @@
+import { ArrowRight, ChevronLeft, Printer, RotateCcw } from "lucide-react";
+import { useMemo } from "react";
+import { resolveItem, type Agenda } from "../../decide/agenda";
+import { buildSummary, isQuiet, nowIsEmpty } from "../../decide/summary";
+import { setActionDone, undoDecision } from "../../decisions";
+import { isoDay } from "../../figures";
+import { plural } from "../../format";
+import { ADVISORS } from "../../guidance";
+import type { Parking } from "../../decide/parking";
+import type { Progress } from "../../decide/useAgenda";
+import { nameOf } from "../../people";
+import type { Plan } from "../../plan";
+import type { UpdatePlan } from "../types";
+import { AdvisorChip, dateText } from "./shared";
+
+interface Props {
+  plan: Plan;
+  agenda: Agenda;
+  parking: Parking;
+  progress: Progress;
+  update: UpdatePlan;
+  today: Date;
+  checked: Record<string, boolean>;
+  hrefOf: (id: string) => string;
+  /** Why you are here, when you got here by finishing the last thing. */
+  lead: string | null;
+}
+
+/**
+ * What the session came to, to keep or to print: what was decided today (each can be taken back),
+ * what to do next and by when, what is with a professional and the questions to bring, and when
+ * to look again.
+ */
+export function Summary({ plan, agenda, parking, progress, update, today, checked, hrefOf, lead }: Props) {
+  const summary = useMemo(() => buildSummary(plan, agenda, parking.parked, today, checked), [plan, agenda, parking.parked, today, checked]);
+  const { decided, handled, todos, waiting, lookAgain } = summary;
+  const day = isoDay(today);
+  const made = decided.length + handled.length;
+
+  const undo = (recordId: string, label: string, key: string) => {
+    const { kept } = undoDecision(plan, recordId);
+    const item = resolveItem(agenda, key);
+    update((p) => undoDecision(p, recordId).plan, { undo: `Undid: ${label}${kept ? ` (${kept} later ${plural(kept, "edit", "edits")} kept)` : ""}`, onUndo: () => item && progress.finish(item) });
+    if (item) progress.unfinish(item);
+  };
+
+  return (
+    <section className="gd-focus sec gd-sum" aria-labelledby="gd-sum-h">
+      <a className="gd-back no-print" href="#/decide">
+        <ChevronLeft size={16} aria-hidden /> Agenda
+      </a>
+      <div className="gd-live" role="status" aria-live="polite">
+        {lead && (
+          <p className="gd-lead">
+            <ArrowRight size={16} aria-hidden /> {lead}
+          </p>
+        )}
+      </div>
+
+      <header className="gd-sum__head">
+        <div>
+          <h2 id="gd-sum-h">Today's session</h2>
+          <p className="comment">
+            {made > 0
+              ? `You decided ${made === 1 ? "one thing" : `${made} things`} today. Each can be undone here.`
+              : isQuiet(summary)
+                ? nowIsEmpty(agenda)
+                  ? "Nothing was decided today, and nothing is waiting. Explore freely when you want to try something."
+                  : "Nothing was decided today. Open anything on the agenda when you're ready."
+                : "Nothing was decided today. This is what is still open."}
+          </p>
+        </div>
+        <button type="button" className="btn gd-sum__print no-print" onClick={() => window.print()}>
+          <Printer size={15} aria-hidden /> Print this summary
+        </button>
+      </header>
+      <p className="gd-sum__stamp">
+        Otium · decisions made {dateText(day)}
+        {plan.people.length > 1 ? ` by ${plan.people.map((p, i) => nameOf(p, i)).join(" and ")}` : ""}
+      </p>
+
+      {made > 0 && (
+        <section className="gd-sum__sec" aria-labelledby="gd-sum-decided">
+          <h3 id="gd-sum-decided" className="gd-h">
+            Decided today
+          </h3>
+          <ul className="gd-sum__rows">
+            {decided.map(({ record, item, changes, undoable }) => (
+              <li key={record.id} className="gd-sum__row">
+                <div>
+                  <b>{item ? <a href={hrefOf(item.id)}>{item.label}</a> : record.question}</b>
+                  <span className="note">Decided: {record.choiceLabel}</span>
+                  {changes.length > 0 && (
+                    <ul className="gd-sum__changes">
+                      {changes.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {undoable && (
+                  <button type="button" className="btn btn--line btn--sm no-print" onClick={() => undo(record.id, record.choiceLabel, item?.id ?? record.key)}>
+                    <RotateCcw size={13} aria-hidden /> Undo
+                  </button>
+                )}
+              </li>
+            ))}
+            {handled.map((item) => (
+              <li key={item.id} className="gd-sum__row">
+                <div>
+                  <b>
+                    <a href={hrefOf(item.id)}>{item.title}</a>
+                  </b>
+                  <span className="note">Handled</span>
+                </div>
+                <button type="button" className="btn btn--line btn--sm no-print" onClick={() => parking.clear(item.id)}>
+                  <RotateCcw size={13} aria-hidden /> Open it again
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {todos.length > 0 && (
+        <section className="gd-sum__sec" aria-labelledby="gd-sum-todo">
+          <h3 id="gd-sum-todo" className="gd-h">
+            To do next
+          </h3>
+          <ul className="dc-todos">
+            {todos.map(({ action: a }) => (
+              <li key={a.id} className={a.done ? "is-done" : a.due && a.due < day ? "is-late" : undefined}>
+                <input type="checkbox" checked={!!a.done} aria-label={a.text} onChange={(e) => update((p) => setActionDone(p, a.id, e.target.checked, today))} />
+                <AdvisorChip who={a.who} />
+                <span className="dc-todos__text">
+                  <b>{a.text}</b>
+                  <small>{a.done ? `Done ${dateText(a.done)}` : a.due ? `By ${dateText(a.due)}${a.due < day ? ", overdue" : ""}` : "No date"}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="gd-sum__sec" aria-labelledby="gd-sum-wait">
+          <h3 id="gd-sum-wait" className="gd-h">
+            Waiting on a professional
+          </h3>
+          <ul className="gd-sum__rows">
+            {waiting.map(({ who, item, questions }) => (
+              <li key={item.id} className="gd-sum__row gd-sum__row--pro">
+                <AdvisorChip who={who} />
+                <div>
+                  <b>
+                    <a href={hrefOf(item.id)}>{item.label}</a>
+                  </b>
+                  <span className="note">With your {ADVISORS[who].title.toLowerCase()}</span>
+                  {questions.length > 0 && (
+                    <ul className="gd-sum__qs">
+                      {questions.map((q) => (
+                        <li key={q.text} className={q.answered ? "is-done" : undefined}>
+                          {q.text}
+                          {q.answered && <span className="note"> Answered</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {lookAgain.length > 0 && (
+        <p className="gd-sum__again">
+          <b>Look again:</b> {lookAgain.map((l) => `${l.what}, ${dateText(l.on)}`).join(" · ")}.
+        </p>
+      )}
+    </section>
+  );
+}

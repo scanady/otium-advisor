@@ -2,9 +2,10 @@ import { Check, ChevronDown, ChevronRight, Circle, Clock, RotateCcw, UserRound }
 import { useState, type ReactNode } from "react";
 import type { Agenda as AgendaModel, AgendaItem } from "../../decide/agenda";
 import { ADVISORS } from "../../guidance";
+import { dateMonth } from "../../format";
 import { dateText } from "./shared";
 
-const monthYear = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+const monthYear = (iso: string) => dateMonth(new Date(iso));
 
 /** The small second line under a title: what is worth knowing about it before opening it. */
 function meta(i: AgendaItem): string {
@@ -64,7 +65,22 @@ function Fold({ title, count, note, open, onToggle, children }: { title: string;
  * Everything on the table, in the order to take it: a check-in's steps when one is due, then Now, then
  * Later and Decided, folded away. Any item opens at any time; the one in focus is marked.
  */
-export function Agenda({ agenda, currentId, hrefOf, done, loading }: { agenda: AgendaModel; currentId: string | null; hrefOf: (id: string) => string; done: number; loading: boolean }) {
+export function Agenda({
+  agenda,
+  currentId,
+  hrefOf,
+  done,
+  loading,
+  summary,
+}: {
+  agenda: AgendaModel;
+  currentId: string | null;
+  hrefOf: (id: string) => string;
+  done: number;
+  loading: boolean;
+  /** The way to the end of the session: where it is, whether it is showing, and whether Now is already empty. */
+  summary: { href: string; current: boolean; last: boolean };
+}) {
   const [later, setLater] = useState(false);
   const [decided, setDecided] = useState(false);
   const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} />;
@@ -121,6 +137,9 @@ export function Agenda({ agenda, currentId, hrefOf, done, loading }: { agenda: A
           <ul className="gd-rows">{agenda.decided.map(row)}</ul>
         </Fold>
       )}
+      <a className="btn btn--line btn--sm gd-agenda__done" href={summary.href} aria-current={summary.current ? "true" : undefined}>
+        {summary.last ? "Today's summary" : "We're done for today"}
+      </a>
     </nav>
   );
 }

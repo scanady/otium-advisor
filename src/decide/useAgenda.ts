@@ -6,6 +6,7 @@ import { checkinItems } from "../pages/decide/checkin/items";
 import { useDraftVersion } from "../pages/decide/checkin/draft";
 import type { AdvisorState } from "../useAdvisor";
 import { buildAgenda, type Agenda, type AgendaItem, type Finished } from "./agenda";
+import { markDone, unmarkDone } from "./progress";
 import { stableView, type Said } from "./stableView";
 import { useParking, type Parking } from "./parking";
 
@@ -22,6 +23,8 @@ function loadHeld(): string[] {
 
 /** How long an edit has to sit still before the agenda is worked out again: it is a hundred milliseconds of work, not something to repeat for every keystroke. */
 const SETTLE_MS = 300;
+/** Away from Decide the agenda only feeds a count, so it waits for a longer pause: typing in a field never lands in the middle of it. */
+const SETTLE_AWAY_MS = 1500;
 
 /**
  * The plan the agenda is worked out from. A decision or a review recorded shows at once, since
@@ -34,7 +37,7 @@ function useSteadyPlan(plan: Plan | null): Plan | null {
   useEffect(() => {
     if (plan === shown) return;
     if (now) return setShown(plan);
-    const t = setTimeout(() => setShown(plan), SETTLE_MS);
+    const t = setTimeout(() => setShown(plan), /^#\/decide/.test(location.hash) ? SETTLE_MS : SETTLE_AWAY_MS);
     return () => clearTimeout(t);
   }, [plan, shown, now]);
   return now ? plan : shown;
@@ -85,7 +88,7 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   const held = useRef<string[]>(loadHeld());
   const [heldVersion, setHeldVersion] = useState(0);
   const [finished, setFinished] = useState<Finished[]>([]);
-  const [done, setDone] = useState(0);
+  const [doneIds, setDoneIds] = useState<string[]>([]);
   const agenda = useMemo(
     () =>
       steady && view
@@ -104,12 +107,12 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   }, [agenda, ready]);
 
   const finish = useCallback((item: AgendaItem) => {
-    setDone((n) => n + 1);
+    setDoneIds((d) => markDone(d, item.id));
     // A figure check or a reminder leaves the agenda altogether; keep a note of it.
     if (item.kind === "figure") setFinished((f) => (f.some((x) => x.id === item.id) ? f : [...f, { id: item.id, title: item.label, kind: item.kind }]));
   }, []);
   const unfinish = useCallback((item: AgendaItem) => {
-    setDone((n) => Math.max(0, n - 1));
+    setDoneIds((d) => unmarkDone(d, item.id));
     if (item.kind === "figure") setFinished((f) => f.filter((x) => x.id !== item.id));
   }, []);
   const nowHeld = useCallback(() => [...held.current], []);
@@ -117,5 +120,5 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
     held.current = ids;
     setHeldVersion((v) => v + 1);
   }, []);
-  return { agenda, parking, progress: { done, finish, unfinish, nowHeld, restoreNow } };
+  return { agenda, parking, progress: { done: doneIds.length, finish, unfinish, nowHeld, restoreNow } };
 }

@@ -1,12 +1,13 @@
-import { ageAt, project, retireMonth } from "../engine";
+import { ageAt, retireMonth } from "../engine";
 import type { Plan } from "../plan";
 import { nowMonthOf } from "./helpers";
+import { contextProjection } from "./memo";
 import { latestRecord } from "./records";
 import type { DecisionContext, Reach } from "./types";
 
 /** Works out once what every stage reads. The projection runs without market histories, so it's cheap. */
 export function buildContext(plan: Plan, today: Date, reach: Reach | null = null): DecisionContext {
-  const result = project(plan, { today, runs: 0 });
+  const result = contextProjection(plan, today);
   const nowMonth = nowMonthOf(today);
   return {
     plan,

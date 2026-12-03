@@ -1,8 +1,10 @@
 import { nameOf } from "./people";
-import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING, type Advisor, type Result } from "./engine";
-import { estimate, percent } from "./format";
+import { ageAt, retireMonth, SURVIVOR_SPENDING, type Advisor, type Result } from "./engine";
+import { estimate, outOf100, percent } from "./format";
 import { assetLabel, type PersonIndex, type Plan } from "./plan";
 import type { OpenDecision, Urgency } from "./decisions";
+import type { FigureKind } from "./figures";
+import { earlyDeath } from "./decisions/memo";
 
 export interface AdvisorInfo {
   title: string;
@@ -19,22 +21,22 @@ export const ADVISORS: Record<Advisor, AdvisorInfo> = {
     find: "Set aside an hour with this plan open. Change one thing at a time and watch what moves.",
   },
   planner: {
-    title: "Fee-only financial planner",
+    title: "Fee-only planner",
     role: "Pressure-tests this plan, the investment mix, Social Security timing and the order you draw on accounts.",
     find: "Look for a CFP® professional who is a fee-only fiduciary, paid a flat or hourly fee by you rather than commissions on products. Bring this plan; you're paying for judgment, not data entry.",
   },
   tax: {
-    title: "Tax advisor (CPA or enrolled agent)",
+    title: "Tax advisor",
     role: "Checks the plan's year-by-year tax against your real returns, and handles what it simplifies: state rules, Roth five-year rules, cost basis, health-insurance subsidies before 65.",
-    find: "Ask for someone who does multi-year retirement tax projections, not only annual returns.",
+    find: "Look for a CPA or enrolled agent who does multi-year tax projections for the years after work, not only annual returns.",
   },
   estate: {
-    title: "Estate planning attorney",
+    title: "Estate attorney",
     role: "Makes sure what you leave actually reaches the people you mean it for, efficiently.",
     find: "Use an attorney licensed in the state where you're domiciled; ask how they handle property in other states.",
   },
   insurance: {
-    title: "Independent insurance broker",
+    title: "Insurance broker",
     role: "Covers the risks a portfolio can't absorb: health before Medicare, long-term care, liability.",
     find: "Prefer an independent broker who can quote several carriers, and compare against fee-only advice.",
   },
@@ -54,6 +56,12 @@ export interface Recommendation {
   questions: string[];
   /** A What-if lever that tries this. */
   leverId?: string;
+  /** The rule that raised it, in words: it is a rule of thumb, not an option priced on this plan. Absent for a decision. */
+  rule?: string;
+  /** What it can't see, said where it is made. */
+  unseen?: string;
+  /** Kinds of figure it rests on: unchecked ones are said beside it. */
+  needs?: readonly FigureKind[];
   /** The decision this is about, to decide it on Decisions. Absent for a reminder that no decision settles. */
   decision?: { key: string; stage: OpenDecision["stage"]; recommended?: string | null };
 }
@@ -74,8 +82,11 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       id: "needs-short",
       advisor: "you",
       urgency: "now",
-      title: "Your needs aren't covered yet",
+      title: "Needs aren't funded yet",
       why: `Built-in costs and needs alone take ${estimate(needs.cumulativeNestEgg)} at freedom; today's path reaches ${estimate(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      rule: "Raised because needs alone cost more than today's path reaches by freedom.",
+      unseen: "It prices needs from your goals and the built-in costs; it can't see what you would really give up.",
+      needs: ["savings", "pay", "social-security", "income", "asset", "spending"],
       questions: ["Which needs are truly fixed, and which could be smaller or later?", "Would we rather work longer or spend less?"],
       leverId: "work-longer",
       decision: { key: "freedom-date", stage: "freedom" },
@@ -88,7 +99,10 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       advisor: "planner",
       urgency: r.odds.needsLast < 0.8 ? "now" : "soon",
       title: "Protect against bad markets early in freedom",
-      why: `In ${percent(1 - r.odds.lasts)} of simulated market histories, everything isn't funded. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
+      why: `In ${outOf100(1 - r.odds.lasts)} futures, everything isn't funded. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
+      rule: "Raised because everything isn't funded in more than 1 in 5 futures.",
+      unseen: "The futures replay your cash flows; they can't see a particular bad year, or how you would react to one.",
+      needs: ["savings", "pay", "social-security", "income", "asset", "spending"],
       questions: [
         "Should we hold one to two years of withdrawals in cash or short bonds at the freedom date?",
         "What spending would we cut, and by how much, after a bad year?",
@@ -111,6 +125,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
         urgency: "later",
         title: "Coordinate withdrawals with health insurance subsidies",
         why: "Before 65, the income you report can change both your tax bill and your health premiums. Drawing from cash or after-tax accounts first can keep reported income low.",
+        rule: "Raised because someone stops work before 65 and health costs are in the plan.",
+        unseen: "Health-insurance subsidies aren't modelled, so what this could save isn't in the figures.",
+        needs: ["spending", "savings"],
         questions: ["Which accounts should we draw from before 65 to keep reported income low?"],
       });
     }
@@ -123,6 +140,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: "later",
       title: "Check your own tax rate against the worked-out one",
       why: `The plan taxes every withdrawal at the ${percent(plan.assumptions.withdrawalTax)} you set, instead of working it out year by year from your accounts and income.`,
+      rule: "Raised because you set the tax rate yourself instead of letting the plan work it out.",
+      unseen: "Your real returns, state rules and Roth rules beyond what the plan models.",
+      needs: ["savings"],
       questions: ["What blended rate should we expect, and how can we lower it?"],
     });
   }
@@ -136,6 +156,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: "later",
       title: properties.length > 1 ? "Decide how to own the other properties" : "Decide how to own the second property",
       why: `${properties.map((a) => assetLabel(a, plan)).join(", ")}. Real estate in another state can require a second probate there. How it's titled also decides who can use it and who inherits it.`,
+      rule: "Raised because a second property is in the plan.",
+      unseen: "Title, probate and state law aren't modelled; an attorney in the state decides.",
+      needs: ["asset"],
       questions: [
         "Should the property be held in our trust, or in an LLC?",
         "If the family will share it across generations, what rules should govern use and costs?",
@@ -148,6 +171,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: "later",
       title: rented ? "Review liability cover for a rental" : "Review liability cover with two homes",
       why: rented ? "Tenants and a rental business add liability that a home policy doesn't cover." : "A second home, guests and rentals add liability that a home policy alone may not cover.",
+      rule: "Raised because a second property is in the plan.",
+      unseen: "The limits of the policies you already have aren't entered, so it can't tell what is covered.",
+      needs: ["asset"],
       questions: ["Do we need an umbrella policy, and how large?", ...(rented ? ["Is the rental covered by a landlord policy, and should it sit in an LLC?"] : [])],
     });
   }
@@ -161,6 +187,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: sold ? "soon" : "later",
       title: sold ? "Plan how the business changes hands" : "Decide what happens to the business",
       why: `${businesses.map((a) => assetLabel(a, plan)).join(", ")} is worth what someone will pay for it, and only when they do. ${sold ? "The plan counts on selling it, so the price and timing matter." : "The plan keeps it, so it passes on with everything else."}`,
+      rule: "Raised because a business is in the plan.",
+      unseen: "A valuation, buy-sell terms and what happens if one of you can't work aren't modelled.",
+      needs: ["asset"],
       questions: [
         "What would a professional valuation say it's worth, and to whom?",
         "Do we have a buy-sell agreement, and is it funded?",
@@ -178,6 +207,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: "later",
       title: taxedSales.length > 1 ? "Plan the tax on what you'll sell" : `Plan the tax on selling ${taxedSales[0].label}`,
       why: `The plan expects about ${estimate(total)} of tax on the gain, in today's dollars, at a flat ${percent(plan.assumptions.gainsTax)}. Timing, structure and what you hold until death can change that a lot: heirs usually inherit at today's value, with no tax on the gain so far.`,
+      rule: "Raised because a sale is expected to owe more than $1,000 of tax.",
+      unseen: "Timing, structure and exchange rules aren't modelled; the plan uses one flat rate.",
+      needs: ["asset"],
       questions: [
         "Is it better to sell, or to keep it and pass it on?",
         "Could an installment sale or a like-kind (1031) exchange spread or defer the tax?",
@@ -201,12 +233,15 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
           urgency: "later",
           title: `Check life cover on ${p.name}`,
           why: `${p.name} still works, but the plan doesn't know their take-home pay, so it can't tell what ${other.name} would lose. Add it on Money, then try the early-death check on What if.`,
+          rule: "Raised because they still work and no take-home pay is entered.",
+          unseen: "Cover through work and what a policy really pays aren't seen unless you entered them.",
+          needs: ["policy", "pay"],
           questions: ["How much cover do we have through work, and does it end when we leave?"],
         });
         return;
       }
       const age = Math.floor(ageAt(p, t.start)) + 1;
-      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
+      const check = earlyDeath(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
       if (check.coverNeeded <= 0 && covered.some((x) => x.kind === "term" && x.premium > 0)) {
         recs.push({
           id: `life-cover-${i}`,
@@ -214,6 +249,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
           urgency: "later",
           title: `Check whether ${p.name}'s term cover is still needed`,
           why: `The early-death check finds ${other.name} would be as well funded without more cover. Keep what you have while it protects something; drop or shrink it when it doesn't.`,
+          rule: "Raised because the early-death check finds no more cover is needed.",
+          unseen: "Cover through work and what a policy really pays aren't seen unless you entered them.",
+          needs: ["policy", "pay"],
           questions: ["What does the cover we have actually protect, and until when?"],
         });
       }
@@ -228,6 +266,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       urgency: "later",
       title: "Get independent advice before a reverse mortgage",
       why: `The plan draws on ${borrowing.map((a) => assetLabel(a, plan)).join(", ")}. Fees and interest are high, the balance grows every year, and it comes out of what the home leaves your heirs.`,
+      rule: "Raised because the plan borrows against the home.",
+      unseen: "Real fees, rates and your lender's terms aren't modelled beyond what you entered.",
+      needs: ["asset"],
       questions: [
         "Is a reverse mortgage cheaper than downsizing or a home-equity line for what we need?",
         "What are the upfront fees and the rate, insurance included?",

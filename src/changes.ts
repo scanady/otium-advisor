@@ -94,9 +94,9 @@ export function describeChanges(plan: Plan, s: Plan): string[] {
   for (const inc of plan.income) if (!s.income.some((i) => i.id === inc.id)) out.push(`${incomeLabel(inc, plan.people)} left out.`);
 
   const legacyChanged = s.legacy.mode !== plan.legacy.mode || (s.legacy.mode === "target" && s.legacy.target !== plan.legacy.target);
-  if (legacyChanged) out.push(`Legacy: ${legacyText(s.legacy)} instead of ${legacyText(plan.legacy)}.`);
+  if (legacyChanged) out.push(`What you leave: ${legacyText(s.legacy)} instead of ${legacyText(plan.legacy)}.`);
   if (s.legacy.mode === "target" && s.legacy.countAssets !== plan.legacy.countAssets) {
-    out.push(s.legacy.countAssets ? "Your home and other assets count toward the legacy." : "Only savings count toward the legacy, not your home and other assets.");
+    out.push(s.legacy.countAssets ? "Your home and other assets count toward what you leave." : "Only savings count toward what you leave, not your home and other assets.");
   }
 
   out.push(...assetChanges(plan, s), ...policyChanges(plan, s));

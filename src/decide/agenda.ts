@@ -323,7 +323,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       label: title,
       lead: "what each goal is to the plan",
       question: "What is each goal to the plan: a need, a want or a wish?",
-      why: "You see these goals differently, and the plan uses one priority for each. A need is paid before anything else, so this moves every figure after it.",
+      why: "You see these goals differently, and the plan uses one priority for each. A need is funded before anything else, so this moves every figure after it.",
       advisor: "you",
       urgency: "soon",
       stage: "goals",
@@ -615,7 +615,7 @@ export function moveOn(a: Agenda, from: AgendaItem, how: MovedOn, before: Agenda
   const did: Record<MovedOn, string> = {
     decided: chose ? `Decided: ${from.label}. You chose: ${chose}.` : `Decided: ${from.label}.`,
     later: `${from.label} is in Later.`,
-    asked: `${from.label} is marked for your ${(from.asked ? ADVISORS[from.asked].title : "advisor").toLowerCase()}.`,
+    asked: `${from.label} is marked for your ${(from.asked ? ADVISORS[from.asked].title : "professional").toLowerCase()}.`,
     handled: `${from.label} is handled.`,
     done: from.kind === "figure" ? "The figures are checked." : `${from.label} is done.`,
   };

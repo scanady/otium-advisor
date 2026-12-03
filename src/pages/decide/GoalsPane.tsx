@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
-import { recordDecision, type DecisionView } from "../../decisions";
+import { confidenceOf, recordDecision, type DecisionView } from "../../decisions";
 import { firstSentence } from "../../decide/agenda";
-import { percent } from "../../format";
+import { outOf100 } from "../../format";
 import { nameOf } from "../../people";
 import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { Dock } from "./Dock";
 import { useItemDraft } from "./itemDraft";
 import { Questions } from "./Questions";
+import { RestsOn } from "./RestsOn";
 import { dateText } from "./shared";
 
 const voteLabel = (v: Vote | null | undefined) => (v === "skip" ? "leave it out" : v ? PRIORITY_LABEL[v].toLowerCase() : "no view");
@@ -17,6 +18,7 @@ interface Props {
   item: AgendaItem;
   plan: Plan;
   update: UpdatePlan;
+  hrefOf: (id: string) => string;
   today: Date;
   checked: Record<string, boolean>;
   onToggle: (key: string) => void;
@@ -28,7 +30,7 @@ interface Props {
  * The goals the two of you see differently, as one conversation: each with both views and a choice of
  * need, want or wish, then one agreement for all of them.
  */
-export function GoalsPane({ item, plan, update, today, checked, onToggle, onDecided, actions }: Props) {
+export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle, onDecided, actions }: Props) {
   const views = item.views ?? [];
   const open = views.filter((v) => !v.status.record || v.status.revisit.length > 0);
   const [choice, setChoice] = useState<Record<string, string>>({});
@@ -42,6 +44,22 @@ export function GoalsPane({ item, plan, update, today, checked, onToggle, onDeci
   const agreed = sameMarks && saved.agreed.length === plan.people.length ? saved.agreed : plan.people.map(() => false);
   const allAgree = agreed.every(Boolean);
   const settled = open.length === 0;
+  // How sure the suggestion for a goal is, one click away under it.
+  const sure = (v: DecisionView) => {
+    const c = confidenceOf(v.evaluated, v.advice, plan.objective, v.decision.priced);
+    if (!c) return null;
+    return (
+      <details className="gd-goal__sure">
+        <summary>How sure: {c.label.toLowerCase()}</summary>
+        <p className="note">{c.text}</p>
+        {c.flip && (
+          <p className="note">
+            <b>What would flip it:</b> {c.flip}
+          </p>
+        )}
+      </details>
+    );
+  };
 
   const decide = () => {
     update(
@@ -68,7 +86,7 @@ export function GoalsPane({ item, plan, update, today, checked, onToggle, onDeci
         </div>
       </header>
       <p className="comment gd-why">
-        <b>Why now.</b> {item.why}
+        <b>Why now:</b> {item.why}
       </p>
 
       {settled ? (
@@ -105,17 +123,19 @@ export function GoalsPane({ item, plan, update, today, checked, onToggle, onDeci
                     firstSentence(v.advice.reason)
                   ) : metrics ? (
                     <>
-                      Needs safe in <span data-markets>{percent(metrics.needsLast)}</span> of market histories.
+                      Needs safe in <span data-markets>{outOf100(metrics.needsLast)}</span> futures.
                     </>
                   ) : (
                     "Working out the figures…"
                   )}
                 </p>
+                {sure(v)}
               </li>
             );
           })}
         </ul>
       )}
+      {!settled && <RestsOn checks={open[0].status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}
 
       <Questions item={item} checked={checked} onToggle={onToggle} />
 

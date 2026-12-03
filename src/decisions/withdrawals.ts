@@ -1,6 +1,6 @@
 import { nameOf } from "../people";
 import { monthAtAge, type Advisor } from "../engine";
-import { ageLabel, estimate, percent } from "../format";
+import { ageLabel, estimate, outOf100, percent } from "../format";
 import { rmdAge } from "../tax";
 import { startingBalances, taxPlan } from "../taxplan";
 import { STATES, stateName, stateRules } from "../states";
@@ -136,7 +136,7 @@ function decide(ctx: DecisionContext): Decision[] {
     stage: "withdrawals",
     question: "Which state will be home for tax?",
     why:
-      `States differ in whether they tax income at all, Social Security, retirement withdrawals and Roth conversions, and what you leave. Full rules are in for ${STATES.map((s) => s.name).join(" and ")}; any other state uses the flat rate you set. ` +
+      `States differ in whether they tax income at all, Social Security, withdrawals from retirement accounts and Roth conversions, and what you leave. Full rules are in for ${STATES.map((s) => s.name).join(" and ")}; any other state uses the flat rate you set. ` +
       (homes.length > 1 ? `Today the plan has you in ${homesText(homes)}.` : `Today the plan has you in ${stateName(first)} throughout.`),
     advisor: "tax",
     needs: ["savings", "income"],
@@ -147,11 +147,11 @@ function decide(ctx: DecisionContext): Decision[] {
     advise: (ev, obj) => {
       const current = ev.find((e) => e.option.current);
       if (!current?.metrics) return { recommended: null, reason: "Working out the figures…", flip: null };
-      const advice = firstSafe(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax and needs are safe in ${percent(current.metrics!.needsLast)} of market histories.`);
+      const advice = firstSafe(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax and needs are safe in ${outOf100(current.metrics!.needsLast)} futures.`);
       const cheapest = ev.filter((e) => e.metrics?.taxRate !== undefined).sort((a, b) => a.metrics!.taxRate! - b.metrics!.taxRate!)[0];
       const gap = (current.metrics.taxRate ?? 0) - (cheapest?.metrics?.taxRate ?? 0);
       return gap >= 0.005 && cheapest !== current
-        ? { ...advice, flip: `"${cheapest.option.label}" takes ${percent(cheapest.metrics!.taxRate!)} of each dollar withdrawn in tax, against ${percent(current.metrics.taxRate!)} as planned, and pays for ${pct(funded(cheapest.metrics!))} of your goals.` }
+        ? { ...advice, flip: `"${cheapest.option.label}" takes ${percent(cheapest.metrics!.taxRate!)} of each dollar withdrawn in tax, against ${percent(current.metrics.taxRate!)} as planned, and funds ${pct(funded(cheapest.metrics!))} of your goals.` }
         : advice;
     },
     urgency: keepsSecondHome ? "later" : undefined,

@@ -22,7 +22,7 @@ export function readPlanFile(text: string): OpenedPlan {
   try {
     saved = JSON.parse(text);
   } catch {
-    throw new Error(`${FILE} isn't valid JSON, so it wasn't opened or changed. Restore a backup, or move it aside to start fresh.`);
+    throw new Error(`${FILE} isn't a readable plan file, so it wasn't opened or changed. Restore a backup, or move it aside to start fresh.`);
   }
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
   // Version 2 files are brought up to date by normalizePlan.
@@ -33,6 +33,9 @@ export function readPlanFile(text: string): OpenedPlan {
     throw new Error(`${FILE} can't be opened: ${(err as Error).message} It wasn't changed.`);
   }
 }
+
+/** The message of a save that never reached the server, so the page can say the server isn't running rather than blame the folder. */
+export const UNREACHABLE_SAVE = "Couldn't reach Otium to save. Is it still running?";
 
 /** The revision of the file as this page last saw it; a save says it was based on that one. */
 let revision: string | null = null;
@@ -47,7 +50,7 @@ export async function openPlan(): Promise<OpenedPlan | null> {
   }
   revision = res.headers.get("ETag");
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Could not read ${FILE} (${res.status}).`);
+  if (!res.ok) throw new Error(`Couldn't open ${FILE}. Reload the page, and if it happens again check that the Otium folder can be read.`);
   return readPlanFile(await res.text());
 }
 
@@ -65,9 +68,9 @@ export async function putPlan(body: string): Promise<void> {
       keepalive: new TextEncoder().encode(body).length < KEEPALIVE_BYTES,
     });
   } catch {
-    throw new Error("Couldn't reach Otium to save. Is it still running?");
+    throw new Error(UNREACHABLE_SAVE);
   }
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Save failed (${res.status}).`);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Couldn't save ${FILE}. Check the Otium folder can be written to.`);
   revision = res.headers.get("ETag") ?? revision;
 }
 

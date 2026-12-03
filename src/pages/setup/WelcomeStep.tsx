@@ -31,8 +31,8 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
         <RadioGroup className="su-choices su-choices--2" label="Who is this plan for?">
           {(
             [
-              { value: "one", label: "Just me", icon: User, text: "One person's plan." },
-              { value: "two", label: "The two of us", icon: Users, text: "A couple, planning together." },
+              { value: "one", label: "Just me", icon: User, text: "One person's plan" },
+              { value: "two", label: "The two of us", icon: Users, text: "A couple, planning together" },
             ] as const
           ).map(({ value, label, icon: Icon, text }) => (
             <RadioCard key={value} className="su-choice" checked={who === value} onSelect={() => setWho(value)}>

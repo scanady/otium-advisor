@@ -1,0 +1,30 @@
+import type { Reach } from "./decisions/types";
+import { materialFigures, priceDecisions, pricedKeys, snapshotFrom, withReach, type PricedOptions } from "./decisions/view";
+import type { Plan } from "./plan";
+
+/** One piece of the advisor's work. See `advisorPool.ts`, which shares the pieces out between several workers and puts the answer together. */
+export type AdvisorWork =
+  | { kind: "keys" }
+  | { kind: "price"; keys: string[] }
+  | { kind: "material" }
+  | { kind: "reach"; priced: PricedOptions }
+  | { kind: "finish"; priced: PricedOptions; reach: Reach | null; material: [string, number][] };
+
+export type AdvisorRequest = { id: number; plan: Plan; today: number } & AdvisorWork;
+
+/** Does one piece of work. Heavy for `price` and `material`: run it in a worker. */
+export function doAdvisorWork(req: AdvisorRequest): unknown {
+  const today = new Date(req.today);
+  switch (req.kind) {
+    case "keys":
+      return pricedKeys(req.plan, today);
+    case "price":
+      return priceDecisions(req.plan, today, null, new Set(req.keys));
+    case "material":
+      return materialFigures(req.plan, today);
+    case "reach":
+      return withReach(req.plan, today, req.priced);
+    case "finish":
+      return snapshotFrom(req.plan, today, req.priced, req.reach, req.material);
+  }
+}

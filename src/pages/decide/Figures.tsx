@@ -3,16 +3,17 @@ import { useMemo } from "react";
 import { NumberField, Segmented, WhenPicker } from "../../components/fields";
 import { TaxableNowField } from "../../components/TaxBasics";
 import { FIGURE_KIND_LABEL, figureStatus, isoDay, type Check, type Figure } from "../../figures";
-import { estimate, money, percent } from "../../format";
+import { estimate, money, percent, pointsEither } from "../../format";
 import type { Plan, Residence, SourceKind } from "../../plan";
 import { STATES, stateRules } from "../../states";
 import { taxTable } from "../../tax";
 import { taxPlan } from "../../taxplan";
 import type { PageProps } from "../types";
+import { hrefTo } from "../../routes";
 
 const SEVERITY_LABEL: Record<Check["severity"], string> = { fix: "Fix", check: "Check", note: "Note" };
 
-export function CheckList({ checks, go }: { checks: Check[]; go: PageProps["go"] }) {
+export function CheckList({ checks }: { checks: Check[] }) {
   return (
     <ul className="dc-checks">
       {checks.map((c) => (
@@ -26,9 +27,9 @@ export function CheckList({ checks, go }: { checks: Check[]; go: PageProps["go"]
             </b>
             <span>{c.detail}</span>
           </span>
-          <button type="button" className="btn btn--line btn--sm" onClick={() => go(c.where.page, c.where.section)}>
+          <a className="btn btn--line btn--sm" href={hrefTo(c.where.page, c.where.section)}>
             {c.where.page === "goals" ? "Open Goals" : "Open Money"}
-          </button>
+          </a>
         </li>
       ))}
     </ul>
@@ -52,7 +53,7 @@ export function FigureRow({ fig, plan, update, pts, today, onConfirm }: { fig: F
         {fig.unit === "year" && <small> a year</small>}
       </span>
       <span className="dc-fig__weight" title="How much funding moves if this figure is 10% higher or lower">
-        {pts === undefined ? "…" : pts < 0.5 ? "<1 pt" : `±${Math.round(pts)} ${Math.round(pts) === 1 ? "pt" : "pts"}`}
+        {pts === undefined ? "…" : pointsEither(pts)}
       </span>
       <span className="dc-fig__source">
         <Segmented size="sm" label={`Where ${fig.label} comes from`} value={source?.kind ?? ("" as SourceKind)} options={[{ value: "statement", label: "Statement" }, { value: "estimate", label: "Estimate" }]} onChange={(k) => set(k, source?.asOf ?? isoDay(today))} />
@@ -188,7 +189,7 @@ export function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
         </table>
       </div>
       <p className="note">
-        Today's dollars, steady returns. Brackets, deductions, gains rates, tax on Social Security, Medicare's income-related premiums and required withdrawals follow federal law for {taxTable(today.getFullYear()).year} ({taxTable(today.getFullYear()).sources.join("; ")}). Brokerage is taken as half gain; dividends aren't taxed as earned. Rows in red are years savings fall short.
+        Today's dollars, on the steady path. Brackets, deductions, gains rates, tax on Social Security, Medicare's income-related premiums and required withdrawals follow federal law for {taxTable(today.getFullYear()).year} ({taxTable(today.getFullYear()).sources.join("; ")}). Brokerage is taken as half gain; dividends aren't taxed as earned. Rows in red are years savings fall short.
       </p>
     </details>
   );

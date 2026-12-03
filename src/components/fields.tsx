@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
-import { money, rate } from "../format";
+import { count, money, rate } from "../format";
 import { nameOf } from "../people";
 import { useToday } from "./today";
 
@@ -14,6 +14,8 @@ interface NumberFieldProps {
   step?: number;
   label?: string;
   width?: string;
+  /** What the number counts, shown after it: "years", "times". Money and percent show their own sign. */
+  unit?: string;
 }
 
 /** What a field shows when you're not typing in it: money to the cent (1,250,000.00), rates to two decimals. */
@@ -50,10 +52,16 @@ export function parseNumber(raw: string, kind: NumberFieldProps["kind"] = "plain
 /** What a good entry looks like, for the message that says it wasn't one. */
 const EXAMPLE = { money: "85,000 or 85k", percent: "7.5", plain: "62" } as const;
 
-/** A limit as the field shows it: $85,000.00, 7.50%, 62. */
+/** A limit as the field shows it: $85,000, 7.50%, 62. Whole dollars: a limit has no cents to check. */
 function limit(n: number, kind: NumberFieldProps["kind"]): string {
-  return kind === "money" ? money(n) : kind === "percent" ? rate(n) : String(n);
+  return kind === "money" ? money(n).replace(/\.00$/, "") : kind === "percent" ? rate(n) : String(n);
 }
+
+/**
+ * The range every field has when its caller names none: a limit that keeps a slip of the finger (an extra zero, a
+ * minus sign) from reaching the plan, wide enough that no real household meets it. A caller with a tighter range names it.
+ */
+const ANY = { money: { min: 0, max: 1e9 }, percent: { min: -1, max: 1 }, plain: { min: 0, max: 1e6 } } as const;
 
 /**
  * Says what is wrong with what was typed, in a few words, or null when it is a good entry.
@@ -99,7 +107,7 @@ export function typedEntry(
  * range. When it isn't, the field shows what is wrong beneath it and the plan holds the value the field had when it was
  * focused (also after leaving the box); Escape goes back to that value.
  */
-export function NumberField({ value, onChange, kind = "plain", min, max, label, width }: NumberFieldProps) {
+export function NumberField({ value, onChange, kind = "plain", min = ANY[kind].min, max = ANY[kind].max, label, width, unit }: NumberFieldProps) {
   const [text, setText] = useState(() => display(value, kind));
   const [error, setError] = useState<string | null>(null);
   const focused = useRef(false);
@@ -124,7 +132,7 @@ export function NumberField({ value, onChange, kind = "plain", min, max, label, 
 
   return (
     <span className="num-field-wrap">
-      <span className={`num-field num-field--${kind}${error ? " is-invalid" : ""}`} style={width ? { width } : undefined}>
+      <span className={`num-field num-field--${kind}${unit ? " num-field--unit" : ""}${error ? " is-invalid" : ""}`} style={width ? { width } : undefined}>
         {kind === "money" && <span className="num-field__affix" aria-hidden>$</span>}
         <input
           inputMode="decimal"
@@ -154,6 +162,11 @@ export function NumberField({ value, onChange, kind = "plain", min, max, label, 
           }}
         />
         {kind === "percent" && <span className="num-field__affix" aria-hidden>%</span>}
+        {unit && (
+          <span className="num-field__affix num-field__unit" aria-hidden>
+            {unit}
+          </span>
+        )}
       </span>
       {error && (
         <span className="num-field__error" id={errorId} role="alert">
@@ -161,6 +174,17 @@ export function NumberField({ value, onChange, kind = "plain", min, max, label, 
         </span>
       )}
     </span>
+  );
+}
+
+/** How much of a text limit is used, once it is near: "1,650 of 2,000". Silent while there is plenty of room. */
+export function CharCount({ value, max }: { value: string; max: number }) {
+  if (value.length < max * 0.8) return null;
+  return (
+    <p className={`field__hint char-count${value.length >= max ? " is-full" : ""}`} aria-live="polite">
+      {count(value.length)} of {count(max)}
+      {value.length >= max ? ": that is the most it holds." : ""}
+    </p>
   );
 }
 
@@ -255,6 +279,9 @@ export function Segmented<V extends string>({ label, value, options, onChange, s
   );
 }
 
+/** A limit under a slider reads "$40,000", not "$40,000.00". */
+const whole = (text: string) => text.replace(/\.00$/, "");
+
 interface SliderProps {
   label: string;
   value: number;
@@ -318,6 +345,10 @@ export function Slider({ label, value, min, max, step, onChange, format, mark }:
           style={{ ["--fill" as string]: pos(shown) }}
         />
         {mark !== undefined && mark !== shown && <i className="slider__mark" style={{ left: pos(mark) }} title={`Current plan: ${format(mark)}`} />}
+        <span className="slider__limits" aria-hidden>
+          <span>{whole(format(min))}</span>
+          <span>{whole(format(max))}</span>
+        </span>
       </span>
       <output className="slider__value">{format(shown)}</output>
     </span>
@@ -409,13 +440,18 @@ interface AnnualAmountProps {
   onChange: (yearly: number) => void;
   label: string;
   width?: string;
+  /** The most it can be, a year. The default is far above any household; name a tighter one where a real ceiling exists. */
+  maxYearly?: number;
 }
+
+/** A recurring amount above this a year is a slip of the finger, not a plan. */
+const MOST_YEARLY = 1e8;
 
 /**
  * A recurring amount typed per month or per year, whichever is easier to think in,
  * with the other shown alongside. Switching period on one field switches them all.
  */
-export function AnnualAmount({ value, onChange, label, width }: AnnualAmountProps) {
+export function AnnualAmount({ value, onChange, label, width, maxYearly = MOST_YEARLY }: AnnualAmountProps) {
   const [period, setPeriod] = usePeriod();
   const monthly = period === "month";
   const shown = monthly ? Math.round(value / 12) : value;
@@ -424,15 +460,16 @@ export function AnnualAmount({ value, onChange, label, width }: AnnualAmountProp
       <span className="annual__row">
         <NumberField
           kind="money"
-          label={`${label}, ${monthly ? "per month" : "per year"}`}
+          label={`${label}, ${monthly ? "a month" : "a year"}`}
           min={0}
+          max={monthly ? Math.floor(maxYearly / 12) : maxYearly}
           width={width}
           value={shown}
           onChange={(n) => onChange(monthly ? n * 12 : n)}
         />
         <Segmented
           size="sm"
-          label={`${label}: enter per month or per year`}
+          label={`${label}: enter by the month or by the year`}
           value={period}
           options={[
             { value: "month", label: "/mo" },

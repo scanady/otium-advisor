@@ -6,7 +6,7 @@ export const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: p, label: PRIORI
 
 export const VOTE_OPTIONS: { value: Vote; label: string; title: string }[] = [
   ...PRIORITIES.map((p) => ({ value: p as Vote, label: PRIORITY_LABEL[p], title: PRIORITY_HINT[p] })),
-  { value: "skip", label: "Skip", title: "Leave this out of the plan" },
+  { value: "skip", label: "Leave out", title: "Leave this out of the plan" },
 ];
 
 export const TIER_TITLE: Record<Priority, string> = { need: "Needs", want: "Wants", wish: "Wishes" };

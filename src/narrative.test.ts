@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project } from "./engine";
-import { futuresSegments, headline, movesTitle, steadyPathSegments, yearCommentary } from "./narrative";
+import { changeSegments, futuresSegments, movesTitle, steadyPathSegments, yearCommentary } from "./narrative";
 import { samplePlan } from "./plan";
 
 const CENTS = /\$[\d,]+\.\d\d(?![\d,MBK])/;
@@ -9,8 +9,8 @@ describe("what the model works out carries no cents", () => {
   const plan = samplePlan();
   const result = project(plan, { today: new Date(2026, 10, 1), runs: 0 });
 
-  it("the headline reads in rounded figures", () => {
-    const text = headline(plan, result)
+  it("the steady-path line reads in rounded figures", () => {
+    const text = steadyPathSegments(result)
       .map((s) => s.text)
       .join("");
     expect(text).toMatch(/\$\d/);
@@ -56,5 +56,32 @@ describe("one answer to are-we-ok", () => {
     expect(movesTitle(1)).toBe("The move that matters most");
     expect(movesTitle(2)).toBe("The two moves that matter most");
     expect(movesTitle(3)).toBe("The three moves that matter most");
+  });
+});
+
+describe("the steady path, briefly and in full", () => {
+  const plan = samplePlan();
+  const text = (segs: { text: string }[]) => segs.map((s) => s.text).join("");
+  const result = project(plan, { today: new Date(2026, 10, 1), runs: 0 });
+
+  it("says the same share at the same date, with or without the dollars", () => {
+    const full = text(steadyPathSegments(result));
+    const brief = text(steadyPathSegments(result, true));
+    expect(brief).not.toMatch(/\$/);
+    expect(full.startsWith(brief.replace(/\.$/, ""))).toBe(true);
+  });
+});
+
+describe("a change reads in the order of the answer it changes", () => {
+  const plan = samplePlan();
+  const text = (segs: { text: string }[]) => segs.map((s) => s.text).join("");
+
+  it("goes needs safe, everything funded, steady path, each from → to", () => {
+    const from = project(plan, { today: new Date(2026, 10, 1), runs: 200 });
+    const to = project({ ...plan, savings: { ...plan.savings, monthlyContribution: plan.savings.monthlyContribution + 3000 } }, { today: new Date(2026, 10, 1), runs: 200 });
+    const line = text(changeSegments(from, to));
+    expect(line).toBe(
+      `Needs safe in ${Math.round(from.odds.needsLast * 100)} → ${Math.round(to.odds.needsLast * 100)} of 100 futures · everything funded in ${Math.round(from.odds.lasts * 100)} → ${Math.round(to.odds.lasts * 100)} · steady path ${Math.min(100, Math.round(from.fundedRatio * 100))}% → ${Math.min(100, Math.round(to.fundedRatio * 100))}% funded`,
+    );
   });
 });

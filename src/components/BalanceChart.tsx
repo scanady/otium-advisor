@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axisMoney, estimate } from "../format";
+import "./BalanceChart.css";
 
 export type Tone = "ink" | "green" | "grey" | "red";
 
@@ -26,6 +27,8 @@ interface Props {
   markers?: ChartMarker[];
   /** A single target point, e.g. the nest egg needed at freedom. */
   target?: { year: number; value: number; label: string };
+  /** A point on the balance itself, e.g. what is projected at the freedom date. */
+  reached?: { year: number; value: number; label: string };
   /** Age rows under the year axis. */
   ages?: { name: string; ages: number[] }[];
   /** Notes shown in the hover readout, by year. */
@@ -52,7 +55,7 @@ function niceStep(max: number, count: number): number {
 }
 
 /** Year-indexed balance chart with a keyboard- and pointer-driven readout. */
-export function BalanceChart({ years, series, band, markers = [], target, ages = [], notes = {}, height = 320, ariaLabel }: Props) {
+export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, height = 320, ariaLabel }: Props) {
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -200,6 +203,14 @@ export function BalanceChart({ years, series, band, markers = [], target, ages =
             <circle cx={x(indexOfYear(target.year))} cy={y(target.value)} r={4.5} />
             <text x={M.left + 6} y={y(target.value) - 7}>
               {target.label}
+            </text>
+          </g>
+        )}
+        {reached && indexOfYear(reached.year) >= 0 && (
+          <g className="bchart__reached">
+            <circle cx={x(indexOfYear(reached.year))} cy={y(reached.value)} r={4.5} />
+            <text x={x(indexOfYear(reached.year)) + 8} y={y(reached.value) + 14}>
+              {reached.label}
             </text>
           </g>
         )}

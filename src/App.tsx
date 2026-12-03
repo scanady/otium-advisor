@@ -7,16 +7,16 @@ import { TodayProvider } from "./components/today";
 import { advise, nextSteps } from "./guidance";
 import { useAgenda } from "./decide/useAgenda";
 import { patchDraft } from "./pages/decide/checkin/draft";
-import { decideAt, parseHash, type Route } from "./routes";
+import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
-import { createSaver, openPlan, putPlan } from "./persist";
-import { AssumptionsPage } from "./pages/AssumptionsPage";
+import { createSaver, openPlan, putPlan, UNREACHABLE_SAVE } from "./persist";
+import { ASSUMPTION_TABS, AssumptionsPage } from "./pages/AssumptionsPage";
 import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
 import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/types";
-import { YearsPage } from "./pages/YearsPage";
+import { YEARS_TABS, YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
 import { reviewState } from "./review";
 import { applyDerived } from "./derive";
@@ -25,6 +25,11 @@ import { DecidePage } from "./pages/DecidePage";
 import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
 import { UndoToast, type Undoable } from "./components/UndoToast";
 import { useAdvisor } from "./useAdvisor";
+import { KeptDraftsNotice, LoadingPage, RecoveredNotice, StalledNotice, StalledPage } from "./components/Notices";
+import { useDraft } from "./drafts";
+import { dateMonth, dateMonthLong } from "./format";
+import { clearUnsaved, readUnsaved, stashUnsaved, type Unsaved } from "./unsaved";
+import { retryFailedWork, useWorkFailure } from "./usePlanJob";
 import { useProjection } from "./useProjection";
 
 /** `#/money/assets` → page "money", section "assets". Addresses from before Decide became one session are rewritten in place. `missing` when the address names nothing here. */
@@ -38,7 +43,7 @@ const routeFromHash = (): Route & { missing: boolean } => {
   }
   if (canonical) history.replaceState(history.state, "", canonical);
   const [first] = (canonical ?? location.hash).replace(/^#\/?/, "").split("/").filter(Boolean);
-  const tabs = route.page === "goals" ? GOALS_TABS : route.page === "money" ? MONEY_TABS : null;
+  const tabs = route.page === "goals" ? GOALS_TABS : route.page === "money" ? MONEY_TABS : route.page === "years" ? YEARS_TABS : route.page === "assumptions" ? ASSUMPTION_TABS : null;
   const missing = (first !== undefined && !PAGES.some((p) => p.id === first)) || (tabs !== null && route.section !== null && !tabs.some((t) => t.id === route.section));
   return { ...route, missing };
 };
@@ -47,7 +52,7 @@ const routeFromHash = (): Route & { missing: boolean } => {
 const titleFor = ({ page, path, missing }: Route & { missing: boolean }): string => {
   if (missing) return "Not found · Otium";
   const label = PAGES.find((p) => p.id === page)!.label;
-  if (page === "decide") return path[0] === "explore" ? "Decide · Explore · Otium" : path[0] === "questions" ? "Decide · Questions to ask · Otium" : "Decide · Otium";
+  if (page === "decide") return path[0] === "explore" ? "Decide · Explore freely · Otium" : path[0] === "questions" ? "Decide · Questions to ask · Otium" : "Decide · Otium";
   if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Otium`;
   return `${label} · Otium`;
 };
@@ -78,12 +83,21 @@ export function App() {
   const [saveError, setSaveError] = useState<string | null>(null);
   // What opening the file had to change; shown until dismissed. The repaired plan is not written until the person changes something (see `dirty`).
   const [repairs, setRepairs] = useState<Repair[]>([]);
+  // Changes that couldn't be saved last time (the server stopped, the folder wasn't writable), kept in this browser and offered back.
+  const [recovered, setRecovered] = useState<Unsaved | null>(null);
   // A What-if draft, and the plan as it was when the draft began: adopting copies only what the draft changed.
-  const [draft, setDraft] = useState<{ plan: Plan; base: Plan } | null>(null);
+  // Kept in this browser, so a reload or another page doesn't lose it; the leave notice offers it back (see drafts.ts).
   const planRef = useRef<Plan | null>(null);
   planRef.current = plan;
+  const { value: draft, set: keepScenario, discard: dropScenario } = useDraft<{ plan: Plan; base: Plan } | null>("explore", null, { place: "Explore", at: "decide/explore" });
   const scenario = draft?.plan ?? null;
-  const setScenario = useCallback((p: Plan | null) => setDraft((d) => (p ? { plan: p, base: d?.base ?? planRef.current ?? p } : null)), []);
+  const setScenario = useCallback(
+    (p: Plan | null) => {
+      if (p) keepScenario((d) => ({ plan: p, base: d?.base ?? planRef.current ?? p }));
+      else dropScenario();
+    },
+    [keepScenario, dropScenario],
+  );
   const dirty = useRef(false);
   const routeFromHashPage = useRef(route);
   // Scroll position of each address, so Back returns to where you were rather than the top. Forward navigation starts at the top, as before.
@@ -136,6 +150,7 @@ export function App() {
         setPlan(p);
         setRepairs(repairs);
         setSave("saved");
+        setRecovered(readUnsaved());
       })
       .catch((err: Error) => {
         if (!current) return;
@@ -166,6 +181,13 @@ export function App() {
   useEffect(() => {
     if (plan && dirty.current) saver.save(plan);
   }, [plan, saver]);
+
+  // While saving fails, the latest plan is also kept in this browser, so closing the tab or reloading doesn't lose what was typed.
+  useEffect(() => {
+    if (!plan || !dirty.current) return;
+    if (save === "error" || saver.failed) stashUnsaved(plan);
+    else if (save === "saved") clearUnsaved();
+  }, [plan, save, saver]);
 
   // Closing or leaving the page doesn't wait out the delay; if the last save failed, the browser asks first.
   useEffect(() => {
@@ -230,7 +252,7 @@ export function App() {
   }, []);
 
   const go = useCallback((id: PageId, sub?: string) => {
-    location.hash = sub ? `#/${id}/${sub}` : `#/${id}`;
+    location.hash = hrefTo(id, sub);
   }, []);
 
   const openWhatIf = useCallback(
@@ -261,8 +283,10 @@ export function App() {
     if (result && !settling && baseline?.page !== page) setBaseline({ page, result });
   }, [page, result, settling, baseline?.page]);
 
-  if (!plan || !result || !agenda) {
-    return save === "error" ? (
+  const stalled = useWorkFailure();
+  // The plan itself couldn't be opened: nothing to show a frame around, so this one speaks alone.
+  if (!plan && save === "error") {
+    return (
       <div className="boot">
         <div className="boot__error" role="alert">
           <h1>Your plan couldn't be opened</h1>
@@ -273,22 +297,21 @@ export function App() {
           </button>
         </div>
       </div>
-    ) : (
-      <div className="boot">
-        <p>Opening your plan…</p>
-      </div>
     );
   }
 
-  const props: PageProps = { plan, result, update, levers, recs, advisor, go, openWhatIf, section, path, agenda, agendaReady: rankingsReady, parking, progress, today };
-  const showBar = !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
-  const review = reviewNow!;
-  // The one count: what is in Now on Decide. Hidden until every worker behind it has answered, so it never changes under you.
-  const decideCount = rankingsReady && hasPricedGoal(plan) && (plan.savings.balance > 0 || plan.savings.monthlyContribution > 0) ? agenda.count : 0;
+  // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
+  const live = plan && result && agenda ? { plan, result, agenda } : null;
+  const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today } : null;
+  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
+  const review = reviewNow;
+  // The one count: what is in Now on Decide. A quiet placeholder until every worker behind it has answered, so it never changes under you.
+  const countable = plan !== null && hasPricedGoal(plan) && (plan.savings.balance > 0 || plan.savings.monthlyContribution > 0);
+  const decideCount = !countable ? 0 : rankingsReady && agenda ? agenda.count : stalled ? 0 : "working";
   // One "Set up your plan" per screen: the sample banner, the Overview card or its empty state, the top bar of a blank plan, or this card.
-  const pageOffersSetup = plan.synthetic || page === "overview" || page === "setup" || (showBar && isBlankPlan(plan));
+  const pageOffersSetup = !!plan && (plan.synthetic || page === "overview" || page === "setup" || (showBar && isBlankPlan(plan)));
   // Likewise for the check-in: Overview has its own prompt, and on Decide it is on the agenda.
-  const showReviewCard = review.state === "setup" ? !pageOffersSetup : !((page === "overview" && review.state !== "ok") || (page === "decide" && agenda.checkin.length > 0));
+  const showReviewCard = !!live && !!review && (review.state === "setup" ? !pageOffersSetup : !((page === "overview" && review.state !== "ok") || (page === "decide" && live.agenda.checkin.length > 0)));
 
   return (
     <div className="app" data-settling={settling ? "" : undefined}>
@@ -316,7 +339,7 @@ export function App() {
           </span>
         </a>
         <MainNav page={route.missing ? null : page} decideCount={decideCount} />
-        {showReviewCard && (
+        {showReviewCard && review && (
           <div className={`review-card review-card--${review.state}`}>
             {review.state === "setup" ? (
               <>
@@ -329,7 +352,7 @@ export function App() {
             ) : review.state === "due" ? (
               <>
                 <b>Check-in due</b>
-                <span>{review.last ? `Last one ${new Date(review.last.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}.` : "Your first check-in."} Update balances, spending and goals.</span>
+                <span>{review.last ? `Last one ${dateMonth(new Date(review.last.date))}.` : "Your first check-in."} Update balances, spending and goals.</span>
                 <a className="btn btn--sm" href="#/decide">
                   Start the check-in
                 </a>
@@ -338,7 +361,7 @@ export function App() {
               <>
                 <b>Next check-in</b>
                 <span>
-                  {review.due.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                  {dateMonthLong(review.due)}
                   {review.state === "soon" ? ", coming up" : ""}
                 </span>
                 <a
@@ -346,7 +369,7 @@ export function App() {
                   href="#/decide"
                   onClick={() => {
                     // Starting one early is the same as one being due: its steps appear on the agenda.
-                    patchDraft(plan, () => ({}));
+                    patchDraft(plan!, () => ({}));
                   }}
                 >
                   Check in early
@@ -368,9 +391,23 @@ export function App() {
       </aside>
 
       <div className="workspace">
+        {recovered && plan && (
+          <RecoveredNotice
+            time={recovered.time}
+            onRestore={() => {
+              update(() => recovered.plan, { undo: "Restored the changes that weren't saved" });
+              setRecovered(null);
+            }}
+            onDiscard={() => {
+              clearUnsaved();
+              setRecovered(null);
+            }}
+          />
+        )}
         {repairs.length > 0 && <RepairNotice repairs={repairs} onDismiss={() => setRepairs([])} />}
+        {stalled && live && <StalledNotice onRetry={retryFailedWork} />}
 
-        {showBar && (
+        {showBar && plan && result && (
           <div className="topbar">
             <div className="topbar__inner">
               {isBlankPlan(plan) ? (
@@ -386,17 +423,17 @@ export function App() {
                   .
                 </p>
               ) : (
-                <OutcomeBar plan={plan} result={result} baseline={baseline?.page === page ? baseline.result : undefined} />
+                <OutcomeBar plan={plan} result={result} today={today} baseline={baseline?.page === page ? baseline.result : undefined} />
               )}
             </div>
           </div>
         )}
 
-        {plan.synthetic && (
+        {plan?.synthetic && (
           <div className="sample" role="note">
             <div className="sample__inner">
               <p>
-                <b>Sample household.</b> Every figure is made up. Replace them with yours; nothing leaves this computer.
+                <b>Sample household:</b> every figure is made up. Replace them with yours; nothing leaves this computer.
               </p>
               <span className="sample__actions">
                 {page !== "setup" && (
@@ -415,19 +452,20 @@ export function App() {
       <main className="main" id="main" tabIndex={-1}>
         <TodayProvider today={today}>
           {route.missing && <NotFound />}
-          {!route.missing && page === "overview" && <OverviewPage {...props} />}
-          {!route.missing && page === "goals" && <GoalsPage {...props} />}
-          {!route.missing && page === "money" && <MoneyPage {...props} />}
-          {!route.missing && page === "assumptions" && <AssumptionsPage {...props} />}
-          {!route.missing && page === "years" && <YearsPage {...props} />}
-          {!route.missing && page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
-          {!route.missing && page === "setup" && <SetupPage {...props} />}
+          {!route.missing && !props && (stalled ? <StalledPage onRetry={retryFailedWork} /> : <LoadingPage />)}
+          {!route.missing && props && page === "overview" && <OverviewPage {...props} />}
+          {!route.missing && props && page === "goals" && <GoalsPage {...props} />}
+          {!route.missing && props && page === "money" && <MoneyPage {...props} />}
+          {!route.missing && props && page === "assumptions" && <AssumptionsPage {...props} />}
+          {!route.missing && props && page === "years" && <YearsPage {...props} />}
+          {!route.missing && props && page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
+          {!route.missing && props && page === "setup" && <SetupPage {...props} />}
         </TodayProvider>
       </main>
 
         <footer className="foot">
           <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
-          <p>Your plan is saved in the Otium folder on this computer.</p>
+          <p>Your plan is saved in the Otium folder on this computer, and nothing leaves it. Changes you haven't kept, progress and worked-out figures stay in this browser; Settings lists them.</p>
         </footer>
       </div>
       <div className="toasts" ref={watchToasts}>
@@ -439,7 +477,11 @@ export function App() {
                 <span>{saveError}</span>
               ) : (
                 <>
-                  <span>Couldn't save your plan. Check the Otium folder can be written to, then Try again.</span>
+                  <span>
+                    {saveError === UNREACHABLE_SAVE
+                      ? "Otium isn't running, so this change isn't saved yet. What you typed is kept in this browser. Start Otium again, then Try again."
+                      : "Couldn't save your plan. Check the Otium folder can be written to, then Try again."}
+                  </span>
                   <details className="toast__details">
                     <summary>Details</summary>
                     <code>{saveError}</code>
@@ -459,6 +501,7 @@ export function App() {
           </div>
         )}
         <UndoToast offer={offer} onUndo={undo} onDismiss={() => setOffer(null)} />
+        <KeptDraftsNotice path={[page, ...route.path].join("/")} />
       </div>
     </div>
   );

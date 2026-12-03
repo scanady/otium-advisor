@@ -12,7 +12,7 @@ import { Q, FUND_FEES } from "./shared";
 import { HomeStateField } from "../../components/TaxBasics";
 
 const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
-  { mode: "preserve", title: "Live off the returns", text: "Spend what the money earns and leave the nest egg you retire with untouched. Safest for your heirs, most expensive for you." },
+  { mode: "preserve", title: "Live off the returns", text: "Spend what the money earns and leave the nest egg you start freedom with untouched. Safest for your heirs, most expensive for you." },
   { mode: "target", title: "Leave an amount", text: "Plan to end with a figure you choose, in today's dollars. Everything above it is yours to spend." },
   { mode: "spend", title: "Spend it all", text: "Plan to end at zero by the last age in the plan. The smallest nest egg, with no cushion if you live longer or markets disappoint." },
 ];
@@ -57,10 +57,10 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
       </div>
 
       <div className="su-group">
-        <h3 className="su-h3">Do you pay an advisor a percentage of your assets?</h3>
-        <p className="comment">Some advisors charge about 1% of what they manage, every year. It comes straight out of your returns, so it matters over decades.</p>
+        <h3 className="su-h3">Do you pay a planner a percentage of your assets?</h3>
+        <p className="comment">Some planners charge about 1% of what they manage, every year. It comes straight out of your returns, so it matters over decades.</p>
         <Segmented
-          label="Pay an advisor a percentage of assets"
+          label="Pay a planner a percentage of assets"
           value={advisor}
           options={[
             { value: "no", label: "No" },
@@ -70,9 +70,9 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
         />
         {advisor === "yes" && (
           <div className="su-advisor">
-            <Field label="Advisor fee, per year" hint={`Plus about ${rate(FUND_FEES)} for the funds themselves.`}>
+            <Field label="Planner fee a year" hint={`Plus about ${rate(FUND_FEES)} for the funds themselves.`}>
               <NumberField
-                label="Advisor fee, percent"
+                label="Planner fee, percent"
                 kind="percent"
                 min={0}
                 max={0.04}

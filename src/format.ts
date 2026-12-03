@@ -11,7 +11,7 @@ import { monthDate, type Month } from "./engine";
  *             A figure shown beside a projection (expected against actual, was against now) takes the projection's
  *             precision, so a pair never reads at two different scales.
  * Rates (tax, returns, fees) carry two decimals (3.99%); chances and shares are whole (68%).
- * Negatives use a minus sign (−), not a hyphen. Chart axis ticks are compact ($2M).
+ * Negatives use a minus sign (−), not a hyphen. Chart axis ticks are compact ($2M). Dates are words (Mar 4, 2026), never digits.
  * `npm run check:format` fails if a page formats numbers on its own.
  */
 
@@ -118,6 +118,34 @@ function monthText(f: Intl.DateTimeFormat, m: Month): string {
 export const monthLabel = (m: Month) => monthText(monthYear, m);
 export const monthLabelLong = (m: Month) => monthText(monthYearLong, m);
 
+const dayShort = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const dayLong = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" });
+const dayNoYear = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/**
+ * Dates as words, never as digits (03/04/25 is two different days to two readers). In a sentence the month is in
+ * full (`dateLong`, `dateMonthLong`); in a field, a column or a tag it is short (`dateShort`, `dateMonth`).
+ */
+export const dateShort = (d: Date) => dayShort.format(d);
+export const dateLong = (d: Date) => dayLong.format(d);
+/** "Jan 2027" / "January 2027", for a date when only the month matters. */
+export const dateMonth = (d: Date) => monthYear.format(d);
+export const dateMonthLong = (d: Date) => monthYearLong.format(d);
+
+/** When something was written, as the household reads it: the time today, else the day and the time ("Mar 4, 2:15 PM"). */
+export function whenWritten(time: number, now = new Date()): string {
+  const d = new Date(time);
+  return d.toDateString() === now.toDateString() ? clock.format(d) : `${dayNoYear.format(d)}, ${clock.format(d)}`;
+}
+
+/** How far a figure can move funding, either way: "<1 pt", "±3 pts". */
+export function pointsEither(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const r = roundHalf(Math.abs(n));
+  return r < 1 ? "<1 pt" : `±${r} ${r === 1 ? "pt" : "pts"}`;
+}
+
 /** "+$1,200.00" / "−$1,200.00"; pass `estimate` for a projected change ("+$1,200"). Zero (to the format's precision) has no sign. */
 export function signed(n: number, format: (n: number) => string = money): string {
   if (!Number.isFinite(n)) return format(n);
@@ -133,6 +161,14 @@ export function points(n: number): string {
   const r = roundHalf(n);
   if (r === 0) return "0 pts";
   return `${r > 0 ? "+" : MINUS}${Math.abs(r)} ${Math.abs(r) === 1 ? "pt" : "pts"}`;
+}
+
+/** A change in how many of 100 futures keep something safe, in words: "7 fewer futures", "1 more future", "no change". */
+export function futuresChange(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  const r = Math.abs(roundHalf(n));
+  if (r === 0) return "no change";
+  return `${r} ${n < 0 ? "fewer" : "more"} ${r === 1 ? "future" : "futures"}`;
 }
 
 /** Month count as "1 yr 4 mo" / "8 mo". */

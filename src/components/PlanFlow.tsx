@@ -281,7 +281,7 @@ function FlowList({ flow }: { flow: Flow }) {
       </section>
       <section aria-labelledby="pflow-to">
         <p className="pflow-list__title" id="pflow-to">
-          What it pays for
+          Where it goes
         </p>
         <ul>
           {uses.map((u) => {
@@ -408,7 +408,7 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
 
   return (
     <>
-      <svg ref={svg} width={width} height={H + 24} role="group" aria-label={`Where the money comes from and what it pays for. ${story}`}>
+      <svg ref={svg} width={width} height={H + 24} role="group" aria-label={`Where the money comes from and where it goes. ${story}`}>
         <defs>
           <pattern id="pflow-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="6" height="6" fill="var(--red-soft)" />
@@ -430,7 +430,7 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
               </path>
             ))}
           </g>
-          <g role="listbox" aria-label="Bands, from where the money comes from to what it pays for. Arrow keys move between them.">
+          <g role="listbox" aria-label="Bands, from where the money comes from to where it goes. Arrow keys move between them.">
             {nodes.map((n) => {
               const unfunded = n.funded !== undefined ? 1 - n.funded : 0;
               const left = n.col === 0;
@@ -518,9 +518,6 @@ export const Futures = memo(function Futures({ lasts, needsLast }: { lasts: numb
           <i key={i} className={`futures__dot ${i < green ? "is-lasts" : i < green + amber ? "is-needs" : "is-short"}`} style={{ transitionDelay: `${i * 4}ms` }} />
         ))}
       </div>
-      <p className="futures__sum">
-        <b>{green + amber} of 100</b> keep needs safe
-      </p>
       <ul className="futures__key">
         <li>
           <i className="futures__dot is-lasts" /> <b>{green}</b> everything funded

@@ -1,0 +1,108 @@
+import { duration, estimate, outOf100, plural } from "../format";
+import type { Objective } from "../plan";
+import { band, compareMetrics, differs, funded, pct, safe } from "./objective";
+import type { Advice, Decision, Evaluated } from "./types";
+
+/**
+ * How sure a suggestion is, in plain words: how close the runner-up is on the household's own
+ * objective, and the one change that would put it first. "Not sure" is a normal answer here, not an error.
+ */
+export interface Confidence {
+  kind: "clear" | "close" | "level" | "preference" | "alone" | "rule" | "yours";
+  /** A word for it: "Clear call", "Close call". */
+  label: string;
+  /** How close it is, in the household's own figures: one sentence. */
+  text: string;
+  /** The single change that would flip it; null when nothing short of a different preference would. */
+  flip: string | null;
+}
+
+/** How many points of a share of futures, funded or lasting, make a call clear rather than close. */
+const CLEAR_POINTS = 0.05;
+/** How many months of freedom date. */
+const CLEAR_MONTHS = 12;
+
+const gapOf = (a: number, b: number) => Math.round(Math.abs(a - b) * 100);
+
+/** The first thing the objective weighs on which two options differ, with how far apart they are. */
+function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolean; text: string } | null {
+  const x = a.metrics!;
+  const y = b.metrics!;
+  const name = `"${b.option.label}"`;
+  if (safe(x, obj) !== safe(y, obj) || (!safe(x, obj) && differs(x.needsLast, y.needsLast))) {
+    const gap = gapOf(x.needsLast, y.needsLast);
+    return {
+      clear: x.needsLast - y.needsLast >= CLEAR_POINTS,
+      text: `${safe(x, obj) ? "It keeps" : "It comes closest to keeping"} needs safe in ${outOf100(x.needsLast)} futures; ${name} manages ${outOf100(y.needsLast)}, ${gap} ${plural(gap, "future", "futures")} fewer.`,
+    };
+  }
+  if (differs(funded(x), funded(y))) return { clear: funded(x) - funded(y) >= CLEAR_POINTS, text: `Needs are ${safe(x, obj) ? "safe either way" : "no safer either way"}; it funds ${pct(funded(x))} of your goals, ${name} for ${pct(funded(y))}.` };
+  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on safety and funding, but freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
+  if (differs(x.lasts, y.lasts)) return { clear: x.lasts - y.lasts >= CLEAR_POINTS, text: `Level on safety, funding and date; everything is funded in ${outOf100(x.lasts)} futures, ${name} in ${outOf100(y.lasts)}.` };
+  const gap = x.legacy - y.legacy;
+  if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Level on everything but heirs: about ${estimate(x.legacy)} after their tax, ${name} ${estimate(y.legacy)}.` };
+  return null;
+}
+
+/**
+ * How sure the suggestion is, or null while the figures are still coming in. `priced` is whether
+ * the decision's options are priced by the projection at all.
+ */
+export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, priced: boolean): Confidence | null {
+  if (!advice.recommended) {
+    return {
+      kind: "yours",
+      label: "Your call",
+      text: advice.shortfall
+        ? "Nothing offered keeps needs safe, so nothing is recommended; the best compromise is marked."
+        : priced
+          ? "The figures don't separate these options, so it's for the two of you to answer."
+          : "The figures can't answer this one, so it's for the two of you.",
+      flip: advice.flip,
+    };
+  }
+  if (!priced) return { kind: "rule", label: "Rule of thumb", text: "Suggested by a rule that fits most households, not by pricing the options on your plan.", flip: advice.flip };
+  const rec = ev.find((e) => e.option.id === advice.recommended);
+  if (!rec?.metrics) return null;
+  const others = ev.filter((e) => e.metrics && !e.option.ruledOut && e.option.id !== rec.option.id);
+  if (!others.length) return { kind: "alone", label: "Only one", text: "It's the only option priced, so nothing runs close behind it.", flip: advice.flip };
+  const runner = [...others].sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj))[0];
+  const name = `"${runner.option.label}"`;
+  if (compareMetrics(rec.metrics, runner.metrics!, obj) > 0) {
+    return { kind: "preference", label: "Your preference", text: `It follows your own preference; ${name} scores higher on the objective, so weigh the two.`, flip: advice.flip };
+  }
+  const by = separation(rec, runner, obj);
+  if (!by) return { kind: "level", label: "Level", text: `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`, flip: advice.flip };
+  // The single change that would flip it: where the bar is what separates them, lowering the bar to what the runner-up manages.
+  let flip = advice.flip;
+  if (safe(rec.metrics, obj) && !safe(runner.metrics!, obj)) {
+    const lowered: Objective = { ...obj, needsSafe: runner.metrics!.needsLast };
+    if (band(runner.metrics!.needsLast) < band(obj.needsSafe) && compareMetrics(runner.metrics!, rec.metrics, lowered) < 0) {
+      flip = `Lower your bar for needs safe from ${outOf100(obj.needsSafe)} to ${outOf100(runner.metrics!.needsLast)} futures and ${name} would be the pick.`;
+    }
+  }
+  return by.clear ? { kind: "clear", label: "Clear call", text: by.text, flip } : { kind: "close", label: "Close call", text: by.text, flip };
+}
+
+/** What a decision's answer can't see, beyond the figures it rests on: rules the model leaves out. */
+const NOT_MODELLED: Record<string, string> = {
+  "health-bridge": "Health-insurance subsidies aren't modelled.",
+  "bridge-59": "Health-insurance subsidies aren't modelled.",
+  "home-state": "Part-year state tax returns aren't modelled.",
+  drawdown: "Part-year state tax returns aren't modelled.",
+  legacy: "Borrowing against the home (a home-equity line) isn't modelled.",
+  home: "Borrowing against the home (a home-equity line) isn't modelled.",
+  "purchase-timing": "Borrowing against the home (a home-equity line) isn't modelled.",
+};
+
+/** Said when nothing more specific is: what the plan leaves out everywhere. */
+export const NOT_MODELLED_ANYWHERE = "Health-insurance subsidies, part-year state tax returns and borrowing against the home aren't modelled anywhere in the plan.";
+
+/** What this answer can't see, from the decision itself: figures it can't yet price, and rules the model leaves out. */
+export function blindSpots(d: Pick<Decision, "key" | "provisional">): string[] {
+  const out: string[] = [];
+  if (d.provisional) out.push(d.provisional);
+  const rule = NOT_MODELLED[d.key.split(":")[0]];
+  if (rule && !(d.provisional && /subsid/i.test(d.provisional) && /subsid/i.test(rule))) out.push(rule);
+  return out.length ? out : [NOT_MODELLED_ANYWHERE];
+}

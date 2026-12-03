@@ -6,3 +6,7 @@ export { heldUp, isOpen, recordDecision, stampBasis, statusOf } from "./status";
 export type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, Reach, Shortfall, StageId, Status, Urgency } from "./types";
 export { advisorSnapshot, advisorView, isPriced, nextDecision, priceDecisions, priceWithReach } from "./view";
 export type { AdvisorSnapshot, DecisionView, OpenDecision, PricedOptions } from "./view";
+export { diffPlan, isUndoable, undoDecision } from "./undo";
+export type { Applied, Recorded, Revert } from "./undo";
+export { blindSpots, confidenceOf } from "./confidence";
+export type { Confidence } from "./confidence";

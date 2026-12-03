@@ -121,14 +121,16 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
       {open && (
       <div className="pol__grid">
         <Field label="Insured">
-          <select aria-label={`${label}: who is insured`} value={insuredValue} onChange={(e) => setInsured(e.target.value)}>
-            {plan.people.map((_, i) => (
-              <option key={i} value={String(i)}>
-                {nameOf(i)}
-              </option>
-            ))}
-            {(couple || p.insured === "both") && <option value="both">Both: second-to-die</option>}
-          </select>
+          <Segmented
+            size="sm"
+            label={`${label}: who is insured`}
+            value={insuredValue}
+            options={[
+              ...plan.people.map((_, i) => ({ value: String(i), label: nameOf(i) })),
+              ...(couple || p.insured === "both" ? [{ value: "both", label: "Both: second-to-die" }] : []),
+            ]}
+            onChange={setInsured}
+          />
         </Field>
         <Field label="Kind" hint={p.kind === "term" ? "Pays only if they die before it ends." : "Pays whenever they die."}>
           <Segmented

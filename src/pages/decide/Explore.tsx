@@ -6,7 +6,7 @@ import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from ".
 import { NumberField, Segmented, Slider } from "../../components/fields";
 import { matchingPreset, sameNumber } from "../../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, TIER_LABEL, yearOfMonth, type LeverImpact, type Result } from "../../engine";
-import { ageLabel, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate } from "../../format";
+import { ageLabel, duration, estimate, fundedPercent, futuresChange, money, monthLabel, monthLabelLong, outOf100, percent, points, rate } from "../../format";
 import { nameOf } from "../../people";
 import { futuresSegments, steadyPathSegments, type Segment } from "../../narrative";
 import { cancelSale, downsize, downsizeOf, removeAsset, upkeepOf, type Downsize } from "../../assets";
@@ -45,7 +45,7 @@ type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
 const isSocialSecurity = (i: IncomeStream): i is SocialSecurity => i.kind === "social-security";
 
 const LEGACY_OPTIONS: { value: LegacyMode; label: string; hint: string }[] = [
-  { value: "preserve", label: "Live off returns", hint: "Spend what the money earns and keep the nest egg you retire with intact, in today's dollars." },
+  { value: "preserve", label: "Live off returns", hint: "Spend what the money earns and keep the nest egg you start freedom with intact, in today's dollars." },
   { value: "target", label: "Leave an amount", hint: "End with the amount below, in today's dollars. Everything above it is yours to spend." },
   { value: "spend", label: "Spend it all", hint: "Plan to end at zero at the last age in the plan. The smallest nest egg, and no cushion." },
 ];
@@ -80,7 +80,7 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan, base: Plan) => P
     take: (p, s) => ({ ...p, people: p.people.map((q, i) => ({ ...q, retireAge: s.people[i]?.retireAge ?? q.retireAge, workIncome: s.people[i]?.workIncome ?? q.workIncome })) }),
     piece: (p) => p.people.map((q) => [q.retireAge, q.workIncome]),
   },
-  { label: "the monthly saving", take: (p, s) => withMonthlySaving(p, s.savings.monthlyContribution), piece: (p) => p.savings.monthlyContribution },
+  { label: "the saving a month", take: (p, s) => withMonthlySaving(p, s.savings.monthlyContribution), piece: (p) => p.savings.monthlyContribution },
   {
     label: "when you claim Social Security",
     // Only the claim ages are the draft's; other income added or changed on the plan since stays.
@@ -157,7 +157,7 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   const [top, second] = list;
   const needs = (
     <>
-      Needs are safe in <b>{percent(now.odds.needsLast)}</b> of market histories{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${percent(base.odds.needsLast)} in your plan)` : ""}.
+      Needs are safe in <b>{outOf100(now.odds.needsLast)}</b> futures{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${outOf100(base.odds.needsLast)} in your plan)` : ""}.
     </>
   );
   if (Math.abs(dFunded) < 0.5 && Math.abs(dLasts) < 0.5) {
@@ -178,10 +178,10 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
           Funding goes from <b>{fundedPercent(base.fundedRatio)}</b> to <b>{fundedPercent(now.fundedRatio)}</b>
         </>
       )}
-      , and everything funded in market histories {percent(base.odds.lasts) === percent(now.odds.lasts) ? "stays at " : "goes "}
-      {percent(base.odds.lasts) === percent(now.odds.lasts) ? <b>{percent(now.odds.lasts)}</b> : (
+      , and everything funded in {outOf100(base.odds.lasts) === outOf100(now.odds.lasts) ? "stays at " : "goes "}
+      {outOf100(base.odds.lasts) === outOf100(now.odds.lasts) ? <b>{outOf100(now.odds.lasts)}</b> : (
         <>
-          from <b>{percent(base.odds.lasts)}</b> to <b>{percent(now.odds.lasts)}</b>
+          from <b>{outOf100(base.odds.lasts)}</b> to <b>{outOf100(now.odds.lasts)}</b>
         </>
       )}
       .{" "}
@@ -401,7 +401,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
   /* Chart: your plan against this scenario. */
   const years = out.years.map((y) => y.year);
   const series = useMemo<ChartSeries[]>(() => {
-    const scenarioLine: ChartSeries = { id: "scenario", label: active ? "This scenario" : "Your plan", values: out.years.map((y) => y.endBalance), kind: "line", tone: "ink" };
+    const scenarioLine: ChartSeries = { id: "scenario", label: active ? "This what-if" : "Your plan", values: out.years.map((y) => y.endBalance), kind: "line", tone: "ink" };
     if (!active) return [scenarioLine];
     const was = new Map(result.years.map((y) => [y.year, y.endBalance]));
     return [{ id: "plan", label: "Your plan", values: out.years.map((y) => was.get(y.year) ?? null), kind: "line", tone: "grey" }, scenarioLine];
@@ -413,7 +413,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
     if (out.depletion !== null) m.push({ year: yearOfMonth(out.depletion), label: "Runs out", tone: "red" });
     return m;
   }, [active, result, out]);
-  const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Range of markets" } : undefined;
+  const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Middle 80% of futures" } : undefined;
   const ages = outPlan.people.map((p, i) => ({ name: nameOf(p, i), ages: out.years.map((y) => y.ages[i]) }));
 
   /**
@@ -435,9 +435,9 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
     <div className="stack wi" data-settling={settling ? "" : undefined}>
 
       <div className="grid wi-grid">
-        <aside className="wi-side" aria-label="Outcome of this scenario">
+        <aside className="wi-side" aria-label="Outcome of this what-if">
           <div className="wi-side__inner">
-            <section className="wi-hero" aria-label="Headline for this scenario">
+            <section className="wi-hero" aria-label="Headline for this what-if">
               <div className="wi-hero__bar">
                 <p className="wi-hero__status" aria-live="polite">
                   {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
@@ -478,18 +478,18 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
                 </div>
                 <div className="wi-hero__ringcol">
                   <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
-                  {active && <Delta value={dNeeds} format={points} better="up" />}
+                  {active && <Delta value={dNeeds} format={futuresChange} better="up" />}
                 </div>
               </div>
               <Commentary active={changes.length > 0} base={result} now={out} list={list} />
             </section>
 
-            <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this scenario" />
+            <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this what-if" />
 
             <section className="sec wi-chartw" aria-labelledby="wi-chart-title">
               <div className="sec__head">
                 <h2 className="sec__title" id="wi-chart-title">
-                  What it pays for <small>and how the savings move</small>
+                  Where it goes <small>and how the savings move</small>
                 </h2>
               </div>
               <div className="wi-tiers">
@@ -503,16 +503,16 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
                   markers={markers}
                   ages={ages}
                   height={270}
-                  ariaLabel={`Projected savings by year in today's dollars${active ? ", your plan compared with this scenario" : ""}.`}
+                  ariaLabel={`Projected savings by year in today's dollars${active ? ", your plan compared with this what-if" : ""}.`}
                 />
                 <ChartLegend
                   items={[
                     ...(active ? [{ label: "Your plan", kind: "line" as const, tone: "grey" as const }] : []),
-                    { label: active ? "This scenario" : "Your plan", kind: "line", tone: "ink" },
-                    ...(band ? [{ label: "Middle 80% of market histories, this scenario", kind: "band" as const }] : []),
+                    { label: active ? "This what-if" : "Your plan", kind: "line", tone: "ink" },
+                    ...(band ? [{ label: "Middle 80% of futures, this what-if", kind: "band" as const }] : []),
                   ]}
                 />
-                {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this scenario.</figcaption>}
+                {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this what-if.</figcaption>}
               </figure>
             </section>
 
@@ -559,9 +559,9 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
                 </Control>
               );
             })}
-            <Control label="Saving each month" hint={draft.people.length > 1 ? "In today's dollars, until each of you stops working: each keeps saving their own share. A later date means more months of saving and fewer years to pay for." : "Until freedom, in today's dollars. A later date means more months of saving and fewer years to pay for."}>
+            <Control label="Saving a month" hint={draft.people.length > 1 ? "In today's dollars, until each of you stops working: each keeps saving their own share. A later date means more months of saving and fewer years to pay for." : "Until freedom, in today's dollars. A later date means more months of saving and fewer years to pay for."}>
               <Slider
-                label="Monthly saving"
+                label="Saving a month"
                 value={draft.savings.monthlyContribution}
                 min={0}
                 max={Math.max(40_000, Math.ceil(Math.max(plan.savings.monthlyContribution, draft.savings.monthlyContribution) / 250) * 250)}
@@ -895,7 +895,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
               <p className="comment">No open decisions to suggest right now.</p>
             ) : (
               <>
-                <p className="note wi-moves__note">Each is measured against your plan. Try it adds it to the scenario on top of whatever you've already changed.</p>
+                <p className="note wi-moves__note">Each is measured against your plan. Try it adds it to this what-if on top of whatever you've already changed.</p>
                 <ul className="wi-moves">
                   {moves.map((l) => (
                     <Move key={l.lever.id} impact={l} onTry={() => setScenario(l.lever.apply(draft))} />
@@ -907,10 +907,10 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
 
           <div className="wi-mini" aria-hidden>
             <span>
-              Everything funded <b data-markets>{percent(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={points} better="up" />}
+              Everything funded in <b data-markets>{outOf100(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={futuresChange} better="up" />}
             </span>
             <span>
-              Funded <b>{fundedPercent(out.fundedRatio)}</b> {active && <Delta value={dFunded} format={points} better="up" />}
+              Steady path <b>{fundedPercent(out.fundedRatio)}</b> funded {active && <Delta value={dFunded} format={points} better="up" />}
             </span>
           </div>
         </div>

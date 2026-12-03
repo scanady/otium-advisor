@@ -16,6 +16,9 @@ export const decideAt = {
   questions: "questions",
 } as const;
 
+/** The address of a page, or of a tab or section in it (`#/money/assets`): what a link to it points at. */
+export const hrefTo = (page: PageId, section?: string) => (section ? `#/${page}/${section}` : `#/${page}`);
+
 /** The places in Decide that are not items of the agenda. */
 export const DECIDE_PLACES = ["explore", "questions"] as const;
 

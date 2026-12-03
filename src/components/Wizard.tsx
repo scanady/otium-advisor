@@ -99,7 +99,7 @@ export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, 
             <>
               <p className="wiz__group">Before you start</p>
               <ol>{steps.flatMap((s, i) => (s.pre ? [stepButton(s, i)] : []))}</ol>
-              <p className="wiz__group">Decisions</p>
+              <p className="wiz__group">Steps</p>
             </>
           )}
           <ol>{steps.flatMap((s, i) => (s.pre ? [] : [stepButton(s, i)]))}</ol>
