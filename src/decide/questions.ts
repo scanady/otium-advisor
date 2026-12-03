@@ -1,5 +1,6 @@
 import type { Advisor } from "../engine";
-import { GOALS_ID, type Agenda, type AgendaItem } from "./agenda";
+import { GOALS_ID } from "../decisions";
+import type { Agenda, AgendaItem } from "./agenda";
 
 /**
  * Every question to bring to someone who can help, by what it is about rather than by who answers

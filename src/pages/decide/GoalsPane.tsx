@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
-import { confidenceOf, recordDecision, type DecisionView } from "../../decisions";
+import { confidenceOf, planCell, recordDecision, type DecisionView } from "../../decisions";
 import { firstSentence } from "../../decide/agenda";
-import { outOf100 } from "../../format";
+import { chancePercent } from "../../format";
 import { nameOf } from "../../people";
 import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -123,7 +123,7 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
                     firstSentence(v.advice.reason)
                   ) : metrics ? (
                     <>
-                      Needs safe in <span data-markets>{outOf100(metrics.needsLast)}</span> futures.
+                      {planCell(metrics).text === "core ✓" ? "Freedom funded on your plan" : `On your plan, ${planCell(metrics).text}`}. Needs last to the end in <span data-markets>{chancePercent(metrics.needsHold)}</span> of market runs.
                     </>
                   ) : (
                     "Working out the figures…"

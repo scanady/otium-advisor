@@ -20,39 +20,66 @@ export interface Term {
 }
 
 export const GLOSSARY = {
-  // The three answers to "are we OK?", and what a year costs.
-  needsSafe: {
-    say: "needs safe",
-    means: "in how many of 100 futures the built-in costs and your needs are funded every year of freedom. In the bad ones, wants and wishes may be cut back.",
-    never: ["needs paid for", "needs covered", "needs met", "success rate", "chance of success", "safe odds"],
+  // The freedom answer: on your plan, then if things go differently. Coverage is "funded"; a chance is a percentage of market runs. Never in one figure.
+  onYourPlan: {
+    say: "on your plan",
+    means:
+      "your assumptions (Cautious, Middle, Optimistic or your own figures) applied every year: today's steady path. It answers one question: is our freedom funded? Shown as \"Freedom funded\" or \"Freedom 53% funded\".",
+    never: ["the expected case", "the most likely case", "projected outcome"],
   },
-  everythingFunded: {
-    say: "everything funded",
-    means: "in how many of the same 100 futures the money lasts to the end of the plan with every goal funded and nothing cut.",
-    never: ["everything paid for", "everything covered", "goals paid for", "fully funded in N futures"],
+  core: {
+    say: "core",
+    means: "built-in costs, needs, wants and, when you chose to leave something, what you leave. Wishes are the stretch beyond it. The ring shows how much of the core your plan funds.",
+    never: ["the basics", "non-negotiables", "must-haves", "the essentials"],
+  },
+  holds: {
+    say: "needs last to the end in N% of market runs",
+    means: "in what share of the 1,000 market runs built-in costs and needs last to the end of the plan. A chance, said with what it counts, as a percentage: \"Needs last to the end in 67% of market runs\". Your bar is the chance you ask for, \"your bar is 85%\". It is never a share of anything funded.",
+    never: ["needs safe", "needs are safe", "everything funded", "everything is funded in", "of 100 markets", "success rate", "chance of success", "probability of success", "safe odds"],
+  },
+  worseMarket: {
+    say: "a worse market",
+    means:
+      "one real market run, the one at the 10th percentile of how far down the cut order each reaches: one of the worst 10 in 100. It is worse for your goals, not just a lower balance. It shows only what gets cut, by name.",
+    never: ["worst case", "downside case", "bad scenario", "stress case", "pessimistic case", "1 in 10"],
+  },
+  betterMarket: {
+    say: "a better market",
+    means: "one real market run, the one at the 75th percentile of the same ranking: it beats three in four. It shows only which wishes get added, by name.",
+    never: ["best case", "upside case", "good scenario", "optimistic case", "1 in 4"],
+  },
+  warningLine: {
+    say: "warning line",
+    means:
+      "a balance for each year to hold your nest egg against. On or above it you're on or near your plan; under it you're on course for a worse market. It is the balance a quarter of the market runs fall below that year, held between a worse market and your plan. Otium checks it at each check-in.",
+    never: ["tripwire", "alarm line", "red line"],
+  },
+  cutOrder: {
+    say: "cut order",
+    means: "what goes first when money runs short: by default wishes, then wants, then what you leave. Built-in costs and needs are never cut and can't be reordered. Within a layer, goals are cut last-listed first.",
+    never: ["drop order", "sacrifice order", "trimming order", "priority order (for what is cut)"],
   },
   steadyPath: {
     say: "steady path",
-    means:
-      "your savings projected to the freedom date, as a share of the nest egg freedom needs, if returns come in at the middle case every year. Shown as \"N% funded\", at most 100%; anything above is room to spare.",
+    means: "the path on your plan: returns at the middle of your assumptions every year. It is what \"on your plan\" is worked out from.",
     never: ["steady returns", "steady projection", "baseline", "base case", "average path", "deterministic"],
   },
   // "Cover" and "covers" stay for two other things: insurance cover ("life cover") and what income pays of a year's
   // spending ("Income covers 80% of the first year's goals"). Neither is a goal or a layer being funded.
   funded: {
     say: "funded",
-    means: "the share of a goal's or layer's cost that the steady path pays for, filling needs first, then wants, then wishes. \"Needs 92% funded\", \"Not funded\".",
+    means: "the share of a goal's or layer's cost your plan pays for, most protected first: needs, then the layers the cut order cuts last, and what it cuts first comes last. \"Needs 92% funded\", \"Not funded\".",
     never: ["paid for", "covered", "met", "reached", "Not reached yet", "financed", "paid in full", "afforded"],
   },
   roomToSpare: {
     say: "room to spare",
-    means: "what the steady path holds above 100% funded, said in dollars and never as 101%.",
+    means: "what your plan holds above the core's cost, said in dollars and never as 101%.",
     never: ["101%", "surplus", "overfunded", "excess"],
   },
-  futures: {
-    say: "futures",
-    means: "the 1,000 made-up market histories your plan is replayed through, shown as 100 so each one is a dot. A count is always \"N of 100 futures\".",
-    never: ["scenarios", "simulations", "runs", "simulated markets", "trials", "paths", "markets (for a count of them)", "market histories (except in this definition and in How the plan works, where futures are explained)"],
+  markets: {
+    say: "market runs",
+    means: "the 1,000 made-up market histories your plan is replayed through. A chance is always a percentage of them: \"needs last to the end in 67% of market runs\". A single run is named \"a worse market\" or \"a better market\".",
+    never: ["scenarios", "simulations", "simulated markets", "trials", "paths", "futures (for a count of them)", "of 100 markets", "market histories (except in this definition and in How the plan works, where market runs are explained)"],
   },
 
   // The destination.
@@ -68,7 +95,7 @@ export const GLOSSARY = {
   },
   earliestFreedom: {
     say: "earliest freedom",
-    means: "the first month you could stop working, keeping today's saving, with everything funded on the steady path.",
+    means: "the first month you could stop working, keeping today's saving, with the core funded on your plan.",
     never: ["earliest retirement", "earliest date"],
   },
   nestEggAtFreedom: {
@@ -93,7 +120,7 @@ export const GLOSSARY = {
   },
   moneyRunsOut: {
     say: "money runs out",
-    means: "the month savings reach zero if returns come in at the middle case every year. Needs safe asks the same question across 100 futures.",
+    means: "the month savings reach zero if returns come in at the middle case every year. \"Needs last to the end in N% of market runs\" asks the same question across the runs.",
     never: ["depletion", "exhausted", "broke", "shortfall date"],
   },
   whatAYearCosts: {
@@ -115,7 +142,7 @@ export const GLOSSARY = {
   },
   needWantWish: {
     say: "need, want and wish",
-    means: "how much a goal matters. The plan funds needs first, then wants, then wishes. \"Leave out\" keeps a goal on the list but out of the plan.",
+    means: "how much a goal matters. Needs are funded first; the cut order sets what goes next. \"Leave out\" keeps a goal on the list but out of the plan.",
     never: ["tier (as a word on screen)", "essential", "discretionary", "nice to have", "priority 1", "bucket", "Skip"],
   },
   builtInCosts: {
@@ -228,7 +255,7 @@ export const GLOSSARY = {
 
 export type TermId = keyof typeof GLOSSARY;
 
-/** A definition as the info buttons show it: the term, then what it means. "Needs safe: in how many of 100 futures…". */
+/** A definition as the info buttons show it: the term, then what it means. "A worse market: one real market run…". */
 export const define = (id: TermId): string => {
   const { say, means } = GLOSSARY[id];
   return `${say.charAt(0).toUpperCase()}${say.slice(1)}: ${means}`;

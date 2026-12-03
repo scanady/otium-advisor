@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { retireMonth, TIER_LABEL, type Result, type Tier } from "../engine";
 import { estimate, percent } from "../format";
 import { hasPricedGoal, type Plan } from "../plan";
@@ -233,7 +233,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
             .map((n) => n.label.toLowerCase())
             .join(", ") || "the last layers"
         }.`
-      : "Everything funded, with room to spare.";
+      : "Every goal funded, with room to spare.";
   const priced = hasPricedGoal(plan);
 
   return (
@@ -506,29 +506,3 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
     </>
   );
 }
-
-/** One hundred possible futures as dots: how often everything is funded, made countable. */
-export const Futures = memo(function Futures({ lasts, needsLast }: { lasts: number; needsLast: number }) {
-  const green = Math.round(Math.max(0, Math.min(1, lasts)) * 100);
-  const amber = Math.max(0, Math.round(Math.max(0, Math.min(1, needsLast)) * 100) - green);
-  return (
-    <div className="futures" data-markets>
-      <div className="futures__grid" role="img" aria-label={`Of 100 possible futures: ${green} fund everything, ${amber} keep needs safe but cut wants, ${100 - green - amber} leave needs short.`}>
-        {Array.from({ length: 100 }, (_, i) => (
-          <i key={i} className={`futures__dot ${i < green ? "is-lasts" : i < green + amber ? "is-needs" : "is-short"}`} style={{ transitionDelay: `${i * 4}ms` }} />
-        ))}
-      </div>
-      <ul className="futures__key">
-        <li>
-          <i className="futures__dot is-lasts" /> <b>{green}</b> everything funded
-        </li>
-        <li>
-          <i className="futures__dot is-needs" /> <b>{amber}</b> needs safe, wants cut
-        </li>
-        <li>
-          <i className="futures__dot is-short" /> <b>{100 - green - amber}</b> needs not safe
-        </li>
-      </ul>
-    </div>
-  );
-});

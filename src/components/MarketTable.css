@@ -1,0 +1,55 @@
+/* The full per-goal table behind the worse and better lines: one click away, never open by default. */
+
+.mtable {
+  font-size: var(--text-sm);
+}
+
+.mtable summary {
+  cursor: pointer;
+  min-height: 24px;
+}
+
+.mtable table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.mtable th,
+.mtable td {
+  padding: 6px 8px;
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.mtable thead th {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--grey);
+}
+
+.mtable tbody th {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.mtable th:first-child {
+  text-align: left;
+}
+
+.mtable tbody tr {
+  border-top: 1px solid var(--rule);
+}
+
+.mtable td[data-state="cut"] {
+  color: var(--tier-want-ink);
+  font-weight: 600;
+}
+
+.mtable td[data-state="part"] {
+  color: var(--tier-want-ink);
+}
+
+.mtable td[data-state="funded"] {
+  color: var(--text);
+}

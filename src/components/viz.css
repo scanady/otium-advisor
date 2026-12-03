@@ -215,3 +215,22 @@
     padding-block: 12px;
   }
 }
+
+/* The plan's layers in the order it protects them: built-in costs and needs, then what the cut order cuts last, to first. */
+
+.tiers__seg--needs {
+  background: var(--primary-soft);
+}
+
+.tiers__key--needs {
+  background: var(--tier-need);
+}
+
+.tiers__seg--legacy {
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+}
+
+.tiers__seg--legacy .tiers__fill,
+.tiers__key--legacy {
+  background: var(--teal);
+}

@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo } from "react";
 import { project, type Result } from "../engine";
-import { estimate, money, outOf100 } from "../format";
+import { estimate, money, percent } from "../format";
 import { isBlankPlan, type LegacyMode, type Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { hrefTo } from "../routes";
@@ -44,6 +44,8 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
   }, [deferred, today]);
   const blank = isBlankPlan(plan);
   const lastAge = Math.max(...plan.people.map((p) => p.lifeExpectancy));
+  const funded = result.onPlan.layers.find((l) => l.layer === "legacy")?.items[0]?.funded ?? 1;
+  const worse = result.odds.markets?.worse.leave ?? null;
 
   return (
     <section className="sec" id="legacy" aria-labelledby="ge-legacy">
@@ -85,12 +87,23 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
       <p className="comment as-legacy-comment">
         {plan.legacy.mode === "spend" ? (
           <>
-            You're planning to end at zero. Everything is funded in <b data-markets>{outOf100(result.odds.lasts)}</b> futures; anything left is incidental.
+            You're planning to end at zero, so there is nothing to leave and nothing to cut here; anything left is incidental.
           </>
         ) : (
           <>
-            You'd start freedom with a nest egg of <b>{estimate(result.requirement.nestEgg)}</b> and plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars. In{" "}
-            <b data-markets>{outOf100(result.odds.legacy)}</b> futures you still have that much at the end.
+            You'd start freedom with a nest egg of <b>{estimate(result.requirement.nestEgg)}</b> and plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars.{" "}
+            On your plan {funded >= 0.995 ? "that is funded" : `${percent(funded)} of it is funded`}.{" "}
+            {worse && (
+              <span data-markets>
+                {worse.funded < 0.995 ? (
+                  <>
+                    In a worse market you'd leave <b>{estimate(worse.amount)}</b> instead.
+                  </>
+                ) : (
+                  <>Even in a worse market you'd still leave it.</>
+                )}
+              </span>
+            )}
           </>
         )}{" "}
         On today's path your heirs would receive <b>{estimate(Math.max(0, result.toHeirs))}</b> after their tax, home and other assets included.{" "}

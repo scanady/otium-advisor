@@ -213,12 +213,8 @@
 }
 
 /* ---- Stats */
-.ov-stat--futures {
-  grid-column: span 5;
-}
-
 .ov-stat--egg {
-  grid-column: span 7;
+  grid-column: 1 / -1;
 }
 
 .ov-stat {

@@ -79,17 +79,6 @@ describe("project", () => {
     expect(r.incomeAtFreedom).toBeCloseTo(50_000, 6);
   });
 
-  it("tiers cover built-in costs before needs before wants before wishes", () => {
-    const r = run(samplePlan());
-    const [base, need, want, wish] = r.tiers;
-    expect(base.tier).toBe("base");
-    expect(base.cumulativeNestEgg).toBeLessThan(need.cumulativeNestEgg);
-    expect(need.cumulativeNestEgg).toBeLessThan(want.cumulativeNestEgg);
-    expect(want.cumulativeNestEgg).toBeLessThanOrEqual(wish.cumulativeNestEgg);
-    expect(wish.cumulativeNestEgg).toBeCloseTo(r.requirement.nestEgg, 0);
-    expect(base.covered).toBeGreaterThanOrEqual(need.covered);
-  });
-
   it("cost lines (excluding fees) add up to the nest egg", () => {
     for (const mode of ["spend", "preserve"] as const) {
       const r = run({ ...samplePlan(), legacy: { mode, target: 0, countAssets: true } });
@@ -318,18 +307,18 @@ describe("retiring at different times", () => {
 });
 
 describe("odds", () => {
-  it("are deterministic, and fully funding needs makes them more likely to last than the whole plan", () => {
+  it("are deterministic, and the needs hold at least as often as the core of the plan", () => {
     const plan = samplePlan();
     const a = project(plan, { today, runs: 400 }).odds;
     const b = project(plan, { today, runs: 400 }).odds;
-    expect(a.lasts).toBe(b.lasts);
-    expect(a.needsLast).toBeGreaterThanOrEqual(a.lasts);
+    expect(a.needsLast).toBe(b.needsLast);
+    expect(a.needsLast).toBeGreaterThanOrEqual(a.markets!.coreHolds);
   });
 
   it("saving more never lowers the odds", () => {
     const plan = samplePlan();
-    const a = project(plan, { today, runs: 400 }).odds.lasts;
-    const b = project(withContribution(plan, 15_000), { today, runs: 400 }).odds.lasts;
+    const a = project(plan, { today, runs: 400 }).odds.markets!.coreHolds;
+    const b = project(withContribution(plan, 15_000), { today, runs: 400 }).odds.markets!.coreHolds;
     expect(b).toBeGreaterThanOrEqual(a);
   });
 });
@@ -496,7 +485,7 @@ describe("spouse, survivor, mix and guardrail", () => {
     const plan = { ...samplePlan(), savings: { ...samplePlan().savings, balance: 2_600_000 } };
     const without = project(plan, { today, skipEarliest: true });
     const withRule = project({ ...plan, investing: { ...plan.investing, guardrail: { behind: 0.2, cut: 0.25 } } }, { today, skipEarliest: true });
-    expect(withRule.odds.lasts).toBeGreaterThan(without.odds.lasts);
+    expect(withRule.odds.cutShare).toBeGreaterThan(without.odds.cutShare);
     expect(withRule.odds.needsLast).toBe(without.odds.needsLast);
     expect(withRule.odds.cutShare).toBeGreaterThan(0);
   });
@@ -548,7 +537,7 @@ describe("hostile figures", () => {
   it("keeps a flat withdrawal tax of 100% finite", () => {
     const p = samplePlan();
     const r = run({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto: false, withdrawalTax: 1 } });
-    for (const x of [r.requirement.nestEgg, r.requirement.legacyPV, r.incomePV, r.requiredMonthly!, ...r.goals.map((g) => g.nestEggShare), ...r.tiers.map((t) => t.slice)]) {
+    for (const x of [r.requirement.nestEgg, r.requirement.legacyPV, r.incomePV, r.requiredMonthly!, ...r.goals.map((g) => g.nestEggShare)]) {
       expect(Number.isFinite(x)).toBe(true);
     }
   });

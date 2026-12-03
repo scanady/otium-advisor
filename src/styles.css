@@ -2312,7 +2312,7 @@ details > summary::-webkit-details-marker {
 
 @media (min-width: 861px) {
   .sidebar {
-    overflow-y: auto;
+    overflow-y: auto; /* scroll-ok: the fixed navigation on a short window; it is chrome, not a view */
   }
 }
 
@@ -2766,7 +2766,7 @@ a.btn {
   display: block;
   max-height: 4.2em;
   line-height: var(--lh-snug);
-  overflow: auto;
+  overflow: auto; /* scroll-ok: raw error details in a notice, capped at three lines */
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
   white-space: pre-wrap;

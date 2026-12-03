@@ -2,14 +2,16 @@ import { ExternalLink, Lock, RotateCcw } from "lucide-react";
 import { Fragment, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
 import { describeChanges } from "../../changes";
-import { blindSpots, confidenceOf, isUndoable, recordDecision, setActionDone, undoDecision, type Option, type Recorded } from "../../decisions";
-import { safe } from "../../decisions/objective";
+import { betterCell, blindSpots, confidenceOf, isUndoable, marketChange, meetsBars, metricsOf, planCell, recordDecision, setActionDone, undoDecision, worseCell, type Cell, type Option, type Recorded } from "../../decisions";
+import { missedWords } from "../../decisions/objective";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
-import { duration, estimate, fundedPercent, futuresChange, monthLabel, outOf100, percent, plural, points, signed } from "../../format";
+import { chancePercent, duration, estimate, fundedPercent, monthLabel, percent, plural, points } from "../../format";
 import { nameOf } from "../../people";
 import type { Result } from "../../engine";
-import type { DecisionMetrics, Plan } from "../../plan";
+import type { DecisionMetrics, Objective, Plan } from "../../plan";
+import { Define } from "../../components/answer";
+import { DEFINITIONS } from "../../narrative";
 import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";
 import { betweenFor, type Dial } from "./between";
@@ -20,22 +22,12 @@ import { RestsOn } from "./RestsOn";
 import { AdvisorChip, dateText } from "./shared";
 
 
-/** What an option does, as the figures every option is priced in. */
-const metricsOf = (r: Result): DecisionMetrics => ({
-  fundedRatio: r.fundedRatio,
-  lasts: r.odds.lasts,
-  needsLast: r.odds.needsLast,
-  freedom: r.timeline.freedom,
-  legacy: r.toHeirs,
-  cutShare: r.odds.cutShare,
-  taxRate: r.taxRate,
-});
-
-/** What an option does beyond the four figures every option has. */
+/** What an option does beyond the figures every option has. */
 function extras(m: DecisionMetrics): string[] {
   const out: string[] = [];
   if (m.taxRate !== undefined) out.push(`${percent(m.taxRate)} of withdrawals to tax`);
   if (m.cutShare !== undefined && m.cutShare > 0.005) out.push(`trims in ${percent(m.cutShare)} of years`);
+  out.push(`heirs get about ${estimate(m.legacy)} after tax`);
   return out;
 }
 
@@ -50,26 +42,46 @@ function Change({ value, format, better }: { value: number; format: (n: number) 
   return <span className={`gd-chg${good ? " gd-chg--good" : ""}`}>{format(value)}</span>;
 }
 
-/** The four figures, in the columns options are compared in; on the option you're weighing, each with what it changes. */
-function Figures({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | null }) {
+/** The columns options are compared in. How rare each market is sits in its definition, not its name. */
+const COLUMNS = ["On plan", "Worse market", "Better market", "Freedom date"] as const;
+
+/** One cell: what the option does there, in goals, with what it changes against the option being weighed. */
+function PriceCell({ label, cell, markets, children }: { label: string; cell: Cell; markets?: boolean; children?: ReactNode }) {
+  return (
+    <span className={`gd-opt__fig gd-opt__fig--${cell.tone}`} data-label={label} data-markets={markets ? "" : undefined}>
+      <b>{cell.text}</b>
+      {cell.sub && <small>{cell.sub}</small>}
+      {children}
+    </span>
+  );
+}
+
+const Changes = ({ list }: { list: { text: string; good: boolean }[] }) => (
+  <>
+    {list.map((c) => (
+      <span key={c.text} className={`gd-chg${c.good ? " gd-chg--good" : ""}`}>
+        {c.text}
+      </span>
+    ))}
+  </>
+);
+
+/** The four columns: on your plan, a worse market, a better market, and the freedom date; on the option you're weighing, each with what it changes. */
+function Figures({ m, base, obj }: { m: DecisionMetrics; base: DecisionMetrics | null; obj: Objective }) {
   return (
     <span className="gd-opt__figs">
-      <span className="gd-opt__fig" data-label="Needs safe" data-markets>
-        {outOf100(m.needsLast)}
-        {base && <Change value={(m.needsLast - base.needsLast) * 100} format={futuresChange} better="up" />}
-      </span>
-      <span className="gd-opt__fig" data-label="Everything funded" data-markets>
-        {outOf100(m.lasts)}
-        {base && <Change value={(m.lasts - base.lasts) * 100} format={futuresChange} better="up" />}
-      </span>
-      <span className="gd-opt__fig" data-label="Freedom">
-        {monthLabel(m.freedom)}
+      <PriceCell label={COLUMNS[0]} cell={planCell(m)}>
+        {base && <Change value={(m.coreOnPlan - base.coreOnPlan) * 100} format={points} better="up" />}
+      </PriceCell>
+      <PriceCell label={COLUMNS[1]} cell={worseCell(m, obj)} markets>
+        {base && <Changes list={marketChange(base.worse, m.worse, "worse")} />}
+      </PriceCell>
+      <PriceCell label={COLUMNS[2]} cell={betterCell(m)} markets>
+        {base && <Changes list={marketChange(base.better, m.better, "better")} />}
+      </PriceCell>
+      <PriceCell label={COLUMNS[3]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
         {base && <Change value={m.freedom - base.freedom} format={(n) => `${duration(Math.abs(n))} ${n < 0 ? "sooner" : "later"}`} better="down" />}
-      </span>
-      <span className="gd-opt__fig" data-label="To heirs, after tax">
-        {estimate(m.legacy)}
-        {base && <Change value={m.legacy - base.legacy} format={(n) => signed(n, estimate)} better="up" />}
-      </span>
+      </PriceCell>
     </span>
   );
 }
@@ -134,7 +146,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   // The plan with the dial where it is, projected live: the steady path at once, the market histories a moment later.
   const draft = useMemo(() => (onBetween && spec ? spec.apply(plan, dial) : null), [onBetween, spec, plan, dial]);
   const projection = useProjection(useDeferredValue(draft), today, result);
-  const betweenMetrics = projection.result ? metricsOf(projection.result) : null;
+  const betweenMetrics = projection.result?.odds.markets ? metricsOf(projection.result) : null;
 
   const base = evaluated.find((e) => e.option.current)?.metrics ?? null;
   const betweenOption: Option | null = onBetween && spec ? { id: BETWEEN, label: spec.label(dial), detail: "", apply: (p) => spec.apply(p, dial), actions: spec.actions(dial) } : null;
@@ -188,14 +200,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     onDecided(current.label);
   };
 
-  // When nothing keeps needs safe, what would is listed first, and everything that falls short beneath it.
+  // When nothing meets both bars, what would is listed first, and everything that falls short beneath it.
   const rows = showAll ? evaluated : visible;
-  const bar = outOf100(plan.objective.needsSafe);
-  const reaching = (e: (typeof rows)[number]) => !!e.metrics && safe(e.metrics, plan.objective);
+  const reaching = (e: (typeof rows)[number]) => !!e.metrics && meetsBars(e.metrics, plan.objective);
   const groups: { title: string | null; rows: typeof rows }[] = shortfall?.reaches.length
     ? [
-        { title: `What would keep needs safe in ${bar} futures`, rows: rows.filter(reaching) },
-        { title: `What falls short of ${bar}`, rows: rows.filter((e) => !reaching(e)) },
+        { title: "What would meet both bars", rows: rows.filter(reaching) },
+        { title: "What falls short", rows: rows.filter((e) => !reaching(e)) },
       ]
     : [{ title: null, rows }];
 
@@ -218,10 +229,6 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const who = d.advisor === "you" ? "For the two of you" : `${ADVISORS[d.advisor].title} can help`;
   // What the selected option changes, on its own row: not for the plan as it stands.
   const weighing = (id: string, m: DecisionMetrics | null) => (picked === id && m && base && !d.options.find((o) => o.id === id)?.current ? base : null);
-  const fundedNote = (m: DecisionMetrics) => {
-    const diff = Math.round((Math.min(m.fundedRatio, 9.99) - Math.min(base!.fundedRatio, 9.99)) * 100);
-    return `Steady path ${fundedPercent(m.fundedRatio)} funded${diff !== 0 ? ` (${points(diff)})` : ""}`;
-  };
   const hasDetails = !!((pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
 
   return (
@@ -266,13 +273,11 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         <section className="gd-record" aria-label="What you decided">
           <p>
             <b>Decided: {record.choiceLabel}</b>
-            {record.metrics && !safe(record.metrics, plan.objective) && <span className="tag gd-tag--short">Best compromise</span>}
+            {record.metrics && !meetsBars(record.metrics, plan.objective) && <span className="tag gd-tag--short">Best compromise</span>}
             {record.recommended !== null && <span className="note">{record.choice === record.recommended ? " — as recommended" : " — the advisor recommended something else"}</span>}
           </p>
-          {record.metrics && !safe(record.metrics, plan.objective) && (
-            <p className="note">
-              Needs were safe in {outOf100(record.metrics.needsLast)} futures when you chose it, short of your {outOf100(plan.objective.needsSafe)}.
-            </p>
+          {record.metrics && !meetsBars(record.metrics, plan.objective) && (
+            <p className="note">When you chose it, it fell short of your bars: {missedWords(record.metrics, plan.objective)}.</p>
           )}
           <p className="note">
             {dateText(record.date)}
@@ -336,28 +341,34 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {shortfall && (
             <section className="gd-short" aria-label="Where this stands">
               <p>
-                <b>
-                  No option here keeps needs safe in {bar} futures.
-                </b>{" "}
-                The plan as it stands manages <span data-markets>{outOf100(shortfall.now)}</span>, short of the {bar} you set as your bar.
+                <b>No option here meets both bars.</b> You asked for freedom funded on your plan.
+              </p>
+              <p>
+                As it stands the plan has the core {fundedPercent(shortfall.core)} funded.
+              </p>
+              <p data-markets>
+                You asked for needs to last to the end in at least {chancePercent(shortfall.bar)} of market runs. Today it is <b>{chancePercent(shortfall.needs)}</b>.
               </p>
               <p className="note">
-                {shortfall.reaches.length > 0 ? "What would reach it is priced below. " : "No single change here reaches it. "}
-                {shortfall.compromise ? `If you won't do that, the best compromise is marked: it improves things but doesn't reach ${bar}.` : ""}
+                {shortfall.reaches.length > 0 ? "What would meet them is priced below. " : "No single change here meets them. "}
+                {shortfall.compromise ? "If you won't do that, the best compromise is marked: it improves things but doesn't meet both." : ""}
               </p>
             </section>
           )}
           <fieldset className="gd-options">
             <legend className="gd-h">{record ? "Options, priced from the plan as it is now" : "Options, priced on your plan"}</legend>
             {d.priced && (
-              <div className="gd-options__cols" aria-hidden>
+              <div className="gd-options__cols">
                 <i />
                 <i />
                 <span className="gd-opt__figs">
-                  <span>Needs safe</span>
-                  <span>Everything funded</span>
-                  <span>Freedom</span>
-                  <span>To heirs, after tax</span>
+                  {COLUMNS.map((c) => (
+                    <span key={c}>
+                      {c}
+                      {c === COLUMNS[1] && <Define term="Worse market">{DEFINITIONS.worse}</Define>}
+                      {c === COLUMNS[2] && <Define term="Better market">{DEFINITIONS.better}</Define>}
+                    </span>
+                  ))}
                 </span>
               </div>
             )}
@@ -381,7 +392,6 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                         {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                         {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
                         {advice.recommended === o.id && o.caveat && <span className="note gd-opt__out">{o.caveat}</span>}
-                        {against && metrics && <span className="note">{fundedNote(metrics)}</span>}
                         {picked === o.id && changes.length > 0 && (
                           <span className="note gd-opt__changes">
                             <b>What changes:</b> {changes.slice(0, SHOWN_CHANGES).join(" · ")}
@@ -389,7 +399,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                           </span>
                         )}
                       </span>
-                      {d.priced && (metrics ? <Figures m={metrics} base={against} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
+                      {d.priced && (metrics ? <Figures m={metrics} base={against} obj={plan.objective} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
                     </label>
                   );
                 })}
@@ -404,10 +414,9 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                       <b>Something between</b>
                     </span>
                     <span className="note">{onBetween ? spec.label(dial) : "Stop anywhere between the options above, and see what the plan does."}</span>
-                    {onBetween && betweenMetrics && base && <span className="note">{fundedNote(betweenMetrics)}</span>}
                   </span>
                 </label>
-                {onBetween && betweenMetrics && <Figures m={betweenMetrics} base={base} />}
+                {onBetween && betweenMetrics && <Figures m={betweenMetrics} base={base} obj={plan.objective} />}
                 {onBetween && <div className="gd-dials">{spec.controls(dial, (patch) => setDial((v) => ({ ...v, ...patch })))}</div>}
               </div>
             )}
@@ -417,7 +426,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
               {showAll ? "Fold the options that come out the same" : "Show the options that come out the same"}
             </button>
           )}
-          {onBetween && settling && <p className="note">Working out the futures for this point…</p>}
+          {onBetween && settling && <p className="note">Working out the market runs for this point…</p>}
 
           <section className="gd-advice" aria-label="The advisor's view">
             {!shortfall && (

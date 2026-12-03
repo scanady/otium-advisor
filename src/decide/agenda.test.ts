@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { advisorView, priceDecisions, recordDecision } from "../decisions";
+import { advisorView, decisionsFor, priceDecisions, recordDecision } from "../decisions";
 import { applyDerived } from "../derive";
 import { project } from "../engine";
 import { listFigures, materiality } from "../figures";
 import { advise } from "../guidance";
 import { blankPlan, samplePlan, type Plan } from "../plan";
-import { buildAgenda, FIGURES_ID, GOALS_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
+import { GOALS_ID } from "../decisions";
+import { buildAgenda, FIGURES_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
 import { putAsked, putHandled, putLater } from "./parking";
 import { stableView } from "./stableView";
 
 const today = new Date(2026, 11, 1);
 
-function agendaOf(plan: Plan, extra: { parked?: Parked; checkin?: CheckinStep[]; held?: string[]; finished?: Finished[] } = {}) {
+function agendaOf(plan: Plan, extra: { parked?: Parked; checkin?: CheckinStep[]; held?: string[]; finished?: Finished[]; raised?: Record<string, string> } = {}) {
   const view = advisorView(plan, null, materiality(plan, listFigures(plan), today), today);
   const reminders = advise(plan, project(plan, { today, runs: 0 }), today);
-  return { view, agenda: buildAgenda({ plan, view, reminders, levers: [], checkin: extra.checkin ?? [], parked: extra.parked ?? NOTHING_PARKED, held: extra.held, finished: extra.finished }) };
+  return { view, agenda: buildAgenda({ plan, view, reminders, levers: [], checkin: extra.checkin ?? [], parked: extra.parked ?? NOTHING_PARKED, held: extra.held, finished: extra.finished, raised: extra.raised }) };
 }
 
 describe("agenda", () => {
@@ -199,6 +200,24 @@ describe("agenda", () => {
     const { agenda: none } = agendaOf(blank);
     expect(none).toMatchObject({ items: [], now: [], later: [], decided: [], count: 0, first: null });
     expect(nextAfter(none, "freedom-date")).toBeNull();
+  });
+});
+
+describe("moves raised by a check-in", () => {
+  it("go in Now with their reason, and a decision already made is open again", () => {
+    const plan = samplePlan();
+    const why = "Your invested total is under the warning line.";
+    const raised = agendaOf(plan, { raised: { "freedom-date": why } }).agenda;
+    const date = raised.byId.get("freedom-date")!;
+    expect(date).toMatchObject({ group: "now", urgency: "now", state: "revisit" });
+    expect(date.why).toContain(why);
+    expect(raised.now.map((i) => i.id)).toContain("freedom-date");
+
+    // Decided before: it comes back, rather than staying among the decided.
+    const d = decisionsFor(plan, today).find((x) => x.key === "freedom-date")!;
+    const decided = recordDecision(plan, d, { ...d.options[0], apply: undefined }, { agreed: [true, true], note: "", advice: { recommended: null, reason: "", flip: null }, metrics: null }, today);
+    expect(agendaOf(decided).agenda.byId.get("freedom-date")!.group).toBe("decided");
+    expect(agendaOf(decided, { raised: { "freedom-date": why } }).agenda.byId.get("freedom-date")!.group).toBe("now");
   });
 });
 

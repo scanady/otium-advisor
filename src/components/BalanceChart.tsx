@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { axisMoney, estimate } from "../format";
 import "./BalanceChart.css";
 
-export type Tone = "ink" | "green" | "grey" | "red";
+export type Tone = "ink" | "blue" | "green" | "amber" | "grey" | "red";
 
 export interface ChartSeries {
   id: string;
@@ -39,7 +39,9 @@ interface Props {
 
 const TONE: Record<Tone, string> = {
   ink: "var(--ink)",
+  blue: "var(--primary)",
   green: "var(--green)",
+  amber: "var(--amber)",
   grey: "var(--grey-mid)",
   red: "var(--red)",
 };
@@ -169,23 +171,31 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
           .map((s) => (
             <path key={`${s.id}-a`} d={areaPath(s.values)} className={`bchart__area bchart__area--${s.tone}`} />
           ))}
-        {markers
-          .map((mk) => ({ mk, i: indexOfYear(mk.year) }))
-          .filter(({ i }) => i >= 0)
-          .sort((a, b) => a.i - b.i)
-          .map(({ mk, i }, k, all) => {
-            // Labels of markers within ~90px of the previous one drop a line so they don't collide.
-            let row = 0;
-            for (let j = k - 1; j >= 0 && x(i) - x(all[j].i) < 90; j--) row++;
-            return (
-              <g key={`${mk.year}-${mk.label}`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
-                <line x1={x(i)} x2={x(i)} y1={M.top - 4} y2={M.top + plotH} />
-                <text x={x(i) + 5} y={M.top + 6 + row * 14}>
-                  {mk.label}
-                </text>
-              </g>
-            );
-          })}
+        {(() => {
+          // Each label takes the first line where it doesn't overlap one already placed; near the right edge it sits left of its line.
+          const placed: { from: number; to: number; row: number }[] = [];
+          return markers
+            .map((mk) => ({ mk, i: indexOfYear(mk.year) }))
+            .filter(({ i }) => i >= 0)
+            .sort((a, b) => a.i - b.i)
+            .map(({ mk, i }) => {
+              const w = mk.label.length * 7;
+              const flip = x(i) + 5 + w > width - M.right;
+              const from = flip ? x(i) - 5 - w : x(i) - 2;
+              const to = flip ? x(i) - 2 : x(i) + 5 + w;
+              let row = 0;
+              while (placed.some((p) => p.row === row && p.from < to && from < p.to)) row++;
+              placed.push({ from, to, row });
+              return (
+                <g key={`${mk.year}-${mk.label}`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
+                  <line x1={x(i)} x2={x(i)} y1={M.top - 4} y2={M.top + plotH} />
+                  <text x={flip ? x(i) - 5 : x(i) + 5} y={M.top + 6 + row * 14} textAnchor={flip ? "end" : undefined}>
+                    {mk.label}
+                  </text>
+                </g>
+              );
+            });
+        })()}
         {series.map((s) => (
           <path
             key={s.id}

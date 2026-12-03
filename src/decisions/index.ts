@@ -1,5 +1,9 @@
+export { betterCell, coreFunded, listNames, marketChange, meetsBars, needsHeld, planCell, worseCell, BETTER, WORSE } from "./answer";
+export type { Cell } from "./answer";
 export { buildContext } from "./context";
-export { byObjective, compareMetrics, decisionMetrics, explain } from "./objective";
+export { GOALS_ID, whatYouCanDo } from "./moves";
+export type { Move } from "./moves";
+export { byObjective, compareMetrics, decisionMetrics, explain, metricsOf } from "./objective";
 export { latestRecord, setActionDone, standingActions } from "./records";
 export { decisionsFor, STAGES } from "./registry";
 export { heldUp, isOpen, recordDecision, stampBasis, statusOf } from "./status";

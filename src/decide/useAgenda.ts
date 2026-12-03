@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LeverImpact } from "../engine";
 import type { Recommendation } from "../guidance";
+import { whatYouCanDo } from "../decisions";
 import type { Plan } from "../plan";
+import { trackingOf } from "../review";
 import { checkinItems } from "../pages/decide/checkin/items";
 import { useDraftVersion } from "../pages/decide/checkin/draft";
 import type { AdvisorState } from "../useAdvisor";
@@ -89,12 +91,19 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   const [heldVersion, setHeldVersion] = useState(0);
   const [finished, setFinished] = useState<Finished[]>([]);
   const [doneIds, setDoneIds] = useState<string[]>([]);
+  // A check-in that finds the invested total under the warning line puts the moves that help in a worse market in Now.
+  const raised = useMemo(() => {
+    if (!steady || !advisor || advisor.updating || steps.length === 0 || !trackingOf(steady, today)?.under) return undefined;
+    const why: Record<string, string> = {};
+    for (const m of whatYouCanDo(steady, advisor.priced, today)) why[m.itemId] ??= `Your invested total is under the warning line, so a worse market is the likelier path. ${m.label}: in a worse market, ${m.effect}.`;
+    return Object.keys(why).length ? why : undefined;
+  }, [steady, advisor, steps, today]);
   const agenda = useMemo(
     () =>
       steady && view
-        ? buildAgenda({ plan: steady, view, reminders, levers, checkin: steps.map(({ id, title, why, done: d }) => ({ id, title, why, done: d })), parked: parking.parked, held: held.current, finished })
+        ? buildAgenda({ plan: steady, view, reminders, levers, checkin: steps.map(({ id, title, why, done: d }) => ({ id, title, why, done: d })), parked: parking.parked, held: held.current, finished, raised })
         : null,
-    [steady, view, reminders, levers, steps, parking.parked, finished, heldVersion],
+    [steady, view, reminders, levers, steps, parking.parked, finished, heldVersion, raised],
   );
   useEffect(() => {
     if (!agenda || !ready) return;
