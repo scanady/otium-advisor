@@ -1,4 +1,8 @@
-# Capturing the interface in every test household
+# Reviewing the interface
+
+[← Back to the README](../README.md)
+
+## Capturing every test household
 
 Every household in `src/fixtures/households.ts` is opened in a throwaway dev server and photographed, so a
 change to the interface can be looked at in the states the sample never reaches (blank, one person, retired,
@@ -11,7 +15,7 @@ port 5330.
 
 A second recipe further down, *Checks mode*, measures every household instead of photographing it (sideways scroll, tab title, headings, target sizes, text sizes), on its own server (port 5420, `/tmp/otium-checks/`).
 
-## 1. Start the server
+### 1. Start the server
 
 ```sh
 mkdir -p /tmp/otium-capture
@@ -21,7 +25,7 @@ PLAN_FILE=/tmp/otium-capture/plan.json npx vite --port 5330 --strictPort --open 
 (The server reads the plan file on every request, so the recipe swaps households by rewriting it. Never point
 `PLAN_FILE` at a real plan. The headless-browser daemon needs the empty folder `/home/sean/_dev/haus-advisor` to exist.)
 
-## 2. Run the recipe
+### 2. Run the recipe
 
 Paste the block into an eval cell (`language: js`, `timeout: 3600`). Set `ONLY` to a list of household ids to
 capture a few. It writes `/tmp/otium-review/<household>/<theme>-<width>-<page>.png` and prints a summary, with a
@@ -181,7 +185,7 @@ await tab.close();
 return { ...report, seconds: Math.round((Date.now() - started) / 1000), consoleErrors: errors.slice(0, 20) };
 ```
 
-## 3. Stop the server
+### 3. Stop the server
 
 ```sh
 pkill -f "vite --port 5330"
@@ -189,7 +193,7 @@ pkill -f "vite --port 5330"
 
 Then open the pictures under `/tmp/otium-review/<household>/` (or diff two runs with `tab.diffScreenshot`).
 
-# Checks mode: measuring every household instead of looking at it
+## Checks mode: measuring every household instead of looking at it
 
 `npm run check` (typecheck, the static checks, the tests) catches what source text can show. This recipe catches what only a
 rendered page can: every household × page × {1440, 390 wide} × {light, dark} is opened and measured, and the result is a
@@ -211,7 +215,7 @@ What each column means (a failure names the page and the element):
 | `font` | Every size of text on the page is one of the `--text-*` tokens as it computes at this width (code inside a sentence is `--text-code`, a fraction of its parent, and is skipped). |
 | `console` | No console error or uncaught exception while a household's pages were visited. |
 
-## Run it
+### Run it
 
 ```sh
 mkdir -p /tmp/otium-checks
@@ -496,7 +500,7 @@ const lines = [...merged.values()]
 return { seconds: Math.round((Date.now() - started) / 1000), failed: failures.length, distinct: merged.size, lines };
 ```
 
-## Stop the server
+### Stop the server
 
 ```sh
 pkill -f "vite --port 5420"

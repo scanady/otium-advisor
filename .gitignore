@@ -5,3 +5,6 @@ data/
 
 # Made-up plan used by `npm run sample`
 .sample/
+
+# Local working files from the impeccable design skill
+.impeccable/
