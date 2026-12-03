@@ -29,7 +29,7 @@ The name: *otium* is what the Romans called the time after a working life, spent
 
 ### Who it's for
 
-Individuals and couples in the US who want to understand their own retirement plan. Maybe you're doing it yourself. Maybe you have an advisor and want to check the numbers and come with better questions. Otium knows US tax and Social Security rules. You don't need to be a finance expert: if you can roughly say what you have, what you earn and what you want, Otium does the rest.
+Couples in the US planning their future together, and individuals too. Otium is designed around two people deciding as one: each says what matters in their own words, differences come out, and decisions are recorded only when both agree. Planning alone works the same way, minus the second voice. Maybe you're doing it yourself. Maybe you have an advisor and want to check the numbers and come with better questions. Otium knows US tax and Social Security rules. You don't need to be a finance expert: if you can roughly say what you have, what you earn and what you want, Otium does the rest.
 
 ## Try it in 2 minutes
 
