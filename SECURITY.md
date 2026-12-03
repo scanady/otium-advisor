@@ -14,7 +14,7 @@
 Please report via one of the following channels:
 
 - **GitHub private security advisory**: use the [Report a Vulnerability](../../security/advisories/new) link in the Security tab
-- **Email**: sean.canady@ifoundry.com
+- **Email**: protect@ifoundry.com
 
 ### What to include
 
