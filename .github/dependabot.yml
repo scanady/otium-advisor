@@ -1,0 +1,37 @@
+# Dependabot version updates — applied by engineering-github-repo-standards
+# Docs: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+#
+# Add or remove ecosystems below to match this repo. Common values:
+#   npm, pip, gomod, maven, gradle, bundler, cargo, composer, nuget, docker
+#
+# `github-actions` is enabled below for every repo — workflows benefit from
+# version pinning regardless of language.
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      # Batch all GitHub Actions bumps into a single weekly PR instead of
+      # one PR per action. Avoids PR sprawl on fresh hardening runs where
+      # several action versions are behind upstream.
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    labels:
+      - "dependencies"
