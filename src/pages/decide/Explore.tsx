@@ -6,9 +6,9 @@ import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from ".
 import { NumberField, Segmented, Slider } from "../../components/fields";
 import { matchingPreset, sameNumber } from "../../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, TIER_LABEL, yearOfMonth, type LeverImpact, type Result } from "../../engine";
-import { ageLabel, duration, estimate, fundedPercent, futuresChange, money, monthLabel, monthLabelLong, outOf100, percent, points, rate } from "../../format";
+import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate } from "../../format";
 import { nameOf } from "../../people";
-import { futuresSegments, steadyPathSegments, type Segment } from "../../narrative";
+import { betterSegments, marketsSegments, onPlanSegments, planRunsOut, worseSegments, type Segment } from "../../narrative";
 import { cancelSale, downsize, downsizeOf, removeAsset, upkeepOf, type Downsize } from "../../assets";
 import {
   ASSUMPTION_PRESETS,
@@ -30,6 +30,7 @@ import { retireAgeMax } from "../../components/PlanThroughField";
 import { withMonthlySaving } from "../../decisions/helpers";
 import "./Explore.css";
 import { describeChanges } from "../../changes";
+import { MarketTable } from "../../components/MarketTable";
 
 /* ------------------------------------------------------------ helpers */
 
@@ -151,40 +152,41 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
       </p>
     );
   }
-  const dFunded = (now.fundedRatio - base.fundedRatio) * 100;
-  const dLasts = (now.odds.lasts - base.odds.lasts) * 100;
+  const dCore = (now.onPlan.coreCoverage - base.onPlan.coreCoverage) * 100;
+  const [was, is] = [base.odds.markets, now.odds.markets];
+  const dHolds = was && is ? (is.coreHolds - was.coreHolds) * 100 : 0;
   const total = list.reduce((n, d) => n + Math.abs(d.funded), 0);
   const [top, second] = list;
-  const needs = (
+  const needs = is && (
     <>
-      Needs are safe in <b>{outOf100(now.odds.needsLast)}</b> futures{Math.abs(now.odds.needsLast - base.odds.needsLast) >= 0.005 ? ` (${outOf100(base.odds.needsLast)} in your plan)` : ""}.
+      Needs last to the end in <b>{chancePercent(is.needsHold)}</b> of market runs{was && Math.abs(is.needsHold - was.needsHold) >= 0.005 ? `, ${chancePercent(was.needsHold)} in your plan` : ""}.
     </>
   );
-  if (Math.abs(dFunded) < 0.5 && Math.abs(dLasts) < 0.5) {
+  if (Math.abs(dCore) < 0.5 && Math.abs(dHolds) < 0.5) {
     return (
       <p className="comment" data-markets>
         These changes barely move the outcome. {needs}
       </p>
     );
   }
+  const [from, to] = [fundedPercent(base.onPlan.coreCoverage), fundedPercent(now.onPlan.coreCoverage)];
   return (
     <p className="comment" data-markets>
-      {fundedPercent(base.fundedRatio) === fundedPercent(now.fundedRatio) ? (
+      {from === to ? (
         <>
-          Funding stays at <b>{fundedPercent(now.fundedRatio)}</b>
+          On your plan the core stays <b>{to}</b> funded.
         </>
       ) : (
         <>
-          Funding goes from <b>{fundedPercent(base.fundedRatio)}</b> to <b>{fundedPercent(now.fundedRatio)}</b>
+          On your plan the core goes from <b>{from}</b> to <b>{to}</b> funded.
         </>
-      )}
-      , and everything funded in {outOf100(base.odds.lasts) === outOf100(now.odds.lasts) ? "stays at " : "goes "}
-      {outOf100(base.odds.lasts) === outOf100(now.odds.lasts) ? <b>{outOf100(now.odds.lasts)}</b> : (
+      )}{" "}
+      {was && is && (
         <>
-          from <b>{outOf100(base.odds.lasts)}</b> to <b>{outOf100(now.odds.lasts)}</b>
+          The core lasts to the end in <b>{chancePercent(is.coreHolds)}</b> of market runs
+          {chancePercent(was.coreHolds) === chancePercent(is.coreHolds) ? "" : `, ${chancePercent(was.coreHolds)} in your plan`}.{" "}
         </>
       )}
-      .{" "}
       {list.length === 0 ? null : list.length === 1 ? (
         <>All of it comes from {top.label}.</>
       ) : (
@@ -260,7 +262,7 @@ const MOVES_SHOWN = 5;
 
 function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBase, setScenario }: ExploreProps) {
   // Compact: the whole ranked list, with what each does, lives on Next up.
-  const moves = levers.filter((l) => Math.abs(l.dFunded) >= 0.5 || Math.abs(l.dLasts) >= 0.5).slice(0, MOVES_SHOWN);
+  const moves = levers.filter((l) => Math.abs(l.dFunded) >= 0.5).slice(0, MOVES_SHOWN);
   const draft = scenario ?? plan;
   const active = scenario !== null;
   const edit = (fn: (p: Plan) => Plan) => setScenario(fn(draft));
@@ -401,19 +403,23 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
   /* Chart: your plan against this scenario. */
   const years = out.years.map((y) => y.year);
   const series = useMemo<ChartSeries[]>(() => {
-    const scenarioLine: ChartSeries = { id: "scenario", label: active ? "This what-if" : "Your plan", values: out.years.map((y) => y.endBalance), kind: "line", tone: "ink" };
+    // The planned path with its cuts applied, the one the hero's sentence and Overview describe: it ends at what you'd leave, and reaches zero only where needs fall short.
+    const scenarioLine: ChartSeries = { id: "scenario", label: active ? "This what-if" : "Your plan", values: out.onPlan.path.map((v) => Math.max(0, v)), kind: "line", tone: "ink" };
     if (!active) return [scenarioLine];
-    const was = new Map(result.years.map((y) => [y.year, y.endBalance]));
+    const was = new Map(result.years.map((y, i) => [y.year, Math.max(0, result.onPlan.path[i])]));
     return [{ id: "plan", label: "Your plan", values: out.years.map((y) => was.get(y.year) ?? null), kind: "line", tone: "grey" }, scenarioLine];
   }, [active, out, result]);
   const markers = useMemo<ChartMarker[]>(() => {
     const planYear = yearOfMonth(result.timeline.freedom);
     const nowYear = yearOfMonth(out.timeline.freedom);
     const m: ChartMarker[] = active && planYear !== nowYear ? [{ year: planYear, label: "Plan", tone: "grey" }, { year: nowYear, label: "This", tone: "green" }] : [{ year: nowYear, label: "Freedom", tone: "green" }];
-    if (out.depletion !== null) m.push({ year: yearOfMonth(out.depletion), label: "Runs out", tone: "red" });
+    const runsOut = planRunsOut(out);
+    if (runsOut !== null) m.push({ year: runsOut, label: "Runs out", tone: "red" });
     return m;
   }, [active, result, out]);
-  const band = out.odds.p10.length === years.length ? { low: out.odds.p10, high: out.odds.p90, label: "Middle 80% of futures" } : undefined;
+  // Between a worse and a better market, on the same basis as the paths on Overview and Year by year.
+  const markets = out.odds.markets;
+  const band = markets && markets.worse.path.length === years.length ? { low: markets.worse.path.map((v) => Math.max(0, v)), high: markets.better.path.map((v) => Math.max(0, v)), label: "Between a worse and a better market" } : undefined;
   const ages = outPlan.people.map((p, i) => ({ name: nameOf(p, i), ages: out.years.map((y) => y.ages[i]) }));
 
   /**
@@ -426,9 +432,8 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
     setScenario(null);
   };
 
-  const dLasts = (out.odds.lasts - result.odds.lasts) * 100;
-  const dFunded = (out.fundedRatio - result.fundedRatio) * 100;
-  const dNeeds = (out.odds.needsLast - result.odds.needsLast) * 100;
+  const dCore = (out.onPlan.coreCoverage - result.onPlan.coreCoverage) * 100;
+  const dHolds = out.odds.markets && result.odds.markets ? (out.odds.markets.coreHolds - result.odds.markets.coreHolds) * 100 : 0;
   const begun = out.timeline.freedom <= out.timeline.start;
 
   return (
@@ -473,12 +478,14 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
               <div className="wi-hero__body">
                 <div className="wi-answer">
                   <h2 className="answer wi-answer__title">{begun ? `Freedom since ${monthLabelLong(retireMonth(outPlan.people[firstRetiree(outPlan.people)]))}` : `Freedom in ${monthLabelLong(out.timeline.freedom)}`}</h2>
-                  <Sentence className="wi-answer__line wi-answer__line--odds" segments={futuresSegments(out)} />
-                  <Sentence className="wi-answer__line" segments={[...steadyPathSegments(out), ...reachSegments(outPlan, out)]} />
+                  <Sentence className="wi-answer__line" segments={[...onPlanSegments(outPlan, out), ...reachSegments(outPlan, out)]} />
+                  <Sentence className="wi-answer__line wi-answer__line--odds" segments={marketsSegments(out)} />
+                  <Sentence className="wi-answer__line" segments={worseSegments(out)} />
+                  <Sentence className="wi-answer__line" segments={betterSegments(out)} />
                 </div>
                 <div className="wi-hero__ringcol">
                   <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
-                  {active && <Delta value={dNeeds} format={futuresChange} better="up" />}
+                  {active && <Delta value={dCore} format={points} better="up" />}
                 </div>
               </div>
               <Commentary active={changes.length > 0} base={result} now={out} list={list} />
@@ -495,6 +502,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
               <div className="wi-tiers">
                 <TierBar result={out} compact />
               </div>
+              <MarketTable result={out} />
               <figure className="wi-chart">
                 <BalanceChart
                   years={years}
@@ -509,7 +517,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
                   items={[
                     ...(active ? [{ label: "Your plan", kind: "line" as const, tone: "grey" as const }] : []),
                     { label: active ? "This what-if" : "Your plan", kind: "line", tone: "ink" },
-                    ...(band ? [{ label: "Middle 80% of futures, this what-if", kind: "band" as const }] : []),
+                    ...(band ? [{ label: active ? "Between a worse and a better market, this what-if" : "Between a worse and a better market", kind: "band" as const }] : []),
                   ]}
                 />
                 {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this what-if.</figcaption>}
@@ -907,10 +915,10 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
 
           <div className="wi-mini" aria-hidden>
             <span>
-              Everything funded in <b data-markets>{outOf100(out.odds.lasts)}</b> {active && <Delta value={dLasts} format={futuresChange} better="up" />}
+              Core funded on your plan <b>{fundedPercent(out.onPlan.coreCoverage)}</b> {active && <Delta value={dCore} format={points} better="up" />}
             </span>
             <span>
-              Steady path <b>{fundedPercent(out.fundedRatio)}</b> funded {active && <Delta value={dFunded} format={points} better="up" />}
+              The core lasts to the end in <b data-markets>{out.odds.markets ? chancePercent(out.odds.markets.coreHolds) : "—"}</b> of market runs {active && <Delta value={dHolds} format={chanceChange} better="up" />}
             </span>
           </div>
         </div>
@@ -931,12 +939,12 @@ function reachSegments(plan: Plan, r: Result): Segment[] {
   const limit = plan.objective.maxMonthlySaving;
   if (limit !== null && need > limit) {
     const from = plan.objective.maxMonthlySavingAuto ? "your pay suggests you could save" : "you set as what you could save";
-    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, beyond the ${estimate(limit)} a month ${from}. Decide shows what would reach it, and the best compromise.` }];
+    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, beyond the ${estimate(limit)} a month ${from}. Decide shows what would meet both bars, and the best compromise.` }];
   }
   // Pay entered so far (take-home, for those still working): saving more than it brings in is not a plan.
   const pay = plan.people.reduce((n, p) => n + (p.retireAge > ageAt(p, r.timeline.start) ? p.workIncome : 0), 0) / 12;
   if (pay > 0 && more > pay)
-    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, ${estimate(more)} more than today and beyond the ${estimate(pay)} a month of pay entered. Decide shows what would reach it, and the best compromise.` }];
+    return [{ text: ` Funding it by saving alone would take ${estimate(need)} a month, ${estimate(more)} more than today and beyond the ${estimate(pay)} a month of pay entered. Decide shows what would meet both bars, and the best compromise.` }];
   return [{ text: ` Saving ${estimate(need)} a month would fund it, ${estimate(more)} more than today, if you can find that from pay without strain.` }];
 }
 

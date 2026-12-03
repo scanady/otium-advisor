@@ -1,4 +1,4 @@
-import { dateShort, outOf100, plural } from "../../../format";
+import { chancePercent, dateShort, plural } from "../../../format";
 import { type ReviewRecord } from "../../../plan";
 import { fundedText } from "./shared";
 
@@ -24,12 +24,16 @@ export function CheckinHistory({ history }: { history: ReviewRecord[] }) {
               <div className="ci-timeline__row">
                 <b>{dateShort(new Date(r.date))}</b>
                 <span className="tag">{r.kind === "setup" ? "Set up" : "Check-in"}</span>
-                <span className="ci-timeline__fig">
-                  steady path <b className="num">{fundedText(r.snapshot.fundedRatio)}</b> funded
-                </span>
-                <span className="ci-timeline__fig">
-                  everything funded in <b className="num">{outOf100(r.snapshot.lasts)}</b>
-                </span>
+                {r.snapshot.coreCoverage !== null && (
+                  <span className="ci-timeline__fig">
+                    core <b className="num">{fundedText(r.snapshot.coreCoverage)}</b> funded
+                  </span>
+                )}
+                {r.snapshot.coreHolds !== null && (
+                  <span className="ci-timeline__fig">
+                    core lasts to the end in <b className="num">{chancePercent(r.snapshot.coreHolds)}</b> of market runs
+                  </span>
+                )}
                 <span className="ci-timeline__fig">
                   <b className="num">{n}</b> {plural(n, "change", "changes")}
                 </span>

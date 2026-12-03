@@ -1,6 +1,6 @@
 import { nameOf } from "./people";
 import { ageAt, retireMonth, SURVIVOR_SPENDING, type Advisor, type Result } from "./engine";
-import { estimate, outOf100, percent } from "./format";
+import { chancePercent, estimate, percent } from "./format";
 import { assetLabel, type PersonIndex, type Plan } from "./plan";
 import type { OpenDecision, Urgency } from "./decisions";
 import type { FigureKind } from "./figures";
@@ -47,7 +47,7 @@ export const ADVISOR_ORDER: Advisor[] = ["you", "planner", "tax", "estate", "ins
 export interface Recommendation {
   id: string;
   advisor: Advisor;
-  /** now: affects whether needs are safe. soon: before the freedom date. later: worth doing, not urgent. */
+  /** now: affects whether needs are funded. soon: before the freedom date. later: worth doing, not urgent. */
   urgency: Urgency;
   title: string;
   /** Commentary in terms of this plan's numbers. */
@@ -75,15 +75,16 @@ const URGENCY_RANK: Record<Urgency, number> = { now: 0, soon: 1, later: 2 };
 export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
   const recs: Recommendation[] = [];
   const t = r.timeline;
-  const needs = r.tiers.find((x) => x.tier === "need");
+  const needs = r.onPlan.layers.find((l) => l.layer === "needs");
+  const markets = r.odds.markets;
 
-  if (needs && needs.covered < 1) {
+  if (needs && needs.funded < 1) {
     recs.push({
       id: "needs-short",
       advisor: "you",
       urgency: "now",
       title: "Needs aren't funded yet",
-      why: `Built-in costs and needs alone take ${estimate(needs.cumulativeNestEgg)} at freedom; today's path reaches ${estimate(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
+      why: `Built-in costs and needs alone take ${estimate(needs.need)} at freedom; today's path reaches ${estimate(r.projectedAtFreedom)}. Fix this before adding wants: save more, push the date, or move something from need to want.`,
       rule: "Raised because needs alone cost more than today's path reaches by freedom.",
       unseen: "It prices needs from your goals and the built-in costs; it can't see what you would really give up.",
       needs: ["savings", "pay", "social-security", "income", "asset", "spending"],
@@ -93,15 +94,15 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
     });
   }
 
-  if (r.odds.runs > 0 && r.odds.lasts < 0.8) {
+  if (markets && markets.coreHolds < 0.8) {
     recs.push({
       id: "sequence",
       advisor: "planner",
-      urgency: r.odds.needsLast < 0.8 ? "now" : "soon",
+      urgency: markets.needsHold < 0.8 ? "now" : "soon",
       title: "Protect against bad markets early in freedom",
-      why: `In ${outOf100(1 - r.odds.lasts)} futures, everything isn't funded. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
-      rule: "Raised because everything isn't funded in more than 1 in 5 futures.",
-      unseen: "The futures replay your cash flows; they can't see a particular bad year, or how you would react to one.",
+      why: `Your core lasts to the end in only ${chancePercent(markets.coreHolds)} of market runs. Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.`,
+      rule: "Raised because the core lasts to the end in fewer than 80% of market runs.",
+      unseen: "The market runs replay your cash flows; they can't see a particular bad year, or how you would react to one.",
       needs: ["savings", "pay", "social-security", "income", "asset", "spending"],
       questions: [
         "Should we hold one to two years of withdrawals in cash or short bonds at the freedom date?",

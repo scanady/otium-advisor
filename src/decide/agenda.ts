@@ -3,7 +3,7 @@ import type { Check } from "../figures";
 import { ADVISORS, type Recommendation } from "../guidance";
 import { nameOf } from "../people";
 import { isBlankPlan, type Plan } from "../plan";
-import { isOpen, type DecisionView, type StageId, type Urgency } from "../decisions";
+import { GOALS_ID, isOpen, type DecisionView, type StageId, type Urgency } from "../decisions";
 
 /*
  * What an advisor would put on the table, as one agenda: the decisions still open, the figures
@@ -63,8 +63,6 @@ export interface Finished {
 
 /** The one item that gathers every figure check. */
 export const FIGURES_ID = "figures";
-/** The one item that gathers the goals the two of you see differently. */
-export const GOALS_ID = "goals";
 
 export interface AgendaItem {
   /** What the address carries: `#/decide/<id>`. A decision's key, a reminder's id, a check-in step's id, or `figures` / `goals`. */
@@ -151,6 +149,11 @@ export interface AgendaInput {
   held?: string[];
   /** What was finished this session and has left the agenda. */
   finished?: Finished[];
+  /**
+   * Items the plan wants looked at now, by id, each with why: the moves for an invested total under the warning line.
+   * They go in Now, and one already decided is open again.
+   */
+  raised?: Record<string, string>;
 }
 
 /** How many decisions and reminders make up Now when it is first drawn: few enough to hold in your head. */
@@ -282,8 +285,9 @@ export function buildAgenda(input: AgendaInput): Agenda {
     const { decision: d, advice, status } = v;
     const rec = status.record;
     const title = decisionTitle(plan, d.key, d.question);
-    const revisit = status.revisit[0] ?? null;
-    const urgency: Urgency = revisit ? "soon" : (d.urgency ?? "later");
+    const raisedWhy = input.raised?.[d.key];
+    const revisit = status.revisit[0] ?? raisedWhy ?? null;
+    const urgency: Urgency = raisedWhy ? "now" : revisit ? "soon" : (d.urgency ?? "later");
     const base: Draft = {
       id: d.key,
       kind: "decision",
@@ -307,7 +311,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       urgencyRank: URGENCY_RANK[urgency],
       order: order++,
     };
-    if (isOpen(status)) drafts.push(base);
+    if (isOpen(status) || raisedWhy) drafts.push(base);
     else decided.push(asItem(base, "decided", "decided"));
   }
 
@@ -316,6 +320,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
     const open = goalViews.filter((v) => isOpen(v.status));
     const dates = goalViews.flatMap((v) => (v.status.record ? [v.status.record.date] : [])).sort();
     const title = "Agree what each goal is";
+    const raisedWhy = input.raised?.[GOALS_ID];
     const base: Draft = {
       id: GOALS_ID,
       kind: "decision",
@@ -325,22 +330,22 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: "What is each goal to the plan: a need, a want or a wish?",
       why: "You see these goals differently, and the plan uses one priority for each. A need is funded before anything else, so this moves every figure after it.",
       advisor: "you",
-      urgency: "soon",
+      urgency: raisedWhy ? "now" : "soon",
       stage: "goals",
       view: goalViews[0],
       views: open.length ? open : goalViews,
       members: goalViews.map((v) => v.decision.key),
       questions: goalViews[0].decision.questions ?? [],
       recommended: null,
-      revisit: open.find((v) => v.status.record)?.status.revisit[0] ?? null,
+      revisit: open.find((v) => v.status.record)?.status.revisit[0] ?? raisedWhy ?? null,
       decidedOn: dates.at(-1) ?? null,
       revisitOn: null,
       todos: 0,
       prereqs: restsOnFigures(open.flatMap((v) => v.status.checks)) ? [FIGURES_ID] : [],
-      urgencyRank: URGENCY_RANK.soon,
+      urgencyRank: raisedWhy ? URGENCY_RANK.now : URGENCY_RANK.soon,
       order: order++,
     };
-    if (open.length) drafts.push(base);
+    if (open.length || raisedWhy) drafts.push(base);
     else decided.push(asItem(base, "decided", "decided"));
   }
 
@@ -548,7 +553,7 @@ function reasonFor(a: Agenda, lead: AgendaItem): string {
   if (lead.kind === "figure") return "what follows rests on them";
   if (dependents > 0) return dependents === a.now.length - 1 ? "the other choices build on it" : `${dependents === 1 ? "one other choice builds" : `${word(dependents).toLowerCase()} other choices build`} on it`;
   if (lead.state === "revisit") return "it's worth another look";
-  if (lead.urgency === "now") return "it affects whether your needs are safe";
+  if (lead.urgency === "now") return "it affects whether your needs are funded";
   return "it's the soonest thing the plan calls for";
 }
 
@@ -601,7 +606,7 @@ export function whyNext(from: AgendaItem, next: AgendaItem): string {
   if (next.checkin) return `${next.label} is the next step of your check-in.`;
   if (next.state === "revisit") return `${next.label} comes next: it's worth another look.`;
   if (next.kind === "figure") return `${next.label} comes next because the decisions after it rest on them.`;
-  if (next.urgency === "now") return `${next.label} comes next: it decides whether your needs are safe.`;
+  if (next.urgency === "now") return `${next.label} comes next: it decides whether your needs are funded.`;
   if (next.urgency === "soon") return `${next.label} comes next: the plan calls for it before freedom.`;
   return `${next.label} is next in line.`;
 }

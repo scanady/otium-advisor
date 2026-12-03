@@ -1,12 +1,13 @@
 import { nameOf } from "../people";
 import { monthAtAge, type Advisor } from "../engine";
-import { ageLabel, estimate, outOf100, percent } from "../format";
+import { ageLabel, estimate, fundedPercent, percent } from "../format";
 import { rmdAge } from "../tax";
 import { startingBalances, taxPlan } from "../taxplan";
 import { STATES, stateName, stateRules } from "../states";
 import { type Residence, type Plan } from "../plan";
 import { r2 } from "./helpers";
-import { funded, band, pct, firstSafe } from "./objective";
+import { needsLastWords } from "./answer";
+import { band, firstMeeting } from "./objective";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
 
 function decide(ctx: DecisionContext): Decision[] {
@@ -57,13 +58,13 @@ function decide(ctx: DecisionContext): Decision[] {
       }),
       advise: (ev) => {
         // Strategies move tax between years, which the market histories can't see (the tax is worked
-        // out once, on the steady path). So: keep only options as safe and as funded as the best, to
+        // out once, on the steady path). So: keep only options as funded and as likely to hold as the best, to
         // the point, then choose on what's left after every tax, including the heirs' at their rate.
         const priced = ev.filter((e) => e.metrics);
         if (!priced.length) return { recommended: null, reason: "Working out the figures…", flip: null };
-        const bestNeeds = Math.max(...priced.map((e) => band(e.metrics!.needsLast)));
-        const bestFunded = Math.max(...priced.map((e) => band(funded(e.metrics!))));
-        const close = priced.filter((e) => band(e.metrics!.needsLast) >= bestNeeds - 1 && band(funded(e.metrics!)) >= bestFunded - 1);
+        const bestNeeds = Math.max(...priced.map((e) => band(e.metrics!.needsHold)));
+        const bestFunded = Math.max(...priced.map((e) => band(e.metrics!.coreOnPlan)));
+        const close = priced.filter((e) => band(e.metrics!.needsHold) >= bestNeeds - 1 && band(e.metrics!.coreOnPlan) >= bestFunded - 1);
         const ranked = [...close].sort((a, b) => b.metrics!.legacy - a.metrics!.legacy);
         const best = ranked[0];
         if (!best) return { recommended: null, reason: "Working out the figures…", flip: null };
@@ -71,9 +72,9 @@ function decide(ctx: DecisionContext): Decision[] {
         const heirs = percent(plan.tax.heirsRate);
         const reason = next
           ? Math.abs(best.metrics!.legacy - next.metrics!.legacy) < 0.005
-            ? `Needs, funding and what heirs receive after every tax come out the same as with "${next.option.label}"; either is sound, and this one comes first in the usual order.`
-            : `Needs and funding come out within a point either way, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
-          : `It's the only option that keeps needs and funding as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
+            ? `The bars and what heirs receive after every tax come out the same as with "${next.option.label}"; either is sound, and this one comes first in the usual order.`
+            : `The bars come out within a point either way, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
+          : `It's the only option that keeps the bars as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
         const flip = `If your heirs' tax rate is far from ${heirs} (set it on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
         return { recommended: best.option.id, reason, flip };
       },
@@ -147,11 +148,11 @@ function decide(ctx: DecisionContext): Decision[] {
     advise: (ev, obj) => {
       const current = ev.find((e) => e.option.current);
       if (!current?.metrics) return { recommended: null, reason: "Working out the figures…", flip: null };
-      const advice = firstSafe(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax and needs are safe in ${outOf100(current.metrics!.needsLast)} futures.`);
+      const advice = firstMeeting(ev, obj, [current.option.id, ...ev.filter((e) => !e.option.current).map((e) => e.option.id)], () => `Where you live is your call; the tax follows from it. As planned, ${percent(current.metrics!.taxRate ?? 0)} of each dollar withdrawn goes to tax, and ${needsLastWords(current.metrics!)}.`);
       const cheapest = ev.filter((e) => e.metrics?.taxRate !== undefined).sort((a, b) => a.metrics!.taxRate! - b.metrics!.taxRate!)[0];
       const gap = (current.metrics.taxRate ?? 0) - (cheapest?.metrics?.taxRate ?? 0);
       return gap >= 0.005 && cheapest !== current
-        ? { ...advice, flip: `"${cheapest.option.label}" takes ${percent(cheapest.metrics!.taxRate!)} of each dollar withdrawn in tax, against ${percent(current.metrics.taxRate!)} as planned, and funds ${pct(funded(cheapest.metrics!))} of your goals.` }
+        ? { ...advice, flip: `"${cheapest.option.label}" takes ${percent(cheapest.metrics!.taxRate!)} of each dollar withdrawn in tax, against ${percent(current.metrics.taxRate!)} as planned, and funds ${fundedPercent(cheapest.metrics!.coreOnPlan)} of the core on your plan.` }
         : advice;
     },
     urgency: keepsSecondHome ? "later" : undefined,

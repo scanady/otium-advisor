@@ -1,4 +1,4 @@
-import { ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
 import { estimate, money, percent, plural, rate } from "../format";
@@ -7,6 +7,7 @@ import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../comp
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
 import { Define, DefineFigure } from "../components/answer";
+import { CutOrderField } from "../components/CutOrderField";
 import { DEFINITIONS } from "../narrative";
 import { hasPricedGoal } from "../plan";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
@@ -89,12 +90,35 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     if (!p) return;
     pendingFocus.current = null;
     const scope = root.current?.querySelector(`[data-goal="${p.id}"] [data-ctl="${p.ctl}"]`);
-    const target = scope?.querySelector<HTMLElement>('[aria-checked="true"], input:checked') ?? scope?.querySelector<HTMLElement>("button, input");
+    let target = scope?.querySelector<HTMLElement>('[aria-checked="true"], input:checked') ?? scope?.querySelector<HTMLElement>("button, input");
+    // A goal moved to the end of its list can't go further that way: land on the other arrow.
+    if (target instanceof HTMLButtonElement && target.disabled) target = scope?.closest(".ge-goal__actions")?.querySelector<HTMLElement>("button:not(:disabled)") ?? null;
     target?.focus();
   }, [plan.goals]);
 
   const impacts = new Map<string, GoalImpact>(result.goals.map((g) => [g.id, g]));
   const totalShare = result.goals.reduce((s, g) => s + g.nestEggShare, 0);
+
+  /** What the plan funds of each goal, and of each layer, in cut order. */
+  const fundedGoal = new Map(result.onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
+  const fundedLayer = (p: Priority) => result.onPlan.layers.find((l) => l.layer === (p === "need" ? "needs" : p))?.funded ?? 0;
+
+  /** Funding order within a layer is the list order, so moving a goal swaps it with its neighbour of the same priority. */
+  const moveGoal = (g: Goal, by: -1 | 1) => {
+    pendingFocus.current = { id: g.id, ctl: by < 0 ? "up" : "down" };
+    update(
+      (p) => {
+        const at = p.goals.findIndex((x) => x.id === g.id);
+        let to = at + by;
+        while (to >= 0 && to < p.goals.length && p.goals[to].priority !== g.priority) to += by;
+        if (at < 0 || to < 0 || to >= p.goals.length) return p;
+        const goals = [...p.goals];
+        [goals[at], goals[to]] = [goals[to], goals[at]];
+        return { ...p, goals };
+      },
+      { undo: `Moved ${g.name.trim() || "the goal"} ${by < 0 ? "up" : "down"}` },
+    );
+  };
 
   const patchGoal = (id: string, patch: Partial<Goal>) =>
     update((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
@@ -187,7 +211,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     <div className="stack ge" ref={root}>
       <header className="page-head">
         <h1>Goals</h1>
-        <p>Sort what freedom should hold into needs, wants and wishes; the plan funds them in that order.</p>
+        <p>Sort what freedom should hold into needs, wants and wishes. Needs are protected first; when money runs short, the plan cuts in the order you set below.</p>
       </header>
 
       <PageTabs
@@ -236,7 +260,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
               {PRIORITIES.filter((p) => plan.goals.some((g) => g.priority === p && g.amount > 0)).map((p, i, all) => (
                 <li key={p}>
                   <span className={`ge-hero__dot ge-hero__dot--${p}`} aria-hidden />
-                  {TIER_TITLE[p]} <b className="num">{percent(result.tiers.find((t) => t.tier === p)?.covered ?? 0)}</b> funded
+                  {TIER_TITLE[p]} <b className="num">{percent(fundedLayer(p))}</b> funded
                   {i === all.length - 1 && (
                     <>
                       {"\u00a0"}
@@ -334,15 +358,29 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             </div>
           </section>
 
+          <section className="sec ge-cut" aria-labelledby="ge-cut">
+            <div className="sec__head">
+              <h2 className="sec__title" id="ge-cut">
+                What goes first when money runs short{" "}
+                <Define term="Cut order">{DEFINITIONS.cutOrder}</Define>
+              </h2>
+            </div>
+            <p className="note ge-cut__lead">
+              Needs and wants are the life you described, and what you leave is part of it. If markets or years fall short, the plan cuts in this order. Within wants
+              and wishes, the goal listed last is cut first.
+            </p>
+            <CutOrderField plan={plan} update={update} />
+          </section>
+
           <div className="ge-tiers">
             {PRIORITIES.map((priority) => {
               const all = plan.goals.filter((g) => g.priority === priority);
               const shown = all.filter(visible);
               if ((filtering || blank) && shown.length === 0) return null;
-              const tier = result.tiers.find((t) => t.tier === priority);
               const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
               const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
-              const covered = tier?.covered ?? 0;
+              const covered = fundedLayer(priority);
+              const ordered = priority !== "need" && all.length > 1;
               return (
                 <section className={`sec ge-tier ge-tier--${priority}`} key={priority} aria-labelledby={`ge-tier-${priority}`}>
                   <div className="ge-tierhead">
@@ -351,7 +389,10 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       <h2 className="sec__title" id={`ge-tier-${priority}`}>
                         {TIER_TITLE[priority]}
                       </h2>
-                      <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
+                      <p className="ge-tierhead__hint">
+                        {PRIORITY_HINT[priority]}
+                        {ordered ? " Listed first is funded longest; the last is cut first." : ""}
+                      </p>
                     </div>
                     {yearly > 0 || share > 0 ? (
                       <div className="ge-tierhead__sum">
@@ -370,7 +411,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                   </div>
                   {share > 0 && (
                     <div className="ge-tierhead__cover">
-                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} funded on the steady path`}>
+                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} funded on your plan`}>
                         <i style={{ width: `${covered * 100}%` }} />
                       </span>
                       <span className="ge-tierhead__state">{coverWords(covered)}</span>
@@ -385,13 +426,14 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     </p>
                   ) : (
                     <ul className="ge-list">
-                      {shown.map((g) => (
+                      {shown.map((g, at) => (
                         <GoalRow
                           key={g.id}
                           goal={g}
                           people={people}
                           costGrowth={plan.assumptions.costGrowth}
                           impact={impacts.get(g.id)}
+                          funded={g.amount > 0 ? fundedGoal.get(g.id) : undefined}
                           totalShare={totalShare}
                           paired={paired}
                           showEach={showEach}
@@ -409,6 +451,8 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                           onVote={(person, v) => setVote(g.id, person, v)}
                           onAgree={(p) => agree(g, p)}
                           onDelete={() => removeGoal(g.id)}
+                          order={ordered && !filtering ? { up: at > 0, down: at < shown.length - 1 } : null}
+                          onMove={(by) => moveGoal(g, by)}
                         />
                       ))}
                     </ul>
@@ -438,6 +482,8 @@ interface RowProps {
   /** Growth above inflation for each kind of goal, from Assumptions. */
   costGrowth: Record<GoalCategory, number>;
   impact: GoalImpact | undefined;
+  /** What your plan funds of this goal, 0–1; undefined while it has no price. */
+  funded: number | undefined;
   totalShare: number;
   paired: boolean;
   showEach: boolean;
@@ -453,9 +499,12 @@ interface RowProps {
   onVote: (person: number, v: Vote) => void;
   onAgree: (p: Priority) => void;
   onDelete: () => void;
+  /** Which way the goal can move within its priority; null where order doesn't matter (needs) or while filtered. */
+  order: { up: boolean; down: boolean } | null;
+  onMove: (by: -1 | 1) => void;
 }
 
-function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete }: RowProps) {
+function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete, order, onMove }: RowProps) {
   const editorId = useId();
   const label = g.name.trim() || "this goal";
   const votes = votesOf(g, people.length);
@@ -547,6 +596,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, show
             <span title="What this goal adds to the nest egg you need at freedom: its cost from freedom onward, discounted at your return after freedom and grossed up for tax.">
               <b className="num">{estimate(impact.nestEggShare)}</b>
               <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "over freedom"}</small>
+              {funded !== undefined && <small className="ge-goal__funded" data-state={funded >= 0.995 ? "funded" : "short"}>{coverWords(funded)}</small>}
             </span>
           ) : g.amount > 0 ? (
             <span className="grey">Working it out</span>
@@ -577,17 +627,33 @@ function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, show
           )}
         </div>
 
-        <button
-          type="button"
-          className="btn btn--line btn--sm ge-goal__edit"
-          aria-expanded={open}
-          aria-controls={editorId}
-          aria-label={`${open ? "Close" : "Edit"} ${label}`}
-          onClick={onToggle}
-        >
-          {open ? "Done" : "Edit"}
-          <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
-        </button>
+        <div className="ge-goal__actions">
+          {order && (
+            <>
+              <span data-ctl="up">
+                <button type="button" className="btn btn--line btn--sm ge-goal__move" disabled={!order.up} aria-label={`Move ${label} up: funded sooner, cut later`} title="Fund sooner, cut later" onClick={() => onMove(-1)}>
+                  <ArrowUp size={14} strokeWidth={2} aria-hidden />
+                </button>
+              </span>
+              <span data-ctl="down">
+                <button type="button" className="btn btn--line btn--sm ge-goal__move" disabled={!order.down} aria-label={`Move ${label} down: funded later, cut sooner`} title="Fund later, cut sooner" onClick={() => onMove(1)}>
+                  <ArrowDown size={14} strokeWidth={2} aria-hidden />
+                </button>
+              </span>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn--line btn--sm ge-goal__edit"
+            aria-expanded={open}
+            aria-controls={editorId}
+            aria-label={`${open ? "Close" : "Edit"} ${label}`}
+            onClick={onToggle}
+          >
+            {open ? "Done" : "Edit"}
+            <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
+          </button>
+        </div>
       </div>
 
       {talk && state === "differ" && a !== null && b !== null && (

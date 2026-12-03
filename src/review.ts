@@ -7,13 +7,14 @@ export function snapshotOf(plan: Plan, r: Result): Snapshot {
     balance: plan.savings.balance,
     monthlyContribution: plan.savings.monthlyContribution,
     returnBefore: plan.assumptions.returnBefore - (plan.assumptions.fees ?? 0),
-    fundedRatio: r.fundedRatio,
-    lasts: r.odds.lasts,
+    coreCoverage: r.onPlan.coreCoverage,
+    coreHolds: r.odds.markets?.coreHolds ?? null,
     nestEgg: r.requirement.nestEgg,
     projectedAtFreedom: r.projectedAtFreedom,
     requiredMonthly: r.requiredMonthly,
     freedomMonth: r.timeline.freedom,
     averageAnnualCost: r.averageAnnualCost,
+    warningLine: r.odds.markets ? r.odds.markets.warning.line.map((amount, i) => ({ year: r.years[i].year, amount })) : null,
   };
 }
 
@@ -65,6 +66,38 @@ export function expectedBalance(s: Snapshot, since: Date, today: Date): number {
   const growth = Math.pow(1 + r, months);
   const contributions = r !== 0 ? s.monthlyContribution * ((growth - 1) / r) : s.monthlyContribution * months;
   return s.balance * growth + contributions;
+}
+
+/**
+ * The warning line for today, from the check-in that drew it: the invested total then, and the line's balance at the end of
+ * each year, joined by straight lines. Null when that check-in kept no line, or today is past its last year.
+ */
+export function warningToday(s: Snapshot, since: Date, today: Date): number | null {
+  if (!s.warningLine) return null;
+  const points = [{ at: since.getTime(), amount: s.balance }, ...s.warningLine.map((p) => ({ at: new Date(p.year, 11, 31).getTime(), amount: p.amount }))].filter((p, i) => i === 0 || p.at > since.getTime());
+  const now = today.getTime();
+  const next = points.findIndex((p) => p.at >= now);
+  if (next < 0) return null;
+  if (next === 0) return points[0].amount;
+  const [a, b] = [points[next - 1], points[next]];
+  return a.amount + ((b.amount - a.amount) * (now - a.at)) / (b.at - a.at);
+}
+
+/** Where the invested total stands against the warning line the last check-in drew: null when it drew none. */
+export interface Tracking {
+  /** The invested total today. */
+  balance: number;
+  /** The warning line's balance for today. */
+  line: number;
+  /** Under the line: on course for a worse market. */
+  under: boolean;
+}
+
+export function trackingOf(plan: Plan, today: Date): Tracking | null {
+  const last = lastReview(plan);
+  if (!last) return null;
+  const line = warningToday(last.snapshot, new Date(last.date), today);
+  return line === null ? null : { balance: plan.savings.balance, line, under: plan.savings.balance < line };
 }
 
 /** Records a finished setup or check-in on the plan. */

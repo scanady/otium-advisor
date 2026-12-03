@@ -59,13 +59,13 @@ export function WrapStep({
       ) : (
         <section className="ci-wrapstats" aria-label="Outcome now against the start">
           <div className="ci-wrapstats__ring">
-            <Ring value={Math.max(0, result.fundedRatio)} size={132} stroke={12}>
-              <span className="ci-ring__pct">{fundedText(result.fundedRatio)}</span>
-              <span className="ci-ring__label">funded</span>
+            <Ring value={result.onPlan.coreCoverage} size={132} stroke={12}>
+              <span className="ci-ring__pct">{fundedText(result.onPlan.coreCoverage)}</span>
+              <span className="ci-ring__label">core funded</span>
             </Ring>
             <p className="note">{start ? "Now, against when this check-in began" : "Working out where you started…"}</p>
           </div>
-          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" marketsKnown={result.odds.runs > 0 && Number.isFinite(result.odds.lasts)} />
+          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" marketsKnown={result.odds.markets !== null} />
         </section>
       )}
 

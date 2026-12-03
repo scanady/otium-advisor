@@ -88,11 +88,6 @@ export function fundedPercent(ratio: number): string {
   return percent(Math.min(1, Math.max(0, ratio)));
 }
 
-/** A chance from the market histories as a count of 100 possible futures: "67 of 100". */
-export function outOf100(p: number): string {
-  return Number.isFinite(p) ? `${Math.min(100, Math.max(0, Math.round(p * 100)))} of 100` : "—";
-}
-
 /** A count: 1,000; −5. */
 export function count(n: number): string {
   if (!Number.isFinite(n)) return "—";
@@ -163,12 +158,17 @@ export function points(n: number): string {
   return `${r > 0 ? "+" : MINUS}${Math.abs(r)} ${Math.abs(r) === 1 ? "pt" : "pts"}`;
 }
 
-/** A change in how many of 100 futures keep something safe, in words: "7 fewer futures", "1 more future", "no change". */
-export function futuresChange(n: number): string {
-  if (!Number.isFinite(n)) return "—";
-  const r = Math.abs(roundHalf(n));
+/** A chance from the market runs as a percentage: "67%". Worded where it is used: "needs last to the end in 67% of market runs". */
+export function chancePercent(p: number): string {
+  return Number.isFinite(p) ? `${Math.min(100, Math.max(0, Math.round(p * 100)))}%` : "—";
+}
+
+/** A change in a chance, in points of it: "7 points lower", "1 point higher", "no change". */
+export function chanceChange(points: number): string {
+  if (!Number.isFinite(points)) return "—";
+  const r = Math.abs(roundHalf(points));
   if (r === 0) return "no change";
-  return `${r} ${n < 0 ? "fewer" : "more"} ${r === 1 ? "future" : "futures"}`;
+  return `${r} ${r === 1 ? "point" : "points"} ${points < 0 ? "lower" : "higher"}`;
 }
 
 /** Month count as "1 yr 4 mo" / "8 mo". */

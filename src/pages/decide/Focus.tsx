@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { GOALS_ID, type AgendaItem } from "../../decide/agenda";
+import { GOALS_ID } from "../../decisions";
+import type { AgendaItem } from "../../decide/agenda";
 import { blocking, checkFigures } from "../../figures";
 import type { Parking } from "../../decide/parking";
 import type { Advisor } from "../../engine";

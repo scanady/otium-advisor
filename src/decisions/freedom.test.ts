@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { applyDerived } from "../derive";
 import { project, shiftRetirement } from "../engine";
 import { listFigures } from "../figures";
-import { estimate, outOf100 } from "../format";
+import { chancePercent, estimate } from "../format";
 import { blankPlan, samplePlan, type Plan } from "../plan";
 import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
-import { safe } from "./objective";
+import { meetsBars } from "./answer";
 
 const today = new Date(2026, 11, 1);
 
@@ -56,7 +56,7 @@ describe.each([
   });
 });
 
-/** The first-run couple of the review: both working to 60, $850,000 saved, $3,000 a month, $6,500 a month to live on. Nothing keeps needs safe. */
+/** The first-run couple of the review: both working to 60, $850,000 saved, $3,000 a month, $6,500 a month to live on. Nothing meets both bars. */
 const firstRun = (): Plan => {
   const b = blankPlan(today);
   return applyDerived(
@@ -82,19 +82,21 @@ const advisorOn = (plan: Plan) => {
 const record = (plan: Plan, v: DecisionView, option: string) =>
   applyDerived(plan, recordDecision(plan, v.decision, v.decision.options.find((o) => o.id === option)!, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today), today);
 
-describe("when nothing keeps needs safe at the household's bar", () => {
+describe("when nothing meets both bars", () => {
   const plan = firstRun();
   const { priced, reach, freedom } = advisorOn(plan);
   const at = (id: string) => priced["freedom-date"][id];
 
   it("says so, recommends nothing and offers the best compromise as one", () => {
-    expect(freedom.decision.options.filter((o) => !o.reaches).some((o) => safe(at(o.id), plan.objective))).toBe(false);
+    expect(freedom.decision.options.filter((o) => !o.reaches).some((o) => meetsBars(at(o.id), plan.objective))).toBe(false);
     expect(freedom.advice.recommended).toBeNull();
-    expect(freedom.advice.reason).toContain(`Nothing here keeps needs safe in ${outOf100(plan.objective.needsSafe)} futures`);
+    expect(freedom.advice.reason).toContain(`Nothing here meets both bars`);
+    expect(freedom.advice.reason).toContain(`at least ${chancePercent(plan.objective.needsHold)} of market runs`);
     const { compromise } = freedom.advice.shortfall!;
     expect(compromise).not.toBeNull();
     expect(freedom.decision.options.find((o) => o.id === compromise)!.reaches).toBeUndefined();
-    expect(at(compromise!).needsLast).toBeGreaterThan(at("keep").needsLast);
+    const [c, k] = [at(compromise!), at("keep")];
+    expect(c.coreOnPlan + c.needsHold).toBeGreaterThan(k.coreOnPlan + k.needsHold);
   });
 
   it("prices what would reach the bar, and each does reach it where one step less does not", () => {
@@ -103,11 +105,11 @@ describe("when nothing keeps needs safe at the household's bar", () => {
     expect(ids.sort()).toEqual(["safe-date", "safe-saving", "safe-trim"]);
     for (const id of ids) {
       const o = freedom.decision.options.find((x) => x.id === id)!;
-      expect(safe(at(id), plan.objective), id).toBe(true);
+      expect(meetsBars(at(id), plan.objective), id).toBe(true);
       expect(o.detail, id).toMatch(/\S/);
     }
     // The least: one month, $50 or one point less falls short.
-    const shorter = (p: Plan) => safe(decisionMetrics(p, today), plan.objective);
+    const shorter = (p: Plan) => meetsBars(decisionMetrics(p, today), plan.objective);
     const date = freedom.decision.options.find((o) => o.id === "safe-date")!;
     expect(shorter(date.apply!(plan))).toBe(true);
     expect(shorter(shiftRetirement(plan, reach!.shift! - 1, today))).toBe(false);

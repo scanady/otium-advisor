@@ -7,6 +7,7 @@ import {
   type Asset,
   type BaselineCost,
   type Assumptions,
+  type CutLayer,
   type Goal,
   type IncomeStream,
   type Person,
@@ -731,12 +732,13 @@ function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; c
 }
 
 /**
- * Same flows, keeping only items whose tier passes `keep`. An asset bought by a goal that's
- * left out is never owned, so its income, sale and legacy go too.
+ * Same flows, keeping only items whose tier passes `keep`, and without the goals in `skip`. An
+ * asset bought by a goal that's left out is never owned, so its income, sale and legacy go too.
  */
-function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null): Flows {
-  const items = f.items.filter((i) => keep(i.tier));
-  const dropped = f.assets.filter((p) => !keep(p.tier));
+function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null, skip?: ReadonlySet<string>): Flows {
+  const items = f.items.filter((i) => keep(i.tier) && !(skip && i.source === "goal" && skip.has(i.id)));
+  const gone = (p: AssetPath) => !keep(p.tier) || (!!skip && p.asset.purchaseGoal !== null && skip.has(p.asset.purchaseGoal));
+  const dropped = f.assets.filter(gone);
   // The tax belongs to the version of the plan it was worked out for, so the caller supplies it.
   const tax = { taxCost: s?.cost ?? null, conversionTax: s?.conversion ?? null };
   if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), ...tax };
@@ -754,7 +756,7 @@ function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null
     goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length),
     incomeTotal,
     lumpTotal,
-    assets: f.assets.filter((p) => keep(p.tier)),
+    assets: f.assets.filter((p) => !gone(p)),
     assetsLeft: f.assetsLeft - dropped.reduce((s, p) => s + (p.leaves ?? 0), 0),
     ...tax,
   };
@@ -781,8 +783,8 @@ export interface Requirement {
   legacyPV: number;
 }
 
-/** `extra`: monthly contribution above the plan's own, for whoever still saves after freedom. */
-function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
+/** Present value at freedom of everything withdrawn, and the discount factor over the whole freedom period. */
+function spendingPV(plan: Plan, f: Flows, extra = 0): { pv: number; disc: number } {
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
   const tax = flatTax(plan.assumptions);
@@ -793,7 +795,12 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
     pv += (withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) - f.lumpTotal[k]) * disc;
     disc /= 1 + r;
   }
-  // `disc` is now the discount factor over the whole freedom period.
+  return { pv, disc };
+}
+
+/** `extra`: monthly contribution above the plan's own, for whoever still saves after freedom. */
+function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
+  const { pv, disc } = spendingPV(plan, f, extra);
   const { mode } = plan.legacy;
   if (mode === "preserve") {
     // Principal N must survive intact: N = PV + N·disc.
@@ -802,6 +809,21 @@ function requirement(plan: Plan, f: Flows, extra = 0): Requirement {
   }
   const legacyPV = mode === "target" ? savingsLegacyTarget(plan, f) * disc : 0;
   return { nestEgg: Math.max(0, pv + legacyPV), spendingPV: pv, legacyPV };
+}
+
+/**
+ * What your savings must be worth at freedom to fund exactly the costs in `f` and, with `leave`,
+ * what you leave: the same amount whichever goals are cut (`preserved`, the whole plan's nest egg, when you keep
+ * the savings intact), less what the assets still owned leave when a target counts them.
+ */
+function claimNeed(plan: Plan, f: Flows, leave: boolean, preserved: number): number {
+  const { pv, disc } = spendingPV(plan, f);
+  return Math.max(0, pv + (leave ? leaveAmount(plan, f, preserved) * disc : 0));
+}
+
+/** What your savings must still hold at the end to leave what you set out to: nothing when you spend it all. */
+function leaveAmount(plan: Plan, f: Flows, preserved: number): number {
+  return plan.legacy.mode === "preserve" ? preserved : plan.legacy.mode === "target" ? savingsLegacyTarget(plan, f) : 0;
 }
 
 /** Balance on the freedom date given a monthly contribution, plus its sensitivity to that contribution. */
@@ -855,19 +877,181 @@ function marketHistory(): Float32Array {
 
 export interface Odds {
   runs: number;
-  /** Share of runs where the money never runs out. */
-  lasts: number;
-  /** Same, counting only needs (wants and wishes dropped). */
+  /**
+   * Share of runs where built-in costs and needs are still met (wants and wishes dropped).
+   * The worse-market needs bar (`objective.needsHold`) is checked against this; `markets.needsHold` is the same figure.
+   */
   needsLast: number;
   /** Share of freedom months, on average across runs, spent with wants and wishes cut by the guardrail. */
   cutShare: number;
-  /** Share of runs that also end with the legacy amount (today's dollars) intact. */
-  legacy: number;
   /** Year-end balance percentiles across runs, aligned with `Result.years`. */
   p10: number[];
   p50: number[];
   p90: number[];
+  /** How far down the cut order each market history reaches; null when no histories were run. See `MarketAnswer`. */
+  markets: MarketAnswer | null;
 }
+
+/* ---------------------------------------------------------------- answer */
+
+/*
+ * The freedom answer has two dimensions (PRODUCT.md, "The freedom answer").
+ *
+ * On your plan: `Result.onPlan` (`OnPlan`), worked out from the steady path, so it is there for a
+ * projection with no market histories (`runs: 0`) and is the same whether or not they ran.
+ *
+ * Off your plan: `Result.odds.markets` (`MarketAnswer`), worked out from the market histories, so
+ * it is null until they run. `answerOf(result)` puts the two together.
+ *
+ * Layers are funded most protected first ("pay order"): built-in costs and needs ("needs"), then
+ * the other layers in reverse of `plan.cutOrder`, so the default cut order (wish, want, legacy)
+ * funds needs, what you leave, wants, then wishes. Within a layer goals are funded in the order
+ * the household lists them (`plan.goals`), a goal tied to an asset right after the goal that buys
+ * it. Money reaches the layers up to the first one it can't fully fund; the rest are cut.
+ * A history "reaches" a layer when, with that layer and every one above it funded, the money
+ * lasts to the end, no guardrail trim cut any of the wants or wishes included, and (once what you
+ * leave is among them) at least the amount you set out to leave is still there.
+ * The core is built-in costs, needs, wants and what you leave; wishes are the stretch.
+ */
+
+/** "needs": built-in costs and needs (never cut); the others are the layers `plan.cutOrder` orders. */
+export type AnswerLayer = "needs" | CutLayer;
+
+/** One goal (or what you leave) and how much of it is funded. */
+export interface Funding {
+  kind: "goal" | "leave";
+  /** The goal's id; "@leave" for what you leave. */
+  id: string;
+  name: string;
+  layer: AnswerLayer;
+  /**
+   * 0–1. A market history funds a goal fully (1) or not at all (0). What you leave is whatever is left after the layers it
+   * funds, so it can be part (e.g. $1.4M of $2M) even with layers above it cut.
+   */
+  funded: number;
+}
+
+export interface LayerFunding {
+  layer: AnswerLayer;
+  /** 0–1: how much of the layer's cost the steady path funds (1 when the layer is empty). */
+  funded: number;
+  /** The layer's goals in the order they are funded; what you leave for "legacy" (none when you spend it all). */
+  items: Funding[];
+  /** Savings needed at freedom to fund this layer and every layer above it. */
+  need: number;
+  /** This layer's own part of `need`: what it adds to the layer above, never below zero. */
+  slice: number;
+}
+
+/** Dimension 1: the household's own assumptions applied every year. */
+export interface OnPlan {
+  /** 0–1, capped: how much of the core (built-in costs, needs, wants, what you leave) the steady path funds. The ring. */
+  coreCoverage: number;
+  /** Savings needed at freedom to fund the whole core; `projectedAtFreedom − coreNestEgg` is the room to spare (or the shortfall). */
+  coreNestEgg: number;
+  /** Every layer in pay order (most protected first). */
+  layers: LayerFunding[];
+  /** The first thing cut when short: the last goal (or what you leave) in pay order, when it isn't fully funded; null when everything is. */
+  firstCut: Funding | null;
+  /** The wishes layer, for "wishes 40% funded"; null when there are no wishes. */
+  wishes: LayerFunding | null;
+  /** What you set out to leave, today's dollars (target; the nest egg when you keep the savings intact; 0 when you spend it all). */
+  leave: number;
+  /** The last layer the planned path funds in full, in pay order; null when not even needs are met. */
+  reached: AnswerLayer | null;
+  /** What the plan leaves at the end of the plan with those cuts applied, against what you set out to; null when you spend it all. */
+  leaving: { amount: number; planned: number; funded: number } | null;
+  /**
+   * The nest egg at the end of each year on the planned path with its cuts applied, today's dollars, aligned with
+   * `Result.years`: it funds the layers and goals the plan funds in full (the rest are cut from freedom), so it ends
+   * at `leaving.amount` and, when needs fall short, reaches 0 where they do.
+   */
+  path: number[];
+}
+
+/** One market history, picked for its place in the ranking. */
+export interface MarketPick {
+  /** The history: market number `run` of the shared draw, the same market for every plan. */
+  run: number;
+  /** Which of the 100 dots stands for it. */
+  dot: number;
+  /** The last layer funded, in pay order; null when not even needs are met. */
+  reached: AnswerLayer | null;
+  needs: boolean;
+  core: boolean;
+  /** Every goal and what you leave, in pay order. */
+  funding: Funding[];
+  /** What gets cut, first cut first: unfunded wants and wishes, and what you leave when it falls short. Needs aren't listed (see `needs`). */
+  cuts: Funding[];
+  /** What is funded here but not fully funded on the planned path, in pay order. */
+  adds: Funding[];
+  /** What you'd leave in this market against what you set out to; null when you spend it all. */
+  leave: { amount: number; planned: number; funded: number } | null;
+  /**
+   * The month the first cut bites: the first month this market can't pay everything the plan asks
+   * for, so the lowest layer is cut first, or a guardrail trim, if earlier. The last month of the
+   * plan when only what you leave falls short at the end. Null when nothing is cut.
+   */
+  cutsFrom: Month | null;
+  /** The first month built-in costs and needs can't be paid in this market; null when they hold to the end. */
+  needsFrom: Month | null;
+  /**
+   * The nest egg at the end of each year in this market, today's dollars, aligned with `Result.years`: this history
+   * with only what it funds paid (the rest cut from freedom, in cut order), so it ends at `leave.amount` and, when
+   * needs fall short, reaches 0 in the year of `needsFrom`.
+   */
+  path: number[];
+}
+
+/** One of the 100 dots of the grid. */
+export interface MarketDot {
+  run: number;
+  reached: AnswerLayer | null;
+  core: boolean;
+}
+
+/** Dimension 2: the market histories that swing around the plan's assumptions. */
+export interface MarketAnswer {
+  runs: number;
+  /** 0–1: the share of histories where the core holds ("holds in 78 of 100 markets"). */
+  coreHolds: number;
+  /** 0–1: the share where built-in costs and needs are met; what `objective.needsHold` asks for. */
+  needsHold: number;
+  /** The history at the 10th percentile of the ranking (1 in 10). */
+  worse: MarketPick;
+  /** The history at the 75th percentile (1 in 4). */
+  better: MarketPick;
+  /** The histories ranked worst to best, thinned to 100 (fewer when fewer ran). The marked dots are `worse.dot` and `better.dot`. */
+  dots: MarketDot[];
+  /** Where the planned path sits in the same ranking: the dot it would take. */
+  plannedDot: number;
+  /** The warning line for this plan; see `WarningLine`. */
+  warning: WarningLine;
+}
+
+/**
+ * A balance for each year, one per `Result.years` row, to hold today's nest egg against: on or above it you're on or near
+ * the plan, under it you're on course for a worse market. Defined as: the balance a quarter of the market runs fall
+ * below in that year, spending what the plan funds (the layers it funds in full), held between the worse market's path
+ * and the plan's path, both with their cuts applied. It is worked out from the same 1,000 runs every time, so it is
+ * the same for the same plan.
+ */
+export interface WarningLine {
+  line: number[];
+  /**
+   * The first year after freedom by which the worse market's path is more than 15% under the plan's path, and the
+   * line's balance that year: "if the nest egg is under `amount` in `year`". When freedom has already begun it is
+   * the year two years from today. Null when the worse market never falls that far under the plan.
+   */
+  callout: { year: number; amount: number } | null;
+}
+
+export interface Answer {
+  onPlan: OnPlan;
+  markets: MarketAnswer | null;
+}
+
+export const answerOf = (r: Result): Answer => ({ onPlan: r.onPlan, markets: r.odds.markets });
 
 interface SimOut {
   lasted: boolean;
@@ -876,6 +1060,10 @@ interface SimOut {
   yearEnds: Float64Array | null;
   /** Freedom months spent with wants and wishes cut by the guardrail. */
   cutMonths: number;
+  /** Months from the start of the timeline to the first month the money ran out; -1 when it lasts. */
+  shortAt: number;
+  /** Months from the start of the timeline to the first guardrail trim; -1 when none. */
+  trimAt: number;
 }
 
 /** What the guardrail can cut each month (wants and wishes), and the rule; omitted for none. */
@@ -890,8 +1078,9 @@ interface Flex {
  * random sequence (common random numbers), so comparisons between plans are fair.
  * With a guardrail, each January in freedom compares savings with the median path (no shocks):
  * further behind than the rule allows, wants and wishes are cut for that year.
+ * `only`: replay just that one history.
  */
-function simulate(plan: Plan, f: Flows, contribution: number, runs: number, recordYears: boolean, flex?: Flex): SimOut[] {
+function simulate(plan: Plan, f: Flows, contribution: number, runs: number, recordYears: boolean, flex?: Flex, only?: number): SimOut[] {
   const { t } = f;
   const a = plan.assumptions;
   const tax = flatTax(a);
@@ -899,11 +1088,11 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
   const muPost = Math.log(1 + returnAfter(plan)) / 12;
   const sdPre = a.volatilityBefore / Math.sqrt(12);
   const sdPost = freedomMarkets(plan).swing / Math.sqrt(12);
-  const n = t.end - t.start;
+  const n = Math.max(0, t.end - t.start);
   const firstYear = yearOfMonth(t.start);
   const yearCount = n > 0 ? yearOfMonth(t.end - 1) - firstYear + 1 : 0;
   // The steady path: what the guardrail measures against, and what the tax plan's conversions assumed.
-  const median = new Float64Array(Math.max(0, n));
+  const median = new Float64Array(n);
   const conv = f.conversionTax && f.conversionTax.some((x) => x > 0) ? f.conversionTax : null;
   if (flex || conv) {
     let b = plan.savings.balance;
@@ -915,8 +1104,8 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
     }
   }
   // Each month's money in and out, before any guardrail cut (the same in every history).
-  const preNet = new Float64Array(Math.max(0, n));
-  const postNet = new Float64Array(Math.max(0, n));
+  const preNet = new Float64Array(n);
+  const postNet = new Float64Array(n);
   for (let m = t.start; m < t.end; m++) {
     const k = m - t.start;
     if (m < t.freedom) preNet[k] = contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
@@ -924,44 +1113,156 @@ function simulate(plan: Plan, f: Flows, contribution: number, runs: number, reco
   }
   const growPre = growth(muPre, sdPre);
   const growPost = growth(muPost, sdPost);
+  /** The month index freedom begins at. */
+  const kFree = Math.min(n, Math.max(0, t.freedom - t.start));
+  // Beyond 100 years, histories repeat rather than freeze on the last shock.
+  const wrap = n > MAX_MONTHS;
   const out: SimOut[] = [];
-  for (let run = 0; run < Math.min(runs, MAX_RUNS); run++) {
+  const from = only ?? 0;
+  const to = only === undefined ? Math.min(runs, MAX_RUNS) : only + 1;
+  let run = from;
+  // With no guardrail, four histories advance together: each month's update depends on the last,
+  // so side by side they overlap instead of waiting on one another.
+  if (!flex) {
+    const start = plan.savings.balance;
+    for (; run + 4 <= to; run += 4) {
+      let b0 = start;
+      let b1 = start;
+      let b2 = start;
+      let b3 = start;
+      let s0 = -1;
+      let s1 = -1;
+      let s2 = -1;
+      let s3 = -1;
+      const r0 = run * MAX_MONTHS;
+      const r1 = r0 + MAX_MONTHS;
+      const r2 = r1 + MAX_MONTHS;
+      const r3 = r2 + MAX_MONTHS;
+      const y0 = recordYears ? new Float64Array(yearCount) : null;
+      const y1 = recordYears ? new Float64Array(yearCount) : null;
+      const y2 = recordYears ? new Float64Array(yearCount) : null;
+      const y3 = recordYears ? new Float64Array(yearCount) : null;
+      for (let k = 0; k < n; k++) {
+        const at = wrap ? k % MAX_MONTHS : k;
+        if (k < kFree) {
+          const net = preNet[k];
+          b0 = b0 * growPre[r0 + at] + net;
+          b1 = b1 * growPre[r1 + at] + net;
+          b2 = b2 * growPre[r2 + at] + net;
+          b3 = b3 * growPre[r3 + at] + net;
+        } else {
+          if (conv && conv[k] > 0) {
+            const c = conv[k];
+            const steady = Math.max(1, median[k]);
+            b0 += c * (1 - Math.min(2, Math.max(0, b0) / steady));
+            b1 += c * (1 - Math.min(2, Math.max(0, b1) / steady));
+            b2 += c * (1 - Math.min(2, Math.max(0, b2) / steady));
+            b3 += c * (1 - Math.min(2, Math.max(0, b3) / steady));
+          }
+          const net = postNet[k];
+          b0 += net;
+          b1 += net;
+          b2 += net;
+          b3 += net;
+          if (b0 < 0) {
+            if (s0 < 0) s0 = k;
+            b0 = 0;
+          }
+          if (b1 < 0) {
+            if (s1 < 0) s1 = k;
+            b1 = 0;
+          }
+          if (b2 < 0) {
+            if (s2 < 0) s2 = k;
+            b2 = 0;
+          }
+          if (b3 < 0) {
+            if (s3 < 0) s3 = k;
+            b3 = 0;
+          }
+          b0 *= growPost[r0 + at];
+          b1 *= growPost[r1 + at];
+          b2 *= growPost[r2 + at];
+          b3 *= growPost[r3 + at];
+        }
+        if (y0) {
+          const y = yearOfMonth(t.start + k) - firstYear;
+          y0[y] = b0;
+          y1![y] = b1;
+          y2![y] = b2;
+          y3![y] = b3;
+        }
+      }
+      out.push(
+        { lasted: s0 < 0, end: b0, yearEnds: y0, cutMonths: 0, shortAt: s0, trimAt: -1 },
+        { lasted: s1 < 0, end: b1, yearEnds: y1, cutMonths: 0, shortAt: s1, trimAt: -1 },
+        { lasted: s2 < 0, end: b2, yearEnds: y2, cutMonths: 0, shortAt: s2, trimAt: -1 },
+        { lasted: s3 < 0, end: b3, yearEnds: y3, cutMonths: 0, shortAt: s3, trimAt: -1 },
+      );
+    }
+  }
+  for (; run < to; run++) {
     let balance = plan.savings.balance;
     let lasted = true;
+    let shortAt = -1;
+    let trimAt = -1;
     let cutting = false;
     let cutMonths = 0;
     const yearEnds = recordYears ? new Float64Array(yearCount) : null;
     const row = run * MAX_MONTHS;
-    for (let m = t.start; m < t.end; m++) {
-      const k = m - t.start;
-      const at = row + (k % MAX_MONTHS); // beyond 100 years, histories repeat rather than freeze on the last shock
-      if (m < t.freedom) {
-        balance = balance * growPre[at] + preNet[k];
-      } else {
-        // Conversions are sized from savings, so their tax follows this history's balance: half the
-        // savings of the steady path converts about half as much (capped at twice as much).
-        if (conv && conv[k] > 0) balance += conv[k] * (1 - Math.min(2, Math.max(0, balance) / Math.max(1, median[k])));
-        if (flex && (m % 12 === 0 || m === t.freedom)) cutting = balance < median[k] * (1 - flex.behind);
-        if (flex && cutting && flex.flexible[k] > 0) {
-          const saved = flex.flexible[k] * flex.cut;
-          cutMonths++;
-          const full = f.goalTotal[k] - f.incomeTotal[k];
-          const net = full - saved;
-          // Less withdrawn means less tax: the month's tax shrinks in step with what's taken out.
-          const out = f.taxCost ? net + (full > 0 ? f.taxCost[k] * Math.max(0, net / full) : f.taxCost[k]) : gross(net, tax);
-          balance += f.lumpTotal[k] - out;
-        } else balance += postNet[k];
-        if (balance < 0) {
-          lasted = false;
-          balance = 0;
-        }
-        balance *= growPost[at];
+    for (let k = 0; k < kFree; k++) {
+      balance = balance * growPre[row + (wrap ? k % MAX_MONTHS : k)] + preNet[k];
+      if (yearEnds) yearEnds[yearOfMonth(t.start + k) - firstYear] = balance;
+    }
+    for (let k = kFree; k < n; k++) {
+      const m = t.start + k;
+      // Conversions are sized from savings, so their tax follows this history's balance: half the
+      // savings of the steady path converts about half as much (capped at twice as much).
+      if (conv && conv[k] > 0) balance += conv[k] * (1 - Math.min(2, Math.max(0, balance) / Math.max(1, median[k])));
+      if (flex && (m % 12 === 0 || m === t.freedom)) cutting = balance < median[k] * (1 - flex.behind);
+      if (flex && cutting && flex.flexible[k] > 0) {
+        const saved = flex.flexible[k] * flex.cut;
+        if (cutMonths++ === 0) trimAt = k;
+        const full = f.goalTotal[k] - f.incomeTotal[k];
+        const net = full - saved;
+        // Less withdrawn means less tax: the month's tax shrinks in step with what's taken out.
+        const spent = f.taxCost ? net + (full > 0 ? f.taxCost[k] * Math.max(0, net / full) : f.taxCost[k]) : gross(net, tax);
+        balance += f.lumpTotal[k] - spent;
+      } else balance += postNet[k];
+      if (balance < 0) {
+        if (lasted) shortAt = k;
+        lasted = false;
+        balance = 0;
       }
+      balance *= growPost[row + (wrap ? k % MAX_MONTHS : k)];
       if (yearEnds) yearEnds[yearOfMonth(m) - firstYear] = balance;
     }
-    out.push({ lasted, end: balance, yearEnds, cutMonths });
+    out.push({ lasted, end: balance, yearEnds, cutMonths, shortAt, trimAt });
   }
   return out;
+}
+
+/** The steady path (no market shocks) of `f`: where it ends, when, if ever, the money runs out, and with `withYears` each year's end balance. */
+function steadyPath(plan: Plan, f: Flows, contribution: number, withYears = false): { end: number; shortAt: number; yearEnds: Float64Array | null } {
+  const { t } = f;
+  const tax = flatTax(plan.assumptions);
+  const muPre = Math.log(1 + returnBefore(plan)) / 12;
+  const muPost = Math.log(1 + returnAfter(plan)) / 12;
+  const firstYear = yearOfMonth(t.start);
+  const yearEnds = withYears ? new Float64Array(t.end > t.start ? yearOfMonth(t.end - 1) - firstYear + 1 : 0) : null;
+  let b = plan.savings.balance;
+  let shortAt = -1;
+  for (let m = t.start; m < t.end; m++) {
+    const k = m - t.start;
+    if (m < t.freedom) b = b * Math.exp(muPre) + contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
+    else {
+      b += f.lumpTotal[k] - withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k], tax);
+      if (b < 0 && shortAt < 0) shortAt = k;
+      b = Math.max(0, b) * Math.exp(muPost);
+    }
+    if (yearEnds) yearEnds[yearOfMonth(m) - firstYear] = b;
+  }
+  return { end: b, shortAt, yearEnds };
 }
 
 /** Monthly growth factors exp(mu + sd·z) over every history, kept for the few return assumptions in use. */
@@ -985,44 +1286,438 @@ function percentile(sorted: Float64Array, q: number): number {
   return sorted[i];
 }
 
-/** `taxFor`: the tax schedule for the plan cut to the tiers that pass (null with a flat rate). */
-function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, taxFor: (keep: (t: Tier) => boolean) => Schedule | null): Odds {
+/** The tax schedule for the plan cut to the tiers that pass (null with a flat rate). */
+type TaxFor = (keep: (t: Tier) => boolean) => Schedule | null;
+
+/** The layers a run funds beyond built-in costs and needs, as bits: wants, wishes. */
+const WANTS = 1;
+const WISHES = 2;
+const keepMask = (mask: number) => (tier: Tier) => tier === "base" || tier === "need" || (tier === "want" ? (mask & WANTS) !== 0 : (mask & WISHES) !== 0);
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+/** How far under the plan the worse market's balance must be, as a share of the plan's, to count as clearly separated from it. */
+const SEPARATED = 0.15;
+
+/** One layer of the answer in pay order, with everything above it: `mask` the tiers funded, `leave` whether what you leave counts. */
+interface Step {
+  layer: AnswerLayer;
+  mask: number;
+  leave: boolean;
+}
+
+/** Needs first, then the layers in reverse of the cut order. */
+function answerSteps(cutOrder: readonly CutLayer[]): Step[] {
+  const steps: Step[] = [{ layer: "needs", mask: 0, leave: false }];
+  let mask = 0;
+  let leave = false;
+  for (const layer of [...cutOrder].reverse()) {
+    if (layer === "want") mask |= WANTS;
+    else if (layer === "wish") mask |= WISHES;
+    else leave = true;
+    steps.push({ layer, mask, leave });
+  }
+  return steps;
+}
+
+/** The flows with only some layers funded, each worked out once. A layer nobody has goals in changes nothing, so it shares a run. */
+interface CutFlows {
+  norm(mask: number): number;
+  of(mask: number): Flows;
+}
+
+function cutFlows(f: Flows, taxFor: TaxFor): CutFlows {
+  const has = (tier: Tier) => f.items.some((i) => i.tier === tier) || f.assets.some((p) => p.tier === tier);
+  const present = (has("want") ? WANTS : 0) | (has("wish") ? WISHES : 0);
+  const made = new Map<number, Flows>();
+  return {
+    norm: (mask) => mask & present,
+    of(mask) {
+      const m = mask & present;
+      if (m === present) return f;
+      let g = made.get(m);
+      if (!g) {
+        const keep = keepMask(m);
+        g = filterFlows(f, keep, taxFor(keep));
+        made.set(m, g);
+      }
+      return g;
+    },
+  };
+}
+
+/**
+ * The goals of one layer in the order they are funded: the household's list order, the first
+ * listed protected longest; a goal tied to an asset follows the goal that buys it.
+ */
+function layerGoals(plan: Plan, layer: AnswerLayer): Goal[] {
+  if (layer === "legacy") return [];
+  const tier: Priority = layer === "needs" ? "need" : layer;
+  const mine = plan.goals.filter((g) => g.priority === tier);
+  const buys = new Map((plan.assets ?? []).flatMap((a) => (a.purchaseGoal !== null ? [[a.id, a.purchaseGoal] as const] : [])));
+  const buyer = (g: Goal) => (g.asset ? buys.get(g.asset) : undefined);
+  const follows = (g: Goal) => {
+    const b = buyer(g);
+    return b !== undefined && b !== g.id && mine.some((x) => x.id === b);
+  };
+  return mine.filter((g) => !follows(g)).flatMap((g) => [g, ...mine.filter((x) => follows(x) && buyer(x) === g.id)]);
+}
+
+const LEAVE = "@leave";
+
+/** What you set out to leave, today's dollars: a target; the nest egg when you keep the savings intact; nothing when you spend it all. */
+const plannedLeave = (plan: Plan, req: Requirement) => (plan.legacy.mode === "target" ? plan.legacy.target : plan.legacy.mode === "preserve" ? req.nestEgg : 0);
+
+interface Claim {
+  kind: Funding["kind"];
+  id: string;
+  name: string;
+  layer: AnswerLayer;
+  /** Index of its step. */
+  step: number;
+}
+
+/** Every goal and what you leave (when there is something to leave) in pay order. */
+function answerClaims(plan: Plan, steps: Step[], leaves: boolean): Claim[] {
+  return steps.flatMap((s, step): Claim[] =>
+    s.layer === "legacy"
+      ? leaves
+        ? [{ kind: "leave", id: LEAVE, name: "What you leave", layer: "legacy", step }]
+        : []
+      : layerGoals(plan, s.layer).map((g) => ({ kind: "goal", id: g.id, name: g.name, layer: s.layer, step })),
+  );
+}
+
+/** The steady path's side of the answer: how much of each layer, and of the core, the projected balance funds. */
+function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, cut: CutFlows): OnPlan {
+  const steps = answerSteps(plan.cutOrder);
+  const leave = plannedLeave(plan, req);
+  const { t } = f;
+  const r = monthlyRate(returnAfter(plan));
+  /** What each goal costs, as a present value at freedom: how a layer's funding is shared out between its goals. */
+  const cost = new Map<string, number>();
+  for (const i of f.items) {
+    if (i.source !== "goal") continue;
+    let pv = 0;
+    let disc = 1;
+    for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
+      pv += i.flows[m - t.start] * disc;
+      disc /= 1 + r;
+    }
+    cost.set(i.id, Math.max(0, pv));
+  }
+  const itemsOf = (layer: AnswerLayer, funded: number): Funding[] => {
+    if (layer === "legacy") return leave > 0 ? [{ kind: "leave", id: LEAVE, name: "What you leave", layer, funded }] : [];
+    const goals = layerGoals(plan, layer);
+    const total = goals.reduce((s, g) => s + (cost.get(g.id) ?? 0), 0);
+    let before = 0;
+    return goals.map((g) => {
+      const share = total > 0 ? (cost.get(g.id) ?? 0) / total : 1 / goals.length;
+      const own = funded >= 1 || layer === "needs" ? funded : share > 0 ? clamp01((funded - before) / share) : Number(before <= funded);
+      before += share;
+      return { kind: "goal", id: g.id, name: g.name, layer, funded: own };
+    });
+  };
+  let prev = 0;
+  const layers = steps.map((st): LayerFunding => {
+    const need = claimNeed(plan, cut.of(st.mask), st.leave, req.nestEgg);
+    const slice = Math.max(0, need - prev);
+    const funded = slice > 0 ? clamp01((balance - prev) / slice) : 1;
+    prev = Math.max(prev, need);
+    return { layer: st.layer, funded, items: itemsOf(st.layer, funded), need, slice };
+  });
+  const coreNestEgg = claimNeed(plan, cut.of(WANTS), true, req.nestEgg);
+  const last = layers.slice(1).flatMap((l) => l.items).at(-1) ?? null;
+
+  // What the planned path funds in full, layer by layer and then goal by goal in the layer it can't finish, and where that leaves it.
+  const contribution = plan.savings.monthlyContribution;
+  const holds = (sp: { end: number; shortAt: number }, st: Step, fm: Flows) => sp.shortAt < 0 && (!st.leave || sp.end >= leaveAmount(plan, fm, req.nestEgg) * 0.999);
+  let stage = 0;
+  while (stage < steps.length && holds(steadyPath(plan, cut.of(steps[stage].mask), contribution), steps[stage], cut.of(steps[stage].mask))) stage++;
+  let fm = cut.of(stage > 0 ? steps[stage - 1].mask : 0);
+  if (stage > 0 && stage < steps.length && steps[stage].layer !== "legacy") {
+    const s = stage;
+    fm = fundGoals(plan, f, steps, s, cut, fm, cut.of(steps[s].mask), 0, (g) => {
+      const sp = steadyPath(plan, g, contribution);
+      return { ok: holds(sp, steps[s], g), end: sp.end, info: null };
+    }, null).f;
+  }
+  const fin = steadyPath(plan, fm, contribution, true);
+  const needed = leaveAmount(plan, fm, req.nestEgg);
+  const kept = stage > 0 && (steps.slice(0, stage).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : stage > 0 ? clamp01(Math.max(0, fin.end) / needed) : 0;
+  const total = plan.legacy.mode === "target" ? fin.end + (plan.legacy.countAssets ? fm.assetsLeft : 0) + fm.insuranceLeft : fin.end;
+  return {
+    coreCoverage: coreNestEgg > 0 ? clamp01(balance / coreNestEgg) : 1,
+    coreNestEgg,
+    layers,
+    firstCut: last && last.funded < 1 ? last : null,
+    wishes: layers.find((l) => l.layer === "wish" && l.items.length > 0) ?? null,
+    leave,
+    reached: stage > 0 ? steps[stage - 1].layer : null,
+    leaving: leave > 0 ? { amount: total, planned: leave, funded: kept } : null,
+    path: Array.from(fin.yearEnds!),
+  };
+}
+
+/**
+ * Goal by goal, how far into layer `s` one outcome stops short of: the most goals, first listed
+ * first, it funds on top of the layers above (`base`; `next` is the layers with all of `s`). The tax is the
+ * plan's with the layer left out, moved towards the plan's with all of it in by the share of the layer included.
+ * `probe` tries a set of flows; `whole` stands for the first goal cut when only the whole layer was ever tried.
+ */
+function fundGoals<T>(
+  plan: Plan,
+  f: Flows,
+  steps: Step[],
+  s: number,
+  cut: CutFlows,
+  base: Flows,
+  next: Flows,
+  baseEnd: number,
+  probe: (fm: Flows) => { ok: boolean; end: number; info: T },
+  whole: T,
+) {
+  const goals = layerGoals(plan, steps[s].layer);
+  const goalFlows = new Map(f.items.filter((i) => i.source === "goal").map((i) => [i.id, i.flows]));
+  const weight = goals.map((g) => goalFlows.get(g.id)?.reduce((a, x) => a + Math.abs(x), 0) ?? 0);
+  const total = weight.reduce((a, b) => a + b, 0);
+  const keep = keepMask(cut.norm(steps[s].mask));
+  const tried = new Map([[0, { f: base, end: baseEnd }]]);
+  const failed = new Map<number, T>();
+  const feasible = (j: number) => {
+    const included = total > 0 ? weight.slice(0, j).reduce((a, b) => a + b, 0) / total : j / goals.length;
+    const fm = filterFlows(f, keep, blend(base, next, included), new Set(goals.slice(j).map((g) => g.id)));
+    const r = probe(fm);
+    if (r.ok) tried.set(j, { f: fm, end: r.end });
+    else failed.set(j, r.info);
+    return r.ok;
+  };
+  // Everything up to the layer is funded; the whole layer isn't.
+  let lo = 0;
+  let hi = goals.length;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (feasible(mid)) lo = mid;
+    else hi = mid;
+  }
+  return { goals: goals.slice(0, lo), ...tried.get(lo)!, stopped: failed.get(lo + 1) ?? whole };
+}
+
+const lerp = (a: Float64Array, b: Float64Array, w: number) => a.map((x, k) => x + (b[k] - x) * w);
+
+/** A tax schedule part-way between the plan with a layer's goals left out and with all of them: `w` is the share of the layer included. */
+const blend = (a: Flows, b: Flows, w: number): Schedule | null =>
+  a.taxCost && b.taxCost && a.conversionTax && b.conversionTax ? { cost: lerp(a.taxCost, b.taxCost, w), conversion: lerp(a.conversionTax, b.conversionTax, w) } : null;
+
+/**
+ * Replays every market history with each layer funded in turn (see "answer" above), ranks them by
+ * how far down the cut order they reach, and picks the worse (10th percentile) and better (75th) ones.
+ * `onPlan`: the steady path's side, for what a better market adds.
+ */
+function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, cut: CutFlows, onPlan: OnPlan): Odds {
   const contribution = plan.savings.monthlyContribution;
   const rule = plan.investing?.guardrail ?? null;
   const n = Math.max(0, f.t.end - f.t.start);
   // Only recurring wants and wishes can be trimmed in a bad year: one-off purchases, loan payments and premiums can't.
   const recurring = new Set(plan.goals.filter((g) => g.frequency === "recurring").map((g) => g.id));
   const trimmable = f.items.filter((i) => i.source === "goal" && recurring.has(i.id) && (i.tier === "want" || i.tier === "wish"));
-  const flex = rule ? { ...rule, flexible: sum(trimmable.map((i) => i.flows), n) } : undefined;
-  const all = simulate(plan, f, contribution, runs, recordYears, flex);
-  const needsOnly = (tier: Tier) => tier === "base" || tier === "need";
-  const needs = simulate(plan, filterFlows(f, needsOnly, taxFor(needsOnly)), contribution, runs, false);
-  const legacyTarget = plan.legacy.mode === "preserve" ? req.nestEgg : plan.legacy.mode === "target" ? savingsLegacyTarget(plan, f) : 0;
+  const flexFor = (fm: Flows): Flex | undefined => {
+    const mine = new Set(fm.items);
+    const used = trimmable.filter((i) => mine.has(i));
+    return rule && used.length ? { ...rule, flexible: sum(used.map((i) => i.flows), n) } : undefined;
+  };
+  /** What every history does with only some layers funded. */
+  interface LayerRun {
+    f: Flows;
+    out: SimOut[];
+    /** What your savings must still hold at the end to leave what you set out to. */
+    leave: number;
+  }
+  const steps = answerSteps(plan.cutOrder);
+  // The layers the planned path funds in full: the warning line is measured on runs that spend what the plan funds.
+  const planMask = cut.norm(steps[onPlan.reached ? steps.findIndex((s) => s.layer === onPlan.reached) : 0].mask);
+  const fullMask = cut.norm(WANTS | WISHES);
+  const layerRuns = new Map<number, LayerRun>();
+  const layerRun = (mask: number): LayerRun => {
+    const m = cut.norm(mask);
+    let lr = layerRuns.get(m);
+    if (!lr) {
+      const fm = cut.of(m);
+      lr = { f: fm, out: simulate(plan, fm, contribution, runs, recordYears && (m === fullMask || m === planMask), flexFor(fm)), leave: leaveAmount(plan, fm, req.nestEgg) };
+      layerRuns.set(m, lr);
+    }
+    return lr;
+  };
+  const everything = layerRun(WANTS | WISHES);
+  const all = everything.out;
+  const needs = layerRun(0).out;
   const p10: number[] = [];
   const p50: number[] = [];
   const p90: number[] = [];
+  const p25: number[] = [];
   if (recordYears && all.length) {
     const years = all[0].yearEnds!.length;
     const col = new Float64Array(all.length);
+    const spent = layerRun(planMask).out;
     for (let y = 0; y < years; y++) {
       for (let r = 0; r < all.length; r++) col[r] = all[r].yearEnds![y];
       col.sort();
       p10.push(percentile(col, 0.1));
       p50.push(percentile(col, 0.5));
       p90.push(percentile(col, 0.9));
+      for (let r = 0; r < all.length; r++) col[r] = spent[r].yearEnds![y];
+      col.sort();
+      p25.push(percentile(col, 0.25));
     }
   }
   const share = (xs: SimOut[], ok: (s: SimOut) => boolean) => (xs.length ? xs.filter(ok).length / xs.length : 1);
   const freedomMonths = Math.max(1, f.t.end - Math.max(f.t.freedom, f.t.start));
   return {
     runs,
-    lasts: share(all, (s) => s.lasted),
     needsLast: share(needs, (s) => s.lasted),
-    legacy: share(all, (s) => s.lasted && s.end >= legacyTarget * 0.999),
     cutShare: all.length ? all.reduce((s, x) => s + x.cutMonths, 0) / all.length / freedomMonths : 0,
     p10,
     p50,
     p90,
+    markets: all.length ? marketsOf(plan, f, req, cut, onPlan, p25, layerRun, flexFor) : null,
+  };
+}
+
+/** The ranking, the two picks and the dot grid; `layerRun` replays every history with a layer set funded. */
+function marketsOf(
+  plan: Plan,
+  f: Flows,
+  req: Requirement,
+  cut: CutFlows,
+  onPlan: OnPlan,
+  p25: number[],
+  layerRun: (mask: number) => { f: Flows; out: SimOut[]; leave: number },
+  flexFor: (fm: Flows) => Flex | undefined,
+): MarketAnswer {
+  const contribution = plan.savings.monthlyContribution;
+  const n = Math.max(0, f.t.end - f.t.start);
+  const steps = answerSteps(plan.cutOrder);
+  const stepRuns = steps.map((s) => layerRun(s.mask));
+  const R = stepRuns[0].out.length;
+  /** Funded to the end, untrimmed, and (once what you leave counts) with that much left. */
+  const reaches = (o: SimOut, s: Step, leave: number) => o.lasted && o.cutMonths === 0 && (!s.leave || o.end >= leave * 0.999);
+  const coreStep: Step = { layer: "want", mask: WANTS, leave: true };
+  const coreRun = layerRun(WANTS);
+  const coreOk = (run: number) => reaches(coreRun.out[run], coreStep, coreRun.leave);
+
+  // How many layers each history funds, and what it has left after the last of them (or, if not even needs, how long the money lasts).
+  const stage = new Uint8Array(R);
+  const slack = new Float64Array(R);
+  let needsHeld = 0;
+  let coreHeld = 0;
+  for (let r = 0; r < R; r++) {
+    let s = 0;
+    while (s < steps.length && reaches(stepRuns[s].out[r], steps[s], stepRuns[s].leave)) s++;
+    stage[r] = s;
+    slack[r] = s === 0 ? -(n - Math.max(0, stepRuns[0].out[r].shortAt)) : stepRuns[s - 1].out[r].end;
+    if (s > 0) needsHeld++;
+    if (coreOk(r)) coreHeld++;
+  }
+  const order = Array.from({ length: R }, (_, i) => i).sort((a, b) => stage[a] - stage[b] || slack[a] - slack[b] || a - b);
+  const D = Math.min(100, R);
+  const dotOf = (position: number) => Math.min(D - 1, Math.floor(((position + 0.5) * D) / R));
+  const reached = (run: number): AnswerLayer | null => (stage[run] > 0 ? steps[stage[run] - 1].layer : null);
+
+  const leaves = plannedLeave(plan, req) > 0;
+  const claims = answerClaims(plan, steps, leaves);
+  const planned = new Map(onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
+
+  const refine = (run: number, s: number) =>
+    fundGoals(plan, f, steps, s, cut, stepRuns[s - 1].f, stepRuns[s].f, stepRuns[s - 1].out[run].end, (fm) => {
+      const o = simulate(plan, fm, contribution, 1, false, flexFor(fm), run)[0];
+      return { ok: reaches(o, steps[s], leaveAmount(plan, fm, req.nestEgg)), end: o.end, info: o };
+    }, stepRuns[s].out[run]);
+
+  /** The first month a run couldn't pay for what it was asked to, or trimmed it; the last month when only what you leave fell short. */
+  const biteMonth = (o: SimOut): Month => {
+    const months = [o.shortAt, o.trimAt].filter((k) => k >= 0);
+    return f.t.start + (months.length ? Math.min(...months) : n - 1);
+  };
+
+  const pick = (position: number): MarketPick => {
+    const run = order[position];
+    const s = stage[run];
+    let { f: fm, end } = s > 0 ? { f: stepRuns[s - 1].f, end: stepRuns[s - 1].out[run].end } : { f: stepRuns[0].f, end: 0 };
+    let funded: Goal[] = [];
+    let stopped: SimOut | null = s < steps.length ? stepRuns[s].out[run] : null;
+    if (s > 0 && s < steps.length && steps[s].layer !== "legacy") ({ goals: funded, f: fm, end, stopped } = refine(run, s));
+    const fundedIds = new Set(funded.map((g) => g.id));
+    const needed = leaveAmount(plan, fm, req.nestEgg);
+    const kept = s > 0 && (steps.slice(0, s).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : s > 0 ? clamp01(Math.max(0, end) / needed) : 0;
+    const funding = claims.map(
+      (c): Funding => ({
+        kind: c.kind,
+        id: c.id,
+        name: c.name,
+        layer: c.layer,
+        funded: c.kind === "leave" ? (c.step < s ? 1 : kept) : c.step < s ? 1 : c.step > s ? 0 : Number(fundedIds.has(c.id)),
+      }),
+    );
+    const cuttable = funding.filter((x) => x.layer !== "needs");
+    const total = plan.legacy.mode === "target" ? end + (plan.legacy.countAssets ? fm.assetsLeft : 0) + fm.insuranceLeft : end;
+    return {
+      run,
+      dot: dotOf(position),
+      reached: reached(run),
+      needs: s > 0,
+      core: coreOk(run),
+      funding,
+      cuts: cuttable.filter((x) => x.funded < 1).reverse(),
+      adds: cuttable.filter((x) => x.funded >= 1 && (planned.get(x.id) ?? 0) < 1),
+      leave: leaves ? { amount: total, planned: plannedLeave(plan, req), funded: kept } : null,
+      cutsFrom: stopped ? Math.min(biteMonth(stopped), ...stepRuns.flatMap((sr, i) => (i > s && !reaches(sr.out[run], steps[i], sr.leave) ? [biteMonth(sr.out[run])] : []))) : null,
+      needsFrom: stepRuns[0].out[run].shortAt >= 0 ? f.t.start + stepRuns[0].out[run].shortAt : null,
+      path: Array.from(simulate(plan, fm, contribution, 1, true, flexFor(fm), run)[0].yearEnds!),
+    };
+  };
+
+  const at = (q: number) => Math.round(q * (R - 1));
+  const worse = pick(at(0.1));
+  const better = pick(at(0.75));
+  const dotAt = (i: number): MarketDot => {
+    const run = order[Math.min(R - 1, Math.floor(((i + 0.5) * R) / D))];
+    return { run, reached: reached(run), core: coreOk(run) };
+  };
+  const dots = Array.from({ length: D }, (_, i) => dotAt(i));
+  for (const p of [worse, better]) dots[p.dot] = { run: p.run, reached: p.reached, core: p.core };
+
+  // The planned path takes the place in the ranking its own steady path would: same layers funded, same measure of what's left.
+  let planStage = 0;
+  let planSlack = 0;
+  for (const [i, s] of steps.entries()) {
+    const sp = steadyPath(plan, stepRuns[i].f, contribution);
+    if (!(sp.shortAt < 0 && (!s.leave || sp.end >= stepRuns[i].leave * 0.999))) break;
+    planStage = i + 1;
+    planSlack = sp.end;
+  }
+  if (planStage === 0) planSlack = -(n - Math.max(0, steadyPath(plan, stepRuns[0].f, contribution).shortAt));
+  let below = 0;
+  for (let r = 0; r < R; r++) if (stage[r] < planStage || (stage[r] === planStage && slack[r] < planSlack)) below++;
+
+  // The warning line: a quarter of the runs that spend what the plan funds fall below p25 in a year, held between the worse market and the plan.
+  const noLess = onPlan.path.map((x) => Math.max(0, x));
+  const line = p25.map((q, i) => Math.min(noLess[i], Math.max(worse.path[i], q)));
+  const firstYear = yearOfMonth(f.t.start);
+  let year = -1;
+  if (f.t.freedom <= f.t.start) year = Math.min(line.length - 1, 2);
+  else for (let i = yearOfMonth(f.t.freedom) - firstYear + 1; i < line.length; i++) if (noLess[i] > 0 && worse.path[i] < noLess[i] * (1 - SEPARATED)) {
+    year = i;
+    break;
+  }
+
+  return {
+    runs: R,
+    coreHolds: coreHeld / R,
+    needsHold: needsHeld / R,
+    worse,
+    better,
+    dots,
+    plannedDot: Math.min(D - 1, Math.floor((D * below) / R)),
+    warning: { line, callout: year >= 0 ? { year: firstYear + year, amount: line[year] } : null },
   };
 }
 
@@ -1122,16 +1817,6 @@ export interface GoalImpact {
   nestEggShare: number;
 }
 
-export interface TierCoverage {
-  tier: Tier;
-  /** Nest egg needed to fund this tier and every tier above it. */
-  cumulativeNestEgg: number;
-  /** This tier's own slice of the nest egg. */
-  slice: number;
-  /** 0–1: how much of this tier's slice the projected balance covers. */
-  covered: number;
-}
-
 export interface CostLine {
   id: string;
   label: string;
@@ -1165,7 +1850,8 @@ export interface Result {
   earliestFreedom: Month | null;
   goals: GoalImpact[];
   incomePV: number;
-  tiers: TierCoverage[];
+  /** The freedom answer on the planned path: coverage of the core and of each layer and goal. See "answer". */
+  onPlan: OnPlan;
   /** Everything freedom costs, line by line; see CostLine. */
   costs: CostLine[];
   /** Average yearly cost of freedom: goals, built-in costs and tax, before income. */
@@ -1474,8 +2160,14 @@ export function project(input: Plan, options: ProjectOptions): Result {
   const ledger = taxPlan(plan, today, { death });
   const schedule = scheduleFor(plan, today, t, { death }, ledger);
   withSchedule(f, schedule);
-  // Each cut-down version of the plan (needs only, each tier) is charged its own tax.
-  const taxFor = (keep: (x: Tier) => boolean) => scheduleFor(plan, today, t, { death, keep });
+  // Each cut-down version of the plan (needs only, each tier) is charged its own tax, worked out once per version.
+  const taxed = new Map<string, Schedule | null>();
+  const taxFor = (keep: (x: Tier) => boolean) => {
+    const key = TIERS.map((x) => (keep(x) ? "1" : "0")).join("");
+    if (!taxed.has(key)) taxed.set(key, scheduleFor(plan, today, t, { death, keep }));
+    return taxed.get(key)!;
+  };
+  const cut = cutFlows(f, taxFor);
   const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
   const { inflation } = plan.assumptions;
@@ -1559,17 +2251,9 @@ export function project(input: Plan, options: ProjectOptions): Result {
     };
   });
 
-  // Built-in costs → needs → wants → wishes: which layers the projected balance pays for.
-  const tiers: TierCoverage[] = [];
-  let prev = 0;
-  for (const [i, tier] of TIERS.entries()) {
-    const keep = (x: Tier) => TIERS.indexOf(x) <= i;
-    const cumulativeNestEgg = requirement(plan, filterFlows(f, keep, i === TIERS.length - 1 ? schedule : taxFor(keep))).nestEgg;
-    const slice = Math.max(0, cumulativeNestEgg - prev);
-    const covered = slice > 0 ? Math.min(1, Math.max(0, (acc.balance - prev) / slice)) : 1;
-    tiers.push({ tier, cumulativeNestEgg, slice, covered });
-    prev = Math.max(prev, cumulativeNestEgg);
-  }
+  // The answer on your plan, in cut order; worked out when first read, and for the market histories.
+  let onPlan: OnPlan | undefined;
+  const onPlanOf = () => (onPlan ??= onPlanAnswer(plan, f, req, acc.balance, cut));
 
   // Year-by-year steady path.
   const rPre = monthlyRate(returnBefore(plan));
@@ -1710,8 +2394,8 @@ export function project(input: Plan, options: ProjectOptions): Result {
 
   const o: Odds =
     runs > 0
-      ? odds(plan, f, req, runs, true, taxFor)
-      : { runs: 0, lasts: NaN, needsLast: NaN, legacy: NaN, cutShare: NaN, p10: [], p50: [], p90: [] };
+      ? odds(plan, f, req, runs, true, cut, onPlanOf())
+      : { runs: 0, needsLast: NaN, cutShare: NaN, p10: [], p50: [], p90: [], markets: null };
 
   return {
     timeline: t,
@@ -1728,7 +2412,9 @@ export function project(input: Plan, options: ProjectOptions): Result {
     earliestFreedom: options.skipEarliest ? null : findEarliestFreedom(plan, today, death),
     goals,
     incomePV,
-    tiers,
+    get onPlan() {
+      return onPlanOf();
+    },
     costs,
     averageAnnualCost,
     odds: o,
@@ -1778,15 +2464,12 @@ export interface Metrics {
   nestEgg: number;
   requiredMonthly: number | null;
   earliestFreedom: Month | null;
-  lasts: number;
   needsLast: number;
 }
 
 export interface LeverImpact {
   lever: Lever;
   metrics: Metrics;
-  /** Change in chance the money lasts, in percentage points. */
-  dLasts: number;
   dFunded: number;
   dRequiredMonthly: number | null;
   /** Months; negative = earlier. */
@@ -1806,7 +2489,6 @@ export function measure(plan: Plan, today: Date): Metrics {
     nestEgg: r.requirement.nestEgg,
     requiredMonthly: r.requiredMonthly,
     earliestFreedom: r.earliestFreedom,
-    lasts: r.odds.lasts,
     needsLast: r.odds.needsLast,
   };
 }
@@ -1951,11 +2633,10 @@ export function evaluateLevers(plan: Plan, levers: Lever[] | undefined, today: D
       return {
         lever,
         metrics: m,
-        dLasts: (m.lasts - base.lasts) * 100,
         dFunded: (m.fundedRatio - base.fundedRatio) * 100,
         dRequiredMonthly: m.requiredMonthly !== null && base.requiredMonthly !== null ? m.requiredMonthly - base.requiredMonthly : null,
         dEarliest: m.earliestFreedom !== null && base.earliestFreedom !== null ? m.earliestFreedom - base.earliestFreedom : null,
       };
     })
-    .sort((a, b) => b.dFunded - a.dFunded || b.dLasts - a.dLasts);
+    .sort((a, b) => b.dFunded - a.dFunded);
 }

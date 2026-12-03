@@ -1,6 +1,7 @@
-import { duration, estimate, outOf100, plural } from "../format";
-import type { Objective } from "../plan";
-import { band, compareMetrics, differs, funded, pct, safe } from "./objective";
+import { chanceChange, chancePercent, duration, estimate, plural } from "../format";
+import type { DecisionMetrics, Objective } from "../plan";
+import { addsOf, BETTER, coreFunded, listNames, meetsBars, needsHeld, WORSE, worseGap } from "./answer";
+import { band, closenessDiffers, compareMetrics } from "./objective";
 import type { Advice, Decision, Evaluated } from "./types";
 
 /**
@@ -17,28 +18,38 @@ export interface Confidence {
   flip: string | null;
 }
 
-/** How many points of a share of futures, funded or lasting, make a call clear rather than close. */
+/** How many points of a share, funded or of markets that hold, make a call clear rather than close. */
 const CLEAR_POINTS = 0.05;
 /** How many months of freedom date. */
 const CLEAR_MONTHS = 12;
 
-const gapOf = (a: number, b: number) => Math.round(Math.abs(a - b) * 100);
+/** How far `y` trails `x` on the two bars, one sentence for each (coverage and chance are never in the same line); null when it doesn't. */
+function behind(x: DecisionMetrics, y: DecisionMetrics, name: string): string | null {
+  const points = Math.round((x.coreOnPlan - y.coreOnPlan) * 100);
+  const chance = Math.round((y.needsHold - x.needsHold) * 100);
+  const parts = [points > 0 ? `${name} has ${points} ${plural(points, "point", "points")} less of the core funded on your plan.` : "", chance < 0 ? `With ${name}, the chance that needs last to the end is ${chanceChange(chance)}.` : ""].filter(Boolean);
+  return parts.length ? parts.join(" ") : null;
+}
 
 /** The first thing the objective weighs on which two options differ, with how far apart they are. */
 function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolean; text: string } | null {
   const x = a.metrics!;
   const y = b.metrics!;
   const name = `"${b.option.label}"`;
-  if (safe(x, obj) !== safe(y, obj) || (!safe(x, obj) && differs(x.needsLast, y.needsLast))) {
-    const gap = gapOf(x.needsLast, y.needsLast);
-    return {
-      clear: x.needsLast - y.needsLast >= CLEAR_POINTS,
-      text: `${safe(x, obj) ? "It keeps" : "It comes closest to keeping"} needs safe in ${outOf100(x.needsLast)} futures; ${name} manages ${outOf100(y.needsLast)}, ${gap} ${plural(gap, "future", "futures")} fewer.`,
-    };
+  const mx = meetsBars(x, obj);
+  if (mx !== meetsBars(y, obj) || (!mx && closenessDiffers(x, y))) {
+    const clear = x.coreOnPlan - y.coreOnPlan >= CLEAR_POINTS || x.needsHold - y.needsHold >= CLEAR_POINTS;
+    const text = behind(x, y, name) ?? `It comes out ahead of ${name} on the bars.`;
+    return { clear, text };
   }
-  if (differs(funded(x), funded(y))) return { clear: funded(x) - funded(y) >= CLEAR_POINTS, text: `Needs are ${safe(x, obj) ? "safe either way" : "no safer either way"}; it funds ${pct(funded(x))} of your goals, ${name} for ${pct(funded(y))}.` };
-  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on safety and funding, but freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
-  if (differs(x.lasts, y.lasts)) return { clear: x.lasts - y.lasts >= CLEAR_POINTS, text: `Level on safety, funding and date; everything is funded in ${outOf100(x.lasts)} futures, ${name} in ${outOf100(y.lasts)}.` };
+  if (Math.abs(x.worse.funds - y.worse.funds) >= 0.01) {
+    const gain = worseGap(x.worse, y.worse);
+    const text = gain ? `Level on the bars; in ${WORSE} it ${gain}, compared with ${name}.` : `Level on the bars; in ${WORSE} it funds a little more than ${name}.`;
+    return { clear: x.worse.funds - y.worse.funds >= 1, text };
+  }
+  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on the bars and the worse market, but freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
+  const [ax, ay] = [addsOf(x.better), addsOf(y.better)];
+  if (Math.abs(ax - ay) >= 0.01) return { clear: ax - ay >= 1, text: `Level on the bars, the worse market and the date; in ${BETTER} it adds ${x.better.adds.length ? listNames(x.better.adds) : "nothing"}, ${name} ${y.better.adds.length ? listNames(y.better.adds) : "nothing"}.` };
   const gap = x.legacy - y.legacy;
   if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Level on everything but heirs: about ${estimate(x.legacy)} after their tax, ${name} ${estimate(y.legacy)}.` };
   return null;
@@ -54,7 +65,7 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
       kind: "yours",
       label: "Your call",
       text: advice.shortfall
-        ? "Nothing offered keeps needs safe, so nothing is recommended; the best compromise is marked."
+        ? "Nothing offered meets both bars, so nothing is recommended; the best compromise is marked."
         : priced
           ? "The figures don't separate these options, so it's for the two of you to answer."
           : "The figures can't answer this one, so it's for the two of you.",
@@ -73,12 +84,12 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
   }
   const by = separation(rec, runner, obj);
   if (!by) return { kind: "level", label: "Level", text: `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`, flip: advice.flip };
-  // The single change that would flip it: where the bar is what separates them, lowering the bar to what the runner-up manages.
+  // The single change that would flip it: where the worse-market bar is what separates them, lowering it to what the runner-up manages.
   let flip = advice.flip;
-  if (safe(rec.metrics, obj) && !safe(runner.metrics!, obj)) {
-    const lowered: Objective = { ...obj, needsSafe: runner.metrics!.needsLast };
-    if (band(runner.metrics!.needsLast) < band(obj.needsSafe) && compareMetrics(runner.metrics!, rec.metrics, lowered) < 0) {
-      flip = `Lower your bar for needs safe from ${outOf100(obj.needsSafe)} to ${outOf100(runner.metrics!.needsLast)} futures and ${name} would be the pick.`;
+  if (meetsBars(rec.metrics, obj) && !meetsBars(runner.metrics!, obj) && !needsHeld(runner.metrics!, obj) && coreFunded(runner.metrics!)) {
+    const lowered: Objective = { ...obj, needsHold: runner.metrics!.needsHold };
+    if (band(runner.metrics!.needsHold) < band(obj.needsHold) && compareMetrics(runner.metrics!, rec.metrics, lowered) < 0) {
+      flip = `Lower your bar for needs lasting to the end from ${chancePercent(obj.needsHold)} to ${chancePercent(runner.metrics!.needsHold)} of market runs and ${name} would be the pick.`;
     }
   }
   return by.clear ? { kind: "clear", label: "Clear call", text: by.text, flip } : { kind: "close", label: "Close call", text: by.text, flip };

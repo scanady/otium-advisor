@@ -8,20 +8,28 @@ import { yearCommentary } from "./narrative";
 import { advise, nextSteps } from "./guidance";
 import { project, type YearRow } from "./engine";
 import { samplePlan, type DecisionMetrics, type DecisionRecord, type Plan } from "./plan";
+import { market, metrics } from "./decisions/metrics.fixture";
 import { applyImport, exportRows, readImport, toCsv } from "./transfer";
 
 const today = new Date(2026, 10, 30);
-const m = (o: Partial<DecisionMetrics>): DecisionMetrics => ({ fundedRatio: 1, lasts: 0.9, needsLast: 0.9, freedom: 24_300, legacy: 1_000_000, ...o });
-const obj = { needsSafe: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: false };
+const m = metrics;
+const obj = { needsHold: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: false };
 
 const withAccounts = (plan: Plan, accounts: ReturnType<typeof newAccount>[]): Plan => setSavings(plan, (s) => ({ ...switchDetail(s, "accounts"), accounts }));
 
 describe("the objective", () => {
-  it("prefers needs safe over more funding, then the earlier date at equal funding", () => {
-    expect(compareMetrics(m({ needsLast: 0.86, fundedRatio: 0.7 }), m({ needsLast: 0.8, fundedRatio: 1.2 }), obj)).toBeLessThan(0);
+  it("ranks meeting both bars first, then the closest, then what a worse market funds, the date, and what a better market adds", () => {
+    const wish = { id: "w", name: "Big trips", funded: 1 };
+    // Meeting both bars beats everything else.
+    expect(compareMetrics(m({ needsHold: 0.86 }), m({ needsHold: 0.8 }), obj)).toBeLessThan(0);
+    expect(compareMetrics(m({ coreOnPlan: 0.9, freedom: 24_000, worse: market({ funds: 9 }) }), m({}), obj)).toBeGreaterThan(0);
+    // With neither met, the core funded on plan comes before needs in the worse market.
+    expect(compareMetrics(m({ coreOnPlan: 0.7, needsHold: 0.9 }), m({ coreOnPlan: 1, needsHold: 0.8 }), obj)).toBeGreaterThan(0);
+    expect(compareMetrics(m({ coreOnPlan: 0.9, needsHold: 0.7 }), m({ coreOnPlan: 0.9, needsHold: 0.8 }), obj)).toBeGreaterThan(0);
+    // With both met: the worse market, then the earlier date, then the better market.
+    expect(compareMetrics(m({ worse: market({ funds: 6 }), freedom: 24_400 }), m({ freedom: 24_300 }), obj)).toBeLessThan(0);
     expect(compareMetrics(m({ freedom: 24_400 }), m({ freedom: 24_300 }), obj)).toBeGreaterThan(0);
-    // Funding past 100% doesn't beat an earlier date.
-    expect(compareMetrics(m({ fundedRatio: 1.4, freedom: 24_400 }), m({ fundedRatio: 1.0, freedom: 24_300 }), obj)).toBeGreaterThan(0);
+    expect(compareMetrics(m({ better: market({ adds: [wish] }) }), m({}), obj)).toBeLessThan(0);
   });
 });
 
@@ -34,7 +42,7 @@ describe("decisions", () => {
   });
 
   it("never recommends saving more than the household said it can", () => {
-    const plan = { ...samplePlan(), objective: { needsSafe: 0.85, maxMonthlySaving: 10_000, maxMonthlySavingAuto: false } };
+    const plan = { ...samplePlan(), objective: { needsHold: 0.85, maxMonthlySaving: 10_000, maxMonthlySavingAuto: false } };
     const d = decisionsFor(plan, today).find((x) => x.key === "freedom-date")!;
     const priced = priceDecisions(plan, today)["freedom-date"];
     const advice = d.advise(d.options.map((option) => ({ option, metrics: priced[option.id] })), plan.objective);
@@ -91,13 +99,13 @@ describe("decisions", () => {
     const richer = { ...recorded, income: recorded.income.map((i) => (i.kind === "social-security" ? { ...i, amount: i.amount * 1.5 } : i)) };
     const revisit = (p: Plan, basis: string) => advisorView({ ...p, decisions: p.decisions.map((r) => ({ ...r, basis })) }, null, null, today).items.find((i) => i.decision.key === "social-security")!.status.revisit;
     const stamped = recorded.decisions[0].basis;
-    expect(stamped).toMatch(/^v1:/);
+    expect(stamped).toMatch(/^v2:/);
     expect(revisit(richer, stamped).length).toBeGreaterThan(0);
     // Written by another version of the basis: can't be compared, so it isn't flagged.
-    expect(revisit(richer, stamped.replace(/^v1:/, "v7:"))).toEqual([]);
-    // Written before versions existed: compared as the first version.
-    expect(revisit(richer, stamped.replace(/^v1:/, "")).length).toBeGreaterThan(0);
-    expect(revisit(recorded, stamped.replace(/^v1:/, ""))).toEqual([]);
+    expect(revisit(richer, stamped.replace(/^v2:/, "v7:"))).toEqual([]);
+    // Written before versions existed, or under version 1 (the old "needs safe" rule): not compared on its basis.
+    expect(revisit(richer, stamped.replace(/^v2:/, ""))).toEqual([]);
+    expect(revisit(richer, stamped.replace(/^v2:/, "v1:"))).toEqual([]);
   });
 
   it("counts only open, priced decisions, and keeps next steps to reminders plus decisions", () => {
@@ -225,7 +233,7 @@ describe("edge cases in the decisions", () => {
   });
 
   it("doesn't promise points of funding that dropping the health estimate can't add", () => {
-    const both = { marketplace: m({ fundedRatio: 1.5 }), employer: m({ fundedRatio: 1.6 }) };
+    const both = { marketplace: m(), employer: m() };
     expect(advice("health-bridge", sample, both).flip).toBeNull();
   });
 

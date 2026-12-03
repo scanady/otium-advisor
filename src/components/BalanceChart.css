@@ -10,3 +10,36 @@
   font-size: var(--text-xs);
   font-weight: 650;
 }
+
+/* The plan's own path is blue, a worse market red, a better one green, the warning line amber. */
+.bchart__area--blue {
+  fill: var(--primary-soft);
+}
+
+.bchart__area--amber {
+  fill: var(--amber-soft);
+}
+
+.bchart__marker--amber line {
+  stroke: var(--amber);
+}
+
+.bchart__marker--amber text {
+  fill: var(--amber);
+}
+
+.bchart__marker--blue line {
+  stroke: var(--primary-ink);
+}
+
+.bchart__marker--blue text {
+  fill: var(--primary-ink);
+}
+
+.bchart__key--blue {
+  border-top-color: var(--primary);
+}
+
+.bchart__key--amber {
+  border-top-color: var(--amber);
+}

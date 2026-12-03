@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, axisMoney, count, csvNumber, csvRate, duration, estimate, fundedPercent, futuresChange, money, monthLabel, monthLabelLong, outOf100, percent, points, rate, signed } from "./format";
+import { ageLabel, axisMoney, chancePercent, count, csvNumber, csvRate, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate, signed } from "./format";
 
 describe("money", () => {
   it("always shows dollars and cents with grouping", () => {
@@ -110,10 +110,10 @@ describe("funded share and futures", () => {
     expect(fundedPercent(-0.3)).toBe("0%");
   });
 
-  it("counts a chance out of 100 futures", () => {
-    expect(outOf100(0.674)).toBe("67 of 100");
-    expect(outOf100(1)).toBe("100 of 100");
-    expect(outOf100(Number.NaN)).toBe("—");
+  it("writes a chance as a whole percent between 0% and 100%", () => {
+    expect(chancePercent(0.674)).toBe("67%");
+    expect(chancePercent(1.2)).toBe("100%");
+    expect(chancePercent(Number.NaN)).toBe("—");
   });
 });
 
@@ -178,14 +178,5 @@ describe("counts and spreadsheet rates", () => {
     expect(csvRate(0.06875)).toBe("6.875%");
     expect(csvRate(0.0325)).toBe("3.25%");
     expect(csvRate(Number.NaN)).toBe("");
-  });
-});
-
-describe("futuresChange", () => {
-  it("says how many futures more or fewer, to whole futures", () => {
-    expect(futuresChange(-7.4)).toBe("7 fewer futures");
-    expect(futuresChange(1)).toBe("1 more future");
-    expect(futuresChange(0.3)).toBe("no change");
-    expect(futuresChange(Number.NaN)).toBe("—");
   });
 });

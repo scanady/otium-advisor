@@ -123,6 +123,25 @@ const wellfunded = (): Plan => {
   };
 };
 
+/**
+ * Funded on their plan, with a set amount to leave that they would cut first: a worse market takes some of
+ * it (and a wish or two) before it touches wants.
+ */
+const legacyCore = (): Plan => {
+  const p = samplePlan();
+  const [a, j] = p.people;
+  return {
+    ...p,
+    people: [
+      { ...a, retireAge: 60, workIncome: 0 },
+      { ...j, retireAge: 60, workIncome: 110_000 },
+    ],
+    savings: { ...p.savings, balance: 5_400_000, monthlyContribution: 6_000 },
+    legacy: { mode: "target", target: 2_000_000, countAssets: false },
+    cutOrder: ["legacy", "wish", "want"],
+  };
+};
+
 /** The sample with its setup recorded long enough ago that a check-in is due. */
 const checkinDue = (today: Date): Plan => {
   const p = samplePlan();
@@ -193,4 +212,5 @@ export const HOUSEHOLDS: readonly Household[] = [
   { id: "checkin-due", description: "Setup done nine months ago on a six-month cadence: a check-in is due.", plan: checkinDue },
   { id: "checkin-half", description: "Check-in due, with a half-finished check-in saved in the browser.", plan: checkinDue, storage: checkinHalf },
   { id: "long-names", description: "Very long names, 20+ goals and 14 accounts, to stress layout.", plan: longNames },
+  { id: "legacy-core", description: "Funded on its plan, with a set amount to leave that is cut first: a worse market cuts into what they leave.", plan: legacyCore },
 ];

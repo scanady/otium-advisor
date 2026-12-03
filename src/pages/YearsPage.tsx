@@ -2,12 +2,13 @@ import { Fragment, useMemo, useState } from "react";
 import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
+import { pathMarkers, pathSeries } from "../components/DifferentPaths";
 import { Segmented } from "../components/fields";
 import { PageTabs } from "../components/PageTabs";
 import { PlanFlow } from "../components/PlanFlow";
 import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type Result, type YearRow } from "../engine";
 import { estimate, monthLabel, monthLabelLong, rate } from "../format";
-import { balanceChartSays, DEFINITIONS, yearCommentary } from "../narrative";
+import { balanceChartSays, DEFINITIONS, planRunsOut, worseCuts, yearCommentary } from "../narrative";
 import { nameOf } from "../people";
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
 import { useDrivers } from "../useDrivers";
@@ -21,7 +22,7 @@ type Column = "builtIn" | "assets" | "bad" | "nominal";
 const COLUMN_OPTIONS: { id: Column; label: string }[] = [
   { id: "builtIn", label: "Built-in costs" },
   { id: "assets", label: "Home and assets" },
-  { id: "bad", label: "Bad futures" },
+  { id: "bad", label: "Low markets" },
   { id: "nominal", label: "That year's dollars" },
 ];
 
@@ -78,10 +79,9 @@ const freedomBandText = (plan: PageProps["plan"], t: PageProps["result"]["timeli
 
 /** The balance year by year, and where the money comes from and what it pays for: the table's years drawn. */
 function Picture({ plan, result, today }: { plan: Plan; result: Result; today: Date }) {
-  const o = result.odds;
   const required = result.requiredMonthly;
   const freedomYear = yearOfMonth(result.timeline.freedom);
-  // The "everything funded" path is another projection, drawn once the picture is open.
+  // The path with every goal funded is another projection, drawn once the picture is open.
   const priced = hasPricedGoal(plan);
   const funded = useMemo(
     () => (priced && required !== null && Math.abs(required - plan.savings.monthlyContribution) >= 1 ? project(withContribution(plan, required), { runs: 0, skipEarliest: true, today }) : null),
@@ -89,19 +89,19 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
   );
   const chart = useMemo(() => {
     const years = result.years.map((y) => y.year);
-    const series: ChartSeries[] = [{ id: "steady", label: "Today's saving", values: result.years.map((y) => Math.max(0, y.endBalance)), kind: "line", tone: "ink" }];
+    const series: ChartSeries[] = pathSeries(result);
     if (funded && required !== null && funded.years.length === years.length) {
-      series.push({ id: "funded", label: `Everything funded (${estimate(required)} a month)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "green" });
+      series.push({ id: "funded", label: `Every goal funded (${estimate(required)} a month)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "grey" });
     }
-    const band = o.p10.length === years.length ? { low: o.p10.map((v) => Math.max(0, v)), high: o.p90, label: "Middle 80% of futures" } : undefined;
-    const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }];
-    if (result.depletion !== null) markers.push({ year: yearOfMonth(result.depletion), label: "Runs out", tone: "red" });
+    const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }, ...pathMarkers(result)];
+    const out = planRunsOut(result);
+    if (out !== null) markers.push({ year: out, label: "Runs out", tone: "red" });
     const notes: Record<number, string[]> = {};
     for (const y of result.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
     const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.map((y) => y.ages[i]) }));
-    return { years, series, band, markers, notes, ages };
-  }, [result, funded, required, o, plan.people, freedomYear]);
-  const says = balanceChartSays(result);
+    return { years, series, markers, notes, ages };
+  }, [result, funded, required, plan.people, freedomYear]);
+  const says = `${balanceChartSays(result)} ${worseCuts(result)?.line ?? ""}`.trim();
 
   return (
     <>
@@ -110,18 +110,12 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
           <h2 className="sec__title" id="yr-chart">
             Your nest egg over time
           </h2>
-          <ChartLegend
-            items={[
-              ...chart.series.map((s) => ({ label: s.label, kind: s.kind, tone: s.tone })),
-              ...(chart.band ? [{ label: chart.band.label, kind: "band" as const }] : []),
-            ]}
-          />
+          <ChartLegend items={chart.series.map((s) => ({ label: s.label, kind: s.kind, tone: s.tone }))} />
         </div>
         <p className="yr-says">{says}</p>
         <BalanceChart
           years={chart.years}
           series={chart.series}
-          band={chart.band}
           markers={chart.markers}
           target={priced ? { year: freedomYear, value: result.requirement.nestEgg, label: `Needed ${estimate(result.requirement.nestEgg)}` } : undefined}
           reached={{ year: freedomYear, value: result.projectedAtFreedom, label: `${estimate(result.projectedAtFreedom)} at freedom` }}
@@ -163,6 +157,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
     });
   const t = result.timeline;
   const hasP10 = result.odds.p10.length === result.years.length;
+  const cuts = worseCuts(result);
+  const cutYear = cuts ? yearOfMonth(cuts.month) : null;
   const lastYear = yearOfMonth(t.end - 1);
   const showBad = shown.has("bad") && hasP10;
   const columns = 7 + plan.people.length + (shown.has("builtIn") ? 1 : 0) + (shown.has("assets") ? 1 : 0) + (showBad ? 1 : 0) + (shown.has("nominal") ? 1 : 0);
@@ -180,8 +176,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
     () =>
       result.years
         .map((row, i) => ({ row, i, prev: result.years[i - 1] }))
-        .filter(({ row }) => filter === "all" || row.events.length > 0),
-    [result.years, filter],
+        .filter(({ row }) => filter === "all" || row.events.length > 0 || row.year === cutYear),
+    [result.years, filter, cutYear],
   );
 
   const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
@@ -229,18 +225,22 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
             <b className="yr-hero__num">{yearsFree}</b>
           </div>
         </div>
-        <div className={`yr-hero__verdict${result.depletion === null ? "" : " is-out"}`}>
+        <div className={`yr-hero__verdict${planRunsOut(result) === null ? "" : " is-out"}`}>
           {!hasPricedGoal(plan) ? (
             <>Add a priced goal to see how long the money lasts.</>
           ) : (
             <>
-              {result.depletion === null ? (
+              {planRunsOut(result) !== null ? (
                 <>
-                  On the steady path everything stays funded <b>through {lastYear}</b>.
+                  On your plan the money <b>runs out in {planRunsOut(result)}</b>.
+                </>
+              ) : result.depletion !== null ? (
+                <>
+                  On your plan the money lasts <b>through {lastYear}</b>, with what it cuts.
                 </>
               ) : (
                 <>
-                  On the steady path the money <b>runs out in {monthLabelLong(result.depletion)}</b>.
+                  On your plan everything stays funded <b>through {lastYear}</b>.
                 </>
               )}{" "}
               <DefineFigure term="Money runs out" plan={plan} metric="runsOut" today={today}>
@@ -249,6 +249,11 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
             </>
           )}
         </div>
+        {hasPricedGoal(plan) && result.odds.markets && (
+          <div className="yr-hero__verdict yr-hero__verdict--worse" data-markets>
+            {cuts ? cuts.line : "In a worse market, nothing is cut."}
+          </div>
+        )}
       </section>
 
       <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
@@ -350,9 +355,9 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                   </th>
                 )}
                 {showBad && (
-                  <th scope="col" className="num" title="The balance that nine in ten futures beat">
-                    Bad futures
-                    <span className="yr-sub">1 in 10 do worse</span>
+                  <th scope="col" className="num" title="The balance that nine in ten markets beat">
+                    Low markets
+                    <span className="yr-sub">9 in 10 beat it</span>
                   </th>
                 )}
                 {shown.has("nominal") && (
@@ -383,7 +388,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                         </th>
                       </tr>
                     )}
-                    <tr className={`yr-row${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}`}>
+                    <tr className={`yr-row${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}${row.year === cutYear ? " is-worse" : ""}`}>
                       <th scope="row" className="yr-year num">
                         {row.year}
                         <span className="yr-dots" aria-hidden>
@@ -417,6 +422,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                             ))}
                           </ul>
                         )}
+                        {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
                         <span className="yr-comment">{commentary}</span>
                       </td>
                     </tr>
@@ -465,6 +471,8 @@ interface CardsProps {
 function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsProps) {
   const t = result.timeline;
   const freedomBand = freedomBandText(plan, t);
+  const cuts = worseCuts(result);
+  const cutYear = cuts ? yearOfMonth(cuts.month) : null;
   return (
     <ol className="yr-cards" aria-label="Every year of the plan, one card each">
       {rows.map(({ row, i, prev }, k) => {
@@ -480,7 +488,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
           { label: "Income", value: dash(row.income) },
           { label: "Withdrawn", value: dash(row.withdrawals) },
           ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
-          ...(p10 !== null ? [{ label: "Bad futures", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
+          ...(p10 !== null ? [{ label: "Low markets", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
           ...(shown.has("nominal") ? [{ label: "Balance, that year's $", value: estimate(row.endBalanceNominal), red: row.endBalanceNominal <= 0 }] : []),
         ];
         return (
@@ -490,7 +498,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
                 <span className="yr-band__text">{group === "saving" ? "Saving years" : freedomBand}</span>
               </li>
             )}
-            <li className={`yr-card${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}`}>
+            <li className={`yr-card${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}${row.year === cutYear ? " is-worse" : ""}`}>
               <div className="yr-card__head">
                 <b className="yr-card__year num">
                   {row.year}
@@ -524,6 +532,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
                     ))}
                   </ul>
                 )}
+                {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
                 <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
               </div>
             </li>

@@ -1,11 +1,12 @@
 import { bucketTotals } from "../accounts";
 import { ageAt, retireMonth, SURVIVOR_SPENDING } from "../engine";
 import { earlyDeath } from "./memo";
-import { ageLabel, estimate, fundedPercent, money, outOf100 } from "../format";
+import { ageLabel, estimate, fundedPercent, money } from "../format";
 import { newId, type PersonIndex, type Plan } from "../plan";
 import { nameOf } from "../people";
 import { r2, roundUpShown, setBaseline } from "./helpers";
-import { safe } from "./objective";
+import { meetsBars } from "./answer";
+import { barsText, standingText } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
 
 /** Six months of everyday living, to the nearest thousand. */
@@ -125,9 +126,9 @@ function decide(ctx: DecisionContext): Decision[] {
         const self = ev.find((e) => e.option.id === "self")?.metrics;
         const off = ev.find((e) => e.option.id === "off")?.metrics;
         if (!self || !off) return { recommended: null, reason: "Working out the figures…", flip: null };
-        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs are still safe in ${outOf100(self.needsLast)} futures. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
-        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs are safe in ${outOf100(self.needsLast)} futures; without it, ${outOf100(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
-        return { recommended: "self", reason: `Needs aren't safe in ${outOf100(obj.needsSafe)} futures even without care (${outOf100(off.needsLast)}), so insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once needs are safe, look again: insurance may then be what keeps them safe with care." };
+        if (meetsBars(self, obj)) return { recommended: "self", reason: `With care paid from savings, both bars still hold. ${standingText(self)} Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
+        if (meetsBars(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan. With it: ${standingText(self)} Without it: ${standingText(off)} Insurance spreads the cost of a long stay in care.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
+        return { recommended: "self", reason: `Even without care the plan misses a bar. ${barsText(obj)} Without care: ${standingText(off)} So insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once both bars are met, look again: insurance may then be what keeps them met with care." };
       },
       urgency: on ? "later" : "soon",
       questions: ["Self-fund, traditional long-term care policy, or a hybrid life insurance policy: what fits us?"],
@@ -179,6 +180,6 @@ function decide(ctx: DecisionContext): Decision[] {
 const fundedWords = (ratio: number) => (ratio >= 1.005 ? "fully funded, with room to spare" : `${fundedPercent(ratio)} funded`);
 
 export const basics: StageModule = {
-  id: "basics", title: "The basics", heading: "Cover the basics first", lead: "Cash for surprises, protection if one of you dies early, care late in life, and the documents that say what you want. None of it is exciting; all of it comes first.",
+  id: "basics", title: "Safety nets", heading: "Put the safety nets in first", lead: "Cash for surprises, protection if one of you dies early, care late in life, and the documents that say what you want. None of it is exciting; all of it comes first.",
   decide,
 };

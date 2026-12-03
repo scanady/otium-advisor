@@ -1,9 +1,10 @@
 import { removeGoal } from "../assets";
-import { outOf100 } from "../format";
+import { fundedPercent } from "../format";
 import { nameOf } from "../people";
 import { PRIORITY_LABEL, type Priority, type Vote } from "../plan";
 import { r2, PRIORITY_RANK } from "./helpers";
-import { safe, funded, pct } from "./objective";
+import { meetsBars } from "./answer";
+import { barsText, standingText } from "./objective";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
 
 function decide(ctx: DecisionContext): Decision[] {
@@ -48,10 +49,10 @@ function decide(ctx: DecisionContext): Decision[] {
           const m = first?.metrics;
           if (!first || !m) return { recommended: null, reason: "Working out the figures…", flip: null };
           const lower = order[1] ? ev.find((x) => x.option.id === order[1])?.metrics : undefined;
-          const reason = safe(m, obj)
-            ? `The higher of your two views, and needs are still safe in ${outOf100(m.needsLast)} futures.`
-            : `The higher of your two views. Needs are safe in only ${outOf100(m.needsLast)} futures, short of your ${outOf100(obj.needsSafe)}; calling it something lower would raise that figure without funding anything more, so close the gap with the freedom date or saving instead.`;
-          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan funds ${pct(funded(lower))} of everything, against ${pct(funded(m))}.` : null;
+          const reason = meetsBars(m, obj)
+            ? `The higher of your two views, and both bars still hold. ${standingText(m)}`
+            : `The higher of your two views. It misses a bar. ${barsText(obj)} Here: ${standingText(m)} Calling it something lower would raise those figures without funding anything more, so close the gap with the freedom date or saving instead.`;
+          const flip = lower ? `As "${PRIORITY_LABEL[order[1] as Priority] ?? "left out"}", the plan funds ${fundedPercent(lower.coreOnPlan)} of the core on your plan, against ${fundedPercent(m.coreOnPlan)}.` : null;
           return { recommended: first.option.id, reason, flip };
         },
         urgency: "soon",

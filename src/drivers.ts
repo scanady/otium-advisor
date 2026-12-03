@@ -5,7 +5,7 @@ import { ASSUMPTION_LABEL, WORSE, difference, sensitivities, snap, type Assumpti
 
 /*
  * What the answers rest on, and how far each answer moves when one of those inputs turns out worse: a figure you
- * entered 10% off, an assumption a point off. The same 1,000 market histories as the headline, so "7 fewer futures"
+ * entered 10% off, an assumption a point off. The same 1,000 market histories as the headline, so "7 points lower"
  * is a difference in the number the page shows. Worked out in a worker (about fifty projections); never in a render.
  */
 
@@ -27,7 +27,7 @@ export interface Driver {
 }
 
 /** The size of the biggest move, in points: the order drivers are listed in. */
-export const reach = (e: Sensitivity): number => Math.max(Math.abs(e.needsSafe), Math.abs(e.funded), Math.abs(e.lasts));
+export const reach = (e: Sensitivity): number => Math.max(Math.abs(e.coreCoverage), Math.abs(e.needsHold) || 0);
 
 const runsOutMoves = (e: Sensitivity) => e.runsOut.was !== e.runsOut.now;
 

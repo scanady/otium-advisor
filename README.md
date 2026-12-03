@@ -4,7 +4,7 @@
 
 **Otium is a private retirement planner you run on your own computer.** You tell it the life you want after work. It tells you, in plain words, whether you're on track, how sure that is, and what to decide next.
 
-![Otium's Overview: freedom in September 2035, needs safe in 67 of 100 futures, sliders to try a different date or saving, and a grid of 100 possible futures](docs/images/overview.png)
+![Otium's Overview: freedom in September 2035, how much of the plan is funded on its assumptions, sliders to try a different date or saving, and what happens if things go differently](docs/images/overview.png)
 
 <sub>The sample household that ships with Otium. Every figure is made up.</sub>
 
@@ -20,7 +20,7 @@ Most people planning retirement end up with one of two things. One is a spreadsh
 Otium is built to answer exactly those:
 
 - **It starts from your life, not your accounts.** You list your goals (the home, the trips, helping the kids, what you leave behind) and mark each one a *need*, *want* or *wish*. Otium works out what they cost and whether you can fund them.
-- **It gives you one honest answer.** Instead of a single guess, it replays your plan through 1,000 possible markets: *"Your needs are safe in 67 of 100 futures."*
+- **It gives you one honest answer.** Instead of a single guess, it shows how much of your freedom is funded on your own assumptions, then replays the plan through 1,000 possible markets to show what happens if things go differently: *"Freedom funded. In a worse market, Small trips and the second car get cut from 2041."* It also shows how you'd see a bad run coming and what you can do now.
 - **It helps you decide, not just look.** Each decision (when to stop, how much to save, when to claim) shows its options side by side with their effect, recommends one and explains why.
 - **It's built for two.** Couples sit at one screen. Each partner says what matters in their own words, and nothing gets decided until both agree.
 - **It's completely private.** No account, no cloud, no tracking, no AI. Your plan is one file on your computer.
@@ -61,7 +61,7 @@ When you're ready, click **Set up your plan** to enter your own figures. Full st
 - **Handles the details that change the answer.** Federal and state tax year by year, required withdrawals and Roth conversions, spousal and survivor Social Security, your home and other assets, life insurance, and costs people forget (health care before and on Medicare, long-term care).
 - **Keeps the plan current.** Check-ins every 3, 6 or 12 months walk you through what changed, like an advisor's review.
 
-![A decision on Decide: options for freedom date and saving, priced on needs safe, everything funded, freedom date and to heirs, with the advisor's suggestion and a tick box for each partner](docs/images/decision.png)
+![A decision on Decide: options for freedom date and saving, priced on your plan, a worse and a better market, and freedom date, with the advisor's suggestion and a tick box for each partner](docs/images/decision.png)
 
 More screens, page by page: [A tour of Otium](docs/tour.md).
 
@@ -87,9 +87,12 @@ Change any goal, figure or decision and the answer updates at once. See [A tour 
 
 - **Freedom** — the time after work. Freedom starts when the first of you stops working.
 - **Needs, wants and wishes** — how much each goal matters. Otium prices them as layers, so you see which ones today's path pays for.
-- **Needs safe in N of 100 futures** — the headline. Your plan is replayed through 1,000 made-up market histories, shown as 100 futures; this is how many of them keep your needs funded.
-- **Futures** — the 1,000 made-up market histories your plan is replayed through, shown as 100 dots.
-- **Steady path** — the plan with returns at the middle case every year. Useful for "what changes if…", never a substitute for the headline.
+- **On your plan** — your assumptions applied every year (the steady path). The answer: is your freedom funded?
+- **Core** — built-in costs, needs, wants and, if you chose to leave something, what you leave. Wishes are the stretch beyond it.
+- **Cut order** — what goes first when money runs short: wishes, then wants, then what you leave, unless you change it. Built-in costs and needs are never cut.
+- **A worse market and a better market** — two of the 1,000 made-up market histories your plan is replayed through, picked by how far down your cut order each reaches. A worse market is one of the worst 10 in 100; a better market beats three in four. The worse one names what gets cut and from when; the better one, the wishes it adds.
+- **Warning line** — a balance for each year. Under it, you're tracking a worse market; each check-in compares your savings with it.
+- **Chance** — how often something holds across the market runs, as a percentage: "needs last to the end in 67% of market runs". Never a share of anything funded.
 - **Today's dollars** — every figure is in today's money, so amounts decades out still mean something.
 - **Built-in costs** — costs nearly every household has whether or not they list them. Included by default, sourced, and adjustable.
 

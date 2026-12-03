@@ -3,7 +3,7 @@ import { blocking, isoDay, type Check } from "../figures";
 import { dateMonthLong, duration } from "../format";
 import { newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "../plan";
 import { buildContext } from "./context";
-import { funded, safe } from "./objective";
+import { meetsBars } from "./answer";
 import { latestRecord } from "./records";
 import { diffPlan, type Applied, type Recorded } from "./undo";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, Status } from "./types";
@@ -12,9 +12,20 @@ import type { Advice, Decision, DecisionContext, Evaluated, Option, Status } fro
  * A recorded decision keeps what it rested on (its basis), stamped with the version of the code
  * that wrote it down. When the code that works out a basis changes, the decision bumps its
  * version, and records made before are left alone rather than all flagged at once.
+ *
+ * Version 2 is the freedom answer: the advisor weighs two bars (the core funded on your plan,
+ * needs holding in a worse market) where version 1 weighed "needs safe in N futures". A record
+ * stamped before it was decided under the old rule, so it is re-checked: it is worth another look
+ * when the advisor, on the new bars, would now choose something other than what is in effect.
  */
 
-const DEFAULT_BASIS_VERSION = 1;
+const DEFAULT_BASIS_VERSION = 2;
+
+/** The version a record's basis was stamped with; records made before versions were stamped rest on the first. */
+const versionOf = (record: DecisionRecord) => {
+  const stamp = /^v(\d+):/.exec(record.basis);
+  return stamp ? Number(stamp[1]) : 1;
+};
 
 /** The basis as it's stored: the version, then what the decision rests on. */
 export const stampBasis = (d: Decision, ctx: DecisionContext) => `v${d.basisVersion ?? DEFAULT_BASIS_VERSION}:${d.basisOf(ctx)}`;
@@ -22,13 +33,11 @@ export const stampBasis = (d: Decision, ctx: DecisionContext) => `v${d.basisVers
 /** Whether what the decision rested on has changed. False when the record can't be compared (another basis version). */
 function basisChanged(record: DecisionRecord, d: Decision, ctx: DecisionContext): boolean {
   const stamp = /^v(\d+):/.exec(record.basis);
-  // Records made before basis versions rested on the first version, unstamped.
-  const version = stamp ? Number(stamp[1]) : DEFAULT_BASIS_VERSION;
-  if (version !== (d.basisVersion ?? DEFAULT_BASIS_VERSION)) return false;
+  if (versionOf(record) !== (d.basisVersion ?? DEFAULT_BASIS_VERSION)) return false;
   return (stamp ? record.basis.slice(stamp[0].length) : record.basis) !== d.basisOf(ctx);
 }
 
-/** How far ahead, in shares of market histories or of what's paid for, the advisor's pick must be before it counts as changing its mind. */
+/** How far ahead, in shares of market histories or of the core funded, the advisor's pick must be before it counts as changing its mind. */
 export const MATERIAL_SHARE = 0.05;
 /** How many months earlier freedom must come for the same. */
 const MATERIAL_MONTHS = 12;
@@ -38,11 +47,10 @@ const MATERIAL_MONTHS = 12;
  * that comes from pricing the same choice again on the plan it left behind.
  */
 function materially(better: DecisionMetrics, held: DecisionMetrics, obj: Objective): boolean {
-  if (safe(better, obj) !== safe(held, obj)) return safe(better, obj);
+  if (meetsBars(better, obj) !== meetsBars(held, obj)) return meetsBars(better, obj);
   return (
-    better.needsLast - held.needsLast >= MATERIAL_SHARE ||
-    better.lasts - held.lasts >= MATERIAL_SHARE ||
-    funded(better) - funded(held) >= MATERIAL_SHARE ||
+    better.needsHold - held.needsHold >= MATERIAL_SHARE ||
+    better.coreOnPlan - held.coreOnPlan >= MATERIAL_SHARE ||
     held.freedom - better.freedom >= MATERIAL_MONTHS
   );
 }
@@ -76,7 +84,8 @@ export function statusOf(ctx: DecisionContext, d: Decision, all: Decision[], che
     // Choosing something changes the plan, and with it what is on offer: a further move on from there isn't a change of mind.
     const worthIt = !pick || !held || materially(pick, held, plan.objective);
     if (now && now !== inEffect && !again && worthIt && (followed || now !== record.recommended)) {
-      revisit.push(`The advisor would now choose "${d.options.find((o) => o.id === now)?.label ?? now}".`);
+      const label = d.options.find((o) => o.id === now)?.label ?? now;
+      revisit.push(`The advisor would now choose "${label}"${versionOf(record) < (d.basisVersion ?? DEFAULT_BASIS_VERSION) ? " on the new answer (the core funded on your plan, needs holding in a worse market)" : ""}.`);
     }
     if (d.revisitMonths !== null && monthsSince(record.date, today) >= d.revisitMonths) revisit.push(`It's been ${duration(monthsSince(record.date, today))} since you decided.`);
   }

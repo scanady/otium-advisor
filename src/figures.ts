@@ -184,13 +184,13 @@ export function figureStatus(source: FigureSource | undefined, today: Date): Fig
 }
 
 /**
- * How many points of funding each figure moves when it's 10% higher or lower, whichever moves
+ * How many points of the core's funding each figure moves when it's 10% higher or lower, whichever moves
  * more. Steady path only, so it's quick enough to run on every edit.
  */
 export function materiality(plan: Plan, figures: Figure[], today: Date): Map<string, number> {
   const opts = { today, runs: 0, skipEarliest: true };
-  // Funding past 100% is surplus, as in the objective: a figure only matters where it moves what's paid for.
-  const funded = (p: Plan) => Math.min(1, project(p, opts).fundedRatio);
+  // The core funded on your plan, capped at all of it: past that is surplus, and a figure only matters where it moves what's paid for.
+  const funded = (p: Plan) => project(p, opts).onPlan.coreCoverage;
   const base = funded(plan);
   const out = new Map<string, number>();
   for (const fig of figures) {

@@ -4,7 +4,7 @@ import { Delta } from "../../../components/answer";
 import { addFromTemplate, removeGoal } from "../../../assets";
 import { AnnualAmount, NumberField } from "../../../components/fields";
 import { type Result } from "../../../engine";
-import { duration, estimate, fundedPercent, futuresChange, money, monthLabel, outOf100, points, rate, signed } from "../../../format";
+import { chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, points, rate, signed } from "../../../format";
 import { PRESET_KEYS, matchingPreset, sameNumber } from "../../../presets";
 import { BASELINE_INFO, GOAL_TEMPLATES, newId, type BaselineCost, type Goal, type GoalTemplate, type Plan, type ReviewRecord, type Snapshot } from "../../../plan";
 import { expectedBalance, monthsBetween } from "../../../review";
@@ -26,11 +26,11 @@ export function ago(from: Date, to: Date): string {
   return `${Math.round(months / 12)} years ago`;
 }
 
-export type Figs = Pick<Snapshot, "fundedRatio" | "lasts" | "nestEgg" | "projectedAtFreedom" | "requiredMonthly" | "freedomMonth" | "averageAnnualCost">;
+export type Figs = Pick<Snapshot, "coreCoverage" | "coreHolds" | "nestEgg" | "projectedAtFreedom" | "requiredMonthly" | "freedomMonth" | "averageAnnualCost">;
 
 export const figsOf = (r: Result): Figs => ({
-  fundedRatio: r.fundedRatio,
-  lasts: r.odds.lasts,
+  coreCoverage: r.onPlan.coreCoverage,
+  coreHolds: r.odds.markets?.coreHolds ?? null,
   nestEgg: r.requirement.nestEgg,
   projectedAtFreedom: r.projectedAtFreedom,
   requiredMonthly: r.requiredMonthly,
@@ -197,17 +197,18 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
   const cards: { id: string; label: string; big: string; was?: string; delta?: ReactNode }[] = [
     {
       id: "funded",
-      label: "Steady path funded",
-      big: fundedText(now.fundedRatio),
-      was: then ? fundedText(then.fundedRatio) : undefined,
-      delta: then && <Delta value={fundedPct(now.fundedRatio) - fundedPct(then.fundedRatio)} format={points} better="up" />,
+      label: "Core funded on your plan",
+      big: now.coreCoverage === null ? "—" : fundedText(now.coreCoverage),
+      // A check-in made before the freedom answer didn't record it.
+      was: then?.coreCoverage != null ? fundedText(then.coreCoverage) : undefined,
+      delta: then?.coreCoverage != null && now.coreCoverage !== null && <Delta value={fundedPct(now.coreCoverage) - fundedPct(then.coreCoverage)} format={points} better="up" />,
     },
     {
-      id: "lasts",
-      label: "Everything funded, in futures",
-      big: marketsKnown ? outOf100(now.lasts) : "",
-      was: then ? outOf100(then.lasts) : undefined,
-      delta: then && marketsKnown && <Delta value={(now.lasts - then.lasts) * 100} format={futuresChange} better="up" />,
+      id: "holds",
+      label: "Core lasts to the end, in market runs",
+      big: marketsKnown && now.coreHolds !== null ? chancePercent(now.coreHolds) : "",
+      was: then?.coreHolds != null ? chancePercent(then.coreHolds) : undefined,
+      delta: then?.coreHolds != null && marketsKnown && now.coreHolds !== null && <Delta value={(now.coreHolds - then.coreHolds) * 100} format={chanceChange} better="up" />,
     },
     {
       id: "nest",

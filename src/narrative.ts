@@ -1,6 +1,8 @@
-import { yearOfMonth, type Result, type YearRow } from "./engine";
-import { estimate, fundedPercent, monthLabelLong, outOf100, percent } from "./format";
+import { yearOfMonth, type Funding, type MarketPick, type Month, type OnPlan, type Result, type YearRow } from "./engine";
+import { chancePercent, estimate, fundedPercent, monthLabelLong, percent } from "./format";
 import { define } from "./glossary";
+import type { Plan } from "./plan";
+import { matchingPreset } from "./presets";
 
 /** A run of text; tone marks the words the eye should land on. */
 export interface Segment {
@@ -11,12 +13,19 @@ export interface Segment {
 }
 
 /**
- * The three answers to "are we OK?", and what each one is, worded in `glossary.ts`. The headline is the first: how many
- * of 100 futures keep needs safe. The steady path (returns at the middle case every year) supports it; it is never the headline.
+ * The freedom answer, and what each part is, worded in `glossary.ts`. On your plan: is freedom funded? If things go
+ * differently: how often needs last across the market runs, and what a worse and a better market change. Coverage is
+ * "funded"; a chance is a percentage of market runs; the two are never mixed in one figure. A market is named with no
+ * rarity tag in a line; the rarity is said once, in the section's intro and in the definitions.
  */
 export const DEFINITIONS = {
-  needsSafe: define("needsSafe"),
-  everything: define("everythingFunded"),
+  onYourPlan: define("onYourPlan"),
+  core: define("core"),
+  holds: define("holds"),
+  worse: define("worseMarket"),
+  better: define("betterMarket"),
+  warning: define("warningLine"),
+  cutOrder: define("cutOrder"),
   steady: define("steadyPath"),
   nestEgg: define("nestEggAtFreedom"),
   income: define("incomeAtFreedom"),
@@ -28,52 +37,200 @@ export const DEFINITIONS = {
   tier: define("funded"),
 } as const;
 
-/** The headline: needs safe in N of 100 futures, with everything funded beside it. */
-export function futuresSegments(r: Result): Segment[] {
-  const o = r.odds;
-  if (!o.runs || !Number.isFinite(o.needsLast)) return [{ text: "Working out how safe the needs are…", markets: true }];
-  return [
-    { text: "Needs safe in ", markets: true },
-    { text: outOf100(o.needsLast), tone: "strong", markets: true },
-    { text: ` futures · everything funded in ${Math.round(o.lasts * 100)}`, markets: true },
-  ];
+/** What the plan assumes, in the words of the preset it matches: "Middle assumptions", or "your own assumptions". */
+export function assumptionsName(plan: Plan): string {
+  const preset = matchingPreset(plan.assumptions);
+  return preset ? `${preset.label} assumptions` : "your own assumptions";
 }
 
+/** "A, B and C". */
+const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** "A, B and 3 more": at most `limit` names. */
+const named = (names: string[], limit: number) => (names.length <= limit ? listed(names) : `${names.slice(0, limit - 1).join(", ")} and ${names.length - limit + 1} more`);
+
+const nameOfFunding = (f: Funding) => (f.kind === "leave" ? "what you leave" : f.name.trim() || "an unnamed goal");
+
+/** The core goals (and what you leave) the planned path doesn't fully fund, first cut first. Wishes are the stretch, not the core. */
+export function coreCuts(o: OnPlan): Funding[] {
+  return o.layers
+    .filter((l) => l.layer !== "needs" && l.layer !== "wish")
+    .flatMap((l) => l.items)
+    .filter((i) => i.funded < 0.995)
+    .reverse();
+}
+
+/** The built-in costs, needs, wants and what you leave this plan actually has, as the words that name them. */
+function coreParts(plan: Plan, o: OnPlan): string[] {
+  const has = (priority: string) => plan.goals.some((g) => g.priority === priority && g.amount > 0);
+  const parts: string[] = [];
+  if (plan.baseline.some((b) => b.enabled)) parts.push("built-in costs");
+  if (has("need")) parts.push("needs");
+  if (has("want")) parts.push("wants");
+  if (plan.legacy.mode === "target" && o.leave > 0) parts.push(`${estimate(o.leave)} to leave`);
+  else if (plan.legacy.mode === "preserve" && o.leave > 0) parts.push("your savings kept intact");
+  return parts;
+}
+
+/** One layer's state, for "wishes 40% funded". */
+const layerState = (name: string, funded: number) => (funded >= 0.995 ? `${name} funded` : funded <= 0.005 ? `${name} not funded` : `${name} ${fundedPercent(funded)} funded`);
+
 /**
- * The steady path in one line: the supporting detail under the headline. `brief` leaves the dollars out, for a page
- * that shows them in the same place (Overview's nest egg).
+ * The answer on your plan, in one sentence with no parentheses and no preset name: "Freedom funded. Built-in costs,
+ * needs, wants and $2M to leave; wishes 40% funded." When something in the core is short it names what is cut.
  */
-export function steadyPathSegments(r: Result, brief = false): Segment[] {
-  const when = monthLabelLong(r.timeline.freedom);
-  const begun = r.timeline.freedom <= r.timeline.start;
-  if (r.gap <= 0 && begun) return brief ? [{ text: "On the steady path, everything is funded." }] : [{ text: "On the steady path, everything is funded, with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
-  if (r.gap <= 0)
-    return brief
-      ? [{ text: "On the steady path, freedom is funded at " }, { text: when, tone: "strong" }, { text: "." }]
-      : [{ text: "On the steady path, freedom is funded at " }, { text: when, tone: "strong" }, { text: ", with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
-  if (brief) return [{ text: "On the steady path, " }, { text: `${fundedPercent(r.fundedRatio)} funded`, tone: "strong" }, { text: begun ? "." : ` at ${when}.` }];
-  return [
-    { text: "On the steady path, " },
-    { text: `${fundedPercent(r.fundedRatio)} funded`, tone: "strong" },
-    { text: `${begun ? "" : ` at ${when}`}: ${estimate(r.gap)} short of the ${estimate(r.requirement.nestEgg)} it takes.` },
-  ];
+export function onPlanSegments(plan: Plan, r: Result): Segment[] {
+  const o = r.onPlan;
+  const needs = o.layers.find((l) => l.layer === "needs");
+  if (needs && needs.funded < 0.995) {
+    return [{ text: "Freedom not funded", tone: "strong" }, { text: ". Built-in costs and needs fall short." }];
+  }
+  const cuts = coreCuts(o);
+  if (cuts.length > 0) return [{ text: `Freedom ${fundedPercent(o.coreCoverage)} funded`, tone: "strong" }, { text: `. ${cutsText(o, cuts)}` }];
+  const core = listed(coreParts(plan, o));
+  const wishes = o.wishes ? layerState("wishes", o.wishes.funded) : "";
+  const detail = core ? `${core.charAt(0).toUpperCase()}${core.slice(1)}${wishes ? `; ${wishes}` : ""}.` : wishes ? `${wishes.charAt(0).toUpperCase()}${wishes.slice(1)}.` : "";
+  return [{ text: "Freedom funded", tone: "strong" }, { text: `.${detail ? ` ${detail}` : ""}` }];
 }
 
 /**
- * The same two lines as `futuresSegments` and `steadyPathSegments`, in the same order and words, for a change: each figure as
- * it is now and as it would be ("Needs safe in 67 → 70 of 100 futures · everything funded in 17 → 21 · steady path 50% → 53% funded").
+ * What you'd leave, always against the aim (what you set out to leave; the nest egg itself when you keep the savings
+ * intact). Meeting the aim says nothing unless `other` fell short ("leave the full $6.09M"); falling short says how far.
+ * Empty when there is nothing to say: both meet it, or both fall short by about the same.
+ */
+function leaveClause(amount: number, other: number, aim: number): string {
+  const met = (x: number) => x >= aim * 0.995;
+  if (aim <= 0 || (met(amount) && met(other))) return "";
+  if (met(amount)) return `leave the full ${estimate(aim)}`;
+  if (Math.abs(amount - other) <= 0.02 * aim) return "";
+  return `leave ${estimate(Math.max(0, amount))} of the ${estimate(aim)} you aim to leave`;
+}
+
+/** What the plan cuts, in cut order, the way a market's cuts are named: wants by name, then what you leave. */
+function cutsText(o: OnPlan, cuts: Funding[]): string {
+  const goals = cuts.filter((f) => f.kind === "goal").map(nameOfFunding);
+  const leave = cuts.find((f) => f.kind === "leave");
+  const wants = goals.length ? `Wants are cut (${named(goals, 3)})` : "";
+  const left = leave ? `you'd leave ${estimate(Math.max(0, o.leaving?.amount ?? o.leave * leave.funded))} of the ${estimate(o.leave)} you aim to leave` : "";
+  return wants ? `${wants}${left ? `, and ${left}` : ""}.` : `${left.charAt(0).toUpperCase()}${left.slice(1)}.`;
+}
+
+/** The year a path (aligned with `Result.years`, cuts applied) reaches zero after freedom; null when it never does. */
+export function pathRunsOut(r: Result, path: number[]): number | null {
+  const free = yearOfMonth(r.timeline.freedom);
+  const at = path.findIndex((v, i) => v <= 0 && r.years[i] !== undefined && r.years[i].year >= free);
+  return at >= 0 ? r.years[at].year : null;
+}
+
+/** The year the planned path, with its cuts applied, reaches zero after freedom; null when it never does. */
+export const planRunsOut = (r: Result): number | null => pathRunsOut(r, r.onPlan.path);
+
+/** The year the plan itself falls short of built-in costs and needs, before any market comes into it; null when it doesn't. */
+export function planShortYear(r: Result): number | null {
+  const out = planRunsOut(r);
+  if (out !== null) return out;
+  const needs = r.onPlan.layers.find((l) => l.layer === "needs");
+  return needs && needs.funded < 0.995 ? yearOfMonth(r.timeline.freedom) : null;
+}
+
+/** What the planned path adds to the hero sentence, for the line under its curve: where it ends, or the year it runs out. */
+export function planPathText(r: Result): string {
+  const out = planRunsOut(r);
+  if (out !== null) return `The money runs out in ${out}.`;
+  const o = r.onPlan;
+  const end = Math.max(0, o.path.at(-1) ?? 0);
+  // With an aim to leave that the plan meets, the curve adds only whether there is room beyond it.
+  if (o.leave > 0 && end >= o.leave * 0.995) return end > o.leave * 1.1 ? "Meets the aim to leave, with room to spare." : "Meets the aim to leave.";
+  return `Ends with ${estimate(end)} left.`;
+}
+
+/** The chance that needs last to the end across the market runs, saying what it counts: "Needs last to the end in 67% of market runs." */
+export function marketsSegments(r: Result): Segment[] {
+  const m = r.odds.markets;
+  if (!m) return [{ text: "Working out how the market runs treat your plan…", markets: true }];
+  return [{ text: "Needs last to the end in ", markets: true }, { text: chancePercent(m.needsHold), tone: "strong", markets: true }, { text: " of market runs.", markets: true }];
+}
+
+/** What a market changes from your plan, by name: what it cuts, what it adds; nothing when it is the same. */
+function changes(pick: MarketPick, o: OnPlan): string {
+  const planned = new Map(o.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
+  // Only what differs from the planned path: a goal the plan already cuts isn't news.
+  const cut = pick.cuts.filter((f) => (planned.get(f.id) ?? 0) >= 0.995);
+  const goals = cut.filter((f) => f.kind === "goal").map(nameOfFunding);
+  // What you'd leave against the aim, when that differs from the plan: the same figures the curves end on.
+  const leave = pick.leave ? leaveClause(pick.leave.amount, o.leaving?.amount ?? 0, o.leave) : "";
+  const parts: string[] = [];
+  if (goals.length) parts.push(`Cut: ${named(goals, 3)}`);
+  if (leave) parts.push(parts.length ? leave : `${leave.charAt(0).toUpperCase()}${leave.slice(1)}`);
+  const adds = pick.adds.filter((f) => f.kind === "goal").map(nameOfFunding);
+  if (adds.length) parts.push(`Also: ${named(adds, 3)}`);
+  if (parts.length) return `${parts.join("; ")}.`;
+  return "Same as your plan.";
+}
+
+/** What one market does on its path, for the line under its curve and for the lines elsewhere; the year it runs short when needs do. */
+export function marketPathText(pick: MarketPick, o: OnPlan): string {
+  // When the plan itself leaves needs short, a market that does too changes nothing.
+  const needsShort = (o.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995;
+  if (pick.needs) return changes(pick, o);
+  if (needsShort) return "Same as your plan.";
+  const from = pick.needsFrom ?? pick.cutsFrom;
+  return `Built-in costs and needs run short${from === null ? "" : ` from ${yearOfMonth(from)}`}, and everything beyond them is cut.`;
+}
+
+function marketLine(label: string, pick: MarketPick, o: OnPlan): Segment[] {
+  return [{ text: `${label}: `, tone: "strong", markets: true }, { text: marketPathText(pick, o), markets: true }];
+}
+
+/** "A worse market: Cut: Small trips, Car every 8 years; leave $1.4M instead of $2M." */
+export function worseSegments(r: Result): Segment[] {
+  const m = r.odds.markets;
+  return m ? marketLine("A worse market", m.worse, r.onPlan) : [{ text: "Working out a worse market…", markets: true }];
+}
+
+/** "A better market: Also: Big trips, Second home." */
+export function betterSegments(r: Result): Segment[] {
+  const m = r.odds.markets;
+  return m ? marketLine("A better market", m.better, r.onPlan) : [{ text: "Working out a better market…", markets: true }];
+}
+
+/**
+ * Where a worse market first has to cut, and what it cuts: for Year by year to mark. Null until the
+ * markets have run, and when that market cuts nothing.
+ */
+export function worseCuts(r: Result): { month: Month; line: string } | null {
+  const m = r.odds.markets;
+  if (!m || m.worse.cutsFrom === null) return null;
+  const when = `In a worse market, cutting starts in ${monthLabelLong(m.worse.cutsFrom)}.`;
+  return { month: m.worse.cutsFrom, line: m.worse.needs ? `${when} ${changes(m.worse, r.onPlan)}` : `${when} Built-in costs and needs fall short from then.` };
+}
+
+/**
+ * How you'd see it coming: "If the nest egg is under $2.6M in 2037, two years into freedom, you're tracking a worse market."
+ * Null until the markets have run.
+ */
+export function warningSentence(r: Result): string | null {
+  const m = r.odds.markets;
+  if (!m) return null;
+  const c = m.warning.callout;
+  if (!c) return "A worse market never pulls your nest egg far enough under your plan to warn about.";
+  const free = yearOfMonth(r.timeline.freedom);
+  const gap = c.year - free;
+  const when = r.timeline.freedom <= r.timeline.start ? ", two years from now" : gap > 0 ? `, ${gap === 1 ? "a year" : `${gap} years`} into freedom` : "";
+  return `If the nest egg is under ${estimate(c.amount)} in ${c.year}${when}, you're tracking a worse market. Otium checks this at each check-in.`;
+}
+
+/**
+ * The same figures as `onPlanSegments` and `marketsSegments`, for a change: each as it is now and as it would be
+ * ("Core 92% → 96% funded · needs last in 67% → 70% of market runs").
  */
 export function changeSegments(from: Result, to: Result): Segment[] {
-  const futures = (r: Result) => Math.round(r.odds.lasts * 100);
-  const safe = (r: Result) => Math.min(100, Math.max(0, Math.round(r.odds.needsLast * 100)));
-  if (!to.odds.runs || !Number.isFinite(to.odds.needsLast)) return [{ text: "Working out how safe the needs are…", markets: true }];
-  return [
-    { text: "Needs safe in ", markets: true },
-    { text: `${safe(from)} → ${safe(to)}`, tone: "green", markets: true },
-    { text: ` of 100 futures · everything funded in ${futures(from)} → ${futures(to)} · steady path `, markets: true },
-    { text: `${fundedPercent(from.fundedRatio)} → ${fundedPercent(to.fundedRatio)}`, tone: "green" },
-    { text: " funded" },
-  ];
+  const funded = (x: Result) => fundedPercent(x.onPlan.coreCoverage);
+  const out: Segment[] = [{ text: "Core " }, { text: `${funded(from)} → ${funded(to)}`, tone: "green" }, { text: " funded" }];
+  const a = from.odds.markets;
+  const b = to.odds.markets;
+  if (!a || !b) return [...out, { text: " · working out the market runs…", markets: true }];
+  return [...out, { text: " · needs last in ", markets: true }, { text: `${chancePercent(a.needsHold)} → ${chancePercent(b.needsHold)}`, tone: "green", markets: true }, { text: " of market runs", markets: true }];
 }
 
 /** What the balance chart shows, in one line: the same words as its picture, so the text and the chart say the same. */
@@ -81,9 +238,11 @@ export function balanceChartSays(r: Result): string {
   if (r.years.length === 0) return "No years to show: the plan ends before today.";
   const first = r.years[0].year;
   const last = r.years.at(-1)!.year;
-  const peak = r.years.reduce((best, y) => (y.endBalance > best.endBalance ? y : best), r.years[0]);
-  const end = r.depletion !== null ? `, and the money runs out in ${monthLabelLong(r.depletion)}` : `, and ${estimate(Math.max(0, r.years.at(-1)!.endBalance))} is left at the end`;
-  return `Year-end balance on the steady path in today's dollars, ${first} to ${last}: it peaks at ${estimate(Math.max(0, peak.endBalance))} in ${peak.year}${end}.`;
+  const path = r.onPlan.path;
+  const top = path.reduce((best, v, i) => (v > path[best] ? i : best), 0);
+  const out = planRunsOut(r);
+  const end = out !== null ? `, and the money runs out in ${out}` : `, and ${estimate(Math.max(0, path.at(-1) ?? 0))} is left at the end`;
+  return `Year-end nest egg on your plan in today's dollars, ${first} to ${last}: it peaks at ${estimate(Math.max(0, path[top] ?? 0))} in ${r.years[top]?.year ?? first}${end}.`;
 }
 
 const COUNT_WORD = ["no", "one", "two", "three"];
@@ -93,20 +252,19 @@ export function movesTitle(n: number): string {
   return n === 1 ? "The move that matters most" : `The ${COUNT_WORD[n] ?? n} moves that matter most`;
 }
 
-/** What the projected balance pays for, layer by layer. */
-export function tierSentence(r: Result): string {
-  const by = (tier: string) => r.tiers.find((t) => t.tier === tier)!;
-  const [base, need, want, wish] = [by("base"), by("need"), by("want"), by("wish")];
-  const part = (covered: number, name: string) =>
-    covered >= 0.995 ? `all your ${name}` : covered <= 0.005 ? `none of your ${name}` : `${percent(covered)} of your ${name}`;
-  if (base.slice > 0 && base.covered < 0.995)
-    return `The steady path funds ${percent(base.covered)} of the built-in costs (health care, long-term care, a cushion), before any of your goals.`;
-  if (need.covered < 0.995) return `The steady path funds the built-in costs and ${part(need.covered, "needs")}. Wants and wishes aren't funded yet.`;
-  const parts = ["the built-in costs", "all your needs"];
-  if (want.slice > 0) parts.push(part(want.covered, "wants"));
-  if (wish.slice > 0) parts.push(part(wish.covered, "wishes"));
+/** What your plan pays for, layer by layer, in the order it protects them. */
+export function layersSentence(r: Result): string {
+  const [needs, ...rest] = r.onPlan.layers;
+  const part = (funded: number, name: string) => (funded >= 0.995 ? `all your ${name}` : funded <= 0.005 ? `none of your ${name}` : `${percent(funded)} of your ${name}`);
+  if (needs && needs.funded < 0.995) return `Your plan funds ${percent(needs.funded)} of the built-in costs and needs (health care, long-term care, a cushion), before any of your goals.`;
+  const parts = ["the built-in costs", needs && needs.items.length ? "all your needs" : ""].filter(Boolean);
+  for (const l of rest) {
+    if (!l.items.length) continue;
+    if (l.layer === "legacy") parts.push(l.funded >= 0.995 ? "what you leave" : l.funded <= 0.005 ? "none of what you leave" : `${percent(l.funded)} of what you leave`);
+    else parts.push(part(l.funded, l.layer === "want" ? "wants" : "wishes"));
+  }
   const last = parts.pop()!;
-  return `The steady path funds ${parts.join(", ")} and ${last}.`;
+  return `Your plan funds ${parts.length ? `${parts.join(", ")} and ` : ""}${last}.`;
 }
 
 /** Plain words for a probability. */

@@ -82,6 +82,7 @@ export function Agenda({
   summary: { href: string; current: boolean; last: boolean };
 }) {
   const [later, setLater] = useState(false);
+  const [now, setNow] = useState(false);
   const [decided, setDecided] = useState(false);
   const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} />;
   const holds = (list: AgendaItem[]) => currentId !== null && list.some((i) => i.id === currentId);
@@ -121,12 +122,19 @@ export function Agenda({
           <ul className="gd-rows">{agenda.checkin.map(row)}</ul>
         </section>
       )}
-      <section className="gd-group">
-        <h2 className="gd-group__h gd-group__h--plain">
-          Now<span className="gd-group__n">{agenda.now.length}</span>
-        </h2>
-        {agenda.now.length > 0 ? <ul className="gd-rows">{agenda.now.map(row)}</ul> : <p className="note gd-empty">Nothing is pressing.</p>}
-      </section>
+      {agenda.checkin.length > 0 && agenda.now.length > 0 ? (
+        // While a check-in is due it comes first; Now waits folded, so the agenda stays one screen tall.
+        <Fold title="Now" count={agenda.now.length} note="after the check-in" open={now || holds(agenda.now)} onToggle={() => setNow((v) => !v)}>
+          <ul className="gd-rows">{agenda.now.map(row)}</ul>
+        </Fold>
+      ) : (
+        <section className="gd-group">
+          <h2 className="gd-group__h gd-group__h--plain">
+            Now<span className="gd-group__n">{agenda.now.length}</span>
+          </h2>
+          {agenda.now.length > 0 ? <ul className="gd-rows">{agenda.now.map(row)}</ul> : <p className="note gd-empty">Nothing is pressing.</p>}
+        </section>
+      )}
       {agenda.later.length > 0 && (
         <Fold title="Later" count={agenda.later.length} open={later || holds(agenda.later)} onToggle={() => setLater((v) => !v)}>
           <ul className="gd-rows">{agenda.later.map(row)}</ul>

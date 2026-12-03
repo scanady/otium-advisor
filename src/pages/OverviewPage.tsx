@@ -3,12 +3,12 @@ import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answe
 import { AdvisorAvatar } from "../components/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
-import { Futures } from "../components/PlanFlow";
+import { DifferentPaths } from "../components/DifferentPaths";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../engine";
 import { ageLabel, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
 import { ADVISORS } from "../guidance";
 import { initial, nameOf } from "../people";
-import { changeSegments, DEFINITIONS, futuresSegments, steadyPathSegments, tierSentence } from "../narrative";
+import { assumptionsName, changeSegments, DEFINITIONS, layersSentence, onPlanSegments } from "../narrative";
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
 import { reviewState } from "../review";
 import type { PageProps } from "./types";
@@ -46,23 +46,15 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
           </h2>
           <p className="ov-hero__sub">{away > 0 ? setBy : `${ages} today`}</p>
           {priced ? (
-            <>
-              <Sentence onHero segments={futuresSegments(r)} className="ov-hero__status">
-                {"\u00a0"}
-                <DefineFigure term="Needs safe" plan={basis} metric="needsSafe" today={today} onHero>
-                  {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
-                </DefineFigure>
-              </Sentence>
-              <Sentence onHero segments={steadyPathSegments(r, true)} className="ov-hero__steady">
-                {"\u00a0"}
-                <DefineFigure term="Steady path" plan={basis} metric="funded" today={today} onHero>
-                  {DEFINITIONS.steady}
-                </DefineFigure>
-              </Sentence>
-            </>
+            <Sentence onHero segments={onPlanSegments(basis, r)} className="ov-hero__status">
+              {"\u00a0"}
+              <DefineFigure term="On your plan" plan={basis} metric="coverage" today={today} onHero>
+                {DEFINITIONS.onYourPlan} {DEFINITIONS.core} It rests on {assumptionsName(basis)}.
+              </DefineFigure>
+            </Sentence>
           ) : (
             <p className="ov-hero__status">
-              Price a goal to see whether needs are safe and what it takes.{" "}
+              Price a goal to see whether freedom is funded and what it takes.{" "}
               <a className="ov-hero__link" href="#/goals/goals">
                 Add a goal
               </a>
@@ -308,7 +300,6 @@ export function OverviewPage(props: PageProps) {
     sliders.discard();
   };
 
-  const o = r.odds;
   const priced = hasPricedGoal(plan);
 
   if (isBlankPlan(plan)) {
@@ -319,7 +310,7 @@ export function OverviewPage(props: PageProps) {
           <h2 className="sec__title" id="ov-empty-title">
             Nothing to plan yet
           </h2>
-          <p>Start with what you want freedom to hold: a home, trips, time with family. Add what you have saved, and the plan works out the date, the saving it takes and whether needs are safe.</p>
+          <p>Start with what you want freedom to hold: a home, trips, time with family. Add what you have saved, and the plan works out the date, the saving it takes and whether freedom is funded.</p>
           <div className="ov-empty__actions">
             <a className="btn" href={hrefTo("setup")}>
               Set up your plan
@@ -356,14 +347,6 @@ export function OverviewPage(props: PageProps) {
       </div>
 
       <div className="grid ov-stats">
-        {priced && (
-          <section className="sec ov-stat ov-stat--futures" aria-labelledby="ov-odds">
-            <h2 className="sec__title" id="ov-odds">
-              Across 100 possible futures
-            </h2>
-            <Futures lasts={o.lasts} needsLast={o.needsLast} />
-          </section>
-        )}
         <section className="sec ov-stat ov-stat--egg" aria-labelledby="ov-egg">
           <h2 className="sec__title" id="ov-egg">
             Nest egg at freedom{" "}
@@ -380,7 +363,7 @@ export function OverviewPage(props: PageProps) {
                 <small> of {estimate(r.requirement.nestEgg)} needed after income</small>
               </p>
               <TierBar result={r} compact />
-              <p className="ov-stat__sub">{tierSentence(r)}</p>
+              <p className="ov-stat__sub">{layersSentence(r)}</p>
             </>
           ) : (
             <>
@@ -392,13 +375,17 @@ export function OverviewPage(props: PageProps) {
             <p className="ov-stat__sub">
               You also own {money(r.assets.reduce((sum, a) => sum + a.equityToday, 0))} in your home and other assets, after loans.
               {draft.legacy.mode === "target" && draft.legacy.countAssets && r.assetsLeft > 0
-                ? ` They leave about ${estimate(r.assetsLeft)}, so savings need to leave ${estimate(r.savingsLegacyTarget)}.`
+                ? r.savingsLegacyTarget <= 0
+                  ? ` They already cover the ${estimate(draft.legacy.target)} you want to leave.`
+                  : ` They leave about ${estimate(r.assetsLeft)}, so savings need to leave ${estimate(r.savingsLegacyTarget)}.`
                 : ""}
             </p>
           )}
           <AssetWarnings plan={draft} assets={r.assets} toHeirs={r.toHeirs} />
         </section>
       </div>
+
+      {priced && <DifferentPaths plan={dirty ? draft : plan} movePlan={plan} result={r} advisor={props.advisor} today={today} />}
 
       <Steps agenda={props.agenda} ready={props.agendaReady} />
 

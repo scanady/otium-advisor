@@ -45,15 +45,15 @@ Everything saves as you type. **Finish later** leaves at any point; Set up picks
 
 ## 3. Read the answer
 
-**Overview** leads with one answer: **needs safe in N of 100 futures**, how many of the 100 futures (1,000 made-up market histories) keep your needs funded. Beside it:
+**Overview** leads with one answer in two parts: **on your plan** (your assumptions applied every year: is your freedom funded?) and **off it** (1,000 made-up market histories shown as 100: what gets cut in a worse market, what is added in a better one, and how many of the 100 markets your core holds in). Beside it:
 
 - your **freedom date**
-- what today's path funds: **needs**, **wants** and **wishes**
-- the projection, your biggest moves, and what's next up
+- how much of your freedom is **funded** on your assumptions: built-in costs and needs, wants, what you leave and wishes
+- **if things go differently**: what a worse and a better market would do, how you'd see a bad run coming, and what you can do now
 
 Every figure has its definition one step away (the info button next to it).
 
-![Overview with the freedom date, needs safe in 67 of 100 futures, and the grid of 100 futures](images/overview.png)
+![Overview with the freedom date, how much is funded on your plan, and what happens if things go differently](images/overview.png)
 
 ✅ Change a goal on **Goals** and come back: the answer moves with it.
 
@@ -62,7 +62,7 @@ Every figure has its definition one step away (the info button next to it).
 Open **Decide**. It works like a sitting with an advisor:
 
 1. It opens with where you stand and puts the first item in focus. The **agenda** lists **Now**, **Later** and **Decided**.
-2. Each decision prices its options side by side (needs safe, everything funded, freedom date, what heirs get) and suggests one, with the reason and what would change it.
+2. Each decision prices its options side by side (on your plan, worse market, better market, freedom date) and suggests one, with the reason and what would change it.
 3. Pick an option to see its effect on the plan right there. Where there's a natural dial (freedom date and saving, Social Security ages, stock mix, spending guardrail), **Something between** gives you a live control.
 4. Act on it: each of you ticks to agree, then **Decide** records the option (nothing is recorded until you both agree). Or choose **Not now**, or **Ask a pro** to hand it to a planner, tax advisor or other professional. The session moves on and says why.
 

@@ -2,14 +2,16 @@ import { monthAtAge, firstRetiree, shiftRetirement } from "../engine";
 import type { Plan } from "../plan";
 import { buildContext } from "./context";
 import { roundUpShown, withMonthlySaving } from "./helpers";
-import { decisionMetrics, safe } from "./objective";
+import { meetsBars } from "./answer";
+import { decisionMetrics } from "./objective";
 import type { Reach } from "./types";
 
 /*
- * When nothing offered keeps needs safe at the household's own bar, the advisor says what would:
+ * When nothing offered meets both of the household's bars (the core funded on your plan, needs holding
+ * in a worse market), the advisor says what would:
  * the earliest date at today's saving, the saving that keeps the date, and the share of the goals
  * it takes to give up. Each is found by searching with the same market histories the options are
- * priced with, so what it says reaches the bar does reach it. Heavy: run it in a worker.
+ * priced with, so what it says meets the bars does meet them. Heavy: run it in a worker.
  */
 
 /** The latest a search will move freedom to, as the lead's age: past it a date says little. */
@@ -31,10 +33,10 @@ function first(lo: number, hi: number, ok: (n: number) => boolean): number | nul
 /** The plan with every goal's cost cut by this share (whole percents), to the whole dollar. */
 export const trimGoals = (plan: Plan, percent: number): Plan => ({ ...plan, goals: plan.goals.map((g) => ({ ...g, amount: Math.round(g.amount * (1 - percent / 100)) })) });
 
-/** What would reach the bar from this plan, which doesn't. */
+/** What would meet both bars from this plan, which doesn't. */
 export function solveReach(plan: Plan, today: Date): Reach {
   const ctx = buildContext(plan, today);
-  const reaches = (p: Plan) => safe(decisionMetrics(p, today), plan.objective);
+  const reaches = (p: Plan) => meetsBars(decisionMetrics(p, today), plan.objective);
   const contribution = plan.savings.monthlyContribution;
   const working = ctx.working.length > 0;
 

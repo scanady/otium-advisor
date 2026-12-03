@@ -14,7 +14,7 @@ import { patchDraft } from "./checkin/draft";
 import { Focus } from "./Focus";
 import { Summary } from "./Summary";
 import { useTicks } from "./ticks";
-import { HowWeChoose } from "./HowWeChoose";
+import { WhatMatters } from "./WhatMatters";
 import "./Decide.css";
 
 const hrefOf = (id: string) => `#/decide/${decideAt.item(id)}`;
@@ -152,7 +152,7 @@ export function Session(props: ExploreProps) {
         </div>
         <nav className="gd-links" aria-label="More ways to work">
           <button type="button" className="btn btn--line btn--sm" aria-expanded={choosing} aria-controls="gd-choose" onClick={() => setChoosing((v) => !v)}>
-            <SlidersHorizontal size={14} aria-hidden /> How we'll choose
+            <SlidersHorizontal size={14} aria-hidden /> What matters to us
           </button>
           {checkInEarly && (
             <button
@@ -177,9 +177,9 @@ export function Session(props: ExploreProps) {
       </header>
 
       {choosing && (
-        <section className="sec gd-choose no-print" id="gd-choose" aria-label="How we'll choose">
-          <p className="comment">Every suggestion follows these rules. Change them any time; the suggestions follow.</p>
-          <HowWeChoose plan={plan} update={update} needsNow={result.odds.needsLast} />
+        <section className="sec gd-choose no-print" id="gd-choose" aria-label="What matters to us">
+          <p className="comment">Every suggestion follows these. Change them any time; the suggestions follow.</p>
+          <WhatMatters plan={plan} update={update} result={result} />
         </section>
       )}
 

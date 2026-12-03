@@ -1,10 +1,10 @@
 import { Info } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ageAt, firstRetiree, retireMonth, TIER_LABEL, type Result } from "../engine";
+import { ageAt, firstRetiree, retireMonth, type LayerFunding, type Result } from "../engine";
 import type { Driver } from "../drivers";
 import { figureStatus } from "../figures";
-import { ageLabel, duration, estimate, fundedPercent, futuresChange, monthLabel, outOf100, percent, points, signed } from "../format";
-import { DEFINITIONS, oddsWord, type Segment } from "../narrative";
+import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, monthLabel, percent, points, signed } from "../format";
+import { assumptionsName, DEFINITIONS, oddsWord, type Segment } from "../narrative";
 import { hasPricedGoal, type Plan } from "../plan";
 import type { Sensitivity } from "../sensitivities";
 import { useDrivers } from "../useDrivers";
@@ -83,15 +83,14 @@ export function Define({ term, children, onHero }: { term: string; children: Rea
 const WhenOpened = createContext(true);
 
 /** The answers a driver can move, each with how a move reads and how big a move is worth a row. */
-export type Metric = "needsSafe" | "lasts" | "funded" | "nestEgg" | "monthly" | "earliest" | "runsOut" | "annualCost" | "needed" | "income";
+export type Metric = "coverage" | "holds" | "nestEgg" | "monthly" | "earliest" | "runsOut" | "annualCost" | "needed" | "income";
 
 /** How far a driver moves when the money runs out: the months it comes sooner, or a very large number when it starts to run out at all. */
 const runsOutSize = (e: Sensitivity) => (e.runsOut.was === e.runsOut.now ? null : e.runsOut.was === null ? "none" : e.runsOut.now === null ? 0 : e.runsOut.now - e.runsOut.was);
 
 const METRIC: Record<Metric, { moves: string; of: (e: Sensitivity) => number | "none" | null; worth: (n: number | "none" | null) => boolean; text: (n: number | "none", e: Sensitivity) => string }> = {
-  needsSafe: { moves: "needs safe", of: (e) => e.needsSafe, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => futuresChange(n as number) },
-  lasts: { moves: "everything funded", of: (e) => e.lasts, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => futuresChange(n as number) },
-  funded: { moves: "the steady path", of: (e) => e.funded, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => `${points(n as number)} funded` },
+  coverage: { moves: "how much of the core is funded", of: (e) => e.coreCoverage, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => `${points(n as number)} funded` },
+  holds: { moves: "the chance needs last to the end", of: (e) => (Number.isFinite(e.needsHold) ? e.needsHold : null), worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => chanceChange(n as number) },
   nestEgg: { moves: "the nest egg at freedom", of: (e) => e.nestEgg, worth: (n) => typeof n === "number" && Math.abs(n) >= 1000, text: (n) => signed(n as number, estimate) },
   monthly: { moves: "the saving needed", of: (e) => e.monthly, worth: (n) => typeof n === "number" && Math.abs(n) >= 50, text: (n) => `${signed(n as number, estimate)} a month` },
   earliest: {
@@ -190,12 +189,12 @@ export function DefineFigure({ term, plan, metric, today, onHero, children, also
 }
 
 /**
- * The answer ring: the share of simulated futures in which needs are safe. One figure for the hero of Overview, Goals and
- * setup; the steady-path funding sits beside it as detail, never in the ring.
+ * The answer ring: how much of the core (built-in costs, needs, wants, what you leave) your plan funds. A coverage
+ * figure, worked out from the planned path, so it is there before the markets are. One figure for the hero of Overview,
+ * Goals and setup; the chance across the markets sits beside it as detail, never in the ring.
  */
 export function AnswerRing({ plan, result, size, stroke, className, pctClass, labelClass }: { plan: Plan; result: Result; size: number; stroke: number; className: string; pctClass: string; labelClass: string }) {
-  const p = result.odds.needsLast;
-  // With no priced goal nothing is being asked of the money, so "safe" would only read as a pass.
+  // With no priced goal nothing is being asked of the money, so "funded" would only read as a pass.
   if (!hasPricedGoal(plan))
     return (
       <Ring value={0} size={size} stroke={stroke} className={className}>
@@ -203,15 +202,11 @@ export function AnswerRing({ plan, result, size, stroke, className, pctClass, la
         <span className={labelClass}>add a priced goal</span>
       </Ring>
     );
-  const known = result.odds.runs > 0 && Number.isFinite(p);
+  const c = result.onPlan.coreCoverage;
   return (
-    <Ring value={known ? p : 0} size={size} stroke={stroke} className={className}>
-      <span className={pctClass} data-markets>
-        {known ? Math.min(100, Math.max(0, Math.round(p * 100))) : "—"}
-      </span>
-      <span className={labelClass} data-markets>
-        of 100 · needs safe
-      </span>
+    <Ring value={c} size={size} stroke={stroke} className={className}>
+      <span className={pctClass}>{fundedPercent(c)}</span>
+      <span className={labelClass}>core funded</span>
     </Ring>
   );
 }
@@ -223,44 +218,41 @@ export function Delta({ value, format, better }: { value: number; format: (n: nu
   return <span className={`delta ${good ? "delta--good" : "delta--bad"}`}>{format(value)}</span>;
 }
 
+/** What each layer of the plan is called where the bar and its legend name it. */
+const LAYER_LABEL: Record<LayerFunding["layer"], string> = { needs: "Built-in costs and needs", want: "Wants", wish: "Wishes", legacy: "What you leave" };
+
 /**
- * Built-in costs → needs → wants → wishes as one bar at the scale of the full nest egg.
- * Solid = funded by the steady path; hatched = not yet.
+ * The layers of the plan in the order it protects them, as one bar at the scale of everything freedom needs.
+ * Solid = funded on your plan; the lighter rest isn't yet.
  */
 export function TierBar({ result, compact }: { result: Result; compact?: boolean }) {
-  const total = result.tiers.at(-1)!.cumulativeNestEgg || 1;
+  const layers = result.onPlan.layers.filter((l) => l.slice > 0);
+  const total = result.onPlan.layers.at(-1)?.need || 1;
   const projected = Math.max(0, result.projectedAtFreedom);
   const marker = Math.min(1, projected / total);
   return (
     <figure className={`tiers${compact ? " tiers--compact" : ""}`}>
-      <div className="tiers__bar" role="img" aria-label={result.tiers.map((t) => `${TIER_LABEL[t.tier]} ${percent(t.covered)} funded`).join(", ")}>
-        {result.tiers.map((t) =>
-          t.slice > 0 ? (
-            <span key={t.tier} className={`tiers__seg tiers__seg--${t.tier}`} style={{ flexGrow: t.slice }}>
-              <span className="tiers__fill" style={{ width: `${t.covered * 100}%` }} />
-            </span>
-          ) : null,
-        )}
+      <div className="tiers__bar" role="img" aria-label={layers.map((l) => `${LAYER_LABEL[l.layer]} ${percent(l.funded)} funded`).join(", ")}>
+        {layers.map((l) => (
+          <span key={l.layer} className={`tiers__seg tiers__seg--${l.layer}`} style={{ flexGrow: l.slice }}>
+            <span className="tiers__fill" style={{ width: `${l.funded * 100}%` }} />
+          </span>
+        ))}
         <i className="tiers__marker" style={{ left: `${marker * 100}%` }} />
       </div>
       {/* A flowing legend, not proportional columns: thin layers would otherwise collide. */}
       <ul className="tiers__labels">
-        {result.tiers.map((t) =>
-          t.slice > 0 ? (
-            <li key={t.tier} className="tiers__label">
-              <i className={`tiers__key tiers__key--${t.tier}`} aria-hidden />
-              <b>{TIER_LABEL[t.tier]}</b>
-              <span className={`tiers__state${t.covered >= 0.995 ? " is-funded" : ""}`}>
-                {t.covered >= 0.995 ? "funded" : t.covered <= 0.005 ? "not funded" : `${percent(t.covered)} funded`}
-              </span>
-            </li>
-          ) : null,
-        )}
+        {layers.map((l) => (
+          <li key={l.layer} className="tiers__label">
+            <i className={`tiers__key tiers__key--${l.layer}`} aria-hidden />
+            <b>{LAYER_LABEL[l.layer]}</b>
+            <span className={`tiers__state${l.funded >= 0.995 ? " is-funded" : ""}`}>{l.funded >= 0.995 ? "funded" : l.funded <= 0.005 ? "not funded" : `${percent(l.funded)} funded`}</span>
+          </li>
+        ))}
       </ul>
       {!compact && (
         <figcaption className="tiers__caption">
-          Projected at freedom <b className="num">{estimate(projected)}</b> of <span className="num">{estimate(total)}</span> needed. Solid is funded on the steady path;
-          hatched isn't yet.
+          Projected at freedom <b className="num">{estimate(projected)}</b> of <span className="num">{estimate(total)}</span> needed. Solid is funded on your plan; the rest isn't yet.
         </figcaption>
       )}
     </figure>
@@ -278,50 +270,51 @@ interface OutcomeProps {
   children?: ReactNode;
 }
 
-/** The four answers in one row; used as the sticky bar and in What if. The first is the headline; the second is the steady path behind it. */
+/** The four answers in one row; used as the sticky bar and in What if. The first is the headline on your plan; the second is the chance across the markets. */
 export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, children }: OutcomeProps) {
   const lead = plan.people[firstRetiree(plan.people)];
   const e = result.earliestFreedom;
   const be = baseline?.earliestFreedom ?? null;
-  const known = result.odds.runs > 0 && Number.isFinite(result.odds.needsLast);
-  const room = result.fundedRatio >= 1;
+  const markets = result.odds.markets;
+  const baseMarkets = baseline?.odds.markets ?? null;
+  const coverage = result.onPlan.coreCoverage;
   const priced = hasPricedGoal(plan);
   const add = <span className="outcome__value">Add a priced goal</span>;
   // Already stopped working: there is no saving to find and no date to move.
   const begun = result.timeline.freedom <= result.timeline.start;
   return (
     <section className="outcome" aria-label={label} aria-live="polite">
-      <div className="outcome__item" data-markets>
-        <span className="outcome__label">
-          Needs safe in futures{" "}
-          <DefineFigure term="Needs safe" plan={plan} metric="needsSafe" today={today}>
-            {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
-          </DefineFigure>
-        </span>
-        {priced ? (
-          <span className="outcome__value">
-            {known ? outOf100(result.odds.needsLast) : "—"} <small>{oddsWord(result.odds.needsLast)}</small>
-          </span>
-        ) : (
-          add
-        )}
-        {priced && baseline && <Delta value={(result.odds.needsLast - baseline.odds.needsLast) * 100} format={futuresChange} better="up" />}
-      </div>
       <div className="outcome__item">
         <span className="outcome__label">
-          Steady path, {begun ? "today" : `at ${monthLabel(result.timeline.freedom)}`}{" "}
-          <DefineFigure term="Steady path" plan={plan} metric="funded" today={today}>
-            {DEFINITIONS.steady}
+          Core funded on your plan{" "}
+          <DefineFigure term="On your plan" plan={plan} metric="coverage" today={today}>
+            {DEFINITIONS.onYourPlan} {DEFINITIONS.core} It rests on {assumptionsName(plan)}.
           </DefineFigure>
         </span>
         {priced ? (
           <span className="outcome__value">
-            {fundedPercent(result.fundedRatio)} <small>{room ? "room to spare" : "funded"}</small>
+            {fundedPercent(coverage)} <small>{coverage >= 1 ? "room to spare" : "funded"}</small>
           </span>
         ) : (
           add
         )}
-        {priced && baseline && <Delta value={(Math.min(1, result.fundedRatio) - Math.min(1, baseline.fundedRatio)) * 100} format={points} better="up" />}
+        {priced && baseline && <Delta value={(coverage - baseline.onPlan.coreCoverage) * 100} format={points} better="up" />}
+      </div>
+      <div className="outcome__item" data-markets>
+        <span className="outcome__label">
+          Needs last, market runs{" "}
+          <DefineFigure term="Needs last to the end in N% of market runs" plan={plan} metric="holds" today={today}>
+            {DEFINITIONS.holds} {DEFINITIONS.worse} {DEFINITIONS.better}
+          </DefineFigure>
+        </span>
+        {priced ? (
+          <span className="outcome__value">
+            {markets ? chancePercent(markets.needsHold) : "—"} <small>{markets ? oddsWord(markets.needsHold) : ""}</small>
+          </span>
+        ) : (
+          add
+        )}
+        {priced && markets && baseMarkets && <Delta value={(markets.needsHold - baseMarkets.needsHold) * 100} format={chanceChange} better="up" />}
       </div>
       <div className="outcome__item">
         <span className="outcome__label">

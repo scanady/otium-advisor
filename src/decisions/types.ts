@@ -28,7 +28,7 @@ export interface Option {
   /** Why this option can't be the recommendation (e.g. more saving than the most you could manage). */
   ruledOut?: string;
   actions?: OptionAction[];
-  /** One of the changes that would bring needs up to the household's bar when nothing else does. */
+  /** One of the changes that would bring the plan to both bars when nothing else does. */
   reaches?: boolean;
 }
 
@@ -39,29 +39,31 @@ export interface Evaluated {
 }
 
 export interface Advice {
-  /** The recommended option; null when it's for you alone to answer, and when nothing offered keeps needs safe. */
+  /** The recommended option; null when it's for you alone to answer, and when nothing offered meets both bars. */
   recommended: string | null;
   reason: string;
   /** What would change the answer. */
   flip: string | null;
-  /** Set when no option the household set keeps needs safe: what it would take, and the best of what falls short. */
+  /** Set when no option the household set meets both bars: what it would take, and the best of what falls short. */
   shortfall?: Shortfall;
 }
 
-/** No option keeps needs safe at the household's bar: what would, and the best compromise short of it. */
+/** No option meets both bars: what would, and the best compromise short of them. */
 export interface Shortfall {
-  /** Share of market histories in which needs last on the plan as it stands. */
-  now: number;
-  /** The household's bar (`objective.needsSafe`). */
+  /** How much of the core the plan as it stands funds on your plan, 0–1. */
+  core: number;
+  /** Share of market histories in which needs hold on the plan as it stands. */
+  needs: number;
+  /** The household's worse-market bar (`objective.needsHold`). */
   bar: number;
-  /** Ids of the options that reach the bar, each priced. */
+  /** Ids of the options that meet both bars, each priced. */
   reaches: string[];
   /** The id of the best option that falls short, offered as a compromise; null when there is none. */
   compromise: string | null;
 }
 
 /**
- * What it would take to bring needs up to the bar, found with the market histories (so only in a
+ * What it would take to meet both bars, found with the market histories (so only in a
  * worker): each is null when no amount of that one change does it.
  */
 export interface Reach {
@@ -92,7 +94,7 @@ export interface DecisionContext {
   early: Person[];
   /** The decision recorded last for this key. */
   latest: (key: string) => DecisionRecord | null;
-  /** What it would take to reach the household's bar, once a worker has found it for this plan; null until then, and when the plan already reaches it. */
+  /** What it would take to meet both bars, once a worker has found it for this plan; null until then, and when the plan already meets them. */
   reach: Reach | null;
 }
 
