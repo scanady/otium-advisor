@@ -11,8 +11,8 @@
 }
 
 .wiz__title {
-  font-size: 28px;
-  letter-spacing: -0.012em;
+  font-size: var(--text-display-s);
+  letter-spacing: var(--track-display);
 }
 
 .wiz__intro {
@@ -23,7 +23,7 @@
 
 .wiz__progress {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--wash-2);
   overflow: hidden;
 }
@@ -51,7 +51,7 @@
   position: sticky;
   top: 16px;
   padding: 12px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -66,9 +66,9 @@
 
 .wiz__group {
   margin: 12px 10px 4px;
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 650;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--track-caps);
   color: var(--grey);
 }
 
@@ -85,7 +85,7 @@
   content: "";
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--grey-mid);
 }
 
@@ -104,11 +104,11 @@
   align-items: flex-start;
   padding: 8px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -133,10 +133,10 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--wash-2);
   color: var(--grey);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -161,7 +161,7 @@
 }
 
 .wiz__step-text small {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
@@ -171,27 +171,27 @@
   min-width: 0;
   gap: 14px;
   padding: 26px 28px 22px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
   min-height: 420px;
 }
 
 .wiz__count {
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   font-weight: 650;
   color: var(--primary-ink);
 }
 
 .wiz__heading {
-  font-size: 26px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  font-size: var(--text-display-s);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
   outline: none;
 }
 
 .wiz__lead {
-  font-size: 15px;
+  font-size: var(--text-md);
   color: var(--text);
   max-width: 66ch;
 }
@@ -275,7 +275,7 @@
   }
 
   .wiz__heading {
-    font-size: 22px;
+    font-size: var(--text-title);
   }
 }
 

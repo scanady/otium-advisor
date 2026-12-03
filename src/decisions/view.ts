@@ -11,12 +11,16 @@ import type { Advice, Decision, Evaluated, Reach, StageId, Status, Urgency } fro
 /** Plain-data results posted back by the worker: metrics per decision key and option id. */
 export type PricedOptions = Record<string, Record<string, DecisionMetrics>>;
 
-/** Prices every option that changes the plan (or only those of decision `only`). Heavy: run it in a worker. */
-export function priceDecisions(plan: Plan, today: Date, reach: Reach | null = null, only?: string): PricedOptions {
+/** The keys of the decisions the projection prices, in order: what can be shared out between workers. */
+export const pricedKeys = (plan: Plan, today: Date): string[] => decisionsIn(buildContext(plan, today, null)).filter((d) => d.priced).map((d) => d.key);
+
+/** Prices every option that changes the plan (or only those of decision `only`, or of the decisions in it). Heavy: run it in a worker. */
+export function priceDecisions(plan: Plan, today: Date, reach: Reach | null = null, only?: string | ReadonlySet<string>): PricedOptions {
   const out: PricedOptions = {};
   const base = decisionMetrics(plan, today);
+  const wanted = (key: string) => only === undefined || (typeof only === "string" ? key === only : only.has(key));
   for (const d of decisionsIn(buildContext(plan, today, reach))) {
-    if (!d.priced || (only && d.key !== only)) continue;
+    if (!d.priced || !wanted(d.key)) continue;
     out[d.key] = Object.fromEntries(d.options.map((o) => [o.id, o.apply ? decisionMetrics(o.apply(plan), today) : base]));
   }
   return out;
@@ -27,7 +31,11 @@ export function priceDecisions(plan: Plan, today: Date, reach: Reach | null = nu
  * would (see `solveReach`) and prices that too. Heavy: run it in a worker.
  */
 export function priceWithReach(plan: Plan, today: Date): { priced: PricedOptions; reach: Reach | null } {
-  const priced = priceDecisions(plan, today);
+  return withReach(plan, today, priceDecisions(plan, today));
+}
+
+/** The second half of `priceWithReach`, for options already priced (possibly by several workers at once). */
+export function withReach(plan: Plan, today: Date, priced: PricedOptions): { priced: PricedOptions; reach: Reach | null } {
   const metrics = priced["freedom-date"];
   const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date");
   // An option that keeps needs safe but is ruled out (more than could be saved) doesn't count.
@@ -91,8 +99,15 @@ export interface AdvisorSnapshot {
 
 export function advisorSnapshot(plan: Plan, today: Date): AdvisorSnapshot {
   const { priced, reach } = priceWithReach(plan, today);
-  const material = materiality(plan, listFigures(plan), today);
-  const { items } = advisorView(plan, priced, material, today, reach);
+  return snapshotFrom(plan, today, priced, reach, materialFigures(plan, today));
+}
+
+/** How much each figure moves the plan, as plain data. */
+export const materialFigures = (plan: Plan, today: Date): [string, number][] => [...materiality(plan, listFigures(plan), today)];
+
+/** The snapshot from its parts: what is left once options are priced and figures weighed. Quick. */
+export function snapshotFrom(plan: Plan, today: Date, priced: PricedOptions, reach: Reach | null, material: [string, number][]): AdvisorSnapshot {
+  const { items } = advisorView(plan, priced, new Map(material), today, reach);
   const open = items
     .filter((v) => isOpen(v.status) && isPriced(v))
     .map(({ decision: d, advice, status }): OpenDecision => ({

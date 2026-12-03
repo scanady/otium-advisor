@@ -1,0 +1,12 @@
+/* The point on the balance itself: what is projected at the freedom date. */
+.bchart__reached circle {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 2.5;
+}
+
+.bchart__reached text {
+  fill: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}

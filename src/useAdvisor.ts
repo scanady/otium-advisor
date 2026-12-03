@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { AdvisorSnapshot } from "./decisions";
 import type { Plan } from "./plan";
+import { AdvisorPool } from "./advisorPool";
 import { usePlanJob } from "./usePlanJob";
 
 /** A snapshot, and whether it still describes the plan on the page. */
@@ -15,7 +16,10 @@ export interface AdvisorState extends AdvisorSnapshot {
   updating: boolean;
 }
 
-const spawn = () => new Worker(new URL("./advisor.worker.ts", import.meta.url), { type: "module" });
+/** Names the build that works the answer out, so a kept answer never outlives its code. Null when running from source, where the code changes under a running page. */
+const CODE = import.meta.env.PROD ? __BUILD_ID__ : null;
+
+const spawn = () => new AdvisorPool(() => new Worker(new URL("./advisor.worker.ts", import.meta.url), { type: "module" }));
 
 /**
  * Every decision's options priced and every figure weighed for `plan`, in a worker so typing never
@@ -24,6 +28,6 @@ const spawn = () => new Worker(new URL("./advisor.worker.ts", import.meta.url), 
  * snapshot, marked `updating`, until the new one lands.
  */
 export function useAdvisor(plan: Plan | null, today: Date): AdvisorState | null {
-  const done = usePlanJob<AdvisorSnapshot>(spawn, plan, today, { delayMs: 300, interrupt: true });
+  const done = usePlanJob<AdvisorSnapshot>(spawn, plan, today, { delayMs: 300, interrupt: true, cache: { name: "advisor", version: CODE } });
   return useMemo(() => (done ? { ...done.value, plan: done.plan, updating: done.plan !== plan } : null), [done, plan]);
 }

@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { advisorView, setActionDone, standingActions } from "../../../decisions";
 import { isBlankPlan } from "../../../plan";
 import { nameOf } from "../../../people";
-import { type Ctx, NoFigures, Stats, ago, dateLong, dateShort, figsOf } from "./shared";
+import { dateLong, dateShort } from "../../../format";
+import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
 
 /** Open to-dos from recorded decisions, and decisions worth another look. */
 export function DecisionsSince({ plan, update, today }: Pick<Ctx, "plan" | "update" | "today">) {
@@ -58,7 +59,7 @@ export function SinceStep({ plan, result, last, today, update }: Ctx) {
           <div className="ci-group__head">
             <h3 className="ci-group__title">What you decided last time</h3>
             <span className="ci-group__aside">
-              <span className="tag">{last.kind === "setup" ? "Setup" : "Check-in"}</span> {dateLong(when)}, {ago(when, today)}
+              <span className="tag">{last.kind === "setup" ? "Set up" : "Check-in"}</span> {dateLong(when)}, {ago(when, today)}
             </span>
           </div>
           {last.changes.length > 0 ? (

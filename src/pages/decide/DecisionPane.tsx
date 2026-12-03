@@ -2,11 +2,11 @@ import { ExternalLink, Lock, RotateCcw } from "lucide-react";
 import { Fragment, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
 import { describeChanges } from "../../changes";
-import { recordDecision, setActionDone, type Option } from "../../decisions";
+import { blindSpots, confidenceOf, isUndoable, recordDecision, setActionDone, undoDecision, type Option, type Recorded } from "../../decisions";
 import { safe } from "../../decisions/objective";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
-import { duration, estimate, fundedPercent, monthLabel, outOf100, percent, points, signed } from "../../format";
+import { duration, estimate, fundedPercent, futuresChange, monthLabel, outOf100, percent, plural, points, signed } from "../../format";
 import { nameOf } from "../../people";
 import type { Result } from "../../engine";
 import type { DecisionMetrics, Plan } from "../../plan";
@@ -16,6 +16,7 @@ import { betweenFor, type Dial } from "./between";
 import { Dock } from "./Dock";
 import { useItemDraft } from "./itemDraft";
 import { Questions } from "./Questions";
+import { RestsOn } from "./RestsOn";
 import { AdvisorChip, dateText } from "./shared";
 
 
@@ -54,12 +55,12 @@ function Figures({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | null
   return (
     <span className="gd-opt__figs">
       <span className="gd-opt__fig" data-label="Needs safe" data-markets>
-        {percent(m.needsLast)}
-        {base && <Change value={(m.needsLast - base.needsLast) * 100} format={points} better="up" />}
+        {outOf100(m.needsLast)}
+        {base && <Change value={(m.needsLast - base.needsLast) * 100} format={futuresChange} better="up" />}
       </span>
       <span className="gd-opt__fig" data-label="Everything funded" data-markets>
-        {percent(m.lasts)}
-        {base && <Change value={(m.lasts - base.lasts) * 100} format={points} better="up" />}
+        {outOf100(m.lasts)}
+        {base && <Change value={(m.lasts - base.lasts) * 100} format={futuresChange} better="up" />}
       </span>
       <span className="gd-opt__fig" data-label="Freedom">
         {monthLabel(m.freedom)}
@@ -83,6 +84,10 @@ interface Props {
   onToggle: (key: string) => void;
   /** The decision was recorded: the option it recorded, by name. */
   onDecided: (label: string) => void;
+  /** Taking the decision back: it no longer counts as done this session. */
+  onUndone: () => void;
+  /** The undo was itself undone: it counts as done again. */
+  onRedone: () => void;
   /** Open the sandbox with this change made. */
   onExplore: (change: (plan: Plan) => Plan) => void;
   /** Links to the item a decision rests on. */
@@ -98,7 +103,7 @@ interface Props {
  * on its own row, a dial for what lies between them where the decision has one, and the advisor's
  * view. Nothing is recorded until both of you agree.
  */
-export function DecisionPane({ item, plan, result, update, today, checked, onToggle, onDecided, onExplore, hrefOf, extra, actions }: Props) {
+export function DecisionPane({ item, plan, result, update, today, checked, onToggle, onDecided, onUndone, onRedone, onExplore, hrefOf, extra, actions }: Props) {
   const view = item.view!;
   const { decision: d, evaluated, advice, status } = view;
   const record = status.record;
@@ -178,7 +183,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   };
   const keep = () => {
     if (!current) return;
-    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }, today), { undo: `Kept: ${current.label}` });
+    update((p) => recordDecision(p, d, { ...current, apply: undefined }, { agreed, note, advice, metrics: base }, today), { undo: `Decided: ${current.label}` });
     forget();
     onDecided(current.label);
   };
@@ -195,6 +200,18 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     : [{ title: null, rows }];
 
   const todos = record ? record.actions : [];
+  const didApply = record ? (record as Recorded).applied : undefined;
+  const undoRecord = () => {
+    if (!record) return;
+    const { kept } = undoDecision(plan, record.id);
+    update((p) => undoDecision(p, record.id).plan, { undo: `Undid: ${record.choiceLabel}${kept ? ` (${kept} later ${plural(kept, "edit", "edits")} kept)` : ""}`, onUndo: onRedone });
+    onUndone();
+  };
+  const confidence = confidenceOf(evaluated, advice, plan.objective, d.priced);
+  const spots = blindSpots(d);
+  const forPro = d.advisor !== "you" || !!item.asked;
+  const unasked = forPro ? item.questions.filter((_, i) => !checked[`${item.id}:${i}`]).length : 0;
+  const pro = ADVISORS[item.asked ?? d.advisor].title.toLowerCase();
   const day = isoDay(today);
   const waiting = status.waitingOn.length + status.checks.length > 0;
   const tryable = pickedOption?.apply && !pickedOption.current ? pickedOption.apply : null;
@@ -203,9 +220,9 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const weighing = (id: string, m: DecisionMetrics | null) => (picked === id && m && base && !d.options.find((o) => o.id === id)?.current ? base : null);
   const fundedNote = (m: DecisionMetrics) => {
     const diff = Math.round((Math.min(m.fundedRatio, 9.99) - Math.min(base!.fundedRatio, 9.99)) * 100);
-    return `Funded ${fundedPercent(m.fundedRatio)} on the steady path${diff !== 0 ? ` (${diff > 0 ? "+" : "−"}${Math.abs(diff)} pts)` : ""}`;
+    return `Steady path ${fundedPercent(m.fundedRatio)} funded${diff !== 0 ? ` (${points(diff)})` : ""}`;
   };
-  const hasDetails = !!(advice.flip || d.provisional || (pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
+  const hasDetails = !!((pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
 
   return (
     <article className="gd-decision" aria-labelledby={`gd-q-${d.key}`}>
@@ -227,7 +244,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
       </header>
 
       <p className="comment gd-why">
-        <b>Why now.</b> {d.why}
+        <b>Why now:</b> {d.why}
       </p>
 
       {waiting && item.bestAfter.length > 0 && (
@@ -248,8 +265,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
       {record && (
         <section className="gd-record" aria-label="What you decided">
           <p>
-            <b>You chose: {record.choiceLabel}</b>
-            {record.metrics && !safe(record.metrics, plan.objective) && <span className="tag gd-tag--short">Compromise</span>}
+            <b>Decided: {record.choiceLabel}</b>
+            {record.metrics && !safe(record.metrics, plan.objective) && <span className="tag gd-tag--short">Best compromise</span>}
             {record.recommended !== null && <span className="note">{record.choice === record.recommended ? " — as recommended" : " — the advisor recommended something else"}</span>}
           </p>
           {record.metrics && !safe(record.metrics, plan.objective) && (
@@ -263,6 +280,16 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             {item.revisitOn && ` Worth another look around ${dateText(item.revisitOn)}.`}
           </p>
           {record.note && <p className="note">“{record.note}”</p>}
+          {didApply && didApply.changes.length > 0 && (
+            <div className="gd-applied">
+              <b>What it changed in the plan</b>
+              <ul>
+                {didApply.changes.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {status.revisit.length > 0 && (
             <ul className="gd-revisit">
               {status.revisit.map((r, i) => (
@@ -288,10 +315,17 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           )}
           {!open && (
             <>
-              <button type="button" className="btn btn--line btn--sm" onClick={() => setEditing(true)}>
-                Choose again
-              </button>
-              <p className="note gd-again">The plan already has what you chose. Choosing again prices the options from there; it does not take the plan back to how it was.</p>
+              <span className="gd-record__acts">
+                <button type="button" className="btn btn--line btn--sm" onClick={() => setEditing(true)}>
+                  Decide again
+                </button>
+                {isUndoable(record) && (
+                  <button type="button" className="btn btn--line btn--sm" onClick={undoRecord}>
+                    <RotateCcw size={13} aria-hidden /> Undo this decision
+                  </button>
+                )}
+              </span>
+              <p className="note gd-again">The plan already has what you chose. Deciding again prices the options from there; it does not take the plan back to how it was.</p>
             </>
           )}
         </section>
@@ -383,7 +417,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
               {showAll ? "Fold the options that come out the same" : "Show the options that come out the same"}
             </button>
           )}
-          {onBetween && settling && <p className="note">Working out the market histories for this point…</p>}
+          {onBetween && settling && <p className="note">Working out the futures for this point…</p>}
 
           <section className="gd-advice" aria-label="The advisor's view">
             {!shortfall && (
@@ -391,6 +425,34 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 <b>{advice.recommended ? "Why the advisor suggests it" : "The advisor's view"}</b> {advice.reason}
               </p>
             )}
+            {confidence && (
+              <div className="gd-sure">
+                <p>
+                  <span className={`tag gd-sure__tag gd-sure__tag--${confidence.kind}`}>{confidence.label}</span> {confidence.text}
+                </p>
+                {confidence.flip && (
+                  <p className="note">
+                    <b>What would flip it:</b> {confidence.flip}
+                  </p>
+                )}
+              </div>
+            )}
+            {(spots.length > 0 || unasked > 0) && (
+              <div className="gd-blind">
+                <b>What this can't see</b>
+                <ul>
+                  {spots.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                  {unasked > 0 && (
+                    <li>
+                      {unasked} {plural(unasked, "question", "questions")} for your {pro} still open.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+            <RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />
             {tryable && (
               <button type="button" className="link gd-try" onClick={() => onExplore(tryable)}>
                 <ExternalLink size={13} aria-hidden /> Try it in Explore, with everything else
@@ -398,20 +460,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             )}
             {hasDetails && (
               <details className="gd-more" open={item.state === "asked"}>
-                <summary>
-                  {[advice.flip ? "What would change it" : null, pickedOption?.actions?.length ? "what follows" : null, "who can help"].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())}
-                </summary>
+                <summary>{[pickedOption?.actions?.length ? "What follows" : null, pickedOption?.actions?.length ? "who can help" : "Who can help"].filter(Boolean).join(", ")}</summary>
                 <div className="gd-more__body">
-                  {advice.flip && (
-                    <p className="note">
-                      <b>What would change it:</b> {advice.flip}
-                    </p>
-                  )}
-                  {d.provisional && (
-                    <p className="note">
-                      <b>Provisional:</b> {d.provisional}
-                    </p>
-                  )}
                   {pickedOption?.actions && pickedOption.actions.length > 0 && (
                     <div className="gd-follow">
                       <b>What follows</b>
@@ -450,7 +500,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         more={
           record && status.revisit.length > 0 && current ? (
             <button type="button" className="btn btn--line" disabled={pending || !allAgree} onClick={keep} title="Record that you've looked again and are keeping what the plan does now">
-              Keep what we have
+              Decide: keep what we have
             </button>
           ) : undefined
         }

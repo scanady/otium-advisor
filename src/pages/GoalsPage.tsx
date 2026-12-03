@@ -6,13 +6,14 @@ import { nameOf } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
-import { AnswerRing, Define, Sentence } from "../components/answer";
-import { DEFINITIONS, futuresSegments } from "../narrative";
+import { Define, DefineFigure } from "../components/answer";
+import { DEFINITIONS } from "../narrative";
 import { hasPricedGoal } from "../plan";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
 import { costWords } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
 import { PageTabs } from "../components/PageTabs";
+import { useDrivers } from "../useDrivers";
 import {
   BASELINE_INFO,
   BASELINE_ORDER,
@@ -69,7 +70,9 @@ export const GOALS_TABS = [
 
 export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
 
-export function GoalsPage({ plan, result, update, go, section }: PageProps) {
+export function GoalsPage({ plan, result, update, go, section, today }: PageProps) {
+  // What the answers rest on is worked out in the background from the moment the page opens.
+  useDrivers(plan, today);
   const tab: GoalsTab = GOALS_TABS.find((t) => t.id === section)?.id ?? "goals";
   const people = plan.people;
   const paired = people.length >= 2;
@@ -184,10 +187,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
     <div className="stack ge" ref={root}>
       <header className="page-head">
         <h1>Goals</h1>
-        <p>
-          What should freedom hold? Sort what you want into needs, wants and wishes. The plan funds them in that order, so the order you choose decides what is
-          protected when money is tight.
-        </p>
+        <p>Sort what freedom should hold into needs, wants and wishes; the plan funds them in that order.</p>
       </header>
 
       <PageTabs
@@ -217,33 +217,38 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                 <small> a year</small>
               </span>
             </h2>
-            <p className="ge-hero__sub">Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.</p>
+            <div className="ge-hero__sub">
+              Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
+              <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
+                {DEFINITIONS.annualCost}
+              </DefineFigure>
+            </div>
             <ul className="ge-hero__chips">
               <li>
-                <b className="num">{estimate(result.requirement.nestEgg)}</b> nest egg needed
+                <b className="num">{estimate(result.requirement.nestEgg)}</b> nest egg needed{"\u00a0"}
+                <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
+                  {DEFINITIONS.nestEggNeeded}
+                </DefineFigure>
               </li>
               <li>
                 <b className="num">{pricedGoals}</b> priced {plural(pricedGoals, "goal", "goals")}
               </li>
-              {PRIORITIES.filter((p) => plan.goals.some((g) => g.priority === p && g.amount > 0)).map((p) => (
+              {PRIORITIES.filter((p) => plan.goals.some((g) => g.priority === p && g.amount > 0)).map((p, i, all) => (
                 <li key={p}>
                   <span className={`ge-hero__dot ge-hero__dot--${p}`} aria-hidden />
                   {TIER_TITLE[p]} <b className="num">{percent(result.tiers.find((t) => t.tier === p)?.covered ?? 0)}</b> funded
+                  {i === all.length - 1 && (
+                    <>
+                      {"\u00a0"}
+                      <Define term="Funded" onHero>
+                        {DEFINITIONS.tier}
+                      </Define>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
-            <Sentence onHero segments={futuresSegments(result)} className="ge-hero__answer">
-              {"\u00a0"}
-              <Define term="Needs safe" onHero>
-                {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
-              </Define>
-            </Sentence>
-            <div className="ge-hero__note">
-              Funded here is the steady path, filling needs first.{"\u00a0"}
-              <Define term="Funded" onHero>{DEFINITIONS.tier}</Define>
-            </div>
           </div>
-          <AnswerRing plan={plan} result={result} size={132} stroke={12} className="ge-hero__ring" pctClass="ge-hero__pct" labelClass="ge-hero__pct-label" />
         </div>
       </section>
       )}
@@ -356,7 +361,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
                         </span>
                         <span className="ge-stat">
                           <b className="num">{estimate(share)}</b>
-                          <small>of the nest egg</small>
+                          <small>over freedom</small>
                         </span>
                       </div>
                     ) : (
@@ -416,7 +421,7 @@ export function GoalsPage({ plan, result, update, go, section }: PageProps) {
       )}
 
       {tab === "built-in" && <BuiltInCosts plan={plan} result={result} update={update} />}
-      {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} go={go} />}
+      {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} />}
     </div>
   );
 }
@@ -541,7 +546,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, show
           {g.amount > 0 && impact ? (
             <span title="What this goal adds to the nest egg you need at freedom: its cost from freedom onward, discounted at your return after freedom and grossed up for tax.">
               <b className="num">{estimate(impact.nestEggShare)}</b>
-              <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "of the nest egg"}</small>
+              <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "over freedom"}</small>
             </span>
           ) : g.amount > 0 ? (
             <span className="grey">Working it out</span>
@@ -591,7 +596,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, totalShare, paired, show
           <p className="ge-split__stake">
             {impact && g.amount > 0 ? (
               <>
-                <b className="num">{estimate(impact.nestEggShare)}</b> of the nest egg is at stake.
+                <b className="num">{estimate(impact.nestEggShare)}</b> over freedom is at stake.
               </>
             ) : (
               "Enter an amount to see what is at stake."
@@ -783,7 +788,6 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
   const base = result.costs.filter((c) => c.group === "base");
   const yearly = base.reduce((s, c) => s + c.averageAnnual, 0);
   const share = base.reduce((s, c) => s + c.nestEggShare, 0);
-  const nestEgg = result.requirement.nestEgg;
   const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
   const anyOn = items.some((b) => b.enabled);
   const open = items.find((b) => b.id === openId);
@@ -799,7 +803,7 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
           <h2 className="sec__title" id="ge-base">
             Built-in costs
           </h2>
-          <p className="ge-tierhead__hint">Beyond your goals. Today's dollars, averaged over freedom.</p>
+          <p className="ge-tierhead__hint">Beyond your goals, in today's dollars.</p>
         </div>
         <div className="ge-tierhead__sum" aria-live="polite">
           {anyOn ? (
@@ -810,7 +814,7 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
               </span>
               <span className="ge-stat">
                 <b className="num">{estimate(share)}</b>
-                <small>of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}</small>
+                <small>over freedom</small>
               </span>
             </>
           ) : (
@@ -819,8 +823,7 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
         </div>
       </div>
       <p className="comment ge-base__intro">
-        These are costs nearly every household has in freedom, whether or not they are on your list. The plan includes them so the numbers aren't
-        optimistic; adjust any of them, or switch one off.
+        Costs nearly every household has in freedom, included so the numbers aren't optimistic: adjust any of them, or switch one off.
       </p>
       <ul className="ge-base__grid">
         {items.map((b) => (
@@ -829,7 +832,6 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
             cost={b}
             people={n}
             line={lines.get(b.id)}
-            nestEgg={nestEgg}
             open={openId === b.id}
             editorId={editorId}
             onToggle={() => setOpenId((o) => (o === b.id ? null : b.id))}
@@ -846,14 +848,13 @@ interface BaselineCardProps {
   cost: BaselineCost;
   people: number;
   line: CostLine | undefined;
-  nestEgg: number;
   open: boolean;
   editorId: string;
   onToggle: () => void;
   onPatch: (change: Partial<BaselineCost>) => void;
 }
 
-function BaselineCard({ cost: b, people, line, nestEgg, open, editorId, onToggle, onPatch }: BaselineCardProps) {
+function BaselineCard({ cost: b, people, line, open, editorId, onToggle, onPatch }: BaselineCardProps) {
   const info = BASELINE_INFO[b.id];
   const Icon = BASELINE_ICON[b.id];
   const share = line?.nestEggShare ?? 0;
@@ -875,7 +876,7 @@ function BaselineCard({ cost: b, people, line, nestEgg, open, editorId, onToggle
             <b className="num">{estimate(line.averageAnnual)}</b>
             <small>a year on average</small>
             <span className="ge-bl__pill">
-              {estimate(share)} of the nest egg{nestEgg > 0 && <> ({percent(share / nestEgg)})</>}
+              {estimate(share)} over freedom
             </span>
           </>
         ) : (

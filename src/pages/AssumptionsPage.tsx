@@ -3,19 +3,20 @@ import { useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { DEFINITIONS } from "../narrative";
 import { NumberField, Segmented } from "../components/fields";
+import { PageTabs } from "../components/PageTabs";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
-import { LEVER_RUNS, MAX_RUNS } from "../engine";
-import { count, estimate, money, percent, points, rate, signed } from "../format";
+import { MAX_RUNS } from "../engine";
+import { count, estimate, futuresChange, money, percent, points, rate, signed } from "../format";
 import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type GoalCategory } from "../plan";
 import type { PageProps } from "./types";
-import { decideAt } from "../routes";
+import { decideAt, hrefTo } from "../routes";
 import { setSavings, switchDetail } from "../accounts";
 import { HomeStateField } from "../components/TaxBasics";
 import "../components/choice-cards.css";
 import { suggestedMaxSaving } from "../derive";
 import { BASE_STOCKS, freedomMarkets } from "../investing";
 import { matchingPreset, sameNumber } from "../presets";
-import { WORSE, type AssumptionKey, type Sensitivity } from "../sensitivities";
+import { ASSUMPTION_LABEL, WORSE, type AssumptionKey, type Sensitivity } from "../sensitivities";
 import { useSensitivities } from "../useSensitivities";
 import "./AssumptionsPage.css";
 
@@ -34,27 +35,27 @@ interface FieldSpec {
 
 const FIELDS: FieldSpec[] = (
   [
-    { key: "returnBefore", label: "Return while saving", min: -0.05, max: 0.15 },
-    { key: "returnAfter", label: "Return in freedom", min: -0.05, max: 0.15 },
-    { key: "volatilityBefore", label: "Swings while saving", min: 0, max: 0.5 },
-    { key: "volatilityAfter", label: "Swings in freedom", min: 0, max: 0.5 },
-    { key: "inflation", label: "Inflation", min: 0, max: 0.15 },
-    { key: "withdrawalTax", label: "Tax on withdrawals", min: 0, max: 0.6 },
-    { key: "gainsTax", label: "Tax on gains when you sell", min: 0, max: 0.5 },
-    { key: "fees", label: "Investment and advice fees", min: 0, max: 0.05 },
+    { key: "returnBefore", label: ASSUMPTION_LABEL.returnBefore, min: -0.05, max: 0.15 },
+    { key: "returnAfter", label: ASSUMPTION_LABEL.returnAfter, min: -0.05, max: 0.15 },
+    { key: "volatilityBefore", label: ASSUMPTION_LABEL.volatilityBefore, min: 0, max: 0.5 },
+    { key: "volatilityAfter", label: ASSUMPTION_LABEL.volatilityAfter, min: 0, max: 0.5 },
+    { key: "inflation", label: ASSUMPTION_LABEL.inflation, min: 0, max: 0.15 },
+    { key: "withdrawalTax", label: ASSUMPTION_LABEL.withdrawalTax, min: 0, max: 0.6 },
+    { key: "gainsTax", label: ASSUMPTION_LABEL.gainsTax, min: 0, max: 0.5 },
+    { key: "fees", label: ASSUMPTION_LABEL.fees, min: 0, max: 0.05 },
   ] satisfies Omit<FieldSpec, "worse">[]
 ).map((f) => ({ ...f, worse: WORSE[f.key] }));
 
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
     case "returnBefore":
-      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of market histories do better and half worse. ${rate(a.returnBefore)} here is about ${rate((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of futures do better and half worse. ${rate(a.returnBefore)} here is about ${rate((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
     case "returnAfter":
       return `Typical (median) yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${rate((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
     case "volatilityBefore":
-      return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady projection; it widens the range of outcomes.`;
+      return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady path; it widens the range of outcomes.`;
     case "volatilityAfter":
-      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "everything funded" into a share of market histories.`;
+      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "everything funded" into a number of futures out of 100.`;
     case "inflation":
       return "Every figure in the plan is in today's dollars, so most of it doesn't depend on inflation. What does: income that doesn't rise with prices (most pensions and annuities), and loan payments, which are fixed in dollars and get easier as prices rise.";
     case "withdrawalTax":
@@ -62,7 +63,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "gainsTax":
       return "Tax on the gain when you sell a property, business or other asset, after selling costs. 15% is the federal long-term rate for most households; add your state's rate. Up to $250,000 of gain each ($500,000 for a couple) on the home you live in is tax-free.";
     case "fees":
-      return `Fund expense ratios plus any advisor fee charged as a percentage of your assets. A 1% advisory fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${rate(a.fees)} a year from your balance.`;
+      return `Fund expense ratios plus any planner fee charged as a percentage of your assets. A 1% planner fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${rate(a.fees)} a year from your balance.`;
   }
 }
 
@@ -70,29 +71,38 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
   const dir = field.worse > 0 ? "higher" : "lower";
   const size = Math.round(Math.abs(field.worse) * 10000) / 100;
   const unit = `${size} ${size === 1 ? "point" : "points"} ${dir}`;
-  const eg = field.key === "fees" ? " (e.g. a 1% advisor)" : "";
+  const eg = field.key === "fees" ? " (e.g. a planner charging 1%)" : "";
   if (!s) return <p className="note">Working out what a {unit} number would change…</p>;
+  // The headline first, then what sits behind it, in the order every page tells it.
   const pills: ReactNode[] = [];
-  if (Math.abs(s.funded) >= 0.5) {
+  if (Math.abs(s.needsSafe) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.funded} format={points} better="up" />
-        <small>funded</small>
+        <Delta value={s.needsSafe} format={futuresChange} better="up" />
+        <small>needs safe</small>
       </span>,
     );
   }
   if (Math.abs(s.lasts) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.lasts} format={points} better="up" />
+        <Delta value={s.lasts} format={futuresChange} better="up" />
         <small>everything funded</small>
+      </span>,
+    );
+  }
+  if (Math.abs(s.funded) >= 0.5) {
+    pills.push(
+      <span className="as-pill">
+        <Delta value={s.funded} format={points} better="up" />
+        <small>steady path funded</small>
       </span>,
     );
   }
   if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.monthly} format={(n) => `${signed(n, estimate)}/mo`} better="down" />
+        <Delta value={s.monthly} format={(n) => `${signed(n, estimate)} a month`} better="down" />
         <small>saving needed</small>
       </span>,
     );
@@ -112,16 +122,23 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
           ))}
         </div>
       )}
-      {Math.abs(s.funded) >= 0.5 && (
+      {Math.max(Math.abs(s.needsSafe), Math.abs(s.funded)) >= 0.5 && (
         <span className="as-meter" aria-hidden>
-          <i style={{ width: `${Math.min(100, (Math.abs(s.funded) / scale) * 100)}%` }} />
+          <i style={{ width: `${Math.min(100, (Math.max(Math.abs(s.needsSafe), Math.abs(s.funded)) / scale) * 100)}%` }} />
         </span>
       )}
     </div>
   );
 }
 
-export function AssumptionsPage({ plan, result, update, go, today }: PageProps) {
+/** The Assumptions page's two views: the numbers that carry a sensitivity, and the choices and costs assumed beside them. */
+export const ASSUMPTION_TABS = [
+  { id: "numbers", label: "The numbers", href: "#/assumptions" },
+  { id: "also", label: "Also assumed" },
+] as const;
+
+export function AssumptionsPage({ plan, result, update, go, today, section }: PageProps) {
+  const tab: (typeof ASSUMPTION_TABS)[number]["id"] = section === "also" ? "also" : "numbers";
   const a = plan.assumptions;
   const taxEstimate = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
   const preset = matchingPreset(a);
@@ -134,7 +151,7 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
   const { sens, stale } = useSensitivities(plan, today);
 
   // The biggest swing in funding, so each row's meter reads against the others.
-  const scale = Math.max(1, ...Object.values(sens).map((s) => Math.abs(s.funded)));
+  const scale = Math.max(1, ...Object.values(sens).map((s) => Math.max(Math.abs(s.needsSafe), Math.abs(s.funded))));
 
   const setAssumption = (key: Key, value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
 
@@ -164,9 +181,14 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
   return (
     <div className="stack as">
       <header className="page-head">
-        <h1>The few numbers everything rests on</h1>
-        <p>Nobody knows what markets or prices will do, so every plan leans on a handful of guesses. Change one and see how much it matters to yours.</p>
+        <h1>Assumptions</h1>
+        <p>The few numbers everything rests on. Nobody knows what markets or prices will do, so change a number and see how much it matters to your plan.</p>
       </header>
+
+      <PageTabs page="assumptions" label="Assumptions sections" current={tab} tabs={ASSUMPTION_TABS} />
+
+      {tab === "numbers" && (
+        <>
 
       <section className="sec" aria-labelledby="as-presets">
         <div className="sec__head">
@@ -209,9 +231,9 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
       <section className="sec" aria-labelledby="as-fields">
         <div className="sec__head">
           <h2 className="sec__title" id="as-fields">
-            The seven numbers <small>and what each one is worth</small>
+            The {["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][FIELDS.length] ?? FIELDS.length} numbers <small>and what each one is worth</small>
           </h2>
-          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, {count(LEVER_RUNS)} market histories each</span>
+          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, in the same futures as the headline</span>
         </div>
         <div className="as-rows">
           {FIELDS.map((f) => {
@@ -222,9 +244,9 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
                   <h3>{f.label}</h3>
                   <p className="comment">{explanation(f.key, a)}</p>
                   {f.key === "withdrawalTax" && (
-                    <button type="button" className="link" onClick={() => go("decide", decideAt.item("drawdown"))}>
+                    <a className="link" href={hrefTo("decide", decideAt.item("drawdown"))}>
                       Choose how you draw and convert
-                    </button>
+                    </a>
                   )}
                 </div>
                 <div className="as-row__input">
@@ -261,6 +283,11 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
         </div>
       </section>
 
+        </>
+      )}
+
+      {tab === "also" && (
+        <>
       <section className="sec" aria-labelledby="as-growth">
         <div className="sec__head">
           <h2 className="sec__title" id="as-growth">
@@ -427,6 +454,9 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
         </div>
       </section>
 
+        </>
+      )}
+
       <details className="sec as-how-wrap">
         <summary>How the plan works</summary>
         <dl className="as-how">
@@ -437,23 +467,23 @@ export function AssumptionsPage({ plan, result, update, go, today }: PageProps) 
             </dd>
           </div>
           <div>
-            <dt>The steady projection</dt>
+            <dt>The steady path</dt>
             <dd>
-              Month by month, your savings grow at the typical (median) return less fees, you add your monthly saving until freedom, and pay for each goal and built-in cost, and the tax on what you withdraw, when it falls due. Everything is in today's dollars,
-              so a figure for 2050 means what it would buy today. This path gives the funded percentage, the nest egg needed and the saving needed.
+              Month by month, your savings grow at the typical (median) return less fees, you add your saving a month until freedom, and pay for each goal and built-in cost, and the tax on what you withdraw, when it falls due. Everything is in today's dollars,
+              so a figure for 2050 means what it would buy today. This path gives the share funded, the nest egg needed and the saving needed.
             </dd>
           </div>
           <div>
-            <dt>Market histories</dt>
+            <dt>Futures</dt>
             <dd>
-              Real markets don't move in a straight line. "Everything funded" comes from replaying your plan through {count(MAX_RUNS)} made-up market histories: each month's return is drawn at
-              random around your average, with the swings you chose. Every plan, and every what-if, is run through the same histories, so a difference between two plans comes from the plans and not from luck.
+              Real markets don't move in a straight line. "Everything funded" comes from replaying your plan through {count(MAX_RUNS)} made-up market histories, shown as 100 futures: each month's return is drawn at
+              random around your average, with the swings you chose. Every plan, and every what-if, is replayed through the same futures, so a difference between two plans comes from the plans and not from luck.
             </dd>
           </div>
           <div>
             <dt>Built-in costs, needs, wants and wishes</dt>
             <dd>
-              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how many layers the steady path pays for, and the odds are checked for needs alone ("Needs safe") as
+              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how much of each layer the steady path funds, and the futures are checked for needs alone ("Needs safe") as
               well as for everything ("Everything funded").
             </dd>
           </div>

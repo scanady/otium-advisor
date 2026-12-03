@@ -15,7 +15,7 @@
   min-width: 0;
   padding: 18px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--wash);
   box-shadow: inset 0 0 0 2px transparent;
   color: var(--ink);
@@ -51,9 +51,9 @@
 }
 
 .as-card__title {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  letter-spacing: -0.008em;
+  letter-spacing: var(--track-title);
 }
 
 .as-dot {
@@ -63,7 +63,7 @@
   height: 22px;
   margin-left: auto;
   border: 2px solid var(--line-strong);
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--field);
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
@@ -86,8 +86,8 @@
 }
 
 .as-card__text {
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
   color: var(--text);
 }
 
@@ -106,7 +106,7 @@
   display: grid;
   gap: 1px;
   padding: 9px 10px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -114,14 +114,14 @@
 .as-figure i {
   display: block;
   font-style: normal;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
 .as-vals b {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--track-title);
   text-wrap: balance;
 }
 
@@ -129,14 +129,14 @@
   display: grid;
   gap: 1px;
   padding: 10px 14px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
 .as-figure b {
-  font-size: 24px;
+  font-size: var(--text-display-s);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--track-display);
 }
 
 .as-note {
@@ -147,20 +147,20 @@
 .as-target {
   margin-top: 14px;
   padding: 14px 18px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--primary-soft);
 }
 
 .as-target__field {
   display: inline-grid;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink);
 }
 
 .as-target .num-field input {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
 }
 
@@ -168,9 +168,9 @@
   max-width: none;
   margin-top: 14px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--wash);
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 

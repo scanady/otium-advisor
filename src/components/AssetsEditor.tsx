@@ -184,13 +184,13 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
       <>
       <div className="ast__grid">
         <Field label="Owner">
-          <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patch({ owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
-            {owners.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Segmented
+            size="sm"
+            label={`${label} owner`}
+            value={String(a.owner)}
+            options={owners.map((o) => ({ value: o.value, label: o.label }))}
+            onChange={(v) => patch({ owner: v === "joint" ? "joint" : (Number(v) as 0 | 1) })}
+          />
         </Field>
         {a.kind === "home" && !later && (
           <Field label="State" hint={a.state ? "Where you live for tax follows this." : "Say which state, and the plan uses it for state tax."}>

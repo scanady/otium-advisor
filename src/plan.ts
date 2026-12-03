@@ -187,7 +187,7 @@ export const BASELINE_INFO: Record<BaselineId, BaselineInfo> = {
   "health-medicare": {
     label: "Health care on Medicare",
     explain: "Medicare Part B and D premiums, a supplement or Advantage plan, dental, vision and out-of-pocket costs for each of you from 65.",
-    basis: "Part B alone is $209.40 a month in 2027. Fidelity estimates a 65-year-old will spend about $185,500 on health care over retirement, not counting long-term care.",
+    basis: "Part B alone is $209.40 a month in 2027. Fidelity estimates a 65-year-old will spend about $185,500 on health care in the years after work, not counting long-term care.",
     unit: "per-person",
   },
   "long-term-care": {
@@ -635,7 +635,7 @@ const fieldLabel = (key: string) => key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCa
 function rawList(v: unknown, what?: string): Raw[] {
   if (!Array.isArray(v)) return [];
   const kept = v.filter(isRaw);
-  if (what && kept.length < v.length) repaired(`${what}: an entry that couldn't be read`, JSON.stringify(v.filter((x) => !isRaw(x))), "left out");
+  if (what && kept.length < v.length) repaired(`${what}: an entry that couldn't be read`, UNREADABLE, "left out");
   return kept;
 }
 
@@ -691,31 +691,34 @@ const ownerOf = (w: string, field: string, v: unknown, n: number): PersonIndex |
 function parseWhen(w: string, field: string, v: unknown, n: number): When | null {
   if (!isRaw(v)) return null;
   if (v.type === "freedom" || v.type === "all-retired") return { type: v.type };
-  if (v.type === "retire") return { type: "retire", person: whoIs(w, `${field} (whose retirement)`, v.person, n) };
+  if (v.type === "retire") return { type: "retire", person: whoIs(w, `${field} (who stops working)`, v.person, n) };
   const year = v.type === "year" ? finite(v.year, null, YEARS) : null;
   if (year !== null) return { type: "year", year };
   const age = v.type === "age" ? finite(v.age, null, AGES) : null;
   return age !== null ? { type: "age", person: whoIs(w, `${field} (whose age)`, v.person, n), age } : null;
 }
 
+/** What a repair says was saved when it can't be put in words. */
+const UNREADABLE = "something that couldn't be read";
+
 const whenText = (v: unknown): string => {
-  if (!isRaw(v)) return JSON.stringify(v);
+  if (!isRaw(v)) return UNREADABLE;
   if (v.type === "freedom") return "when you reach freedom";
-  if (v.type === "all-retired") return "when everyone has retired";
+  if (v.type === "all-retired") return "once everyone has stopped working";
   if (v.type === "end") return "the end of the plan";
-  return JSON.stringify(v);
+  return UNREADABLE;
 };
 
 function cleanWhen(w: string, field: string, v: unknown, n: number, fallback: When = { type: "freedom" }): When {
   const when = parseWhen(w, field, v, n);
-  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, JSON.stringify(v), whenText(fallback));
+  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, UNREADABLE, whenText(fallback));
   return when ?? fallback;
 }
 
 function cleanUntil(w: string, field: string, v: unknown, n: number, fallback: Until = { type: "end" }): Until {
   if (isRaw(v) && v.type === "end") return { type: "end" };
   const when = parseWhen(w, field, v, n);
-  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, JSON.stringify(v), whenText(fallback));
+  if (when === null && v !== undefined && v !== null) repaired(`${w}: ${field}`, UNREADABLE, whenText(fallback));
   return when ?? fallback;
 }
 
@@ -740,7 +743,7 @@ function migrateRetirement(people: Raw[], freedom: unknown): Raw[] {
   return people.map((person, i) => {
     if (finite(person.retireAge, null, AGES) !== null) return person;
     if (lead === null || lead.age === null) {
-      if (person.retireAge !== undefined && person.retireAge !== null) repaired(`${text(person.name) ? `Person "${text(person.name)}"` : `Person ${i + 1}`}: retirement age`, person.retireAge, 60, "number");
+      if (person.retireAge !== undefined && person.retireAge !== null) repaired(`${text(person.name) ? `Person "${text(person.name)}"` : `Person ${i + 1}`}: age they stop working`, person.retireAge, 60, "number");
       return { ...person, retireAge: 60, workIncome: 0 };
     }
     const first = people[lead.person];
@@ -830,8 +833,8 @@ function cleanAsset(r: Raw, n: number, homeState: string | null): Asset {
   // A sale or a loan against the home with no readable date isn't planned: nothing is sold or drawn on a guess.
   const saleWhen = isRaw(r.sale) ? parseWhen(w, "sale date", r.sale.when, n) : null;
   const borrowWhen = isRaw(r.borrow) ? parseWhen(w, "borrowing date", r.borrow.when, n) : null;
-  if (isRaw(r.sale) && !saleWhen) repaired(`${w}: planned sale`, JSON.stringify(r.sale), "no sale planned");
-  if (isRaw(r.borrow) && !borrowWhen) repaired(`${w}: planned borrowing`, JSON.stringify(r.borrow), "no borrowing planned");
+  if (isRaw(r.sale) && !saleWhen) repaired(`${w}: planned sale`, UNREADABLE, "no sale planned");
+  if (isRaw(r.borrow) && !borrowWhen) repaired(`${w}: planned borrowing`, UNREADABLE, "no borrowing planned");
   const borrow =
     isRaw(r.borrow) && borrowWhen
       ? { ...r.borrow, when: borrowWhen, amount: num(w, r.borrow, "amount", 0), payout: pick(w, r.borrow, "payout", ["once", "yearly"], "once"), years: num(w, r.borrow, "years", 0, AGES), rate: num(w, r.borrow, "rate", 0, RATES) }
@@ -908,7 +911,7 @@ function cleanIncome(r: Raw, n: number, people: Person[]): IncomeStream[] {
   // An old rental became a property (see migrateAssets); a kind nobody knows can't be read.
   if (r.source === "rental") return [];
   if (r.kind !== undefined && r.kind !== "other") {
-    repaired(w, `income of kind ${JSON.stringify(r.kind)}`, "left out");
+    repaired(w, "an income of a kind this version doesn't know", "left out");
     return [];
   }
   const source = pick(w, r, "source", Object.keys(INCOME_SOURCES) as IncomeSource[], "other");
@@ -1146,8 +1149,8 @@ function buildPlan(input: unknown): Plan {
     assumptions: cleanAssumptions(saved.assumptions),
     legacy: {
       ...legacy,
-      mode: pick("Legacy", legacy, "mode", ["spend", "target", "preserve"], "preserve"),
-      target: num("Legacy", legacy, "target", 0),
+      mode: pick("What you leave", legacy, "mode", ["spend", "target", "preserve"], "preserve"),
+      target: num("What you leave", legacy, "target", 0),
       countAssets: typeof legacy.countAssets === "boolean" ? legacy.countAssets : true,
     },
     goals: migrated.goals,

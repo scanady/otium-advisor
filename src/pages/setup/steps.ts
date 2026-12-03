@@ -6,7 +6,7 @@ export const SETUP_STEPS = [
   { id: "goals", title: "What freedom holds" },
   { id: "money", title: "Assets" },
   { id: "income", title: "Income" },
-  { id: "costs", title: "Costs you might not list" },
+  { id: "costs", title: "Built-in costs" },
   { id: "caution", title: "How cautious to be" },
   { id: "plan", title: "Your plan" },
 ] as const;

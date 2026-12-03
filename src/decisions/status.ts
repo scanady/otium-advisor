@@ -1,9 +1,11 @@
+import { describeChanges } from "../changes";
 import { blocking, isoDay, type Check } from "../figures";
-import { duration } from "../format";
+import { dateMonthLong, duration } from "../format";
 import { newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "../plan";
 import { buildContext } from "./context";
 import { funded, safe } from "./objective";
 import { latestRecord } from "./records";
+import { diffPlan, type Applied, type Recorded } from "./undo";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, Status } from "./types";
 
 /*
@@ -60,7 +62,7 @@ export function statusOf(ctx: DecisionContext, d: Decision, all: Decision[], che
   const record = latestRecord(plan, d.key);
   const revisit: string[] = [];
   if (record) {
-    if (basisChanged(record, d, ctx)) revisit.push(`Something it rested on has changed since ${new Date(record.date).toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`);
+    if (basisChanged(record, d, ctx)) revisit.push(`Something it rested on has changed since ${dateMonthLong(new Date(record.date))}.`);
     // What's in effect: the option the plan reflects now, or for one that changes no figure, what you chose.
     const chosen = d.options.find((o) => o.id === record.choice);
     const inEffect = chosen && (chosen.current || !chosen.apply) ? record.choice : d.options.find((o) => o.current)?.id;
@@ -103,7 +105,9 @@ export function recordDecision(
     return isoDay(t);
   };
   const actions: ActionItem[] = (choice.actions ?? []).map((a) => ({ id: newId(), text: a.text, who: a.who, due: a.dueDays === null ? null : day(a.dueDays), done: null }));
-  const record: DecisionRecord = {
+  // What it changed, in words and exactly, so it can be listed and taken back later.
+  const applied: Applied = choice.apply ? { changes: describeChanges(plan, next), revert: diffPlan(plan, next) } : { changes: [], revert: [] };
+  const record: Recorded = {
     id: newId(),
     key: d.key,
     date: today.toISOString(),
@@ -119,6 +123,7 @@ export function recordDecision(
     // What it rests on is read off the plan it left behind, so applying the choice never makes the decision look stale.
     basis: stampBasis(d, buildContext(next, today)),
     actions,
+    applied,
   };
   return { ...next, decisions: [...next.decisions, record] };
 }

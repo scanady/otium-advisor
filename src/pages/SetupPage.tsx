@@ -8,6 +8,7 @@ import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import type { PageProps } from "./types";
 import { clearDraft } from "./decide/checkin/draft";
+import { useDraft } from "../drafts";
 import { AboutStep } from "./setup/AboutStep";
 import { CautionStep } from "./setup/CautionStep";
 import { CostsStep } from "./setup/CostsStep";
@@ -36,7 +37,9 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
   const [yearText, setYearText] = useState<string[]>(() =>
     plan.people.map((p) => (plan.setupDone || p.birthYear !== placeholderBirthYear(today) || opened > 1 ? String(p.birthYear) : "")),
   );
-  const [notes, setNotes] = useState("");
+  // The note for the session record is typed before it is saved with "Finish setup": kept in this browser until then.
+  const noteDraft = useDraft("setup-notes", "", { place: "your setup notes", at: "setup", same: (text) => text === "" });
+  const notes = noteDraft.value;
 
   const people = plan.people;
   const couple = people.length > 1;
@@ -81,6 +84,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
 
   const finish = () => {
     update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today));
+    noteDraft.commit();
     rememberStep(null);
     go("overview");
   };
@@ -93,7 +97,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
   const summaries: (string | undefined)[] = [
     couple ? "The two of you" : "Just you",
     people.map((p, i) => nameOf(p, i)).join(" & "),
-    `${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}`,
+    `${people.length > 1 ? "ages" : "age"} ${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}`,
     `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}`,
     `${money(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo`,
     income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "None counted yet",
@@ -103,6 +107,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
   ];
   const steps: WizardStep[] = SETUP_STEPS.map((s, i) => ({ id: s.id, title: s.title, summary: summaries[i] }));
 
+  const nextLabel = step < STEP_COUNT - 1 ? `Next: ${SETUP_STEPS[step + 1].title}` : "Finish setup";
   const body: { heading: string; lead: ReactNode; content: ReactNode; next: string; disabled?: boolean } = (() => {
     switch (step) {
       case 0:
@@ -110,14 +115,14 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
           heading: "Let's set up your plan",
           lead: "A good first meeting with a planner covers who you are, what you want, and what you have. This is that conversation, at your own pace.",
           content: <WelcomeStep plan={plan} who={who} setWho={setWho} />,
-          next: plan.synthetic ? "Start" : "Continue",
+          next: plan.synthetic ? "Start setting up" : "Continue setting up",
         };
       case 1:
         return {
-          heading: couple ? "Tell us about each of you" : "Tell us about you",
+          heading: couple ? "About each of you" : "About you",
           lead: "Names and birthdays set the timeline: when freedom can start, when Medicare begins at 65, when Social Security can begin.",
           content: <AboutStep plan={plan} update={update} today={today} yearText={yearText} setYearText={setYearText} yearOk={yearOk} missing={missing} />,
-          next: "Next",
+          next: nextLabel,
           disabled: missing.length > 0,
         };
       case 2:
@@ -125,48 +130,48 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
           heading: "What does freedom look like?",
           lead: couple ? "Before any numbers, each of you in your own words. Then agree on when it starts." : "Before any numbers, in your own words. Then choose when it starts.",
           content: <FreedomStep plan={plan} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       case 3:
         return {
           heading: "What should freedom hold?",
           lead: "Pick what belongs in your freedom and give each a rough cost in today's dollars; you can refine any of it later.",
           content: <GoalsStep plan={plan} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       case 4:
         return {
           heading: "Assets",
           lead: "Round numbers from your most recent statements are enough.",
           content: <MoneyStep plan={plan} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       case 5:
         return {
           heading: "Income",
           lead: "Money that arrives in freedom without touching your savings: Social Security first, then anything else.",
           content: <IncomeStep plan={plan} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       case 6:
         return {
-          heading: "Costs you might not list",
-          lead: "Nearly every household faces these in freedom, listed or not. They are already in your plan so the numbers aren't too rosy. Keep them as they are unless you know better.",
+          heading: "Built-in costs",
+          lead: "Costs nearly every household has in freedom, listed or not. They are already in your plan so the numbers aren't too rosy. Keep them as they are unless you know better.",
           content: <CostsStep plan={plan} result={result} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       case 7:
         return {
           heading: "How cautious should the plan be?",
           lead: "Nobody knows what markets will do. These choices decide how much cushion the plan assumes.",
           content: <CautionStep plan={plan} result={result} update={update} />,
-          next: "Next",
+          next: nextLabel,
         };
       default:
         return {
           heading: "Here's your plan",
           lead: couple ? "This is where the two of you stand today. Look it over together before you finish." : "This is where you stand today. Look it over before you finish.",
-          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} go={go} advisor={advisor} today={today} notes={notes} setNotes={setNotes} />,
+          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} advisor={advisor} today={today} notes={notes} setNotes={noteDraft.set} />,
           next: "Finish setup",
         };
     }
@@ -174,7 +179,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
 
   return (
     <Wizard
-      title="Set up your plan"
+      title="Set up"
       intro="About 20 minutes, best done together at one screen. Everything saves as you go, so you can stop and pick it up later."
       steps={steps}
       current={step}

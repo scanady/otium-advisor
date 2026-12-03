@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, type ReactElement, type ReactNode } from "react";
 import { describeChanges } from "../../../changes";
 import { project } from "../../../engine";
-import { estimate, plural } from "../../../format";
+import { dateShort, estimate, plural } from "../../../format";
 import { matchingPreset } from "../../../presets";
 import { completeReview, lastReview, reviewState } from "../../../review";
 import { useProjection } from "../../../useProjection";
@@ -16,7 +16,7 @@ import { SavingsStep } from "./SavingsStep";
 import { SinceStep } from "./SinceStep";
 import { SpendingStep } from "./SpendingStep";
 import { WrapStep } from "./WrapStep";
-import { type Ctx, ago, assumptionChanges, dateShort, goalChanges, health, spendingAdjusted } from "./shared";
+import { type Ctx, ago, assumptionChanges, goalChanges, health, spendingAdjusted } from "./shared";
 import "./checkin.css";
 
 export interface CheckinPaneProps {

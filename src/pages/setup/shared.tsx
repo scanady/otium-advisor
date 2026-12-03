@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { IncomeStream } from "../../plan";
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const MIN_BIRTH_YEAR = 1920;
+export const MIN_BIRTH_YEAR = 1920;
 
 /** Whether typed text is a four-digit birth year someone could have, as of `today`. */
 export const birthYearOk = (text: string, today: Date) => /^\d{4}$/.test(text) && Number(text) >= MIN_BIRTH_YEAR && Number(text) <= today.getFullYear() - 18;

@@ -6,7 +6,7 @@
   position: relative;
   overflow: hidden;
   padding: 26px 30px 28px;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: var(--hero);
   color: var(--on-hero);
   box-shadow: var(--shadow-hero);
@@ -20,7 +20,7 @@
   right: 140px;
   width: 240px;
   height: 240px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--hero-glow);
   z-index: -1;
 }
@@ -45,29 +45,29 @@
 }
 
 .ge-hero__lead {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: var(--track-normal);
   color: var(--on-hero-3);
 }
 
 .ge-hero__figure {
-  font-size: 46px;
+  font-size: var(--text-display-l);
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
 }
 
 .ge-hero__figure small {
-  font-size: 20px;
+  font-size: var(--text-title);
   font-weight: 550;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--track-title);
   color: var(--on-hero-3);
 }
 
 .ge-hero__sub {
   max-width: 58ch;
-  font-size: 14.5px;
+  font-size: var(--text-md);
   color: var(--on-hero-2);
 }
 
@@ -85,10 +85,10 @@
   align-items: center;
   gap: 6px;
   padding: 6px 13px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--hero-glass);
   backdrop-filter: blur(6px);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--on-hero-2);
 }
 
@@ -102,7 +102,7 @@
   width: 9px;
   height: 9px;
   margin-right: 1px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   box-shadow: 0 0 0 2px var(--hero-btn);
 }
 
@@ -116,40 +116,6 @@
 
 .ge-hero__dot--wish {
   background: var(--tier-wish);
-}
-
-.ge-hero__answer {
-  margin-top: 12px;
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--on-hero);
-}
-
-.ge-hero__note {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--on-hero-3);
-}
-
-.ge-hero__ring .ring__track {
-  stroke: var(--hero-line);
-}
-
-.ge-hero__ring .ring__value {
-  stroke: var(--on-hero);
-}
-
-.ge-hero__pct {
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1;
-}
-
-.ge-hero__pct-label {
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--on-hero-3);
 }
 
 .ge-empty {
@@ -179,7 +145,7 @@
   display: grid;
   gap: 12px;
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
@@ -188,8 +154,8 @@
   position: absolute;
   top: 8px;
   right: 18px;
-  font-size: 72px;
-  line-height: 1;
+  font-size: var(--text-glyph);
+  line-height: var(--lh-none);
   font-weight: 700;
   color: var(--primary-mid);
   opacity: 0.45;
@@ -203,7 +169,7 @@
 }
 
 .ge-vision__name {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 650;
   color: var(--ink);
 }
@@ -212,8 +178,8 @@
   width: 100%;
   background: var(--surface);
   border-color: transparent;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: var(--text-md);
+  line-height: var(--lh-body);
 }
 
 /* ------------------------------------------------------------ alignment + add */
@@ -231,7 +197,7 @@
   gap: 10px;
   margin-bottom: 14px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
@@ -252,7 +218,7 @@
 
 .ge-add__label {
   margin-right: 4px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 650;
   color: var(--ink);
 }
@@ -264,11 +230,11 @@
   min-height: 34px;
   padding: 0 14px 0 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary-soft);
   color: var(--primary-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 140ms ease-out, color 140ms ease-out, transform 140ms var(--ease);
@@ -340,21 +306,21 @@
 }
 
 .ge-tierhead__title .sec__title {
-  font-size: 19px;
+  font-size: var(--text-title);
   font-weight: 700;
-  letter-spacing: -0.008em;
+  letter-spacing: var(--track-title);
 }
 
 .ge-tierhead__hint {
   grid-column: 2;
-  font-size: 13px;
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
 .ge-dot {
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--tier);
 }
 
@@ -370,15 +336,15 @@
 }
 
 .ge-stat b {
-  font-size: 26px;
+  font-size: var(--text-display-s);
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.012em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
   color: var(--ink);
 }
 
 .ge-stat small {
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
@@ -391,7 +357,7 @@
 
 .ge-tierhead__state {
   flex: none;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 650;
   color: var(--tier-ink);
 }
@@ -401,7 +367,7 @@
   display: block;
   flex: 1;
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--tier-soft);
   overflow: hidden;
 }
@@ -409,14 +375,14 @@
 .ge-cover i {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--tier);
   transition: width 500ms var(--ease);
 }
 
 .ge-empty {
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
@@ -436,7 +402,7 @@
 /* ------------------------------------------------------------ goal row */
 
 .ge-goal {
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--wash);
   transition: background-color 140ms ease-out;
 }
@@ -468,13 +434,13 @@
   margin-left: -9px;
   padding: 0 8px;
   border: 1.5px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-md);
   font-weight: 650;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--track-title);
   transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
@@ -494,8 +460,8 @@
 }
 
 .ge-goal__cost {
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
   color: var(--grey);
   cursor: pointer;
 }
@@ -506,8 +472,8 @@
 
 .ge-goal__note {
   margin-top: 2px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
   color: var(--grey);
   font-style: italic;
   overflow: hidden;
@@ -517,8 +483,8 @@
 
 .ge-goal__tie {
   margin-top: 2px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: var(--text-xs);
+  line-height: var(--lh-body);
   color: var(--grey);
 }
 
@@ -531,26 +497,26 @@
 
 .ge-goal__share b {
   display: block;
-  font-size: 22px;
+  font-size: var(--text-title);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-title);
   color: var(--ink);
 }
 
 .ge-goal__share small {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
 .ge-goal__enter {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--amber-soft);
   color: var(--amber);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
@@ -593,13 +559,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   font-weight: 550;
   color: var(--grey);
 }
 
 .ge-vote__plan {
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   color: var(--grey);
 }
 
@@ -613,10 +579,10 @@
   justify-self: start;
   margin-top: 6px;
   padding: 5px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--amber-soft);
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: var(--text-xs);
+  line-height: var(--lh-body);
   color: var(--amber);
 }
 
@@ -631,11 +597,11 @@
   margin: 0 16px 14px 22px;
   padding: 14px 16px;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .ge-split__stake {
-  font-size: 13.5px;
+  font-size: var(--text-base);
   color: var(--grey);
 }
 
@@ -649,7 +615,7 @@
   align-items: center;
   gap: 8px;
   margin-top: 2px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 650;
 }
 
@@ -677,7 +643,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--wash);
   transition: box-shadow 160ms ease-out, background-color 160ms ease-out;
 }
@@ -699,17 +665,17 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--tier-soft);
   color: var(--tier);
   transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
 .ge-bl__label {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.005em;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--track-title);
   color: var(--ink);
 }
 
@@ -722,37 +688,37 @@
 }
 
 .ge-bl__fig b {
-  font-size: 28px;
+  font-size: var(--text-display-s);
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.012em;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
   color: var(--ink);
 }
 
 .ge-bl__fig small {
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
 .ge-bl__pill {
   margin-top: 6px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--tier-soft);
   color: var(--tier-ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
 .ge-bl__off {
   padding-top: 4px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--grey);
 }
 
 .ge-bl__words {
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
   color: var(--grey);
 }
 
@@ -779,7 +745,7 @@
   margin-top: 14px;
   padding: 18px 20px;
   background: var(--wash);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
 }
 
 .ge-bl__fields {
@@ -793,12 +759,12 @@
   display: grid;
   gap: 6px;
   align-content: start;
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
 }
 
 .ge-bl__why h3 {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 650;
 }
 
@@ -808,7 +774,7 @@
   margin: 0 12px 12px 18px;
   padding: 18px 18px 14px;
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .ge-editor__grid {
@@ -824,7 +790,7 @@
   flex-wrap: wrap;
   gap: 12px 28px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
@@ -840,7 +806,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 .ge-editor__foot {
@@ -880,19 +846,19 @@
 @media (max-width: 860px) {
   .ge-hero {
     padding: 22px 18px 24px;
-    border-radius: 20px;
   }
 
   .ge-hero__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .ge-hero__ring {
-    order: -1;
+  .ge-hero__figure {
+    font-size: var(--text-display-m);
   }
 
-  .ge-hero__figure {
-    font-size: 36px;
+  .ge-chip,
+  .ge-name {
+    min-height: 44px;
   }
 }
 
@@ -923,7 +889,7 @@
   }
 
   .ge-goal__share b {
-    font-size: 19px;
+    font-size: var(--text-lg);
   }
 
   .ge-goal__share small {
@@ -975,6 +941,6 @@
   }
 
   .ge-stat b {
-    font-size: 22px;
+    font-size: var(--text-title);
   }
 }

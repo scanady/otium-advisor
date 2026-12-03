@@ -64,8 +64,8 @@ export function SavingsEditor({ plan, update, before }: Props) {
             <small>Retirement accounts, brokerage and cash set aside for the future. Not your home.</small>
           </label>
           <label className="sav__field">
-            <span>Saved each month</span>
-            <NumberField label="Saved each month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
+            <span>Saving a month</span>
+            <NumberField label="Saving a month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
             <small>Together, including any employer match.</small>
           </label>
           <p className="sav__prompt note" role="note">
@@ -99,8 +99,8 @@ export function SavingsEditor({ plan, update, before }: Props) {
             </label>
           ))}
           <label className="sav__field sav__field--inline">
-            <span>Saved each month, together</span>
-            <NumberField label="Saved each month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
+            <span>Saving a month, together</span>
+            <NumberField label="Saving a month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
           </label>
         </div>
       )}
@@ -113,8 +113,8 @@ export function SavingsEditor({ plan, update, before }: Props) {
               <span>Type</span>
               <span>Owner</span>
               <span>Balance</span>
-              <span>You add /mo</span>
-              <span>Match /mo</span>
+              <span>You add a month</span>
+              <span>Match a month</span>
               <span />
             </div>
           )}

@@ -22,17 +22,17 @@ The app helps them:
 
 1. **Plan what freedom should be**: each goal is a need, want or wish, and each partner can give their own view so differences surface and get talked through.
 2. **Set assumptions** from sensible defaults (cautious / middle / optimistic), with each assumption's sensitivity shown.
-3. **Decide**: try decisions (date, saving, Social Security timing, lifestyle, legacy) on a draft and see the impact live before adopting it; the biggest moves are ranked.
+3. **Decide**: try decisions (date, saving, Social Security timing, lifestyle, what you leave) as a what-if and see the impact live before making it the plan; the biggest moves are ranked.
 4. **Decide, step by step**: a guided decision session that checks the figures first, then takes each decision in dependency order, prices every option, recommends one against the household's stated objective (needs safe, then everything funded soonest, then most left to heirs after tax) with what would change it, records it only when both agree, and tracks its to-dos and when to look again.
 5. **Optimize with help**: rule-based next steps grouped by who can help (the two of them, a fee-only planner, tax advisor, estate attorney, insurance broker), with questions to bring.
-6. **Get started and keep it current**: a guided setup session and periodic check-ins (every 3, 6 or 12 months), like an advisor's onboarding and reviews, with a saved history of what changed and the decisions and to-dos still open.
-7. **See it**: answer-first sentences, a needs/wants/wishes funding bar, chances across simulated markets, and commentary beside the numbers.
+6. **Get started and keep it current**: a guided setup session and periodic check-ins (every 3, 6 or 12 months), like a planner's onboarding and reviews, with a saved history of what changed and the decisions and to-dos still open.
+7. **See it**: answer-first sentences, a needs/wants/wishes funding bar, how many of 100 futures keep needs safe, and commentary beside the numbers.
 
-Success: the couple can change a goal or a decision and immediately see what it does to the freedom date, the required saving and the chance the money lasts, and they leave knowing what to do next and whom to ask.
+Success: the couple can change a goal or a decision and immediately see what it does to the freedom date, the saving needed and how many futures keep the money lasting, and they leave knowing what to do next and whom to ask.
 
 ## Positioning
 
-Private by construction. No account, no cloud, no telemetry, no LLM: the numbers never leave the machine. Goals come first; accounts and products come later.
+Private by construction. No account, no cloud, no telemetry, no LLM: the numbers never leave the machine. The browser on that machine keeps a few working things beside the plan file, never inside it and never sent anywhere: the theme, changes not yet kept, a recovery copy of an unsaved plan (only while saving is failing), the advisor's and the ranked moves' results cached by plan and day (IndexedDB), progress in Set up and in a check-in, what was set aside on Decide, and question ticks and notes. Goals come first; accounts and products come later.
 
 ## Operating Context
 
@@ -40,13 +40,13 @@ Used occasionally and deliberately, often by two people at one screen, revisitin
 
 ## Capabilities and Constraints
 
-- Goals (needs/wants/wishes, each partner's view), income incl. Social Security claiming age, savings, home and other assets (property, business; value, loan, rent, sale or downsize), assumptions → targets, gap, required saving, earliest freedom, needs/wants/wishes coverage, chance the money lasts, year-by-year projection, ranked decisions, next steps.
+- Goals (needs/wants/wishes, each partner's view), income incl. Social Security claiming age, savings, home and other assets (property, business; value, loan, rent, sale or downsize), assumptions → targets, gap, saving needed, earliest freedom, needs/wants/wishes funded, chance the money lasts, year-by-year projection, ranked decisions, next steps.
 - Built-in costs beyond the goals (health before and on Medicare, long-term care, unplanned-cost cushion) are included by default, sourced, visible and adjustable; investment fees reduce returns and are shown in dollars.
-- Steady projection in today's (real) dollars. Goal costs grow at a real rate by kind (health above inflation), adjustable per goal; pensions and annuities can be fixed in dollars, so they lose value to inflation. Odds from 1,000 seeded market histories (lognormal returns) replaying the same cash flows.
-- Legacy intent is modelled: spend down, leave a target amount (assets count at their end value less selling costs and loans, by default), or preserve principal (live off returns).
+- Steady projection in today's (real) dollars. Goal costs grow at a real rate by kind (health above inflation), adjustable per goal; pensions and annuities can be fixed in dollars, so they lose value to inflation. The futures are 1,000 seeded market histories (lognormal returns) replaying the same cash flows, shown as 100; the headline is how many keep needs safe.
+- What you leave is modelled: spend it all, leave a target amount (assets count at their end value less selling costs and loans, by default), or live off the returns.
 - Life insurance and an early-death check (survivor's Social Security, lost pay and saving, survivor spending, cover needed); reverse mortgages on the home; depreciation recapture on rentals.
 - Federal income tax worked out year by year from the accounts, income and strategy (brackets, Social Security taxation, gains rates, required withdrawals, Roth conversions, Medicare income-related premiums, early-withdrawal penalty). State income and estate tax by home state over time, from one pluggable module per state (Florida and North Carolina so far; a flat rate for others). Spousal and survivor Social Security, the stock/bond mix in freedom, and a spending guardrail after bad markets. Out of scope: health-insurance subsidies, part-year state returns, home-equity lines, account aggregation. Guidance points to the professionals who handle these.
-- No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics.
+- No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics. What the browser keeps is listed under Positioning, and the app says so in Settings and in its footer.
 
 ## Evidence on Hand
 
@@ -54,7 +54,7 @@ None. All shipped example data is synthetic and must be labelled as such. No rea
 
 ## Product Principles
 
-1. Privacy is structural, not a setting: nothing leaves the machine.
+1. Privacy is structural, not a setting: nothing leaves the machine, and what the browser keeps for convenience is named and never part of the plan.
 2. Goals before accounts: start from the life, derive the money.
 3. Every number explains itself: show the assumption behind each target.
 4. Honest about uncertainty: name what a deterministic plan cannot see.

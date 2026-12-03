@@ -35,6 +35,7 @@ export function RepairNotice({ repairs, onDismiss }: { repairs: Repair[]; onDism
         </div>
         <span className="sample__actions">
           <button type="button" className="btn btn--line btn--sm" onClick={onDismiss}>
+            {/* words-ok: closes this notice; it isn't putting a decision item off */}
             Dismiss
           </button>
         </span>

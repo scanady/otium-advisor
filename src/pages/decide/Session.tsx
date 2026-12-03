@@ -7,10 +7,12 @@ import { isBlankPlan, type Plan } from "../../plan";
 import { reviewState } from "../../review";
 import { decideAt } from "../../routes";
 import { shelved } from "../../decide/parking";
+import { nowIsEmpty, SUMMARY_ID } from "../../decide/summary";
 import type { ExploreProps, UpdatePlan } from "../types";
 import { Agenda } from "./Agenda";
 import { patchDraft } from "./checkin/draft";
 import { Focus } from "./Focus";
+import { Summary } from "./Summary";
 import { useTicks } from "./ticks";
 import { HowWeChoose } from "./HowWeChoose";
 import "./Decide.css";
@@ -33,7 +35,10 @@ export function Session(props: ExploreProps) {
   const asked = resolveItem(agenda, path[0]);
   // Until every worker has answered, Now is not the whole of it: it is shown as loading rather than built and then rearranged.
   const waiting = !agendaReady && !asked;
-  const item = waiting ? null : (asked ?? agenda.first);
+  // The session ends when Now is empty, or when you say you're done: then it is summed up rather than sent to the next thing.
+  const summaryAsked = path[0] === SUMMARY_ID;
+  const summing = !waiting && !asked && (summaryAsked || nowIsEmpty(agenda));
+  const item = waiting || summing ? null : (asked ?? agenda.first);
   const next = item ? nextAfter(agenda, item.id) : null;
   const id = item?.id;
 
@@ -74,7 +79,7 @@ export function Session(props: ExploreProps) {
     };
     if (slot.current) slot.current.restore = restore;
     else if (how !== "done" && how !== "decided") {
-      const text = { later: `Moved to Later: ${item.label}`, asked: `Marked for your ${(who ? ADVISORS[who].title : "advisor").toLowerCase()}: ${item.label}`, handled: `Handled: ${item.label}` }[how];
+      const text = { later: `Moved to Later: ${item.label}`, asked: `Marked for your ${(who ? ADVISORS[who].title : "professional").toLowerCase()}: ${item.label}`, handled: `Handled: ${item.label}` }[how];
       planUpdate((p) => p, { undo: text, onUndo: restore });
     }
     if (how === "later") parking.later(item.id);
@@ -92,7 +97,7 @@ export function Session(props: ExploreProps) {
     const answered = { decided: !now || now.group === "decided", later: now?.state === "later", asked: now?.state === "asked", handled: !now || now.group === "decided", done: !now || now.group === "decided" || now.state === "done" }[how];
     const moveOnNow = () => {
       const { next: to, text } = moveOn(agenda, from, how, before, chose);
-      setLead({ text, to: to?.id ?? agenda.first?.id });
+      setLead({ text, to: to?.id ?? (nowIsEmpty(agenda) ? undefined : agenda.first?.id) });
       setPending(null);
       go("decide", to ? decideAt.item(to.id) : undefined);
     };
@@ -133,7 +138,7 @@ export function Session(props: ExploreProps) {
   }
 
   return (
-    <div className="gd" data-view={asked && path[0] ? "item" : "agenda"}>
+    <div className="gd" data-view={(asked || summaryAsked) && path[0] ? "item" : "agenda"}>
       <header className="gd-top no-print">
         <div className="gd-top__lead">
           <h1>Decide</h1>
@@ -179,7 +184,7 @@ export function Session(props: ExploreProps) {
       )}
 
       <div className="gd-layout">
-        <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} />
+        <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} summary={{ href: hrefOf(SUMMARY_ID), current: summing, last: nowIsEmpty(agenda) }} />
         {item ? (
           <Focus
             page={{ ...props, update }}
@@ -191,6 +196,8 @@ export function Session(props: ExploreProps) {
             onToggle={toggleChecked}
             hrefOf={hrefOf}
             onMove={onMove}
+            onUndone={progress.unfinish}
+            onRedone={progress.finish}
             onExplore={(change: (p: Plan) => Plan) => openWhatIf(change(scenario ?? plan), item.id)}
           />
         ) : waiting ? (
@@ -198,9 +205,7 @@ export function Session(props: ExploreProps) {
             <p className="comment">Weighing your plan. The first thing to look at appears here in a moment.</p>
           </section>
         ) : (
-          <section className="gd-focus sec">
-            <p className="comment">Nothing on the agenda. Explore freely when you want to try something.</p>
-          </section>
+          <Summary plan={plan} agenda={agenda} parking={parking} progress={progress} update={update} today={props.today} checked={checked} hrefOf={hrefOf} lead={lead && lead.to === undefined ? lead.text : null} />
         )}
       </div>
     </div>

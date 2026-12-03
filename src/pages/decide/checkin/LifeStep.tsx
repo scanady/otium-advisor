@@ -64,9 +64,9 @@ export function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
       return (
         <>
           <div className="ci-more__row">
-            <span className="ci-more__label">Saved each month now</span>
+            <span className="ci-more__label">Saving a month now</span>
             <span className="ci-more__control">
-              <NumberField kind="money" label="Saved each month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => withMonthlySaving(p, monthlyContribution))} />
+              <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => withMonthlySaving(p, monthlyContribution))} />
               <small>a month</small>
             </span>
           </div>

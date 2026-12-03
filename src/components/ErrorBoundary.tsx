@@ -17,10 +17,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return (
       <div className="boot" role="alert">
         <div>
-          <p>Something went wrong, and this page could not be shown.</p>
-          <p>Your last saved plan is safe in data/plan.json; nothing has been changed or deleted.</p>
+          <p>Something went wrong, and this page couldn't be shown.</p>
+          <p>Your last saved plan is safe in the Otium folder; nothing was changed or deleted. Reload the page to try again.</p>
           <button type="button" className="btn" onClick={() => location.reload()}>
-            Reload
+            Reload the page
           </button>
         </div>
       </div>

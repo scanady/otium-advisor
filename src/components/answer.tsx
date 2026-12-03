@@ -1,9 +1,13 @@
 import { Info } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ageAt, firstRetiree, retireMonth, TIER_LABEL, type Result } from "../engine";
-import { ageLabel, duration, estimate, fundedPercent, monthLabel, outOf100, percent, points, signed } from "../format";
+import type { Driver } from "../drivers";
+import { figureStatus } from "../figures";
+import { ageLabel, duration, estimate, fundedPercent, futuresChange, monthLabel, outOf100, percent, points, signed } from "../format";
 import { DEFINITIONS, oddsWord, type Segment } from "../narrative";
 import { hasPricedGoal, type Plan } from "../plan";
+import type { Sensitivity } from "../sensitivities";
+import { useDrivers } from "../useDrivers";
 import { Ring } from "./viz";
 import "./viz.css";
 
@@ -44,6 +48,7 @@ export function Sentence({ segments, as, className, children, onHero }: { segmen
  */
 export function Define({ term, children, onHero }: { term: string; children: ReactNode; onHero?: boolean }) {
   const box = useRef<HTMLDetailsElement>(null);
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -63,14 +68,124 @@ export function Define({ term, children, onHero }: { term: string; children: Rea
     };
   }, []);
   return (
-    <details className={`def${onHero ? " def--hero" : ""}`} ref={box}>
+    <details className={`def${onHero ? " def--hero" : ""}`} ref={box} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
       <summary className="def__button" aria-label={`What "${term}" means`}>
         <Info size={14} strokeWidth={2} aria-hidden />
       </summary>
       <span className="def__text" role="note">
-        {children}
+        <WhenOpened.Provider value={opened}>{children}</WhenOpened.Provider>
       </span>
     </details>
+  );
+}
+
+/** Whether the definition holding this has been opened yet: what it rests on is only asked for once someone looks. */
+const WhenOpened = createContext(true);
+
+/** The answers a driver can move, each with how a move reads and how big a move is worth a row. */
+export type Metric = "needsSafe" | "lasts" | "funded" | "nestEgg" | "monthly" | "earliest" | "runsOut" | "annualCost" | "needed" | "income";
+
+/** How far a driver moves when the money runs out: the months it comes sooner, or a very large number when it starts to run out at all. */
+const runsOutSize = (e: Sensitivity) => (e.runsOut.was === e.runsOut.now ? null : e.runsOut.was === null ? "none" : e.runsOut.now === null ? 0 : e.runsOut.now - e.runsOut.was);
+
+const METRIC: Record<Metric, { moves: string; of: (e: Sensitivity) => number | "none" | null; worth: (n: number | "none" | null) => boolean; text: (n: number | "none", e: Sensitivity) => string }> = {
+  needsSafe: { moves: "needs safe", of: (e) => e.needsSafe, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => futuresChange(n as number) },
+  lasts: { moves: "everything funded", of: (e) => e.lasts, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => futuresChange(n as number) },
+  funded: { moves: "the steady path", of: (e) => e.funded, worth: (n) => typeof n === "number" && Math.abs(n) >= 0.5, text: (n) => `${points(n as number)} funded` },
+  nestEgg: { moves: "the nest egg at freedom", of: (e) => e.nestEgg, worth: (n) => typeof n === "number" && Math.abs(n) >= 1000, text: (n) => signed(n as number, estimate) },
+  monthly: { moves: "the saving needed", of: (e) => e.monthly, worth: (n) => typeof n === "number" && Math.abs(n) >= 50, text: (n) => `${signed(n as number, estimate)} a month` },
+  earliest: {
+    moves: "the earliest freedom",
+    of: (e) => e.earliest,
+    worth: (n) => n === "none" || (typeof n === "number" && Math.abs(n) >= 1),
+    text: (n) => (n === "none" ? "not before 80" : `${duration(n)} ${n > 0 ? "later" : "sooner"}`),
+  },
+  runsOut: {
+    moves: "when the money runs out",
+    of: runsOutSize,
+    worth: (n) => n !== null,
+    text: (_, e) => (e.runsOut.now === null ? "lasts to the end" : `runs out ${monthLabel(e.runsOut.now)}`),
+  },
+  needed: { moves: "the nest egg needed", of: (e) => e.needed, worth: (n) => typeof n === "number" && Math.abs(n) >= 1000, text: (n) => signed(n as number, estimate) },
+  income: { moves: "the income at freedom", of: (e) => e.income, worth: (n) => typeof n === "number" && Math.abs(n) >= 500, text: (n) => `${signed(n as number, estimate)} a year` },
+  annualCost: { moves: "what a year of freedom costs", of: (e) => e.annualCost, worth: (n) => typeof n === "number" && Math.abs(n) >= 500, text: (n) => `${signed(n as number, estimate)} a year` },
+};
+
+/** Where an input came from, in a few words: the figure's own source, not the model's. */
+function provenance(plan: Plan, d: Driver, today: Date): string | null {
+  if (d.kind !== "figure") return null;
+  const source = plan.sources[d.key];
+  const status = figureStatus(source, today);
+  if (!source) return "Not checked";
+  if (source.kind === "statement") return status === "stale" ? "Statement over a year old" : "From a statement";
+  return "Your estimate";
+}
+
+const ROWS = 4;
+
+/**
+ * "What it rests on", for one answer: the inputs it depends on, and how far it moves if each turns out worse (a figure
+ * 10% off, an assumption a point off). Worked out in a worker on the same market histories as the headline; the saved
+ * plan's figures, so it is quiet while the answer on the page is for a draft.
+ */
+export function Rests({ plan, metric, today, title = "What it rests on" }: { plan: Plan; metric: Metric; today?: Date; title?: string }) {
+  const opened = useContext(WhenOpened);
+  const now = useRef(today ?? new Date()).current;
+  const { drivers, stale } = useDrivers(plan, now, opened);
+  const m = METRIC[metric];
+  const size = (d: Driver) => {
+    const v = m.of(d.effect);
+    return v === "none" ? Infinity : v === null ? 0 : Math.abs(v);
+  };
+  const rows = drivers?.filter((d) => m.worth(m.of(d.effect))).sort((a, b) => size(b) - size(a)) ?? null;
+  const shown = rows?.slice(0, ROWS) ?? [];
+  return (
+    <span className={`rests${stale ? " is-stale" : ""}`}>
+      <b className="rests__title">{title}</b>
+      {rows === null ? (
+        <span className="rests__note">Working out what it rests on…</span>
+      ) : shown.length === 0 ? (
+        <span className="rests__note">Nothing you entered moves it by much.</span>
+      ) : (
+        <>
+          <span className="rests__lead">If one turns out worse, {m.moves} moves by:</span>
+          <span className="rests__list" role="list">
+            {shown.map((d) => {
+              const where = d.where.page === "assumptions" ? "#/assumptions" : `#/${d.where.page}${"section" in d.where && d.where.section ? `/${d.where.section}` : ""}`;
+              const note = provenance(plan, d, now);
+              return (
+                <span key={d.key} className="rests__row" role="listitem">
+                  <span className="rests__what">
+                    <a href={where}>{d.label}</a>
+                    <small>
+                      {d.tried}
+                      {note ? ` · ${note}` : ""}
+                    </small>
+                  </span>
+                  <b className="num">{m.text(m.of(d.effect) as number | "none", d.effect)}</b>
+                </span>
+              );
+            })}
+          </span>
+          {(drivers?.length ?? 0) > shown.length && <span className="rests__note">Everything else moves it less.</span>}
+        </>
+      )}
+    </span>
+  );
+}
+
+/** A definition with what it rests on under it: for a figure the plan works out. */
+export function DefineFigure({ term, plan, metric, today, onHero, children, also }: { term: string; plan: Plan; metric: Metric; today?: Date; onHero?: boolean; children: ReactNode; also?: { metric: Metric; title: string } }) {
+  return (
+    <Define term={term} onHero={onHero}>
+      {children}
+      {hasPricedGoal(plan) && (
+        <>
+          <Rests plan={plan} metric={metric} today={today} title={also ? "What the projection rests on" : undefined} />
+          {also && <Rests plan={plan} metric={also.metric} today={today} title={also.title} />}
+        </>
+      )}
+    </Define>
   );
 }
 
@@ -92,10 +207,10 @@ export function AnswerRing({ plan, result, size, stroke, className, pctClass, la
   return (
     <Ring value={known ? p : 0} size={size} stroke={stroke} className={className}>
       <span className={pctClass} data-markets>
-        {known ? percent(p) : "—"}
+        {known ? Math.min(100, Math.max(0, Math.round(p * 100))) : "—"}
       </span>
       <span className={labelClass} data-markets>
-        needs safe
+        of 100 · needs safe
       </span>
     </Ring>
   );
@@ -134,7 +249,7 @@ export function TierBar({ result, compact }: { result: Result; compact?: boolean
           t.slice > 0 ? (
             <li key={t.tier} className="tiers__label">
               <i className={`tiers__key tiers__key--${t.tier}`} aria-hidden />
-              <b>{TIER_LABEL[t.tier]}</b> <span className="num">{estimate(t.slice)}</span>
+              <b>{TIER_LABEL[t.tier]}</b>
               <span className={`tiers__state${t.covered >= 0.995 ? " is-funded" : ""}`}>
                 {t.covered >= 0.995 ? "funded" : t.covered <= 0.005 ? "not funded" : `${percent(t.covered)} funded`}
               </span>
@@ -158,11 +273,13 @@ interface OutcomeProps {
   /** When given, each figure shows its change against this. */
   baseline?: Result;
   label?: string;
+  /** The date the plan is worked out from, when the page has one. */
+  today?: Date;
   children?: ReactNode;
 }
 
 /** The four answers in one row; used as the sticky bar and in What if. The first is the headline; the second is the steady path behind it. */
-export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", children }: OutcomeProps) {
+export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, children }: OutcomeProps) {
   const lead = plan.people[firstRetiree(plan.people)];
   const e = result.earliestFreedom;
   const be = baseline?.earliestFreedom ?? null;
@@ -176,7 +293,10 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
     <section className="outcome" aria-label={label} aria-live="polite">
       <div className="outcome__item" data-markets>
         <span className="outcome__label">
-          Needs safe, of 100 futures <Define term="Needs safe">{DEFINITIONS.needsSafe} {DEFINITIONS.everything}</Define>
+          Needs safe in futures{" "}
+          <DefineFigure term="Needs safe" plan={plan} metric="needsSafe" today={today}>
+            {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
+          </DefineFigure>
         </span>
         {priced ? (
           <span className="outcome__value">
@@ -185,11 +305,14 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
         ) : (
           add
         )}
-        {priced && baseline && <Delta value={(result.odds.needsLast - baseline.odds.needsLast) * 100} format={points} better="up" />}
+        {priced && baseline && <Delta value={(result.odds.needsLast - baseline.odds.needsLast) * 100} format={futuresChange} better="up" />}
       </div>
       <div className="outcome__item">
         <span className="outcome__label">
-          Steady path, {begun ? "today" : `at ${monthLabel(result.timeline.freedom)}`} <Define term="Steady path">{DEFINITIONS.steady}</Define>
+          Steady path, {begun ? "today" : `at ${monthLabel(result.timeline.freedom)}`}{" "}
+          <DefineFigure term="Steady path" plan={plan} metric="funded" today={today}>
+            {DEFINITIONS.steady}
+          </DefineFigure>
         </span>
         {priced ? (
           <span className="outcome__value">
@@ -201,17 +324,32 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", chi
         {priced && baseline && <Delta value={(Math.min(1, result.fundedRatio) - Math.min(1, baseline.fundedRatio)) * 100} format={points} better="up" />}
       </div>
       <div className="outcome__item">
-        <span className="outcome__label">Saving needed a month</span>
+        <span className="outcome__label">
+          Saving needed a month{" "}
+          <DefineFigure term="Saving needed" plan={plan} metric="monthly" today={today}>
+            {DEFINITIONS.monthly}
+          </DefineFigure>
+        </span>
         {priced ? <span className="outcome__value">{begun ? "Not needed" : result.requiredMonthly === null ? "—" : estimate(result.requiredMonthly)}</span> : add}
         {priced && baseline && result.requiredMonthly !== null && baseline.requiredMonthly !== null && (
           <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n, estimate)} better="down" />
         )}
       </div>
       <div className="outcome__item" data-markets>
-        <span className="outcome__label">{begun ? "Freedom" : "Earliest freedom, today's saving"}</span>
+        <span className="outcome__label">
+          {begun ? "Freedom" : "Earliest freedom, today's saving"}
+          {!begun && (
+            <>
+              {" "}
+              <DefineFigure term="Earliest freedom" plan={plan} metric="earliest" today={today}>
+                {DEFINITIONS.earliest}
+              </DefineFigure>
+            </>
+          )}
+        </span>
         {priced ? (
         <span className="outcome__value">
-          {begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? "Not before 80" : `${monthLabel(e)} · ${ageLabel(ageAt(lead, e))}`}
+          {begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? "Not before 80" : `${monthLabel(e)} · age ${ageLabel(ageAt(lead, e))}`}
         </span>
         ) : (
           add

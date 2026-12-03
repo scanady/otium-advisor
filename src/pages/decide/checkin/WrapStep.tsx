@@ -4,7 +4,8 @@ import { Ring } from "../../../components/viz";
 import { describeChanges } from "../../../changes";
 import { type Result } from "../../../engine";
 import { type LifeState } from "./draft";
-import { type Ctx, NoFigures, Stats, addMonths, dateLong, figsOf, fundedText } from "./shared";
+import { dateLong } from "../../../format";
+import { type Ctx, NoFigures, Stats, addMonths, figsOf, fundedText } from "./shared";
 import { isBlankPlan } from "../../../plan";
 import { LIFE } from "./LifeStep";
 
@@ -93,7 +94,7 @@ export function WrapStep({
         <label className="ci-group__title" htmlFor="ci-notes">
           Notes for next time
         </label>
-        <textarea id="ci-notes" rows={4} placeholder="Anything you decided, or want to remember to raise with an advisor." value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea id="ci-notes" rows={4} placeholder="Anything you decided, or want to remember to raise with a professional." value={notes} onChange={(e) => setNotes(e.target.value)} />
       </section>
     </>
   );

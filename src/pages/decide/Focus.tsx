@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { GOALS_ID, type AgendaItem } from "../../decide/agenda";
+import { blocking, checkFigures } from "../../figures";
 import type { Parking } from "../../decide/parking";
 import type { Advisor } from "../../engine";
 import { ADVISORS } from "../../guidance";
@@ -10,6 +11,7 @@ import { FiguresPane } from "./FiguresPane";
 import { GoalsPane } from "./GoalsPane";
 import { TaxSettings, TaxYears } from "./Figures";
 import { Questions } from "./Questions";
+import { RestsOn } from "./RestsOn";
 import { AdvisorChip } from "./shared";
 import type { PageProps } from "../types";
 
@@ -64,13 +66,17 @@ interface Props {
   /** Set it down and move on to the next: the item was decided, put off, handed on, handled or finished. */
   onMove: (how: "decided" | "later" | "asked" | "handled" | "done", asked?: Advisor, chose?: string) => void;
   onExplore: (change: (plan: PageProps["plan"]) => PageProps["plan"]) => void;
+  /** A decision recorded here was taken back: it no longer counts as done. */
+  onUndone: (item: AgendaItem) => void;
+  onRedone: (item: AgendaItem) => void;
 }
 
 /** One item of the agenda in front of you, whatever it is, with the ways to set it down and move on. */
-export function Focus({ page, parking, item, next, lead, checked, onToggle, hrefOf, onMove, onExplore }: Props) {
-  const { plan, result, update, go, today, advisor } = page;
+export function Focus({ page, parking, item, next, lead, checked, onToggle, hrefOf, onMove, onExplore, onUndone, onRedone }: Props) {
+  const { plan, result, update, today, advisor } = page;
   const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
   const Checkin = useMemo(() => (item.checkin ? checkinItems(plan, today).find((c) => c.id === item.id)?.Pane : undefined), [item.checkin, item.id, plan, today]);
+  const reminderChecks = useMemo(() => (item.rec?.needs ? blocking(checkFigures(plan, today), item.rec.needs) : []), [item.rec, plan, today]);
   const settled = item.group === "decided";
   const parked = item.state === "later" || item.state === "asked";
 
@@ -80,7 +86,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
       <div className="gd-dock__set">
         {item.kind === "reminder" && !settled && (
           <button type="button" className="btn btn--line" onClick={() => onMove("handled")}>
-            We've got this
+            Mark as handled
           </button>
         )}
         {item.kind === "reminder" && settled && (
@@ -113,7 +119,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
     pane = Checkin ? <Checkin plan={plan} update={update} today={today} onDone={() => onMove("done")} /> : null;
   } else if (item.id === GOALS_ID && item.views) {
     docked = true;
-    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
+    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} hrefOf={hrefOf} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
   } else if (item.kind === "decision" && item.view) {
     docked = true;
     const key = item.view.decision.key;
@@ -127,6 +133,8 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
         today={today}
         checked={checked}
         onToggle={onToggle}
+        onUndone={() => onUndone(item)}
+        onRedone={() => onRedone(item)}
         onDecided={(chose) => onMove("decided", undefined, chose)}
         onExplore={onExplore}
         hrefOf={hrefOf}
@@ -135,7 +143,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
       />
     );
   } else if (item.kind === "figure") {
-    pane = <FiguresPane item={item} plan={plan} update={update} go={go} today={today} material={material} parking={parking} onDone={() => onMove("done")} />;
+    pane = <FiguresPane item={item} plan={plan} update={update} today={today} material={material} parking={parking} onDone={() => onMove("done")} />;
   } else {
     pane = (
       <article className="gd-reminder" aria-labelledby="gd-reminder-h">
@@ -150,8 +158,24 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
           </div>
         </header>
         <p className="comment gd-why">
-          <b>Why now.</b> {item.why}
+          <b>Why now:</b> {item.why}
         </p>
+        {item.rec?.rule && (
+          <div className="gd-sure">
+            <p>
+              <span className="tag gd-sure__tag gd-sure__tag--level">Rule of thumb</span> {item.rec.rule} It isn't priced on your plan, so it says what to look at, not what to choose.
+            </p>
+          </div>
+        )}
+        {item.rec?.unseen && (
+          <div className="gd-blind">
+            <b>What this can't see</b>
+            <ul>
+              <li>{item.rec.unseen}</li>
+            </ul>
+          </div>
+        )}
+        <RestsOn checks={reminderChecks} plan={plan} update={update} today={today} hrefOf={hrefOf} />
         {item.lever?.lever.apply && (
           <p>
             <button type="button" className="btn btn--line btn--sm" onClick={() => onExplore(item.lever!.lever.apply)}>

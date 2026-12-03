@@ -1,6 +1,7 @@
 import { bucketTotals } from "../accounts";
-import { ageAt, earlyDeathCheck, retireMonth, SURVIVOR_SPENDING } from "../engine";
-import { ageLabel, estimate, fundedPercent, money, percent } from "../format";
+import { ageAt, retireMonth, SURVIVOR_SPENDING } from "../engine";
+import { earlyDeath } from "./memo";
+import { ageLabel, estimate, fundedPercent, money, outOf100 } from "../format";
 import { newId, type PersonIndex, type Plan } from "../plan";
 import { nameOf } from "../people";
 import { r2, roundUpShown, setBaseline } from "./helpers";
@@ -50,7 +51,7 @@ function decide(ctx: DecisionContext): Decision[] {
       const j = i === 0 ? 1 : 0;
       const other = { ...plan.people[j], name: nameOf(plan.people[j], j) };
       const age = Math.floor(ageAt(p, nowM)) + 1;
-      const check = earlyDeathCheck(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
+      const check = earlyDeath(plan, { person: i as PersonIndex, age, spending: SURVIVOR_SPENDING, pay: p.workIncome }, today);
       if (check.coverNeeded <= 0) return;
       // Up to the next $10,000, never down: the amount named is the amount entered.
       const cover = Math.ceil(check.coverNeeded / 10_000) * 10_000;
@@ -124,12 +125,12 @@ function decide(ctx: DecisionContext): Decision[] {
         const self = ev.find((e) => e.option.id === "self")?.metrics;
         const off = ev.find((e) => e.option.id === "off")?.metrics;
         if (!self || !off) return { recommended: null, reason: "Working out the figures…", flip: null };
-        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs are still safe in ${percent(self.needsLast)} of market histories. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
-        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs are safe in ${percent(self.needsLast)} of market histories; without it, ${percent(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
-        return { recommended: "self", reason: `Needs aren't safe in ${percent(obj.needsSafe)} of market histories even without care (${percent(off.needsLast)}), so insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once needs are safe, look again: insurance may then be what keeps them safe with care." };
+        if (safe(self, obj)) return { recommended: "self", reason: `With care paid from savings, needs are still safe in ${outOf100(self.needsLast)} futures. Self-funding keeps the money yours if you never need care.`, flip: "If a long stay in care would be ruinous for the survivor, insuring part of it caps the risk." };
+        if (safe(off, obj)) return { recommended: "insure", reason: `Care is what tips the plan: with it, needs are safe in ${outOf100(self.needsLast)} futures; without it, ${outOf100(off.needsLast)}. Insurance spreads the cost of the worst case.`, flip: "Premiums can rise; a hybrid policy fixes them but costs more up front." };
+        return { recommended: "self", reason: `Needs aren't safe in ${outOf100(obj.needsSafe)} futures even without care (${outOf100(off.needsLast)}), so insurance wouldn't fix that. Keep the cost in the plan, and close the gap with the freedom date and saving.`, flip: "Once needs are safe, look again: insurance may then be what keeps them safe with care." };
       },
       urgency: on ? "later" : "soon",
-      questions: ["Self-fund, traditional long-term care policy, or a hybrid life policy: what fits us?"],
+      questions: ["Self-fund, traditional long-term care policy, or a hybrid life insurance policy: what fits us?"],
       basisOf: ({ plan: p }) => JSON.stringify([p.baseline.find((b) => b.id === "long-term-care"), p.people.map((x) => x.lifeExpectancy)]),
       revisitMonths: 36,
     });
@@ -155,7 +156,7 @@ function decide(ctx: DecisionContext): Decision[] {
         detail: "Missing, older than five years, or written before a move, a marriage, a birth or a death.",
         actions: [
           { text: "Book an estate planning attorney in your home state: wills or a trust, powers of attorney, health-care directives", who: "estate", dueDays: 90 },
-          { text: "Check the beneficiary on every retirement account and life policy", who: "you", dueDays: 30 },
+          { text: "Check the beneficiary on every retirement account and life insurance policy", who: "you", dueDays: 30 },
         ],
       },
     ],

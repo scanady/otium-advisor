@@ -2,7 +2,8 @@ import { useDeferredValue, useMemo } from "react";
 import { project, type Result } from "../engine";
 import { estimate, money, outOf100 } from "../format";
 import { isBlankPlan, type LegacyMode, type Plan } from "../plan";
-import type { PageProps, UpdatePlan } from "../pages/types";
+import type { UpdatePlan } from "../pages/types";
+import { hrefTo } from "../routes";
 import { AssetWarnings } from "./AssetsEditor";
 import { NumberField } from "./fields";
 import { RadioCard, RadioGroup } from "./RadioGroup";
@@ -14,7 +15,7 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   {
     mode: "preserve",
     title: "Live off the returns",
-    text: "Spend what the money earns and leave the nest egg you retire with untouched, in today's dollars. The safest for your heirs and the most expensive for you.",
+    text: "Spend what the money earns and leave the nest egg you start freedom with untouched, in today's dollars. The safest for your heirs and the most expensive for you.",
   },
   {
     mode: "target",
@@ -32,7 +33,7 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
  * What you want left at the end: a goal like any other, priced by the nest egg each choice needs,
  * with what heirs would actually receive on today's path, after their tax.
  */
-export function LegacyGoal({ plan, result, update, go }: { plan: Plan; result: Result; update: UpdatePlan; go: PageProps["go"] }) {
+export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Result; update: UpdatePlan }) {
   const today = useToday();
   const deferred = useDeferredValue(plan);
   // What each choice asks of the nest egg, on today's other numbers.
@@ -84,18 +85,18 @@ export function LegacyGoal({ plan, result, update, go }: { plan: Plan; result: R
       <p className="comment as-legacy-comment">
         {plan.legacy.mode === "spend" ? (
           <>
-            You're planning to end at zero. Everything is funded in <b data-markets>{outOf100(result.odds.lasts)}</b> simulated futures; anything left is incidental.
+            You're planning to end at zero. Everything is funded in <b data-markets>{outOf100(result.odds.lasts)}</b> futures; anything left is incidental.
           </>
         ) : (
           <>
-            You'd retire with a nest egg of <b>{estimate(result.requirement.nestEgg)}</b> and plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars. In{" "}
-            <b data-markets>{outOf100(result.odds.legacy)}</b> simulated futures you still have that much at the end.
+            You'd start freedom with a nest egg of <b>{estimate(result.requirement.nestEgg)}</b> and plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars. In{" "}
+            <b data-markets>{outOf100(result.odds.legacy)}</b> futures you still have that much at the end.
           </>
         )}{" "}
-        On today's path your heirs would receive <b>{estimate(Math.max(0, result.toHeirs))}</b> after their tax, home and other assets included. An estate attorney makes sure it reaches the people you mean it for.{" "}
-        <button type="button" className="link" onClick={() => go("decide")}>
+        On today's path your heirs would receive <b>{estimate(Math.max(0, result.toHeirs))}</b> after their tax, home and other assets included.{" "}
+        <a className="link" href={hrefTo("decide")}>
           See what to do next
-        </button>
+        </a>
       </p>
       )}
       <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />

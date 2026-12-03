@@ -1,12 +1,15 @@
 import { Plus, Trash2 } from "lucide-react";
-import { firstRetiree, retireMonth, socialSecurityFactor } from "../engine";
+import { firstRetiree, monthOf, retireMonth, socialSecurityFactor } from "../engine";
 import { ageLabel, estimate, money, monthLabelLong, percent } from "../format";
-import { decideAt } from "../routes";
+import { DEFINITIONS } from "../narrative";
+import { useDrivers } from "../useDrivers";
+import { decideAt, hrefTo } from "../routes";
 import { nameOf } from "../people";
 import { ImportExport } from "../components/ImportExport";
 import { Avatar } from "../components/Avatar";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
-import { RetirementDates } from "../components/RetirementDates";
+import { RetirementDates, retirementSummary } from "../components/RetirementDates";
+import { DefineFigure } from "../components/answer";
 import { AssetsEditor } from "../components/AssetsEditor";
 import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
@@ -61,10 +64,12 @@ export const MONEY_TABS = [
 
 export type MoneyTab = (typeof MONEY_TABS)[number]["id"];
 
-export function MoneyPage({ plan, result, update, go, section, today }: PageProps) {
+export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const tab: MoneyTab = MONEY_TABS.find((t) => t.id === section)?.id ?? "people";
   const { people } = plan;
   const couple = people.length > 1;
+  // What the figures at the top of each tab rest on is worked out in the background from the moment the page opens.
+  useDrivers(plan, today);
 
   const setPerson = (i: number, patch: Partial<Person>) =>
     update((p) => ({ ...p, people: p.people.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
@@ -103,7 +108,6 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
   const begun = result.timeline.freedom <= result.timeline.start;
   const spending = result.spendingAtFreedom;
   const share = hasPricedGoal(plan) && spending > 0 ? result.incomeAtFreedom / spending : null;
-  const builtIn = result.costs.filter((c) => c.group === "base").reduce((sum, c) => sum + c.averageAnnual, 0);
   const owned = result.assets.reduce((sum, a) => sum + a.equityToday, 0);
   const cover = plan.policies.reduce((sum, p) => sum + p.benefit, 0);
   const premiums = plan.policies.reduce((sum, p) => sum + p.premium, 0);
@@ -112,7 +116,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
     <div className="stack money">
       <header className="page-head">
         <h1>Money</h1>
-        <p>Who you are and what you have: the people, the savings and the income that pay for freedom. Everything here stays on this machine.</p>
+        <p>The people, savings and income that fund freedom, all kept on this computer.</p>
       </header>
 
       <PageTabs page="money" tabs={MONEY_TABS} current={tab} label="Money sections" />
@@ -125,13 +129,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <span className="mn-hero__lead">{blank ? "Who is in the plan" : begun ? "Freedom since" : "Freedom starts"}</span>
                 {!blank && <span className="mn-hero__figure num">{monthLabelLong(begun ? retireMonth(people[firstRetiree(people)]) : result.timeline.freedom)}</span>}
               </h2>
-              <ul className="mn-hero__chips">
-                {people.map((p, i) => (
-                  <li key={i}>
-                    {nameOf(p, i)} {retireMonth(p) <= result.timeline.start ? "stopped" : "stops"} at <b>{ageLabel(p.retireAge)}</b>, plans through <b>{p.lifeExpectancy}</b>
-                  </li>
-                ))}
-              </ul>
+              {!blank && <p className="mn-hero__cover">{retirementSummary(people, monthOf(today.getFullYear(), today.getMonth() + 1))}</p>}
             </div>
           )}
 
@@ -152,16 +150,21 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                     </li>
                   )}
                   <li>
-                    <b className="num">{money(plan.savings.monthlyContribution)}</b> added each month
+                    <b className="num">{money(plan.savings.monthlyContribution)}</b> saving a month
                   </li>
                 </ul>
               </div>
               {!blank && <div className="mn-hero__in">
-                <span className="mn-hero__lead">Invested at freedom</span>
+                <span className="mn-hero__lead">Nest egg at freedom</span>
                 <p className="mn-hero__income">
                   <b className="num">{estimate(result.projectedAtFreedom)}</b>
                 </p>
-                <p className="mn-hero__cover">On steady returns, by {monthLabelLong(result.timeline.freedom)}</p>
+                <div className="mn-hero__cover">
+                  On the steady path, by {monthLabelLong(result.timeline.freedom)}{"\u00a0"}
+                  <DefineFigure term="Nest egg at freedom" plan={plan} metric="nestEgg" today={today} onHero>
+                    {DEFINITIONS.nestEgg}
+                  </DefineFigure>
+                </div>
               </div>}
             </>
           )}
@@ -176,12 +179,27 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <p className="mn-hero__cover">{blank ? "Add savings and a priced goal to see what income at freedom covers." : "Add goals to see how much of your spending income covers."}</p>
               ) : (
                 <>
-                  <span className="mn-hero__meter" role="img" aria-label={`Income covers ${percent(share)} of first-year goal spending`}>
+                  <span className="mn-hero__meter" role="img" aria-label={`Income covers ${share >= 1 ? "all" : percent(share)} of first-year goal spending`}>
                     <i style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%` }} />
                   </span>
-                  <p className="mn-hero__cover">
-                    Covers <b>{percent(share)}</b> of goal spending in the first year
-                  </p>
+                  <div className="mn-hero__cover">
+                    {share >= 1 ? (
+                      <>
+                        Covers <b>all</b> of
+                      </>
+                    ) : (
+                      <>
+                        Covers <b>{percent(share)}</b> of
+                      </>
+                    )}{" "}
+                    the {estimate(spending)} your goals cost in the first year{"\u00a0"}
+                    <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
+                      {DEFINITIONS.income}
+                    </DefineFigure>{" "}
+                    <a className="link mn-hero__link" href={hrefTo("goals")}>
+                      See goals
+                    </a>
+                  </div>
                 </>
               )}
             </div>
@@ -207,9 +225,9 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
                 <div className="mn-hero__in">
                   <span className="mn-hero__lead">If one of you died early</span>
                   <p className="mn-hero__cover">Explore shows how the other would fare, and the cover that would close any gap.</p>
-                  <button type="button" className="btn btn--sm mn-hero__btn" onClick={() => go("decide", decideAt.explore)}>
+                  <a className="btn btn--sm mn-hero__btn" href={hrefTo("decide", decideAt.explore)}>
                     Check an early death
-                  </button>
+                  </a>
                 </div>
               )}
             </>
@@ -217,50 +235,6 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
         </div>
       </section>
 
-      {tab === "income" && !blank && (
-      <section className="sec" aria-labelledby="m-income">
-        <div className="sec__head">
-          <h2 className="sec__title" id="m-income">
-            Income in freedom
-          </h2>
-          <button type="button" className="btn btn--line btn--sm" onClick={() => go("goals")}>
-            See or adjust goals
-          </button>
-        </div>
-        <div className="mn-stats">
-          <div className="mn-stat">
-            <span className="mn-stat__label">Goal spending, first year</span>
-            <b className="mn-stat__value num">{estimate(spending)}</b>
-            <span className="mn-stat__note">What your goals cost in the first 12 months of freedom, in today's dollars.</span>
-          </div>
-          <div className="mn-stat">
-            <span className="mn-stat__label">Share covered by income</span>
-            <b className="mn-stat__value mn-stat__value--green num">{share === null ? "–" : percent(share)}</b>
-            <span className="mn-stat__note">Social Security and other income, before tax, against those goals.</span>
-          </div>
-          <div className="mn-stat">
-            <span className="mn-stat__label">Worth today</span>
-            <b className="mn-stat__value num">{estimate(result.incomePV)}</b>
-            <span className="mn-stat__note">All income across freedom, discounted at your after-freedom return.</span>
-          </div>
-          <div className="mn-stat mn-stat--base">
-            <span className="mn-stat__label">
-              <span className="mn-dot" aria-hidden />
-              Built-in costs, average a year
-            </span>
-            <b className="mn-stat__value num">{estimate(builtIn)}</b>
-            <span className="mn-stat__note">Health, long-term care and the cushion for the unplanned, counted on top of your goals.</span>
-          </div>
-        </div>
-        <p className="comment mn-note">
-          {share === null
-            ? "Add goals to see how much of your spending income covers."
-            : share >= 1
-              ? "Income covers everything you have planned for the first year. Savings only have to handle taxes, shocks and later years."
-              : `Income covers about ${percent(share)} of the first year. Your savings pay the other ${estimate(Math.max(0, spending - result.incomeAtFreedom))}, which is why the nest egg is the size it is.`}
-        </p>
-      </section>
-      )}
       <div className="grid mn-grid">
         {tab === "people" && (
         <>
@@ -354,7 +328,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               {people.length > 1 ? "When each of you stops working" : "When you stop working"}
             </h2>
           </div>
-          <RetirementDates plan={plan} update={update} />
+          <RetirementDates plan={plan} update={update} showSummary={false} />
         </section>
         </>
         )}
@@ -377,7 +351,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
               Home and other assets
             </h2>
           </div>
-          <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward your legacy.</p>
+          <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward what you leave.</p>
           <AssetsEditor plan={plan} update={update} result={result} />
         </section>
         </>
@@ -391,7 +365,7 @@ export function MoneyPage({ plan, result, update, go, section, today }: PageProp
             </h2>
           </div>
           <p className="comment mn-note">
-            Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward a legacy target.
+            Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward the amount you plan to leave.
           </p>
           <PoliciesEditor plan={plan} update={update} result={result} />
         </section>

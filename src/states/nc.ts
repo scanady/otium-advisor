@@ -17,7 +17,7 @@ const STANDARD = { joint: 25_500, single: 12_750 } as const;
 export const NC: StateRules = {
   code: "NC",
   name: "North Carolina",
-  summary: "Flat rate, 3.99% in 2026 and 2.99% from 2033; Social Security exempt; retirement withdrawals taxed; no estate tax",
+  summary: "Flat rate, 3.99% in 2026 and 2.99% from 2033; Social Security exempt; withdrawals from retirement accounts taxed; no estate tax",
   year: 2026,
   sources: [
     "G.S. 105-153.7(a), S.L. 2026-41 §44.1: 3.99% in 2026, 3.49% for 2027–2029, 3.24% for 2030–2032, 2.99% after 2032",

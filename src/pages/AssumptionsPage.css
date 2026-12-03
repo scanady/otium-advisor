@@ -8,7 +8,7 @@
 .as-inline {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--grey);
 }
 
@@ -23,7 +23,7 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
   gap: 16px 20px;
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
@@ -36,14 +36,14 @@
 }
 
 .as-row__what h3 {
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 700;
-  letter-spacing: -0.008em;
+  letter-spacing: var(--track-title);
 }
 
 .as-row__what .comment {
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
   color: var(--grey);
   max-width: 62ch;
 }
@@ -54,7 +54,7 @@
   gap: 10px;
   align-content: start;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -63,15 +63,15 @@
 }
 
 .as-row__input .num-field input {
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 700;
 }
 
 .as-row__reset {
   padding: 3px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary-soft);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
 }
 
 .as-row__reset:hover {
@@ -81,9 +81,9 @@
 
 .as-same {
   padding: 3px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--wash-2);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--grey);
 }
@@ -120,13 +120,13 @@
 
 .as-sens__title {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
 .as-sens__none {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--grey);
 }
@@ -142,23 +142,23 @@
   align-items: center;
   gap: 7px;
   padding: 3px 12px 3px 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--wash);
 }
 
 .as-pill .delta {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .as-pill small {
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--grey);
 }
 
 .as-meter {
   display: block;
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--wash-2);
   overflow: hidden;
 }
@@ -166,7 +166,7 @@
 .as-meter i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--primary);
   transition: width 500ms var(--ease);
 }
@@ -174,15 +174,15 @@
 .as-fees-cost {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--primary-soft);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
   color: var(--primary-ink);
 }
 
 .as-fees-cost b {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 
 /* ---- Closed by default: the how-it-works notes are reference, not the answer. */
@@ -191,9 +191,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 650;
-  letter-spacing: -0.005em;
+  letter-spacing: var(--track-title);
   color: var(--ink);
   cursor: pointer;
 }
@@ -226,21 +226,21 @@
 
 .as-how > div {
   padding: 14px 16px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--wash);
 }
 
 .as-how dt {
   margin-bottom: 4px;
-  font-size: 14.5px;
+  font-size: var(--text-md);
   font-weight: 650;
   color: var(--ink);
 }
 
 .as-how dd {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
   color: var(--text);
   max-width: 62ch;
 }
@@ -267,5 +267,11 @@
 
   .as-how {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .as-how-wrap > summary {
+    min-height: 44px;
   }
 }

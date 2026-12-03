@@ -1,7 +1,7 @@
 import { Building2, Car, GraduationCap, Gift, HandHeart, Home, MessageCircle, Plane, Plus, ShoppingBasket, Sparkles, Tent, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "../../assets";
-import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
+import { AnnualAmount, CharCount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
 import { Avatar } from "../../components/Avatar";
 import { costWords } from "../../goaltext";
 import { money } from "../../format";
@@ -23,6 +23,9 @@ const TEMPLATE_ICON: Record<string, LucideIcon> = {
   "Charitable giving": HandHeart,
   "Something else": Sparkles,
 };
+
+/** The most a goal's note holds. */
+const NOTE_MAX = 500;
 
 const RANK: Record<Priority, number> = { need: 2, want: 1, wish: 0 };
 
@@ -291,20 +294,21 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
                 value={g.name}
                 // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus={autoFocus}
+                maxLength={60}
                 onChange={(e) => onPatch({ name: e.target.value })}
               />
             </Field>
           )}
           <div className="su-goal__fields">
-            <Q label={recurring ? (g.count === 1 && g.everyYears <= 1 ? "Cost" : "Cost each time") : "Total cost"} hint={tpl?.goal.name === "Everyday living" ? "A normal month or year now, without work costs or retirement saving." : undefined}>
+            <Q label={recurring ? (g.count === 1 && g.everyYears <= 1 ? "Cost" : "Cost each time") : "Total cost"} hint={tpl?.goal.name === "Everyday living" ? "A normal month or year now, without work costs or what you save." : "In today's dollars. A rough figure is fine."}>
               {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
                 <AnnualAmount label={`${label}: cost`} value={g.amount} onChange={(amount) => onPatch({ amount })} />
               ) : (
                 <NumberField label={`${label}: cost`} kind="money" min={0} width="8.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
               )}
             </Q>
-            <Q label="How many">
-              <NumberField label={`${label}: how many`} min={1} max={999} width="4.5rem" value={g.count} onChange={(count) => onPatch({ count })} />
+            <Q label="How many" hint="Several at once: 2 trips at the same cost.">
+              <NumberField label={`${label}: how many`} min={1} max={999} width="5rem" value={g.count} onChange={(count) => onPatch({ count })} />
             </Q>
             <Q label="How often">
               <Segmented
@@ -335,7 +339,8 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
             )}
           </div>
           <Field label="Note">
-            <textarea rows={2} placeholder="Why it matters, or what you would change." value={g.note} onChange={(e) => onPatch({ note: e.target.value })} />
+            <textarea rows={2} maxLength={NOTE_MAX} placeholder="Why it matters, or what you would change." value={g.note} onChange={(e) => onPatch({ note: e.target.value })} />
+            <CharCount value={g.note} max={NOTE_MAX} />
           </Field>
           {g.amount > 0 && <p className="su-goal__says">{costWords(g, people)}</p>}
         </div>

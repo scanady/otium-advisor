@@ -50,7 +50,7 @@ describe("explainNumber", () => {
   it("names the range when a number is outside it", () => {
     expect(explainNumber("75", "plain", 62, 70)).toBe("Between 62 and 70.");
     expect(explainNumber("50", "percent", 0, 0.15)).toBe("Between 0.00% and 15.00%.");
-    expect(explainNumber("-5", "money", 0)).toBe("$0.00 or more.");
+    expect(explainNumber("-5", "money", 0)).toBe("$0 or more.");
     expect(explainNumber("9".repeat(20), "money", 0)).toBe("That is too large to plan with.");
   });
 });

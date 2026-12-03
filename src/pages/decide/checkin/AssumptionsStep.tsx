@@ -57,7 +57,7 @@ export function AssumptionsStep({ plan, result, update }: Ctx) {
       <section className="ci-group" aria-label="Fees and tax">
         <div className="ci-ask">
           <span className="ci-ask__label">
-            Did your advisor or fund fees change?
+            Did your planner's or fund fees change?
             <small>
               Yearly investment and advice fees, as a share of what you have invested.
               {feeCost !== undefined && <> At {rate(a.fees)}, they cost about {estimate(Math.abs(feeCost))} a year on average in freedom.</>}

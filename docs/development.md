@@ -12,7 +12,13 @@ For changing Otium itself. To use it, the [README quick start](../README.md#quic
 | `npm run sample` | Runs it on http://127.0.0.1:5318 with a made-up household saved to `.sample/plan.json`. Use this for development, never your plan |
 | `npm test` | Runs the test suite (engine invariants, tax, persistence, fixtures, …) |
 | `npm run typecheck` | Type-checks the project |
+| `npm run check` | Type-checks, runs every static check below, then the tests. Run it before handing a change over |
+| `npm run check:static` | Runs the five static checks: `check:format`, `check:tokens`, `check:words`, `check:links`, `check:confirm` |
 | `npm run check:format` | Checks that money is formatted only through `src/format.ts` |
+| `npm run check:tokens` | Checks that CSS and inline styles take every type size, line height, tracking, radius and colour from the `:root` tokens |
+| `npm run check:words` | Checks strings and JSX text against the `never` lists in `src/glossary.ts`, and button labels (no OK/Submit/Yes/No, sentence case). Escape with `// words-ok: <reason>` |
+| `npm run check:links` | Checks that a button which only navigates is a link. Escape with `// links-ok: <reason>` |
+| `npm run check:confirm` | Checks that the browser's `confirm` dialog is not used (removing offers Undo instead) |
 | `npm run build` | Type-checks and builds a static bundle into `dist/` |
 
 `PLAN_FILE=<path> npm start` points the app at any other plan file.
@@ -41,4 +47,4 @@ For changing Otium itself. To use it, the [README quick start](../README.md#quic
 
 `src/fixtures/households.ts` holds made-up households that put the app in states the sample never reaches: `blank`, `single`, `retired`, `underfunded`, `wellfunded`, `checkin-due`, `checkin-half` (a check-in half done, seeded into browser storage), `long-names` and the `sample` itself. Each is a function of today's date, so they stay current, and a test loads every one with no repairs and no NaN.
 
-`scripts/capture.md` is a recipe (run with the eval `browser` tool against a throwaway dev server on port 5330 with `PLAN_FILE=/tmp/otium-capture/plan.json`; there is no `npm run capture`, since `puppeteer-core` isn't a dependency) that opens each household in light and dark at 1440 and 390 wide and saves full-page screenshots to `/tmp/otium-review/<household>/<theme>-<width>-<page>.png`. It never touches `data/plan.json` or the other dev servers.
+`scripts/capture.md` holds two recipes, both run with the eval `browser` tool against a throwaway dev server with a plan file under `/tmp` (there is no `npm run` for them, since no browser driver is a dependency). *Capture* (port 5330, `PLAN_FILE=/tmp/otium-capture/plan.json`) opens each household in light and dark at 1440 and 390 wide and saves full-page screenshots to `/tmp/otium-review/<household>/<theme>-<width>-<page>.png`. *Checks mode* (port 5420, `PLAN_FILE=/tmp/otium-checks/plan.json`) measures instead of photographing: every household × page × width × theme, with the page probe from the design skill, prints a pass/fail table for sideways scroll, tab title, one `<h1>`, `NaN`/`undefined` text, control sizes and names, and text sizes against the `--text-*` tokens, then lists each failure once. Neither touches `data/plan.json` or the other dev servers.

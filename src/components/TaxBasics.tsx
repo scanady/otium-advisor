@@ -69,7 +69,7 @@ export function TaxableNowField({ plan, update }: Props) {
           {given === null && (
             <>
               {" "}
-              Not entered: the plan assumes your pay is covered by the standard deduction.
+              Not entered: the plan assumes your pay falls within the standard deduction.
               {guess !== null && (
                 <>
                   {" "}
@@ -94,7 +94,7 @@ export function HeirsRateField({ plan, update }: Props) {
   return (
     <Field
       label="Your heirs' income tax rate"
-      hint={`On inherited pre-tax accounts and HSAs, which they must empty within 10 years at their own bracket; Roth money passes tax-free. ${percent(DEFAULT_TAX.heirsRate)} is the starting point for heirs in their working years; use less if they'll be retired or earn little.`}
+      hint={`On inherited pre-tax accounts and HSAs, which they must empty within 10 years at their own bracket; Roth money passes tax-free. ${percent(DEFAULT_TAX.heirsRate)} is the starting point for heirs in their working years; use less if they'll have stopped working or earn little.`}
     >
       <NumberField kind="percent" label="Heirs' tax rate" value={plan.tax.heirsRate} min={0} max={0.5} width="8rem" onChange={(heirsRate) => set(update, { heirsRate })} />
     </Field>

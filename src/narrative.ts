@@ -1,7 +1,6 @@
-import { nameOf } from "./people";
-import { ageAt, firstRetiree, yearOfMonth, type Result, type YearRow } from "./engine";
-import { ageLabel, count, estimate, fundedPercent, monthLabelLong, outOf100, percent } from "./format";
-import type { Plan } from "./plan";
+import { yearOfMonth, type Result, type YearRow } from "./engine";
+import { estimate, fundedPercent, monthLabelLong, outOf100, percent } from "./format";
+import { define } from "./glossary";
 
 /** A run of text; tone marks the words the eye should land on. */
 export interface Segment {
@@ -11,70 +10,22 @@ export interface Segment {
   markets?: true;
 }
 
-/** The one-sentence answer at the top of the plan. */
-export function headline(plan: Plan, r: Result): Segment[] {
-  const segs = headlineCore(plan, r);
-  if (plan.legacy.mode === "target" && plan.legacy.countAssets && r.assetsLeft > 0) {
-    segs.push({ text: " Your home and other assets leave about " }, { text: estimate(r.assetsLeft), tone: "strong" }, { text: ", which counts toward what you leave." });
-  }
-  return segs;
-}
-
-function headlineCore(plan: Plan, r: Result): Segment[] {
-  const when = monthLabelLong(r.timeline.freedom);
-  const leadIndex = firstRetiree(plan.people);
-  const lead = plan.people[leadIndex];
-  if (r.gap <= 0) {
-    const segs: Segment[] = [
-      { text: "On the steady path, freedom in " },
-      { text: when, tone: "strong" },
-      { text: " is funded, with " },
-      { text: estimate(-r.gap), tone: "green" },
-      { text: " to spare" },
-    ];
-    if (r.earliestFreedom !== null && r.earliestFreedom < r.timeline.freedom) {
-      segs.push({ text: ", and today's saving could get you there by ", markets: true }, { text: monthLabelLong(r.earliestFreedom), tone: "strong", markets: true });
-    }
-    segs.push({ text: "." });
-    return segs;
-  }
-  const segs: Segment[] = [
-    { text: "On the steady path you're " },
-    { text: fundedPercent(r.fundedRatio), tone: "green" },
-    { text: " of the way to freedom in " },
-    { text: when, tone: "strong" },
-    { text: "." },
-  ];
-  if (r.requiredMonthly !== null) {
-    segs.push(
-      { text: " Save " },
-      { text: estimate(r.requiredMonthly), tone: "strong" },
-      { text: ` a month, ${estimate(r.requiredMonthly - plan.savings.monthlyContribution)} more than today, to fund it` },
-    );
-    if (r.earliestFreedom !== null) {
-      segs.push(
-        { text: ", or keep today's pace and go free in ", markets: true },
-        { text: monthLabelLong(r.earliestFreedom), tone: "strong", markets: true },
-        { text: ` (${nameOf(lead, leadIndex)} ${ageLabel(ageAt(lead, r.earliestFreedom))}).`, markets: true },
-      );
-    } else {
-      segs.push({ text: ". Today's pace doesn't get there before 80.", markets: true });
-    }
-  }
-  return segs;
-}
-
 /**
- * The three answers to "are we OK?", and what each one is. The headline is the first: how many of 100 simulated market
- * futures keep needs safe. The steady path (returns at the middle case every year) supports it; it is never the headline.
+ * The three answers to "are we OK?", and what each one is, worded in `glossary.ts`. The headline is the first: how many
+ * of 100 futures keep needs safe. The steady path (returns at the middle case every year) supports it; it is never the headline.
  */
 export const DEFINITIONS = {
-  needsSafe:
-    "Needs safe: in how many of 100 simulated market futures the built-in costs and your needs are paid every year of freedom. In the bad ones wants and wishes may be cut back.",
-  everything: "Everything funded: in how many of 100 simulated market futures the money lasts to the end of the plan with every goal paid, nothing cut.",
-  steady:
-    "Funded at the freedom date: your savings projected to that date, as a share of the nest egg freedom needs, if returns come in at the middle case every year. Shown at most 100%; anything above is room to spare.",
-  tier: "Funded: the share of this layer's cost that the steady path pays for, filling needs first, then wants, then wishes.",
+  needsSafe: define("needsSafe"),
+  everything: define("everythingFunded"),
+  steady: define("steadyPath"),
+  nestEgg: define("nestEggAtFreedom"),
+  income: define("incomeAtFreedom"),
+  annualCost: define("whatAYearCosts"),
+  nestEggNeeded: define("nestEggNeeded"),
+  runsOut: define("moneyRunsOut"),
+  monthly: define("savingNeeded"),
+  earliest: define("earliestFreedom"),
+  tier: define("funded"),
 } as const;
 
 /** The headline: needs safe in N of 100 futures, with everything funded beside it. */
@@ -88,17 +39,51 @@ export function futuresSegments(r: Result): Segment[] {
   ];
 }
 
-/** The steady path in one line: the supporting detail under the headline. */
-export function steadyPathSegments(r: Result): Segment[] {
+/**
+ * The steady path in one line: the supporting detail under the headline. `brief` leaves the dollars out, for a page
+ * that shows them in the same place (Overview's nest egg).
+ */
+export function steadyPathSegments(r: Result, brief = false): Segment[] {
   const when = monthLabelLong(r.timeline.freedom);
   const begun = r.timeline.freedom <= r.timeline.start;
-  if (r.gap <= 0 && begun) return [{ text: "On the steady path, everything is funded, with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
-  if (r.gap <= 0) return [{ text: "On the steady path, freedom is funded at " }, { text: when, tone: "strong" }, { text: ", with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
+  if (r.gap <= 0 && begun) return brief ? [{ text: "On the steady path, everything is funded." }] : [{ text: "On the steady path, everything is funded, with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
+  if (r.gap <= 0)
+    return brief
+      ? [{ text: "On the steady path, freedom is funded at " }, { text: when, tone: "strong" }, { text: "." }]
+      : [{ text: "On the steady path, freedom is funded at " }, { text: when, tone: "strong" }, { text: ", with " }, { text: estimate(-r.gap), tone: "green" }, { text: " to spare." }];
+  if (brief) return [{ text: "On the steady path, " }, { text: `${fundedPercent(r.fundedRatio)} funded`, tone: "strong" }, { text: begun ? "." : ` at ${when}.` }];
   return [
     { text: "On the steady path, " },
     { text: `${fundedPercent(r.fundedRatio)} funded`, tone: "strong" },
     { text: `${begun ? "" : ` at ${when}`}: ${estimate(r.gap)} short of the ${estimate(r.requirement.nestEgg)} it takes.` },
   ];
+}
+
+/**
+ * The same two lines as `futuresSegments` and `steadyPathSegments`, in the same order and words, for a change: each figure as
+ * it is now and as it would be ("Needs safe in 67 → 70 of 100 futures · everything funded in 17 → 21 · steady path 50% → 53% funded").
+ */
+export function changeSegments(from: Result, to: Result): Segment[] {
+  const futures = (r: Result) => Math.round(r.odds.lasts * 100);
+  const safe = (r: Result) => Math.min(100, Math.max(0, Math.round(r.odds.needsLast * 100)));
+  if (!to.odds.runs || !Number.isFinite(to.odds.needsLast)) return [{ text: "Working out how safe the needs are…", markets: true }];
+  return [
+    { text: "Needs safe in ", markets: true },
+    { text: `${safe(from)} → ${safe(to)}`, tone: "green", markets: true },
+    { text: ` of 100 futures · everything funded in ${futures(from)} → ${futures(to)} · steady path `, markets: true },
+    { text: `${fundedPercent(from.fundedRatio)} → ${fundedPercent(to.fundedRatio)}`, tone: "green" },
+    { text: " funded" },
+  ];
+}
+
+/** What the balance chart shows, in one line: the same words as its picture, so the text and the chart say the same. */
+export function balanceChartSays(r: Result): string {
+  if (r.years.length === 0) return "No years to show: the plan ends before today.";
+  const first = r.years[0].year;
+  const last = r.years.at(-1)!.year;
+  const peak = r.years.reduce((best, y) => (y.endBalance > best.endBalance ? y : best), r.years[0]);
+  const end = r.depletion !== null ? `, and the money runs out in ${monthLabelLong(r.depletion)}` : `, and ${estimate(Math.max(0, r.years.at(-1)!.endBalance))} is left at the end`;
+  return `Year-end balance on the steady path in today's dollars, ${first} to ${last}: it peaks at ${estimate(Math.max(0, peak.endBalance))} in ${peak.year}${end}.`;
 }
 
 const COUNT_WORD = ["no", "one", "two", "three"];
@@ -132,12 +117,6 @@ export function oddsWord(p: number): string {
   if (p >= 0.55) return "Uncertain";
   if (p >= 0.35) return "Unlikely";
   return "Very unlikely";
-}
-
-export function oddsSentence(r: Result): string {
-  const o = r.odds;
-  if (!o.runs) return "";
-  return `Across ${count(o.runs)} simulated market histories, needs are safe in ${percent(o.needsLast)} of them and everything is funded in ${percent(o.lasts)}.`;
 }
 
 /** One line of commentary for a year in the year-by-year view. */

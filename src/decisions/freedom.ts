@@ -104,7 +104,7 @@ function decide(ctx: DecisionContext): Decision[] {
       freedomOptions.push({
         id: "safe-date",
         label: `Freedom in ${monthLabel(t.freedom + shift)}, saving ${money(contribution)} a month`,
-        detail: `${duration(shift)} later: the earliest date that keeps needs safe in ${bar} futures.`,
+        detail: `${duration(shift)} later: the earliest freedom that keeps needs safe in ${bar} futures.`,
         apply: (p) => shiftRetirement(p, shift, today),
         caveat: `That's ${duration(shift)} more work${couple ? " for each of you" : ""}.`,
         reaches: true,

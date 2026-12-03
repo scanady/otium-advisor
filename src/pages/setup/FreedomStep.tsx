@@ -1,9 +1,12 @@
 import { useRef } from "react";
 import { Avatar } from "../../components/Avatar";
+import { CharCount } from "../../components/fields";
 import { RetirementDates } from "../../components/RetirementDates";
 import { nameOf } from "../../people";
 import { type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
+
+const VISION_MAX = 2000;
 
 const PROMPTS = [
   { label: "Where are you?", phrase: "I wake up in " },
@@ -43,10 +46,12 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
                 refs.current[i] = el;
               }}
               rows={5}
+              maxLength={VISION_MAX}
               value={person.vision}
               placeholder="Where are you? Who's there? What does an ordinary day feel like?"
               onChange={(e) => setVision(i, e.target.value)}
             />
+            <CharCount value={person.vision} max={VISION_MAX} />
             <div className="su-chips" role="group" aria-label={`Prompts for ${nameOf(person, i)}`}>
               {PROMPTS.map((pr) => (
                 <button key={pr.label} type="button" className="su-chip" onClick={() => insert(i, pr.phrase)}>

@@ -110,7 +110,7 @@ describe("reporting what opening a plan file had to change", () => {
         ['Account "IRA": kind', "mystery", "retirement-other", "text"],
         ["Assumptions: return before", 1.5, 0.05, "rate"],
         ['Goal "Travel": amount', null, 0, "money"],
-        ['Goal "Travel": start (whose retirement)', 1, 0, "person"],
+        ['Goal "Travel": start (who stops working)', 1, 0, "person"],
       ].sort(),
     );
   });

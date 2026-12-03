@@ -58,7 +58,7 @@ describe("the saver", () => {
 
 describe("opening the plan file", () => {
   it("says what is wrong with a file it can't open", () => {
-    expect(() => readPlanFile("{oops")).toThrow(/isn't valid JSON/);
+    expect(() => readPlanFile("{oops")).toThrow(/isn't a readable plan file/);
     expect(() => readPlanFile("null")).toThrow(/different version/);
     expect(() => readPlanFile(JSON.stringify({ ...samplePlan(), version: 4 }))).toThrow(/different version/);
     expect(() => readPlanFile(JSON.stringify({ ...samplePlan(), people: [] }))).toThrow(/no one in it/);

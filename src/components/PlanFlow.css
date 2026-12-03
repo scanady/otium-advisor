@@ -13,7 +13,7 @@
 
 .pflow__story {
   margin-bottom: 6px;
-  font-size: 15px;
+  font-size: var(--text-md);
   color: var(--ink);
   font-weight: 550;
 }
@@ -134,7 +134,7 @@
 }
 
 .pflow__label {
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   fill: var(--text);
   paint-order: stroke;
   stroke: var(--surface);
@@ -143,7 +143,7 @@
 }
 
 .pflow__label--tier {
-  font-size: 13.5px;
+  font-size: var(--text-base);
   stroke: none;
 }
 
@@ -207,7 +207,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: var(--text);
 }
 
@@ -220,7 +220,7 @@
 .pflow__swatch {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .pflow__swatch--income {
@@ -240,7 +240,7 @@
 }
 
 .pflow__focus {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--grey);
 }
 
@@ -265,7 +265,7 @@
 }
 
 .pflow-list__title {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 650;
   color: var(--grey);
 }
@@ -327,14 +327,14 @@
 
 .pflow-list__name {
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .pflow-list__value {
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
@@ -343,7 +343,7 @@
 
 .pflow-list__funded {
   grid-column: 1;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   color: var(--grey);
 }
 
@@ -355,7 +355,7 @@
   grid-column: 1 / -1;
   position: relative;
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--wash-2);
   overflow: hidden;
 }
@@ -366,7 +366,7 @@
   inset: 0 auto 0 0;
   width: var(--share);
   min-width: 3px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--c);
 }
 
@@ -384,7 +384,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .pflow-list__items .pflow-list__name {
@@ -393,7 +393,7 @@
 }
 
 .pflow-list__items .pflow-list__value {
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text);
 }
@@ -415,7 +415,7 @@
   aspect-ratio: 1;
   width: 100%;
   min-width: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-round);
   background: var(--red);
   transition: background-color 400ms ease-out;
 }
@@ -433,7 +433,7 @@
 }
 
 .futures__sum {
-  font-size: 15px;
+  font-size: var(--text-md);
   color: var(--ink);
 }
 
@@ -443,7 +443,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--text);
 }
 

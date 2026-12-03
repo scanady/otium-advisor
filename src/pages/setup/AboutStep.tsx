@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
 import { AnnualField, Field } from "../../components/fields";
+import { MIN_BIRTH_YEAR } from "./shared";
 import { nameOf } from "../../people";
 import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -43,6 +44,7 @@ export function AboutStep({
                 className="text-input"
                 value={person.name}
                 autoComplete="given-name"
+                maxLength={40}
                 aria-label={couple ? `First name, person ${i + 1}` : "First name"}
                 aria-invalid={seen[`n${i}`] && !person.name.trim() ? true : undefined}
                 onBlur={() => blur(`n${i}`)}
@@ -70,6 +72,7 @@ export function AboutStep({
                   inputMode="numeric"
                   maxLength={4}
                   placeholder="1980"
+                  autoComplete="bday-year"
                   aria-label={couple ? `Born, year, person ${i + 1}` : "Born, year"}
                   value={yearText[i] ?? ""}
                   aria-invalid={seen[`y${i}`] && !yearOk(i) ? true : undefined}
@@ -82,7 +85,7 @@ export function AboutStep({
                 />
               </Field>
             </div>
-            {seen[`y${i}`] && !yearOk(i) && <p className="su-hint">Enter a four-digit year, such as 1981.</p>}
+            {seen[`y${i}`] && !yearOk(i) && <p className="su-hint">Enter a four-digit year from {MIN_BIRTH_YEAR} to {today.getFullYear() - 18}, such as 1981.</p>}
             <Field
               label="Plan through age"
               hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95."

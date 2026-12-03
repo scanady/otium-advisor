@@ -1,6 +1,6 @@
-import { percent, plural } from "../../../format";
+import { dateShort, outOf100, plural } from "../../../format";
 import { type ReviewRecord } from "../../../plan";
-import { dateShort, fundedText } from "./shared";
+import { fundedText } from "./shared";
 
 export function CheckinHistory({ history }: { history: ReviewRecord[] }) {
   if (history.length === 0) return null;
@@ -9,10 +9,10 @@ export function CheckinHistory({ history }: { history: ReviewRecord[] }) {
     <section className="sec ci-hist" aria-labelledby="ci-hist-title">
       <div className="sec__head">
         <h2 className="sec__title" id="ci-hist-title">
-          Your reviews so far
+          Your check-ins so far
         </h2>
         <span className="sec__aside">
-          {history.length} {plural(history.length, "review", "reviews")}
+          {history.length} {plural(history.length, "check-in", "check-ins")}
         </span>
       </div>
       <ol className="ci-timeline">
@@ -23,12 +23,12 @@ export function CheckinHistory({ history }: { history: ReviewRecord[] }) {
               <span className="ci-timeline__dot" aria-hidden />
               <div className="ci-timeline__row">
                 <b>{dateShort(new Date(r.date))}</b>
-                <span className="tag">{r.kind === "setup" ? "Setup" : "Check-in"}</span>
+                <span className="tag">{r.kind === "setup" ? "Set up" : "Check-in"}</span>
                 <span className="ci-timeline__fig">
-                  <b className="num">{fundedText(r.snapshot.fundedRatio)}</b> funded
+                  steady path <b className="num">{fundedText(r.snapshot.fundedRatio)}</b> funded
                 </span>
                 <span className="ci-timeline__fig">
-                  <b className="num">{percent(r.snapshot.lasts)}</b> everything funded
+                  everything funded in <b className="num">{outOf100(r.snapshot.lasts)}</b>
                 </span>
                 <span className="ci-timeline__fig">
                   <b className="num">{n}</b> {plural(n, "change", "changes")}

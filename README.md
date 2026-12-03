@@ -19,7 +19,7 @@ Most people planning retirement end up with one of two things. One is a spreadsh
 
 Otium is built to answer exactly those:
 
-- **It starts from your life, not your accounts.** You list your goals (the home, the trips, helping the kids, what you leave behind) and mark each one a *need*, *want* or *wish*. Otium works out what they cost and whether you can pay for them.
+- **It starts from your life, not your accounts.** You list your goals (the home, the trips, helping the kids, what you leave behind) and mark each one a *need*, *want* or *wish*. Otium works out what they cost and whether you can fund them.
 - **It gives you one honest answer.** Instead of a single guess, it replays your plan through 1,000 possible markets: *"Your needs are safe in 67 of 100 futures."*
 - **It helps you decide, not just look.** Each decision (when to stop, how much to save, when to claim) shows its options side by side with their effect, recommends one and explains why.
 - **It's built for two.** Couples sit at one screen. Each partner says what matters in their own words, and nothing gets decided until both agree.
@@ -87,8 +87,9 @@ Change any goal, figure or decision and the answer updates at once. See [A tour 
 
 - **Freedom** — the time after work. Freedom starts when the first of you stops working.
 - **Needs, wants and wishes** — how much each goal matters. Otium prices them as layers, so you see which ones today's path pays for.
-- **Needs safe in N of 100 futures** — the headline. Your plan is replayed through 1,000 market histories; this is the share in which your needs stay funded.
-- **Steady path** — the plan with average returns every year. Useful for "what changes if…", never a substitute for the headline.
+- **Needs safe in N of 100 futures** — the headline. Your plan is replayed through 1,000 made-up market histories, shown as 100 futures; this is how many of them keep your needs funded.
+- **Futures** — the 1,000 made-up market histories your plan is replayed through, shown as 100 dots.
+- **Steady path** — the plan with returns at the middle case every year. Useful for "what changes if…", never a substitute for the headline.
 - **Today's dollars** — every figure is in today's money, so amounts decades out still mean something.
 - **Built-in costs** — costs nearly every household has whether or not they list them. Included by default, sourced, and adjustable.
 
@@ -97,8 +98,9 @@ The full method, including what isn't modelled, is in [How the model works](docs
 ## Private by construction
 
 - Runs on `127.0.0.1` only; nothing on the network can reach it.
-- No account, cloud, analytics, third-party fonts or scripts, and no AI calls.
+- No account, cloud, analytics, third-party fonts or scripts, and no AI calls. Nothing you type leaves this computer.
 - Your plan is one file, `data/plan.json`, in this folder. It is git-ignored and backed up to `data/backups/` each time the app starts.
+- Your browser, on this computer, also keeps a few working things that are never part of the plan: your theme; changes you haven't kept yet (slider changes on Overview, what-ifs in Explore, the option, ticks and note on a decision before it is decided); where you are in Set up and in a check-in (with a copy of the plan as it was when the check-in began); what you set aside with Not now or Ask a pro; the questions you've ticked and the notes beside them; a recovery copy of your plan, written only while saving is failing and removed when a save goes through; and, in IndexedDB, the last figures the advisor and the ranked moves worked out for your plan, reused only for the same plan on the same day. Clearing this site's data in your browser removes all of it and leaves your plan file as it is.
 
 Details, backups and how to restore or move your plan: [Your data](docs/your-data.md).
 
@@ -146,9 +148,24 @@ Develop against the made-up household, never your own plan:
 npm run sample     # http://127.0.0.1:5318, saved to .sample/ (runs alongside npm start)
 npm test
 npm run typecheck
+npm run check     # typecheck, every static check below, and the tests: run this before handing a change over
 ```
 
 Before changing a page, read [`PRODUCT.md`](PRODUCT.md) (who it's for, what it must do) and [`DESIGN.md`](DESIGN.md) (visual and interaction rules). Commands, code map and interface review: [Developing Otium](docs/development.md).
+
+### Reviewing the interface
+
+The findings that kept coming back in design reviews are checked on every change. `npm run check` runs them all, and each also runs alone, naming the file and line it fails on:
+
+| Command | Fails when |
+|---|---|
+| `npm run check:format` | a number or date is turned into text anywhere but `src/format.ts` (money is exact, an estimate has no cents, a rate has two decimals) |
+| `npm run check:tokens` | a stylesheet or inline style types a font size, line height, letter spacing, radius or colour instead of a `:root` token from `src/styles.css` |
+| `npm run check:words` | a string or JSX text uses a word `src/glossary.ts` says is never used for that thing ("retirement", "scenario", "success rate"…), a button says "OK", "Submit", "Yes" or "No", or a button label is in Title Case. Keep a phrase that is right where it is with `// words-ok: <reason>` |
+| `npm run check:links` | a `<button>` only changes the address (`onClick={() => go("decide")}`): somewhere to go is an `<a href>`. Keep one with `// links-ok: <reason>` |
+| `npm run check:confirm` | the browser's `confirm` dialog is used: removing happens at once and offers Undo |
+
+What only a rendered page can show is measured by the checks recipe in [`scripts/capture.md`](scripts/capture.md) (*Checks mode*). It opens every made-up household in `src/fixtures/households.ts` on every page, at 1440 and 390 wide, in light and in dark, and prints a pass/fail table: no sideways scroll, the tab title is `<Place> · Otium`, one `<h1>`, no `NaN` or `undefined` in the text, no control under 24px (44px on a phone) or without a name, and every text size one of the `--text-*` tokens. It runs with the eval `browser` tool against a throwaway dev server (port 5420, a plan file under `/tmp`), reads the page with the design skill's page probe and never touches `data/plan.json`; there is no `npm run` for it because no browser driver is a dependency. The same file's first recipe photographs the pages for a visual review.
 
 ## License
 

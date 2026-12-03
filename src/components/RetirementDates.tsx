@@ -18,11 +18,27 @@ function fromNow(m: Month, now: Month): string {
   return m > now ? `${duration(m - now)} from now` : `${duration(now - m)} ago`;
 }
 
+/** The sentence under the freedom date: who stops when, and how long the other keeps working. */
+export function retirementSummary(people: Person[], now: Month): string {
+  const couple = people.length > 1;
+  const months = people.map(retireMonth);
+  const first = firstRetiree(people);
+  const freedom = months[first];
+  const later = couple ? (first === 0 ? 1 : 0) : null;
+  const gap = later === null ? 0 : months[later] - freedom;
+  const begun = freedom <= now;
+  const name = (i: number) => nameOf(people[i], i);
+  if (!couple) return `${fromNow(freedom, now)}.`;
+  if (gap === 0) return begun ? "You both stopped working that month." : "You both stop working that month.";
+  if (months[later!] <= now) return `${name(first)} stopped working ${fromNow(freedom, now)}, ${name(later!)} ${fromNow(months[later!], now)}.`;
+  return `${begun ? `${name(first)} stopped working ${fromNow(freedom, now)}` : `When ${name(first)} stops working`}. ${name(later!)} keeps working ${duration(months[later!] - Math.max(freedom, now))} more, until ${monthLabelLong(months[later!])}.`;
+}
+
 /**
  * When each person stops working. Freedom starts with the first; whoever is still working
  * keeps earning and saving until they stop too.
  */
-export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+export function RetirementDates({ plan, update, showSummary = true }: { plan: Plan; update: UpdatePlan; /** The freedom date and who stops when, under the sliders; off where the page already says it above. */ showSummary?: boolean }) {
   const { people } = plan;
   const couple = people.length > 1;
   const today = useToday();
@@ -47,15 +63,6 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
   const bandFrac = (Math.min(to, Math.max(from, freedom)) - from) / (to - from);
   // The 59½ and 65 rules apply to whoever is youngest when withdrawals begin.
   const youngest = Math.min(...people.map((p) => ageAt(p, freedom)));
-
-  const begun = freedom <= now;
-  const name = (i: number) => nameOf(people[i], i);
-  let summary: string;
-  if (!couple) summary = `${fromNow(freedom, now)}.`;
-  else if (gap === 0) summary = begun ? "You both stopped working that month." : "You both stop working that month.";
-  else if (months[later!] <= now) summary = `${name(first)} stopped working ${fromNow(freedom, now)}, ${name(later!)} ${fromNow(months[later!], now)}.`;
-  else
-    summary = `${begun ? `${name(first)} stopped working ${fromNow(freedom, now)}` : `when ${name(first)} stops working`}. ${name(later!)} keeps working ${duration(months[later!] - Math.max(freedom, now))} more, until ${monthLabelLong(months[later!])}.`;
 
   return (
     <div className="rd">
@@ -131,11 +138,13 @@ export function RetirementDates({ plan, update }: { plan: Plan; update: UpdatePl
         </div>
       )}
 
-      <div className="rd-sum" aria-live="polite">
-        <span className="rd-sum__label">{freedom <= now ? "Freedom began" : "Freedom begins"}</span>
-        <b className="rd-sum__date">{monthLabelLong(freedom)}</b>
-        <span className="rd-sum__text">{summary}</span>
-      </div>
+      {showSummary && (
+        <div className="rd-sum" aria-live="polite">
+          <span className="rd-sum__label">{freedom <= now ? "Freedom began" : "Freedom begins"}</span>
+          <b className="rd-sum__date">{monthLabelLong(freedom)}</b>
+          <span className="rd-sum__text">{retirementSummary(people, now)}</span>
+        </div>
+      )}
 
       <p className="note">
         {youngest < 59.5

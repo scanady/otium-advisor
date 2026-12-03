@@ -4,14 +4,11 @@ import { Delta } from "../../../components/answer";
 import { addFromTemplate, removeGoal } from "../../../assets";
 import { AnnualAmount, NumberField } from "../../../components/fields";
 import { type Result } from "../../../engine";
-import { duration, estimate, money, monthLabel, percent, points, rate, signed } from "../../../format";
+import { duration, estimate, fundedPercent, futuresChange, money, monthLabel, outOf100, points, rate, signed } from "../../../format";
 import { PRESET_KEYS, matchingPreset, sameNumber } from "../../../presets";
 import { BASELINE_INFO, GOAL_TEMPLATES, newId, type BaselineCost, type Goal, type GoalTemplate, type Plan, type ReviewRecord, type Snapshot } from "../../../plan";
 import { expectedBalance, monthsBetween } from "../../../review";
 import type { UpdatePlan } from "../../types";
-
-export const dateLong = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-export const dateShort = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export function addMonths(d: Date, months: number): Date {
   const out = new Date(d);
@@ -41,8 +38,8 @@ export const figsOf = (r: Result): Figs => ({
   averageAnnualCost: r.averageAnnualCost,
 });
 
-export const fundedText = (ratio: number) => percent(Math.max(0, Math.min(ratio, 9.99)));
-export const fundedPct = (ratio: number) => Math.max(0, Math.min(ratio, 9.99)) * 100;
+export const fundedText = (ratio: number) => fundedPercent(ratio);
+export const fundedPct = (ratio: number) => Math.max(0, Math.min(ratio, 1)) * 100;
 
 /** How the savings compare with where last time's plan expected them to be. */
 export function health(plan: Plan, last: ReviewRecord | undefined, today: Date) {
@@ -200,17 +197,17 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
   const cards: { id: string; label: string; big: string; was?: string; delta?: ReactNode }[] = [
     {
       id: "funded",
-      label: "Funded",
+      label: "Steady path funded",
       big: fundedText(now.fundedRatio),
       was: then ? fundedText(then.fundedRatio) : undefined,
       delta: then && <Delta value={fundedPct(now.fundedRatio) - fundedPct(then.fundedRatio)} format={points} better="up" />,
     },
     {
       id: "lasts",
-      label: "Everything funded in markets",
-      big: marketsKnown ? percent(now.lasts) : "",
-      was: then ? percent(then.lasts) : undefined,
-      delta: then && marketsKnown && <Delta value={(now.lasts - then.lasts) * 100} format={points} better="up" />,
+      label: "Everything funded, in futures",
+      big: marketsKnown ? outOf100(now.lasts) : "",
+      was: then ? outOf100(then.lasts) : undefined,
+      delta: then && marketsKnown && <Delta value={(now.lasts - then.lasts) * 100} format={futuresChange} better="up" />,
     },
     {
       id: "nest",
@@ -221,7 +218,7 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
     },
     {
       id: "projected",
-      label: "Projected at freedom",
+      label: "Nest egg at freedom",
       big: estimate(now.projectedAtFreedom),
       was: then ? estimate(then.projectedAtFreedom) : undefined,
       delta: then && <Delta value={now.projectedAtFreedom - then.projectedAtFreedom} format={(n) => signed(n, estimate)} better="up" />,
