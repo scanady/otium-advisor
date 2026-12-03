@@ -527,8 +527,33 @@
   padding-top: 2px;
 }
 
-.ge-goal__edit {
+.ge-goal__actions {
   grid-area: edit;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ge-goal__move {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+
+@media (pointer: coarse), (max-width: 860px) {
+  .ge-goal__move {
+    min-width: 44px;
+  }
+}
+
+.ge-goal__share .ge-goal__funded[data-state="short"] {
+  color: var(--tier-want-ink);
+  font-weight: 600;
+}
+
+.ge-cut__lead {
+  max-width: 62ch;
+  margin-bottom: 12px;
 }
 
 .ge-goal__chev {
@@ -881,6 +906,7 @@
   .ge-goal__share {
     padding-top: 0;
     text-align: left;
+    white-space: normal;
   }
 
   .ge-goal__share b,

@@ -40,6 +40,15 @@ export type Priority = "need" | "want" | "wish";
 /** One person's view of a goal; "skip" means they would leave it out. */
 export type Vote = Priority | "skip";
 
+/**
+ * What can be cut when money runs short, apart from built-in costs and needs, which are never cut.
+ * "legacy" is what you leave behind (counts only when the household chose to leave a set amount or the savings intact).
+ */
+export type CutLayer = "wish" | "want" | "legacy";
+export const CUT_LAYERS: CutLayer[] = ["wish", "want", "legacy"];
+/** Cut first to last: wishes, then wants, then what you leave. */
+export const DEFAULT_CUT_ORDER: readonly CutLayer[] = ["wish", "want", "legacy"];
+
 export type GoalCategory = "living" | "home" | "property" | "travel" | "health" | "family" | "giving" | "other";
 
 export interface Goal {
@@ -414,6 +423,11 @@ export interface Plan {
   sources: Record<string, FigureSource>;
   /** What "best" means when the advisor compares options. */
   objective: Objective;
+  /**
+   * What goes first when money runs short, first to last: every layer exactly once. Built-in costs
+   * and needs are never cut and can't be reordered. Within a layer, goals are cut last-listed first.
+   */
+  cutOrder: CutLayer[];
   /** Every decision recorded on the Decisions page, oldest first; the latest per key stands. */
   decisions: DecisionRecord[];
   /** How the household's tax is worked out and managed; see taxplan.ts. */
@@ -432,19 +446,22 @@ export interface FigureSource {
 }
 
 /**
- * How options are ranked, in order: needs last in at least `needsSafe` of market histories;
- * then everything funded, at the earliest freedom date; then the most left for heirs after their tax.
+ * How options are ranked, in order: needs met in at least `needsHold` of market histories (the
+ * worse-market bar); then the most funded, at the earliest freedom date; then the most left for heirs after their tax.
  */
 export interface Objective {
-  /** 0–1 */
-  needsSafe: number;
+  /**
+   * 0–1: the share of market histories in which built-in costs and needs must still be met. At 0.9
+   * that is "needs are met even in a worse market (1 in 10)". Saved as `needsSafe` before the freedom answer.
+   */
+  needsHold: number;
   /** The most you could save a month until you stop working; null when unknown. */
   maxMonthlySaving: number | null;
   /** True while the figure follows take-home pay (see derive.ts); typing your own turns it off. */
   maxMonthlySavingAuto: boolean;
 }
 
-export const DEFAULT_OBJECTIVE: Objective = { needsSafe: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: true };
+export const DEFAULT_OBJECTIVE: Objective = { needsHold: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: true };
 
 /**
  * conventional: cash, then brokerage, then pre-tax accounts, then Roth, then HSA.
@@ -504,11 +521,51 @@ export interface InvestingSettings {
 
 export const DEFAULT_INVESTING: InvestingSettings = { stocksAfter: 0.6, guardrail: null };
 
-/** Figures an option produced, for comparing then with now. */
+/** One goal, or what you leave (id "@leave"), and how much of it is funded (0–1), by name so a record still reads after the goal is gone. */
+export interface MetricItem {
+  id: string;
+  name: string;
+  funded: number;
+}
+
+/** What one named market (a worse one, 1 in 10; a better one, 1 in 4) does with an option. */
+export interface MarketFunds {
+  /** Built-in costs and needs are met. */
+  needs: boolean;
+  /** The core holds: needs, wants and what you leave. */
+  core: boolean;
+  /** How much is funded, for comparing options: built-in costs and needs count one, each goal as funded (a history funds a goal or not), what you leave as the share kept. */
+  funds: number;
+  /** What gets cut, first cut first. Needs aren't listed (see `needs`). */
+  cuts: MetricItem[];
+  /** What is funded here beyond the planned path, in pay order. */
+  adds: MetricItem[];
+  /** What you'd leave here against what you set out to, today's dollars; null when you spend it all. */
+  leave: { amount: number; planned: number } | null;
+  /** The month the first cut bites; null when nothing is cut. */
+  from: number | null;
+  /** The month built-in costs and needs can't be paid; null when they can. */
+  needsFrom: number | null;
+}
+
+/** Figures an option produced, for comparing then with now: the freedom answer's two dimensions. */
 export interface DecisionMetrics {
-  fundedRatio: number;
-  lasts: number;
-  needsLast: number;
+  /** On your plan: 0–1, how much of the core the steady path funds. */
+  coreOnPlan: number;
+  /** On your plan: 0–1, how much of built-in costs and needs the steady path funds. */
+  needsOnPlan: number;
+  /** On your plan: what is not fully funded, first cut first. */
+  planCuts: MetricItem[];
+  /** On your plan: how much of the wishes the steady path funds, 0–1; null with no wishes. */
+  wishesOnPlan: number | null;
+  /** 0–1: the share of market histories where the core holds. */
+  coreHolds: number;
+  /** 0–1: the share of market histories where built-in costs and needs are met; the worse-market bar (`objective.needsHold`) is checked against it. */
+  needsHold: number;
+  /** The worse market (1 in 10). */
+  worse: MarketFunds;
+  /** The better market (1 in 4). */
+  better: MarketFunds;
   /** Freedom date, months since year 0. */
   freedom: number;
   /** What's left for heirs after their tax, today's dollars, steady path. */
@@ -564,15 +621,27 @@ export interface Snapshot {
   monthlyContribution: number;
   /** Real annual return while saving, after fees, that the plan assumed then. */
   returnBefore: number;
-  fundedRatio: number;
-  /** Chance the money lasts, 0–1. */
-  lasts: number;
+  /** On your plan: 0–1, how much of the core the steady path funded. Null in a record made before the freedom answer. */
+  coreCoverage: number | null;
+  /** 0–1: the share of market histories in which the core held. Null before the freedom answer, and when the histories hadn't run. */
+  coreHolds: number | null;
   nestEgg: number;
   projectedAtFreedom: number;
   requiredMonthly: number | null;
   /** Freedom date, months since year 0. */
   freedomMonth: number;
   averageAnnualCost: number;
+  /**
+   * The warning line then, one balance per year (year-end, today's dollars): the next check-in holds the invested total against it.
+   * Null in a record made before it, and when the market runs hadn't been worked out.
+   */
+  warningLine: WarningPoint[] | null;
+}
+
+/** One year of a warning line. */
+export interface WarningPoint {
+  year: number;
+  amount: number;
 }
 
 export interface ReviewRecord {
@@ -994,12 +1063,25 @@ function cleanObjective(v: unknown): Objective {
   const w = "Savings objective";
   const r = isRaw(v) ? v : {};
   const maxMonthlySaving = num(w, r, "maxMonthlySaving", null);
+  // Saved as `needsSafe` before the freedom answer: the same figure, renamed.
+  const { needsSafe: _renamed, ...rest } = r;
+  const saved = r.needsHold !== undefined ? "needsHold" : "needsSafe";
   return {
-    ...r,
-    needsSafe: num(w, r, "needsSafe", DEFAULT_OBJECTIVE.needsSafe, UNIT),
+    ...rest,
+    needsHold: num(w, r, saved, DEFAULT_OBJECTIVE.needsHold, UNIT),
     maxMonthlySaving,
     maxMonthlySavingAuto: typeof r.maxMonthlySavingAuto === "boolean" ? r.maxMonthlySavingAuto : maxMonthlySaving === null,
   };
+}
+
+/** Every layer exactly once: the saved order with anything unknown or repeated dropped, then what's missing in the default order. Nothing saved is the default. */
+function cleanCutOrder(v: unknown): CutLayer[] {
+  if (v === undefined) return [...DEFAULT_CUT_ORDER];
+  const saved = Array.isArray(v) ? v : [];
+  const kept = saved.filter((l, i): l is CutLayer => CUT_LAYERS.includes(l as CutLayer) && saved.indexOf(l) === i);
+  const order = [...kept, ...DEFAULT_CUT_ORDER.filter((l) => !kept.includes(l))];
+  if (order.length !== saved.length || order.some((l, i) => l !== saved[i])) repaired("Cut order", Array.isArray(v) ? saved.join(", ") : v, order.join(", "));
+  return order;
 }
 
 function cleanInvesting(v: unknown): InvestingSettings {
@@ -1037,14 +1119,22 @@ function cleanSnapshot(v: unknown, w: string): Snapshot {
     balance: num(w, r, "balance", 0),
     monthlyContribution: num(w, r, "monthlyContribution", 0),
     returnBefore: num(w, r, "returnBefore", 0),
-    fundedRatio: num(w, r, "fundedRatio", 0),
-    lasts: num(w, r, "lasts", 0),
+    coreCoverage: num(w, r, "coreCoverage", null),
+    coreHolds: num(w, r, "coreHolds", null),
     nestEgg: num(w, r, "nestEgg", 0),
     projectedAtFreedom: num(w, r, "projectedAtFreedom", 0),
     requiredMonthly: num(w, r, "requiredMonthly", null),
     freedomMonth: num(w, r, "freedomMonth", 0),
     averageAnnualCost: num(w, r, "averageAnnualCost", 0),
+    warningLine: cleanWarningLine(r.warningLine),
   };
+}
+
+/** A saved warning line: the years that read as a year and an amount, in order; null when none do. */
+function cleanWarningLine(v: unknown): WarningPoint[] | null {
+  if (!Array.isArray(v)) return null;
+  const points = v.flatMap((p): WarningPoint[] => (isRaw(p) && figure(p.year) !== null && figure(p.amount) !== null ? [{ year: Math.round(p.year as number), amount: p.amount as number }] : []));
+  return points.length ? points.sort((a, b) => a.year - b.year) : null;
 }
 
 function cleanReviews(v: unknown): Reviews {
@@ -1084,7 +1174,8 @@ function cleanDecision(r: Raw): DecisionRecord {
     provisional: r.provisional === true,
     agreed: Array.isArray(r.agreed) ? r.agreed.map(Boolean) : [],
     note: text(r.note),
-    metrics: m && { ...m, fundedRatio: num(w, m, "fundedRatio", 0), lasts: num(w, m, "lasts", 0), needsLast: num(w, m, "needsLast", 0), freedom: num(w, m, "freedom", 0), legacy: num(w, m, "legacy", 0) },
+    // Records made before the freedom answer hold figures of the old kind (needs safe, everything funded): they price nothing now.
+    metrics: m && typeof m.coreOnPlan === "number" && isRaw(m.worse) && isRaw(m.better) ? ({ ...m, coreOnPlan: num(w, m, "coreOnPlan", 0), needsOnPlan: num(w, m, "needsOnPlan", 1), coreHolds: num(w, m, "coreHolds", 0), needsHold: num(w, m, "needsHold", 0), freedom: num(w, m, "freedom", 0), legacy: num(w, m, "legacy", 0) } as DecisionMetrics) : null,
     basis: text(r.basis),
     actions: uniqueIds(
       rawList(r.actions, `${w}: actions`).map(
@@ -1160,6 +1251,7 @@ function buildPlan(input: unknown): Plan {
     reviews: cleanReviews(saved.reviews),
     sources: cleanSources(saved.sources),
     objective: cleanObjective(saved.objective),
+    cutOrder: cleanCutOrder(saved.cutOrder),
     decisions: uniqueIds(rawList(saved.decisions, "Decisions").map(cleanDecision), (d) => `Decision "${d.question}"`),
     tax,
     investing: cleanInvesting(saved.investing),
@@ -1209,7 +1301,7 @@ export const ASSUMPTION_PRESETS: AssumptionPreset[] = [
   {
     id: "cautious",
     label: "Cautious",
-    summary: "Lower returns than the long-run past. Good for testing whether needs are safe.",
+    summary: "Lower returns than the long-run past. Good for testing whether the core holds.",
     values: { returnBefore: 0.04, returnAfter: 0.03, volatilityBefore: 0.16, volatilityAfter: 0.11, inflation: 0.035 },
   },
   {
@@ -1308,6 +1400,7 @@ export function samplePlan(): Plan {
     reviews: { cadenceMonths: 6, history: [] },
     sources: {},
     objective: { ...DEFAULT_OBJECTIVE },
+    cutOrder: [...DEFAULT_CUT_ORDER],
     decisions: [],
     tax: { ...DEFAULT_TAX, homes: [{ state: "FL", from: null }], homeSaid: true },
     investing: { ...DEFAULT_INVESTING },

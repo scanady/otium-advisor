@@ -615,3 +615,26 @@ details.yr-foot summary {
     min-height: 44px;
   }
 }
+
+/* The year a worse market (1 in 10) first has to cut: marked in the table, the cards and the hero. */
+.yr-hero__verdict--worse {
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hero-line);
+  color: var(--on-hero-2);
+}
+
+.yr-row.is-worse:not(.is-out):not(.is-freedom) {
+  --row-bg: var(--tier-want-soft);
+}
+
+.yr-worse {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--tier-want-ink);
+  font-weight: 600;
+}
+
+.yr-card.is-worse {
+  background: var(--tier-want-soft);
+}

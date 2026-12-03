@@ -90,9 +90,9 @@ describe("one price for each option", () => {
     const lever: Lever = { id: "save-more", label: "", detail: "", advisor: "you", apply: (p) => ({ ...p, savings: { ...p.savings, monthlyContribution: p.savings.monthlyContribution + 1_000 } }) };
     const [impact] = evaluateLevers(sample, [lever], today);
     const option = decisionMetrics(lever.apply(sample), today);
-    expect(impact.metrics.fundedRatio).toBe(option.fundedRatio);
-    expect(impact.metrics.lasts).toBe(option.lasts);
-    expect(measure(sample, today).lasts).toBe(project(sample, { today, skipEarliest: true }).odds.lasts);
+    expect(impact.metrics.needsLast).toBe(option.needsHold);
+    expect(impact.metrics.fundedRatio).toBe(project(lever.apply(sample), { today, skipEarliest: true }).fundedRatio);
+    expect(measure(sample, today).needsLast).toBe(project(sample, { today, skipEarliest: true }).odds.needsLast);
   });
 
   it("the survivor files single the year after the first death", () => {
@@ -131,9 +131,7 @@ describe("each version of the plan pays its own tax", () => {
     const all = project(sample, { today, skipEarliest: true });
     const needsOnly: Plan = { ...sample, goals: sample.goals.filter((g) => g.priority === "need") };
     const alone = project(needsOnly, { today, skipEarliest: true });
-    expect(Math.abs(all.odds.needsLast - alone.odds.lasts)).toBeLessThan(0.03);
-    const needsTier = all.tiers.find((x) => x.tier === "need")!;
-    expect(Math.abs(needsTier.cumulativeNestEgg - alone.requirement.nestEgg) / alone.requirement.nestEgg).toBeLessThan(0.03);
+    expect(Math.abs(all.odds.needsLast - alone.odds.needsLast)).toBeLessThan(0.03);
   });
 
   it("the early-death check's tax follows the survivor's plan, and lost saving isn't a withdrawal", () => {

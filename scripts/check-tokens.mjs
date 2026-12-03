@@ -101,8 +101,14 @@ function bare(value) {
 
 const problems = [];
 for (const f of files) {
-  const css = withoutComments(readFileSync(f, "utf8"));
+  const raw = readFileSync(f, "utf8");
+  const rawLines = raw.split("\n");
+  const css = withoutComments(raw);
   for (const { prop, value, line } of declarations(css)) {
+    // No scrolling inside a view: a box that scrolls on its own needs `/* scroll-ok: why */` on its line or the one above.
+    if (/^overflow(-y)?$/.test(prop) && /\b(auto|scroll)\b/.test(value) && !/scroll-ok:/.test(`${rawLines[line - 2] ?? ""}${rawLines[line - 1]}`)) {
+      problems.push(`${f}:${line}: a box that scrolls inside the view: let the page scroll instead, or mark it /* scroll-ok: why */\n    ${prop}: ${value}`);
+    }
     const rest = bare(value).replace(/!important/i, "").trim();
     const flag = (why) => problems.push(`${f}:${line}: ${why}\n    ${prop}: ${value}`);
     if (SHAPE.test(prop)) {
@@ -135,4 +141,4 @@ if (problems.length) {
   console.error(`${problems.length} design value${problems.length === 1 ? "" : "s"} typed outside the :root tokens:\n\n${problems.join("\n")}`);
   process.exit(1);
 }
-console.log(`check:tokens: ${files.length} stylesheets and ${sources.length} components, every type size, line height, tracking, radius and colour is a token`);
+console.log(`check:tokens: ${files.length} stylesheets and ${sources.length} components, every type size, line height, tracking, radius and colour is a token, and nothing scrolls inside a view`);

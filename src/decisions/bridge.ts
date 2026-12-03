@@ -4,7 +4,6 @@ import { ageLabel, estimate, money, monthLabel } from "../format";
 import { nameOf } from "../people";
 import { type Plan } from "../plan";
 import { r2, setBaseline } from "./helpers";
-import { funded } from "./objective";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
 
 /** The years under 59½ at freedom, and roughly what they cost beyond income, to the nearest thousand. */
@@ -127,7 +126,7 @@ function decide(ctx: DecisionContext): Decision[] {
       advise: (ev) => {
         const m = ev.find((e) => e.option.id === "employer")?.metrics;
         const k = ev.find((e) => e.option.id === "marketplace")?.metrics;
-        const pts = m && k ? Math.round((funded(m) - funded(k)) * 100) : null;
+        const pts = m && k ? Math.round((m.coreOnPlan - k.coreOnPlan) * 100) : null;
         if (own.length)
           return {
             recommended: "own-goal",
@@ -137,7 +136,7 @@ function decide(ctx: DecisionContext): Decision[] {
         return {
           recommended: "marketplace",
           reason: "Unless an employer has promised retiree cover in writing, plan on buying it. It's one of the largest costs of stopping before 65.",
-          flip: pts !== null && pts > 0 ? `If an employer covers you, dropping the estimate adds about ${pts} ${pts === 1 ? "point" : "points"} of funding.` : null,
+          flip: pts !== null && pts > 0 ? `If an employer covers you, dropping the estimate adds about ${pts} ${pts === 1 ? "point" : "points"} to how much of the core your plan funds.` : null,
         };
       },
       urgency: on ? "soon" : "now",

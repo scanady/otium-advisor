@@ -1,7 +1,8 @@
 import { availableLevers } from "../engine";
-import { estimate, money, outOf100 } from "../format";
+import { chancePercent, estimate, fundedPercent, money } from "../format";
 import { r2 } from "./helpers";
-import { safe, pct, firstSafe } from "./objective";
+import { meetsBars, needsLastWords } from "./answer";
+import { firstMeeting, standingText } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
 
 function decide(ctx: DecisionContext): Decision[] {
@@ -28,7 +29,7 @@ function decide(ctx: DecisionContext): Decision[] {
       ...(half ? [{ id: "half", label: "Leave half the principal", detail: "Still passes on wealth, and lets you spend part of it.", apply: half.apply }] : []),
       { id: "spend", label: "Spend it over your lives", detail: "Whatever's left, plus the home, passes on.", apply: (p) => ({ ...p, legacy: { ...p.legacy, mode: "spend" } }), current: plan.legacy.mode === "spend" },
     ],
-    advise: (ev, obj) => firstSafe(ev, obj, legacyOrder, (e) => `It's what you intend, and needs are still safe in ${outOf100(e.metrics!.needsLast)} futures. Heirs would get about ${estimate(e.metrics!.legacy)} after their tax.`),
+    advise: (ev, obj) => firstMeeting(ev, obj, legacyOrder, (e) => `It's what you intend, and both bars hold. ${standingText(e.metrics!)} Heirs would get about ${estimate(e.metrics!.legacy)} after their tax.`),
     basisOf: ({ plan: p }) => JSON.stringify([p.legacy, r2(p.savings.balance)]),
     revisitMonths: 24,
   });
@@ -50,7 +51,7 @@ function decide(ctx: DecisionContext): Decision[] {
         { id: "stay", label: "Stay", detail: "Keep it for life; it passes on with everything else.", current: true },
         { id: "downsize", label: downsizeLever.label, detail: downsizeLever.detail, apply: downsizeLever.apply },
       ],
-      advise: (ev, obj) => firstSafe(ev, obj, ["stay", "downsize"], (e) => `Needs are safe staying put (${outOf100(e.metrics!.needsLast)} futures). Downsizing is a choice about how you want to live, not one the money forces.`),
+      advise: (ev, obj) => firstMeeting(ev, obj, ["stay", "downsize"], (e) => `Both bars hold staying put. ${standingText(e.metrics!)} Downsizing is a choice about how you want to live, not one the money forces.`),
       urgency: "later",
       leverId: "downsize",
       questions: [
@@ -83,8 +84,8 @@ function decide(ctx: DecisionContext): Decision[] {
         const planned = ev.find((e) => e.option.id === "planned")?.metrics;
         const later = ev.find((e) => e.option.id === "later")?.metrics;
         if (!planned || !later) return { recommended: null, reason: "Working out the figures…", flip: null };
-        if (safe(planned, obj) && planned.fundedRatio >= 1) return { recommended: "planned", reason: `Everything is funded and needs are safe (${outOf100(planned.needsLast)} futures) buying when you planned. Enjoy it sooner.`, flip: `Waiting raises the share of market histories with everything funded from ${outOf100(planned.lasts)} to ${outOf100(later.lasts)}.` };
-        return { recommended: "later", reason: `Buying five years later takes funding from ${pct(planned.fundedRatio)} to ${pct(later.fundedRatio)}, and needs are safe in ${outOf100(later.needsLast)} futures.`, flip: "Renting there for a few summers first is a way to test the place before buying." };
+        if (meetsBars(planned, obj)) return { recommended: "planned", reason: `Both bars hold buying when you planned. ${standingText(planned)} Enjoy it sooner.`, flip: `Waiting takes the core holding to the end in ${chancePercent(planned.coreHolds)} of market runs to ${chancePercent(later.coreHolds)}.` };
+        return { recommended: "later", reason: `Buying five years later takes the core on your plan from ${fundedPercent(planned.coreOnPlan)} to ${fundedPercent(later.coreOnPlan)} funded. Then ${needsLastWords(later)}.`, flip: "Renting there for a few summers first is a way to test the place before buying." };
       },
       basisOf: ({ plan: p }) => JSON.stringify(p.goals.filter((g) => g.frequency === "once").map((g) => [g.id, r2(g.amount * g.count), g.start])),
       revisitMonths: 12,

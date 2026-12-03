@@ -1,4 +1,6 @@
-import { Delta } from "../../../components/answer";
+import { Define, Delta } from "../../../components/answer";
+import { DEFINITIONS } from "../../../narrative";
+import { trackingOf } from "../../../review";
 import { ImportExport } from "../../../components/ImportExport";
 import { SavingsEditor } from "../../../components/SavingsEditor";
 import { AssetsEditor } from "../../../components/AssetsEditor";
@@ -11,6 +13,7 @@ import { type Ctx, health } from "./shared";
 export function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: Ctx & { sameOk: boolean; setSameOk: (v: boolean) => void }) {
   const h = health(plan, last, today);
   const then = last?.snapshot;
+  const track = trackingOf(plan, today);
   const needsEntry = h !== null && h.months >= 1 && h.untouched && !sameOk;
   const scale = h ? Math.max(h.expected, h.actual, 1) : 1;
   return (
@@ -96,6 +99,19 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
                 {h.state === "behind" &&
                   "Behind plan. Markets did worse than the plan assumed, you saved less than planned, or you took some money out. One stretch of markets isn't a verdict; the numbers on the right show what it does to your chances."}
               </p>
+              {track && (
+                <div className={`ci-warn${track.under ? " ci-warn--under" : ""}`} aria-live="polite">
+                  <p>
+                    <b>{track.under ? "Under the warning line." : "On or above the warning line."}</b>{" "}
+                    <Define term="Warning line">{DEFINITIONS.warning}</Define>
+                  </p>
+                  <p>
+                    {track.under
+                      ? `Your invested total, ${estimate(track.balance)}, is under the ${estimate(track.line)} the line asks for today. That is the path of a worse market, not a verdict. The moves that help are on the agenda, under Now.`
+                      : `Your invested total, ${estimate(track.balance)}, is at or above the ${estimate(track.line)} the line asks for today: you are on or near your plan's path.`}
+                  </p>
+                </div>
+              )}
               {h.months >= 1 && then && (
                 <p className="note">
                   Last time's plan started from {money(then.balance)}, added {money(then.monthlyContribution)} a month for {Math.round(h.months)} {plural(Math.round(h.months), "month", "months")}

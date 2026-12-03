@@ -51,6 +51,12 @@
   color:var(--ink);
 }
 
+/* The cut order sits on a wash here: its rows lift off it. */
+.dc-group .cut-order__fixed,
+.dc-group .cut-order__row {
+  background:var(--surface);
+}
+
 .dc-ask {
   gap:8px;
   display:grid;
@@ -435,15 +441,11 @@
 
 /* ---- The agenda */
 
+/* The agenda scrolls with the page, never inside itself (no scroll within a view). */
 .gd-agenda {
-  position: sticky;
-  top: 84px;
   display: grid;
   gap: 14px;
-  max-height: calc(100vh - 104px);
   padding: 14px 10px 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .gd-group {
@@ -748,7 +750,7 @@
 /* ---- The options, priced side by side */
 
 .gd-options {
-  --gd-cols: 22px minmax(0, 1.5fr) minmax(0, 3fr);
+  --gd-cols: 22px minmax(0, 1.2fr) minmax(0, 3.2fr);
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -846,7 +848,7 @@
   color: var(--amber-ink);
 }
 
-/* Nothing keeps needs safe at the household's bar: said first, plainly. */
+/* Nothing meets both bars: said first, plainly. */
 .gd-short {
   display: grid;
   gap: 6px;
@@ -923,11 +925,34 @@
 }
 
 .gd-opt__fig {
-  font-size: var(--text-md);
-  font-weight: 650;
+  font-size: var(--text-base);
+  line-height: var(--lh-snug);
   font-variant-numeric: tabular-nums lining-nums;
-  letter-spacing: var(--track-title);
   color: var(--ink);
+}
+
+.gd-opt__fig b {
+  font-weight: 650;
+  letter-spacing: var(--track-title);
+}
+
+.gd-opt__fig small {
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+/* Where a bar is met, green; missed, amber (never red: this is a choice being weighed). */
+.gd-opt__fig--good b {
+  color: var(--green-ink);
+}
+
+.gd-opt__fig--plain b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.gd-opt__fig--short b {
+  color: var(--amber-ink);
 }
 
 .gd-opt__fig::before {
@@ -1516,9 +1541,6 @@
   }
 
   .gd-agenda {
-    position: static;
-    max-height: none;
-    overflow: visible;
     padding: 12px 8px;
   }
 

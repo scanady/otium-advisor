@@ -19,15 +19,20 @@
   min-width: 0;
 }
 
+/* The results scroll with the page, never inside themselves (no scroll within a view). The headline alone stays
+   in view while you work down the controls, so a change always shows its effect. */
 .wi-side__inner {
-  position: sticky;
-  top: 76px;
   display: grid;
   gap: 16px;
-  max-height: calc(100vh - 92px);
+  align-content: start;
+  min-height: 100%;
   padding: 4px 8px 14px 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+}
+
+.wi-side__inner > .wi-hero {
+  position: sticky;
+  top: 76px;
+  z-index: 1;
 }
 
 /* ------------------------------------------------------------ outcome hero */
@@ -587,10 +592,11 @@
   }
 
   .wi-side__inner {
-    position: static;
-    max-height: none;
     padding: 0;
-    overflow: visible;
+  }
+
+  .wi-side__inner > .wi-hero {
+    position: relative;
   }
 
   .wi-side .outcome {

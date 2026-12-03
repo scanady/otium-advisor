@@ -30,10 +30,10 @@ export const ASSUMPTION_LABEL: Record<AssumptionKey, string> = {
 
 /** The answers a change is measured on, from the same 1,000 market histories as the headline. */
 export interface Snap {
-  /** Share of the nest egg funded on the steady path, at most 1: past that is room to spare, not funding. */
-  funded: number;
-  needsSafe: number;
-  lasts: number;
+  /** Share of the core (built-in costs, needs, wants, what you leave) your plan funds, at most 1: past that is room to spare, not funding. */
+  coreCoverage: number;
+  /** Share of the market runs in which built-in costs and needs last to the end; NaN until they run. */
+  needsHold: number;
   monthly: number | null;
   nestEgg: number;
   earliest: Month | null;
@@ -48,14 +48,15 @@ export interface Snap {
 
 export const snap = (p: Plan, today: Date, earliest = false): Snap => {
   const r = project(p, { runs: LEVER_RUNS, skipEarliest: !earliest, today });
-  return { funded: Math.min(1, r.fundedRatio), needsSafe: r.odds.needsLast, lasts: r.odds.lasts, monthly: r.requiredMonthly, nestEgg: r.projectedAtFreedom, earliest: r.earliestFreedom, depletion: r.depletion, annualCost: r.averageAnnualCost, needed: r.requirement.nestEgg, income: r.incomeAtFreedom };
+  return { coreCoverage: r.onPlan.coreCoverage, needsHold: r.odds.markets?.needsHold ?? NaN, monthly: r.requiredMonthly, nestEgg: r.projectedAtFreedom, earliest: r.earliestFreedom, depletion: r.depletion, annualCost: r.averageAnnualCost, needed: r.requirement.nestEgg, income: r.incomeAtFreedom };
 };
 
 /** How far one answer moves between two snaps, in the units the page shows: points of 100, dollars, months. */
 export interface Sensitivity {
-  funded: number;
-  needsSafe: number;
-  lasts: number;
+  /** Points of core funded on your plan. */
+  coreCoverage: number;
+  /** Points of chance that needs last to the end across the market runs. */
+  needsHold: number;
   monthly: number | null;
   nestEgg: number;
   /** Months later (negative: sooner) the earliest freedom lands; "none" when it slips out of reach; null when it isn't worked out or was out of reach already. */
@@ -70,9 +71,8 @@ export interface Sensitivity {
 }
 
 export const difference = (b: Snap, s: Snap): Sensitivity => ({
-  funded: (s.funded - b.funded) * 100,
-  needsSafe: (s.needsSafe - b.needsSafe) * 100,
-  lasts: (s.lasts - b.lasts) * 100,
+  coreCoverage: (s.coreCoverage - b.coreCoverage) * 100,
+  needsHold: (s.needsHold - b.needsHold) * 100,
   monthly: s.monthly !== null && b.monthly !== null ? s.monthly - b.monthly : null,
   nestEgg: s.nestEgg - b.nestEgg,
   earliest: b.earliest === null ? null : s.earliest === null ? "none" : s.earliest - b.earliest,

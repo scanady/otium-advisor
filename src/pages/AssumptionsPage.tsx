@@ -6,7 +6,8 @@ import { NumberField, Segmented } from "../components/fields";
 import { PageTabs } from "../components/PageTabs";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
 import { MAX_RUNS } from "../engine";
-import { count, estimate, futuresChange, money, percent, points, rate, signed } from "../format";
+import { count, estimate, chanceChange, money, percent, points, rate, signed } from "../format";
+import { reach } from "../drivers";
 import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type GoalCategory } from "../plan";
 import type { PageProps } from "./types";
 import { decideAt, hrefTo } from "../routes";
@@ -49,13 +50,13 @@ const FIELDS: FieldSpec[] = (
 function explanation(key: Key, a: Assumptions): string {
   switch (key) {
     case "returnBefore":
-      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of futures do better and half worse. ${rate(a.returnBefore)} here is about ${rate((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
+      return `Typical yearly growth of your investments before freedom, after inflation: the median year over a long run, so half of markets do better and half worse. ${rate(a.returnBefore)} here is about ${rate((1 + a.returnBefore) * (1 + a.inflation) - 1)} before inflation.`;
     case "returnAfter":
       return `Typical (median) yearly growth once you're drawing the money down. It is usually lower than while saving because most people hold safer investments by then. About ${rate((1 + a.returnAfter) * (1 + a.inflation) - 1)} before inflation.`;
     case "volatilityBefore":
       return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady path; it widens the range of outcomes.`;
     case "volatilityAfter":
-      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns "everything funded" into a number of futures out of 100.`;
+      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns your plan into a chance across 100 markets.`;
     case "inflation":
       return "Every figure in the plan is in today's dollars, so most of it doesn't depend on inflation. What does: income that doesn't rise with prices (most pensions and annuities), and loan payments, which are fixed in dollars and get easier as prices rise.";
     case "withdrawalTax":
@@ -73,29 +74,21 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
   const unit = `${size} ${size === 1 ? "point" : "points"} ${dir}`;
   const eg = field.key === "fees" ? " (e.g. a planner charging 1%)" : "";
   if (!s) return <p className="note">Working out what a {unit} number would change…</p>;
-  // The headline first, then what sits behind it, in the order every page tells it.
+  // On your plan first, then the markets, in the order every page tells it.
   const pills: ReactNode[] = [];
-  if (Math.abs(s.needsSafe) >= 0.5) {
+  if (Math.abs(s.coreCoverage) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.needsSafe} format={futuresChange} better="up" />
-        <small>needs safe</small>
+        <Delta value={s.coreCoverage} format={points} better="up" />
+        <small>core funded on your plan</small>
       </span>,
     );
   }
-  if (Math.abs(s.lasts) >= 0.5) {
+  if (Math.abs(s.needsHold) >= 0.5) {
     pills.push(
       <span className="as-pill">
-        <Delta value={s.lasts} format={futuresChange} better="up" />
-        <small>everything funded</small>
-      </span>,
-    );
-  }
-  if (Math.abs(s.funded) >= 0.5) {
-    pills.push(
-      <span className="as-pill">
-        <Delta value={s.funded} format={points} better="up" />
-        <small>steady path funded</small>
+        <Delta value={s.needsHold} format={chanceChange} better="up" />
+        <small>chance needs last</small>
       </span>,
     );
   }
@@ -122,9 +115,9 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
           ))}
         </div>
       )}
-      {Math.max(Math.abs(s.needsSafe), Math.abs(s.funded)) >= 0.5 && (
+      {reach(s) >= 0.5 && (
         <span className="as-meter" aria-hidden>
-          <i style={{ width: `${Math.min(100, (Math.max(Math.abs(s.needsSafe), Math.abs(s.funded)) / scale) * 100)}%` }} />
+          <i style={{ width: `${Math.min(100, (reach(s) / scale) * 100)}%` }} />
         </span>
       )}
     </div>
@@ -151,7 +144,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
   const { sens, stale } = useSensitivities(plan, today);
 
   // The biggest swing in funding, so each row's meter reads against the others.
-  const scale = Math.max(1, ...Object.values(sens).map((s) => Math.max(Math.abs(s.needsSafe), Math.abs(s.funded))));
+  const scale = Math.max(1, ...Object.values(sens).map(reach));
 
   const setAssumption = (key: Key, value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
 
@@ -233,7 +226,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
           <h2 className="sec__title" id="as-fields">
             The {["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][FIELDS.length] ?? FIELDS.length} numbers <small>and what each one is worth</small>
           </h2>
-          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, in the same futures as the headline</span>
+          <span className="sec__aside">Each sensitivity is measured on your plan as it stands, in the same markets as the headline</span>
         </div>
         <div className="as-rows">
           {FIELDS.map((f) => {
@@ -461,30 +454,30 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
         <summary>How the plan works</summary>
         <dl className="as-how">
           <div>
-            <dt>The three answers to "are we OK?"</dt>
+            <dt>The answer to "are we OK?"</dt>
             <dd>
-              {DEFINITIONS.needsSafe} {DEFINITIONS.everything} {DEFINITIONS.steady} The first is the headline: it says how things go when markets don't cooperate. The last is the steady path behind it.
+              {DEFINITIONS.onYourPlan} {DEFINITIONS.holds} The first is the headline: is freedom funded. The second says how the plan fares if things go differently: what a worse market and a better market would do, how you'd see it coming, and what you can do now.
             </dd>
           </div>
           <div>
             <dt>The steady path</dt>
             <dd>
               Month by month, your savings grow at the typical (median) return less fees, you add your saving a month until freedom, and pay for each goal and built-in cost, and the tax on what you withdraw, when it falls due. Everything is in today's dollars,
-              so a figure for 2050 means what it would buy today. This path gives the share funded, the nest egg needed and the saving needed.
+              so a figure for 2050 means what it would buy today. This path gives the share of the core funded, the nest egg needed and the saving needed.
             </dd>
           </div>
           <div>
-            <dt>Futures</dt>
+            <dt>Markets</dt>
             <dd>
-              Real markets don't move in a straight line. "Everything funded" comes from replaying your plan through {count(MAX_RUNS)} made-up market histories, shown as 100 futures: each month's return is drawn at
-              random around your average, with the swings you chose. Every plan, and every what-if, is replayed through the same futures, so a difference between two plans comes from the plans and not from luck.
+              Real markets don't move in a straight line. "Needs last to the end in N% of market runs" comes from replaying your plan through {count(MAX_RUNS)} made-up market histories, called market runs: each month's return is drawn at
+              random around your average, with the swings you chose. Every plan, and every what-if, is replayed through the same market runs, so a difference between two plans comes from the plans and not from luck.
             </dd>
           </div>
           <div>
-            <dt>Built-in costs, needs, wants and wishes</dt>
+            <dt>Core, wishes and the cut order</dt>
             <dd>
-              The nest egg is built in layers: built-in costs such as health care first, then needs, wants and wishes. "Funded" asks how much of each layer the steady path funds, and the futures are checked for needs alone ("Needs safe") as
-              well as for everything ("Everything funded").
+              Built-in costs and needs come first and are never cut. The core adds wants and what you leave; wishes are the stretch. When money runs short the plan cuts in your cut order, by default wishes, then wants, then what you leave, and
+              within a layer the goal listed last is cut first. A worse market shows only what it cuts; a better one only what it adds.
             </dd>
           </div>
           <div>

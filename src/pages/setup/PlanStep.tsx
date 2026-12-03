@@ -2,13 +2,13 @@ import { useEffect } from "react";
 import { CharCount } from "../../components/fields";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { AnswerRing, DefineFigure, Sentence } from "../../components/answer";
-import { Futures } from "../../components/PlanFlow";
+import { DifferentPaths } from "../../components/DifferentPaths";
 import { URGENCY_LABEL } from "../../decide/agenda";
 import { decideAt, hrefTo } from "../../routes";
 import { nextDecision } from "../../decisions";
 import { ageAt, firstRetiree, retireMonth } from "../../engine";
 import { ageLabel, dateMonthLong, duration, estimate, monthLabelLong, points } from "../../format";
-import { DEFINITIONS, futuresSegments, movesTitle, steadyPathSegments } from "../../narrative";
+import { assumptionsName, DEFINITIONS, movesTitle, onPlanSegments } from "../../narrative";
 import { hasPricedGoal } from "../../plan";
 import type { PageProps } from "../types";
 
@@ -39,7 +39,7 @@ export function PlanStep({
   const away = t.freedom - t.start;
   const soon = away <= 36;
   const recommended: 3 | 6 | 12 = soon ? 3 : 6;
-  const counted = r.odds.runs > 0 && Number.isFinite(r.odds.lasts);
+  const priced = hasPricedGoal(plan);
   const lead = firstRetiree(plan.people);
   const topLevers = levers.slice(0, 3);
   const topRecs = recs.slice(0, 3);
@@ -68,23 +68,15 @@ export function PlanStep({
               {plan.people.map((p, i) => `${nameOf(p, i)} age ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
               {away > 0 ? ` · ${duration(away)} away` : " today"}
             </p>
-            {hasPricedGoal(plan) ? (
-              <>
-                <Sentence onHero segments={futuresSegments(r)} className="su-reveal__status">
-                  {"\u00a0"}
-                  <DefineFigure term="Needs safe" plan={plan} metric="needsSafe" onHero>
-                    {DEFINITIONS.needsSafe} {DEFINITIONS.everything}
-                  </DefineFigure>
-                </Sentence>
-                <Sentence onHero segments={steadyPathSegments(r)} className="su-reveal__status">
-                  {"\u00a0"}
-                  <DefineFigure term="Steady path" plan={plan} metric="funded" onHero>
-                    {DEFINITIONS.steady}
-                  </DefineFigure>
-                </Sentence>
-              </>
+            {priced ? (
+              <Sentence onHero segments={onPlanSegments(plan, r)} className="su-reveal__status">
+                {"\u00a0"}
+                <DefineFigure term="On your plan" plan={plan} metric="coverage" onHero>
+                  {DEFINITIONS.onYourPlan} {DEFINITIONS.core} It rests on {assumptionsName(plan)}.
+                </DefineFigure>
+              </Sentence>
             ) : (
-              <p className="su-reveal__status">Add a priced goal to see whether needs are safe and what it takes.</p>
+              <p className="su-reveal__status">Add a priced goal to see whether freedom is funded and what it takes.</p>
             )}
             {r.gap > 0 && <p className="su-reveal__status">Being short at the start is normal; the moves below show how to close it.</p>}
           </div>
@@ -101,18 +93,9 @@ export function PlanStep({
         </p>
       )}
 
-      <div className="su-two">
-        <div className="su-group">
-          <h3 className="su-h3">Across 100 possible futures</h3>
-          {!hasPricedGoal(plan) ? (
-            <p className="note">Add a priced goal to see how many futures it holds up in.</p>
-          ) : counted ? (
-            <Futures lasts={r.odds.lasts} needsLast={r.odds.needsLast} />
-          ) : (
-            <p className="note">Working out how safe the needs are…</p>
-          )}
-        </div>
-        <div className="su-group">
+      {priced && <DifferentPaths plan={plan} movePlan={plan} result={r} advisor={advisor} today={today} />}
+
+      <div className="su-group">
           <h3 className="su-h3">What a year of freedom costs</h3>
           <dl className="su-stmt">
             <div>
@@ -133,7 +116,6 @@ export function PlanStep({
             </div>
           </dl>
           <p className="note">Goals, built-in costs and tax, in today's dollars, before income.</p>
-        </div>
       </div>
 
       {topLevers.length > 0 && (

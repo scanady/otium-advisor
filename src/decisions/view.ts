@@ -2,7 +2,8 @@ import { checkFigures, listFigures, materiality, type Check } from "../figures";
 import type { Advisor } from "../engine";
 import type { DecisionMetrics, Plan } from "../plan";
 import { buildContext } from "./context";
-import { decisionMetrics, safe } from "./objective";
+import { meetsBars } from "./answer";
+import { decisionMetrics } from "./objective";
 import { solveReach } from "./reach";
 import { decisionsFor, decisionsIn } from "./registry";
 import { isOpen, statusOf } from "./status";
@@ -27,7 +28,7 @@ export function priceDecisions(plan: Plan, today: Date, reach: Reach | null = nu
 }
 
 /**
- * Prices every option; and when no option of the freedom decision keeps needs safe, works out what
+ * Prices every option; and when no option of the freedom decision meets both bars, works out what
  * would (see `solveReach`) and prices that too. Heavy: run it in a worker.
  */
 export function priceWithReach(plan: Plan, today: Date): { priced: PricedOptions; reach: Reach | null } {
@@ -38,8 +39,8 @@ export function priceWithReach(plan: Plan, today: Date): { priced: PricedOptions
 export function withReach(plan: Plan, today: Date, priced: PricedOptions): { priced: PricedOptions; reach: Reach | null } {
   const metrics = priced["freedom-date"];
   const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date");
-  // An option that keeps needs safe but is ruled out (more than could be saved) doesn't count.
-  if (!freedom || !metrics || freedom.options.some((o) => !o.ruledOut && safe(metrics[o.id], plan.objective))) return { priced, reach: null };
+  // An option that meets both bars but is ruled out (more than could be saved) doesn't count.
+  if (!freedom || !metrics || freedom.options.some((o) => !o.ruledOut && meetsBars(metrics[o.id], plan.objective))) return { priced, reach: null };
   const reach = solveReach(plan, today);
   return { priced: { ...priced, ...priceDecisions(plan, today, reach, "freedom-date") }, reach };
 }
@@ -89,7 +90,7 @@ export interface OpenDecision {
 /** What the worker posts back: plain data only. */
 export interface AdvisorSnapshot {
   priced: PricedOptions;
-  /** What it would take to reach the household's bar, when no option of the freedom decision does; null otherwise. */
+  /** What it would take to meet both bars, when no option of the freedom decision does; null otherwise. */
   reach: Reach | null;
   /** Points of funding each figure moves at ±10%, by figure key. */
   material: [string, number][];

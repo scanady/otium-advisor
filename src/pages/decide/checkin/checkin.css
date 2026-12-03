@@ -191,6 +191,25 @@
   color: var(--ink);
 }
 
+/* Where the invested total stands against the warning line: amber when under, never red (it is a signal to look, not a failure). */
+.ci-warn {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+  color: var(--text);
+}
+
+.ci-warn p {
+  margin: 0;
+}
+
+.ci-warn--under {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
 .ci-bars {
   display: grid;
   gap: 8px;
