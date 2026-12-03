@@ -202,7 +202,9 @@ export function worseCuts(r: Result): { month: Month; line: string } | null {
   const m = r.odds.markets;
   if (!m || m.worse.cutsFrom === null) return null;
   const when = `In a worse market, cutting starts in ${monthLabelLong(m.worse.cutsFrom)}.`;
-  return { month: m.worse.cutsFrom, line: m.worse.needs ? `${when} ${changes(m.worse, r.onPlan)}` : `${when} Built-in costs and needs fall short from then.` };
+  if (m.worse.needs || m.worse.needsFrom === null) return { month: m.worse.cutsFrom, line: `${when} ${changes(m.worse, r.onPlan)}` };
+  const needsFrom = m.worse.needsFrom === m.worse.cutsFrom ? " Built-in costs and needs fall short from then." : ` Everything beyond built-in costs and needs goes, and those fall short from ${monthLabelLong(m.worse.needsFrom)}.`;
+  return { month: m.worse.cutsFrom, line: `${when}${needsFrom}` };
 }
 
 /**

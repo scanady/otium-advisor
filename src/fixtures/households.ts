@@ -5,7 +5,7 @@ import { blankPlan, samplePlan, type Account, type AccountKind, type Goal, type 
 
 /**
  * Made-up households that put the app in states the sample never reaches, so every interface change
- * can be looked at in them (see `scripts/capture.md`). Every figure is synthetic.
+ * can be looked at in them (see `docs/reviewing-the-interface.md`). Every figure is synthetic.
  */
 export interface Household {
   id: string;
