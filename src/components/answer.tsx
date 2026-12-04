@@ -4,7 +4,7 @@ import { ageAt, firstRetiree, retireMonth, type LayerFunding, type Result } from
 import type { Driver } from "../drivers";
 import { figureStatus } from "../figures";
 import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, monthLabel, percent, points, signed } from "../format";
-import { assumptionsName, DEFINITIONS, oddsWord, type Segment } from "../narrative";
+import { assumptionsName, DEFINITIONS, type Segment } from "../narrative";
 import { hasPricedGoal, type Plan } from "../plan";
 import type { Sensitivity } from "../sensitivities";
 import { useDrivers } from "../useDrivers";
@@ -267,11 +267,13 @@ interface OutcomeProps {
   label?: string;
   /** The date the plan is worked out from, when the page has one. */
   today?: Date;
+  /** Announce changes: only where the person is trying things out (Explore), not on every keystroke in a form. */
+  live?: boolean;
   children?: ReactNode;
 }
 
 /** The four answers in one row; used as the sticky bar and in What if. The first is the headline on your plan; the second is the chance across the markets. */
-export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, children }: OutcomeProps) {
+export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, live, children }: OutcomeProps) {
   const lead = plan.people[firstRetiree(plan.people)];
   const e = result.earliestFreedom;
   const be = baseline?.earliestFreedom ?? null;
@@ -283,7 +285,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
   // Already stopped working: there is no saving to find and no date to move.
   const begun = result.timeline.freedom <= result.timeline.start;
   return (
-    <section className="outcome" aria-label={label} aria-live="polite">
+    <section className="outcome" aria-label={label} aria-live={live ? "polite" : undefined}>
       <div className="outcome__item">
         <span className="outcome__label">
           Core funded on your plan{" "}
@@ -302,14 +304,14 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
       </div>
       <div className="outcome__item" data-markets>
         <span className="outcome__label">
-          Needs last, market runs{" "}
+          Needs last to the end{" "}
           <DefineFigure term="Needs last to the end in N% of market runs" plan={plan} metric="holds" today={today}>
             {DEFINITIONS.holds} {DEFINITIONS.worse} {DEFINITIONS.better}
           </DefineFigure>
         </span>
         {priced ? (
           <span className="outcome__value">
-            {markets ? chancePercent(markets.needsHold) : "—"} <small>{markets ? oddsWord(markets.needsHold) : ""}</small>
+            {markets ? chancePercent(markets.needsHold) : "—"} <small>{markets ? "of market runs" : ""}</small>
           </span>
         ) : (
           add
@@ -330,7 +332,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
       </div>
       <div className="outcome__item" data-markets>
         <span className="outcome__label">
-          {begun ? "Freedom" : "Earliest freedom, today's saving"}
+          {begun ? "Freedom" : "Earliest freedom, fully funded"}
           {!begun && (
             <>
               {" "}

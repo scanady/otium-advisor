@@ -58,29 +58,6 @@
   letter-spacing: var(--track-display);
 }
 
-.mn-hero__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mn-hero__chips li {
-  padding: 6px 13px;
-  border-radius: var(--radius-pill);
-  background: var(--hero-glass);
-  backdrop-filter: blur(6px);
-  font-size: var(--text-sm);
-  color: var(--on-hero-2);
-}
-
-.mn-hero__chips b {
-  font-weight: 700;
-  color: var(--on-hero);
-}
-
 .mn-hero__in {
   display: grid;
   gap: 8px;
@@ -190,28 +167,6 @@
 .mn-count {
   background: var(--primary-soft);
   color: var(--primary-ink);
-}
-
-.mn-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease-out, color 140ms ease-out;
-}
-
-.mn-chip:hover {
-  background: var(--primary);
-  color: var(--on-accent);
 }
 
 .mn-h3 {
@@ -502,11 +457,4 @@
   justify-self: start;
   background: var(--hero-btn);
   color: var(--hero-btn-ink);
-}
-
-
-@media (max-width: 860px) {
-  .mn-chip {
-    min-height: 44px;
-  }
 }

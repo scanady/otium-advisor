@@ -170,18 +170,19 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
     return new Map(result.years.map((r) => [r.year, Math.max(0, r.goalSpending - (without.get(r.year) ?? r.goalSpending))]));
   }, [plan, result.years, today]);
 
-  const upcoming = useMemo(() => result.events.filter((e) => e.month >= t.start).slice(0, 5), [result.events, t.start]);
-
-  const rows = useMemo(
-    () =>
-      result.years
-        .map((row, i) => ({ row, i, prev: result.years[i - 1] }))
-        .filter(({ row }) => filter === "all" || row.events.length > 0 || row.year === cutYear),
-    [result.years, filter, cutYear],
-  );
+  // After the money runs out every quiet year reads the same: they fold behind one control, the years with something happening stay.
+  const [afterOut, setAfterOut] = useState(false);
+  const outAt = result.years.findIndex((row) => row.events.some((e) => e.kind === "depletion"));
+  const { rows, folded } = useMemo(() => {
+    const listed = result.years
+      .map((row, i) => ({ row, i, prev: result.years[i - 1] }))
+      .filter(({ row }) => filter === "all" || row.events.length > 0 || row.year === cutYear);
+    if (afterOut || outAt < 0) return { rows: listed, folded: 0 };
+    const kept = listed.filter(({ row, i }) => i <= outAt || row.events.length > 0 || row.year === cutYear);
+    return { rows: kept, folded: listed.length - kept.length };
+  }, [result.years, filter, cutYear, afterOut, outAt]);
 
   const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
-  const yearsToFreedom = Math.max(0, yearOfMonth(t.freedom) - yearOfMonth(t.start));
   const begun = t.freedom <= t.start;
   const freedomBand = freedomBandText(plan, t);
   const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
@@ -216,10 +217,6 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           <span className="yr-hero__sub yr-names">{agesAt(t.freedom)}</span>
         </div>
         <div className="yr-hero__stats">
-          <div className="yr-hero__stat">
-            <span className="yr-hero__label">{yearsToFreedom === 1 ? "Year" : "Years"} of saving left</span>
-            <b className="yr-hero__num">{yearsToFreedom}</b>
-          </div>
           <div className="yr-hero__stat">
             <span className="yr-hero__label">Years in freedom</span>
             <b className="yr-hero__num">{yearsFree}</b>
@@ -262,31 +259,6 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
 
       {tab === "table" && (
         <>
-      <section className="sec yr-up" aria-labelledby="yr-up">
-        <div className="sec__head">
-          <h2 className="sec__title" id="yr-up">
-            Coming up
-          </h2>
-          {upcoming.length > 0 && <span className="sec__aside">The next {upcoming.length} milestones</span>}
-        </div>
-        {upcoming.length ? (
-          <ol className="yr-up__list">
-            {upcoming.map((e) => (
-              <li key={`${e.month}-${e.label}`} className={`yr-up__card yr-kind--${kindOf(e)}`}>
-                <span className="yr-up__date num">
-                  <span className="yr-dot" aria-hidden />
-                  {monthLabel(e.month)}
-                </span>
-                <span className="yr-up__label">{e.label}</span>
-                <span className="yr-up__ages yr-names">{agesAt(e.month)}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="comment">Nothing is scheduled in the years ahead.</p>
-        )}
-      </section>
-
       <section className="sec yr-table-wrap" aria-labelledby="yr-table-title">
         <div className="sec__head">
           <h2 className="sec__title" id="yr-table-title">
@@ -438,6 +410,11 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           </table>
         </div>
         <YearCards rows={rows} plan={plan} result={result} shown={shown} showBad={showBad} builtInByYear={builtInByYear} />
+        {(folded > 0 || (afterOut && outAt >= 0)) && (
+          <button type="button" className="btn btn--line btn--sm yr-fold" aria-expanded={afterOut} onClick={() => setAfterOut((v) => !v)}>
+            {afterOut ? "Fold the years after the money runs out" : `Show ${folded} more ${folded === 1 ? "year" : "years"} after the money runs out`}
+          </button>
+        )}
         <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />
         <details className="yr-foot">
           <summary>How the columns are worked out</summary>

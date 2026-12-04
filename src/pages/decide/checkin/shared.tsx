@@ -1,8 +1,9 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { type ReactNode } from "react";
 import { Delta } from "../../../components/answer";
 import { addFromTemplate, removeGoal } from "../../../assets";
 import { AnnualAmount, NumberField } from "../../../components/fields";
+import { AddRow } from "../../../components/AddRow";
 import { type Result } from "../../../engine";
 import { chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, points, rate, signed } from "../../../format";
 import { PRESET_KEYS, matchingPreset, sameNumber } from "../../../presets";
@@ -121,16 +122,7 @@ export interface Ctx {
 
 export function Chips({ templates, onAdd, label }: { templates: string[]; onAdd: (t: GoalTemplate) => void; label: string }) {
   const list = GOAL_TEMPLATES.filter((t) => templates.includes(t.label));
-  return (
-    <div className="ci-chips" role="group" aria-label={label}>
-      {list.map((t) => (
-        <button key={t.label} type="button" className="ci-chip" onClick={() => onAdd(t)}>
-          <Plus size={14} strokeWidth={2} aria-hidden />
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <AddRow label={label} options={list.map((t) => ({ key: t.label, label: t.label, onAdd: () => onAdd(t) }))} />;
 }
 
 /** Name and price for a goal added during this check-in. */

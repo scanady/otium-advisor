@@ -1,4 +1,4 @@
-import { Building2, ChevronDown, Home, Landmark, Package, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { Building2, ChevronDown, Home, Landmark, Package, Trash2, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { assetWarnings, project, type AssetOutlook, type Result } from "../engine";
@@ -8,6 +8,7 @@ import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type A
 import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { AddRow } from "./AddRow";
 import { STATE_CHOICES } from "../states";
 import "./AssetsEditor.css";
 
@@ -70,17 +71,10 @@ export function AssetsEditor({ plan, update, before, result }: Props) {
           </li>
         ))}
       </ul>
-      <div className="ast__add">
-        <span>Add</span>
-        {ASSET_KIND_ORDER.map((k) => {
-          const Icon = KIND_ICON[k];
-          return (
-            <button key={k} type="button" className="ast__chip" title={ASSET_KINDS[k].hint} onClick={() => add(k)}>
-              <Plus size={13} strokeWidth={2.4} aria-hidden /> <Icon size={13} strokeWidth={2} aria-hidden /> {ASSET_KINDS[k].label}
-            </button>
-          );
-        })}
-      </div>
+      <AddRow
+        label="Add an asset"
+        options={ASSET_KIND_ORDER.map((k) => ({ key: k, label: ASSET_KINDS[k].label, name: `Add ${ASSET_KINDS[k].label.toLowerCase()}`, title: ASSET_KINDS[k].hint, icon: KIND_ICON[k], onAdd: () => add(k) }))}
+      />
     </div>
   );
 }

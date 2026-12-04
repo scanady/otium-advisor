@@ -140,7 +140,7 @@ export function Dock({
               </label>
             ))}
           </div>
-          {noting || note ? (
+          {(noting || note) && (
             <input
               type="text"
               className="text-input gd-dock__note"
@@ -149,28 +149,21 @@ export function Dock({
               value={note}
               onChange={(e) => onNote(e.target.value)}
             />
-          ) : (
-            <button
-              type="button"
-              className="link gd-dock__addnote"
-              onClick={() => setNoting(true)}
-            >
-              Add a note
-            </button>
           )}
           <span className="gd-dock__decide" ref={decide}>
             {more}
+            {/* On a wide screen the reason it can't be pressed yet is the button's own words ("Each of you ticks…"), so
+                the row stays one line; on a phone the ticks are far above, so the reason sits under it and takes you there. */}
             <button
               type="button"
               className="btn gd-dock__button"
               disabled={!canDecide}
               onClick={onDecide}
-              title={canDecide ? undefined : (hint ?? undefined)}
-              aria-describedby={hint ? "gd-dock-hint" : undefined}
+              aria-describedby={hint && phone ? "gd-dock-hint" : undefined}
             >
-              {decideLabel}
+              {!canDecide && hint && !phone ? hint : decideLabel}
             </button>
-            {hint && toTicks ? (
+            {phone && hint && toTicks ? (
               <button
                 type="button"
                 className="gd-dock__hint gd-dock__hint--go link"
@@ -187,6 +180,7 @@ export function Dock({
                 {hint}
               </button>
             ) : (
+              phone &&
               hint && (
                 <span className="gd-dock__hint note" id="gd-dock-hint">
                   {hint}
@@ -196,7 +190,14 @@ export function Dock({
           </span>
         </div>
       )}
-      <div className="gd-dock__go">{actions}</div>
+      <div className="gd-dock__go">
+        {signing && !noting && !note && (
+          <button type="button" className="btn btn--quiet gd-dock__addnote" onClick={() => setNoting(true)}>
+            Add a note
+          </button>
+        )}
+        {actions}
+      </div>
     </div>
   );
 }

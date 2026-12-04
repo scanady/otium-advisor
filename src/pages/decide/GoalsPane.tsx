@@ -85,9 +85,7 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
           </p>
         </div>
       </header>
-      <p className="comment gd-why">
-        <b>Why now:</b> {item.why}
-      </p>
+      <p className="gd-finding">{item.why}</p>
 
       {settled ? (
         <p className="comment">

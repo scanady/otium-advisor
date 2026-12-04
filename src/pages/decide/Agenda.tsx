@@ -130,7 +130,11 @@ export function Agenda({
       ) : (
         <section className="gd-group">
           <h2 className="gd-group__h gd-group__h--plain">
-            Now<span className="gd-group__n">{agenda.now.length}</span>
+            Now
+            <span className="gd-group__n">
+              <span className="sr-only">, </span>
+              {agenda.now.length}
+            </span>
           </h2>
           {agenda.now.length > 0 ? <ul className="gd-rows">{agenda.now.map(row)}</ul> : <p className="note gd-empty">Nothing is pressing.</p>}
         </section>

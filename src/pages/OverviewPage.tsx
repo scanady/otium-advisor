@@ -8,7 +8,7 @@ import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../en
 import { ageLabel, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
 import { ADVISORS } from "../guidance";
 import { initial, nameOf } from "../people";
-import { assumptionsName, changeSegments, DEFINITIONS, layersSentence, onPlanSegments } from "../narrative";
+import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "../narrative";
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
 import { reviewState } from "../review";
 import type { PageProps } from "./types";
@@ -363,7 +363,6 @@ export function OverviewPage(props: PageProps) {
                 <small> of {estimate(r.requirement.nestEgg)} needed after income</small>
               </p>
               <TierBar result={r} compact />
-              <p className="ov-stat__sub">{layersSentence(r)}</p>
             </>
           ) : (
             <>
@@ -371,14 +370,11 @@ export function OverviewPage(props: PageProps) {
               <p className="ov-stat__sub">Projected on the steady path. Price a goal to see what it has to cover.</p>
             </>
           )}
-          {r.assets.length > 0 && (
+          {draft.legacy.mode === "target" && draft.legacy.countAssets && r.assetsLeft > 0 && (
             <p className="ov-stat__sub">
-              You also own {money(r.assets.reduce((sum, a) => sum + a.equityToday, 0))} in your home and other assets, after loans.
-              {draft.legacy.mode === "target" && draft.legacy.countAssets && r.assetsLeft > 0
-                ? r.savingsLegacyTarget <= 0
-                  ? ` They already cover the ${estimate(draft.legacy.target)} you want to leave.`
-                  : ` They leave about ${estimate(r.assetsLeft)}, so savings need to leave ${estimate(r.savingsLegacyTarget)}.`
-                : ""}
+              {r.savingsLegacyTarget <= 0
+                ? `Your home and other assets already cover the ${estimate(draft.legacy.target)} you want to leave.`
+                : `Your home and other assets leave about ${estimate(r.assetsLeft)}, so savings need to leave ${estimate(r.savingsLegacyTarget)}.`}
             </p>
           )}
           <AssetWarnings plan={draft} assets={r.assets} toHeirs={r.toHeirs} />

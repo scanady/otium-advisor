@@ -184,40 +184,6 @@
   color: var(--red);
 }
 
-.sav__add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.sav__add > span {
-  margin-right: 4px;
-}
-
-.sav__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sav__chip:hover {
-  background: var(--primary-soft-2);
-}
-
 .sav__totals {
   display: flex;
   flex-wrap: wrap;
@@ -376,12 +342,6 @@
   background: var(--wash);
   font-size: var(--text-base);
   color: var(--text);
-}
-
-@media (max-width: 860px) {
-  .sav__chip {
-    min-height: 44px;
-  }
 }
 
 @container sav (max-width: 38rem) {

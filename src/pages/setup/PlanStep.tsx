@@ -143,7 +143,7 @@ export function PlanStep({
               <li key={rec.id}>
                 <div>
                   <b>{rec.title}</b>
-                  <span>{rec.why}</span>
+                  <span>{rec.finding}</span>
                 </div>
                 <span className={`tag tag--${rec.urgency}`}>{URGENCY_LABEL[rec.urgency]}</span>
               </li>

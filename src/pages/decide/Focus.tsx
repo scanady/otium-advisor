@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { GOALS_ID } from "../../decisions";
 import type { AgendaItem } from "../../decide/agenda";
@@ -6,6 +6,8 @@ import { blocking, checkFigures } from "../../figures";
 import type { Parking } from "../../decide/parking";
 import type { Advisor } from "../../engine";
 import { ADVISORS } from "../../guidance";
+import { VERDICT_LABEL } from "../../decide/review";
+import { points } from "../../format";
 import { checkinItems } from "./checkin/items";
 import { DecisionPane } from "./DecisionPane";
 import { FiguresPane } from "./FiguresPane";
@@ -30,7 +32,7 @@ function AskMenu({ item, onAsk }: { item: AgendaItem; onAsk: (who: Advisor) => v
   const pros = [...PROS].sort((a, b) => Number(b.who === item.advisor) - Number(a.who === item.advisor));
   return (
     <details className="gd-ask" key={shut}>
-      <summary className="btn btn--line">Ask a pro</summary>
+      <summary className="btn btn--quiet">Ask a pro</summary>
       <ul className="gd-ask__list">
         {pros.map((p) => (
           <li key={p.who}>
@@ -58,6 +60,7 @@ interface Props {
   page: PageProps;
   parking: Parking;
   item: AgendaItem;
+  /** What Done moves on to: a check-in step names it on its button. */
   next: AgendaItem | null;
   /** Why this item is in front of you, when you got here by moving on from another. */
   lead: string | null;
@@ -86,7 +89,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
     <>
       <div className="gd-dock__set">
         {item.kind === "reminder" && !settled && (
-          <button type="button" className="btn btn--line" onClick={() => onMove("handled")}>
+          <button type="button" className="btn" onClick={() => onMove("handled")}>
             Mark as handled
           </button>
         )}
@@ -96,28 +99,19 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
           </button>
         )}
         {!settled && !parked && (
-          <button type="button" className="btn btn--line" onClick={() => onMove("later")}>
+          <button type="button" className="btn btn--quiet" onClick={() => onMove("later")}>
             Not now
           </button>
         )}
         {!settled && item.kind !== "figure" && <AskMenu item={item} onAsk={(who) => onMove("asked", who)} />}
       </div>
-      {next && (
-        <a className="btn btn--line gd-dock__next" href={hrefOf(next.id)} title={`Next: ${next.title}`}>
-          <span>
-            <span className="gd-dock__pre">Next: </span>
-            <b>{next.title}</b>
-          </span>
-          <ChevronRight size={16} aria-hidden />
-        </a>
-      )}
     </>
   );
 
   let pane: ReactNode;
   let docked = false;
   if (item.checkin) {
-    pane = Checkin ? <Checkin plan={plan} update={update} today={today} onDone={() => onMove("done")} /> : null;
+    pane = Checkin ? <Checkin plan={plan} update={update} today={today} nextTitle={next?.title} onDone={() => onMove("done")} /> : null;
   } else if (item.id === GOALS_ID && item.views) {
     docked = true;
     pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} hrefOf={hrefOf} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
@@ -153,38 +147,41 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
           <div>
             <h2 id="gd-reminder-h">{item.title}</h2>
             <p className="gd-head__tags">
-              <span>{item.advisor === "you" ? "For the two of you" : `${ADVISORS[item.advisor].title} can help`}</span>
-              {item.state === "decided" && <span className="tag">Handled</span>}
+              <span>{item.advisor === "you" ? "For the two of you" : `${ADVISORS[item.advisor].title}'s view`}</span>
+              {item.state === "decided" ? <span className="tag">Handled</span> : <span className={`tag tag--${item.urgency}`}>{VERDICT_LABEL[item.urgency]}</span>}
             </p>
           </div>
         </header>
-        <p className="comment gd-why">
-          <b>Why now:</b> {item.why}
-        </p>
-        {item.rec?.rule && (
-          <div className="gd-sure">
-            <p>
-              <span className="tag gd-sure__tag gd-sure__tag--level">Rule of thumb</span> {item.rec.rule} It isn't priced on your plan, so it says what to look at, not what to choose.
+        <div className="gd-rec">
+          <p className="gd-finding">{item.rec?.finding ?? item.why}</p>
+          {item.rec?.matters && <p className="comment">{item.rec.matters}</p>}
+          {item.rec?.action && (
+            <p className="gd-action">
+              <b>Recommended:</b> {item.rec.action}
             </p>
-          </div>
-        )}
-        {item.rec?.unseen && (
-          <div className="gd-blind">
-            <b>What this can't see</b>
-            <ul>
-              <li>{item.rec.unseen}</li>
-            </ul>
-          </div>
-        )}
+          )}
+          {item.lever?.lever.apply && (
+            <p>
+              <button type="button" className="btn btn--line btn--sm" onClick={() => onExplore(item.lever!.lever.apply)}>
+                Try it in Explore: {item.lever.lever.label}
+                {Math.abs(item.lever.dFunded) >= 0.5 && <span className="gd-action__fx">{points(item.lever.dFunded)} funded</span>}
+              </button>
+            </p>
+          )}
+        </div>
         <RestsOn checks={reminderChecks} plan={plan} update={update} today={today} hrefOf={hrefOf} />
-        {item.lever?.lever.apply && (
-          <p>
-            <button type="button" className="btn btn--line btn--sm" onClick={() => onExplore(item.lever!.lever.apply)}>
-              Try it in Explore: {item.lever.lever.label}
-            </button>
-          </p>
-        )}
         <Questions item={item} checked={checked} onToggle={onToggle} />
+        {(item.rec?.rule || item.rec?.unseen) && (
+          <details className="gd-caveats">
+            <summary>How sure: {item.rec?.rule ? "rule of thumb" : "priced on your plan"}{item.rec?.unseen ? " · What this can't see" : ""}</summary>
+            {item.rec?.rule && (
+              <p className="note">
+                {item.rec.rule} It isn't priced on your plan, so it says what to look at, not what to choose.
+              </p>
+            )}
+            {item.rec?.unseen && <p className="note">{item.rec.unseen}</p>}
+          </details>
+        )}
       </article>
     );
   }
@@ -215,20 +212,6 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
       {pane}
 
       {!docked && !item.checkin && <div className="gd-dock no-print"><div className="gd-dock__go">{actions}</div></div>}
-      {item.checkin && next && (
-        <div className="gd-dock no-print">
-          <div className="gd-dock__go">
-            <span />
-            <a className="btn btn--line gd-dock__next" href={hrefOf(next.id)} title={`Next: ${next.title}`}>
-              <span>
-                <span className="gd-dock__pre">Next: </span>
-            <b>{next.title}</b>
-              </span>
-              <ChevronRight size={16} aria-hidden />
-            </a>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

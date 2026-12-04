@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { firstRetiree, monthOf, retireMonth, socialSecurityFactor } from "../engine";
-import { ageLabel, estimate, money, monthLabelLong, percent } from "../format";
+import { ageLabel, estimate, monthLabelLong, percent } from "../format";
 import { DEFINITIONS } from "../narrative";
 import { useDrivers } from "../useDrivers";
 import { decideAt, hrefTo } from "../routes";
@@ -19,6 +19,7 @@ import { INCOME_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, newInco
 import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
 import { PageTabs } from "../components/PageTabs";
+import { AddRow } from "../components/AddRow";
 import "./MoneyPage.css";
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
@@ -39,7 +40,7 @@ function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: numbe
         const picked = a === claimAge;
         return (
           <li key={a} className={`mn-bar${picked ? " is-pick" : ""}`}>
-            <span className="mn-bar__value">{estimate(values[k])}</span>
+            <span className="mn-bar__value">{picked ? "Your choice" : estimate(values[k])}</span>
             <span className="mn-bar__col" aria-hidden>
               <i style={{ height: `${Math.max(4, (values[k] / max) * 100)}%` }} />
             </span>
@@ -134,39 +135,13 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
           )}
 
           {tab === "assets" && (
-            <>
-              <div className="mn-hero__text">
-                <h2 id="mn-hero-title" className="mn-hero__title">
-                  <span className="mn-hero__lead">Savings and what you own</span>
-                  <span className="mn-hero__figure num">{money(plan.savings.balance + owned)}</span>
-                </h2>
-                <ul className="mn-hero__chips">
-                  <li>
-                    <b className="num">{money(plan.savings.balance)}</b> invested
-                  </li>
-                  {plan.assets.length > 0 && (
-                    <li>
-                      <b className="num">{money(owned)}</b> in your home and other assets, after loans
-                    </li>
-                  )}
-                  <li>
-                    <b className="num">{money(plan.savings.monthlyContribution)}</b> saving a month
-                  </li>
-                </ul>
-              </div>
-              {!blank && <div className="mn-hero__in">
-                <span className="mn-hero__lead">Nest egg at freedom</span>
-                <p className="mn-hero__income">
-                  <b className="num">{estimate(result.projectedAtFreedom)}</b>
-                </p>
-                <div className="mn-hero__cover">
-                  On the steady path, by {monthLabelLong(result.timeline.freedom)}{"\u00a0"}
-                  <DefineFigure term="Nest egg at freedom" plan={plan} metric="nestEgg" today={today} onHero>
-                    {DEFINITIONS.nestEgg}
-                  </DefineFigure>
-                </div>
-              </div>}
-            </>
+            <div className="mn-hero__text">
+              <h2 id="mn-hero-title" className="mn-hero__title">
+                <span className="mn-hero__lead">Savings and what you own</span>
+                <span className="mn-hero__figure num">{estimate(plan.savings.balance + owned)}</span>
+              </h2>
+              {plan.assets.length > 0 && <p className="mn-hero__cover">Savings, and your home and other assets after loans.</p>}
+            </div>
           )}
 
           {tab === "income" && (
@@ -192,7 +167,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                         Covers <b>{percent(share)}</b> of
                       </>
                     )}{" "}
-                    the {estimate(spending)} your goals cost in the first year{"\u00a0"}
+                    first-year spending, {estimate(spending)}{"\u00a0"}
                     <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
                       {DEFINITIONS.income}
                     </DefineFigure>{" "}
@@ -210,16 +185,13 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               <div className="mn-hero__text">
                 <h2 id="mn-hero-title" className="mn-hero__title">
                   <span className="mn-hero__lead">Life cover</span>
-                  <span className="mn-hero__figure num">{money(cover)}</span>
+                  <span className="mn-hero__figure num">{plan.policies.length === 0 ? "None counted" : estimate(cover)}</span>
                 </h2>
-                <ul className="mn-hero__chips">
-                  <li>
-                    {plan.policies.length} {plan.policies.length === 1 ? "policy" : "policies"}
-                  </li>
-                  <li>
-                    <b className="num">{money(premiums)}</b> a year in premiums
-                  </li>
-                </ul>
+                {plan.policies.length > 0 && (
+                  <p className="mn-hero__cover">
+                    {plan.policies.length} {plan.policies.length === 1 ? "policy" : "policies"}, <span className="num">{estimate(premiums)}</span> a year in premiums
+                  </p>
+                )}
               </div>
               {couple && (
                 <div className="mn-hero__in">
@@ -288,26 +260,6 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               </fieldset>
             ))}
           </div>
-          {people.some((p) => p.workIncome > 0) && (
-            <p className="note mn-income-sum">
-              Take-home pay a year, after tax and what you save:{" "}
-              {people
-                .filter((p) => p.workIncome > 0)
-                .map((p, k, all) => (
-                  <span key={k}>
-                    <b className="num">{money(p.workIncome)}</b> {nameOf(p, people.indexOf(p))}
-                    {k < all.length - 1 ? " and " : ""}
-                  </span>
-                ))}
-              .
-              {plan.savings.monthlyContribution > 0 && (
-                <>
-                  {" "}
-                  What you save, <b className="num">{money(plan.savings.monthlyContribution * 12)}</b> a year, comes on top of that.
-                </>
-              )}
-            </p>
-          )}
           <div className="mn-actions">
             {couple ? (
               <button type="button" className="btn btn--line btn--sm" onClick={removePartner}>
@@ -466,13 +418,10 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               ))}
             </ul>
           )}
-          <div className="mn-actions">
-            {(["pension", "work", "annuity", "other"] as IncomeSource[]).map((k) => (
-              <button key={k} type="button" className="mn-chip" onClick={() => addOther(k)}>
-                <Plus size={14} strokeWidth={2} aria-hidden /> {INCOME_SOURCES[k].label}
-              </button>
-            ))}
-          </div>
+          <AddRow
+            label="Add income"
+            options={(["pension", "work", "annuity", "other"] as IncomeSource[]).map((k) => ({ key: k, label: INCOME_SOURCES[k].label, onAdd: () => addOther(k) }))}
+          />
         </section>
         </>
         )}

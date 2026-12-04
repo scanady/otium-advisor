@@ -1,4 +1,4 @@
-import { CalendarRange, Compass, Ellipsis, Gauge, Milestone, Mountain, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarRange, Compass, Ellipsis, Gauge, Lightbulb, Milestone, Mountain, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PAGES, type PageId } from "../pages/types";
 
@@ -6,19 +6,22 @@ const NAV_ICON: Record<PageId, LucideIcon> = {
   overview: Compass,
   goals: Mountain,
   money: Wallet,
+  advice: Lightbulb,
   decide: Milestone,
   years: CalendarRange,
   assumptions: Gauge,
   setup: Sparkles,
 };
 
-const MAIN: PageId[] = ["overview", "goals", "money", "decide"];
+const MAIN: PageId[] = ["overview", "goals", "money", "advice", "decide"];
 const DETAIL: PageId[] = ["years", "assumptions"];
+/** The phone's tab bar has five places: Advice opens from More there, at the head of the short list. */
+const PHONE_MORE: PageId = "advice";
 
 /**
  * The sections of the app. In the sidebar it is two labelled groups. Under 860px it becomes a bottom tab bar
  * (Overview, Goals, Money, Decide, More) so every destination is one tap away without sideways scrolling;
- * the Detail pages open from More as a short list above the bar. While the count of what is open on Decide is still being worked
+ * Advice and the Detail pages open from More as a short list above the bar. While the count of what is open on Decide is still being worked
  * out (the first seconds after opening), a quiet placeholder holds its place so nothing shifts when it arrives.
  */
 export function MainNav({ page, decideCount }: { page: PageId | null; decideCount: number | "working" }) {
@@ -47,13 +50,14 @@ export function MainNav({ page, decideCount }: { page: PageId | null; decideCoun
     };
   }, [more]);
 
-  const link = (pid: PageId) => {
+  /** `only`: the link shows only in the sidebar (wide) or only in the phone's More list (phone). */
+  const link = (pid: PageId, only?: "wide" | "phone") => {
     const meta = PAGES.find((p) => p.id === pid)!;
     const Icon = NAV_ICON[pid];
     const working = pid === "decide" && decideCount === "working";
     const count = pid === "decide" && decideCount !== "working" ? decideCount : 0;
     return (
-      <li key={pid}>
+      <li key={pid} data-only={only}>
         <a href={`#/${pid}`} aria-current={page === pid ? "page" : undefined} aria-label={count > 0 ? `${meta.label}, ${count} open` : working ? `${meta.label}, counting what is open` : undefined} onClick={() => setMore(false)}>
           <span className="nav__icon">
             <Icon size={20} strokeWidth={1.9} aria-hidden />
@@ -70,14 +74,14 @@ export function MainNav({ page, decideCount }: { page: PageId | null; decideCoun
     );
   };
 
-  const onDetail = page !== null && DETAIL.includes(page);
+  const onDetail = page !== null && (DETAIL.includes(page) || page === PHONE_MORE);
   const detailLabel = PAGES.find((p) => p.id === page)?.label;
 
   return (
     <nav aria-label="Sections" className={`nav-groups${more ? " is-more" : ""}`} ref={root}>
       <div className="nav-group nav-group--main">
         <p className="nav-group__label">Your Plan</p>
-        <ul className="nav">{MAIN.map(link)}</ul>
+        <ul className="nav">{MAIN.map((pid) => link(pid, pid === PHONE_MORE ? "wide" : undefined))}</ul>
       </div>
       <button
         ref={button}
@@ -94,8 +98,11 @@ export function MainNav({ page, decideCount }: { page: PageId | null; decideCoun
         <span className="nav__label">More{onDetail && <span className="sr-only">, on {detailLabel}</span>}</span>
       </button>
       <div className="nav-group nav-group--detail" id={id}>
-        <p className="nav-group__label">Detail</p>
-        <ul className="nav">{DETAIL.map(link)}</ul>
+        <p className="nav-group__label">Behind the Plan</p>
+        <ul className="nav">
+          {link(PHONE_MORE, "phone")}
+          {DETAIL.map((pid) => link(pid))}
+        </ul>
       </div>
     </nav>
   );

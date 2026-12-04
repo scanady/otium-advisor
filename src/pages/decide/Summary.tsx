@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { resolveItem, type Agenda } from "../../decide/agenda";
 import { buildSummary, isQuiet, nowIsEmpty } from "../../decide/summary";
 import { setActionDone, undoDecision } from "../../decisions";
+import { project, type Result } from "../../engine";
+import { OutcomeBar } from "../../components/answer";
 import { isoDay } from "../../figures";
 import { plural } from "../../format";
 import { ADVISORS } from "../../guidance";
@@ -20,6 +22,8 @@ interface Props {
   progress: Progress;
   update: UpdatePlan;
   today: Date;
+  /** The plan's answer now, to set beside what it was before today's decisions. */
+  result: Result;
   checked: Record<string, boolean>;
   hrefOf: (id: string) => string;
   /** Why you are here, when you got here by finishing the last thing. */
@@ -31,11 +35,18 @@ interface Props {
  * what to do next and by when, what is with a professional and the questions to bring, and when
  * to look again.
  */
-export function Summary({ plan, agenda, parking, progress, update, today, checked, hrefOf, lead }: Props) {
+export function Summary({ plan, result, agenda, parking, progress, update, today, checked, hrefOf, lead }: Props) {
   const summary = useMemo(() => buildSummary(plan, agenda, parking.parked, today, checked), [plan, agenda, parking.parked, today, checked]);
   const { decided, handled, todos, waiting, lookAgain } = summary;
   const day = isoDay(today);
   const made = decided.length + handled.length;
+  // The plan as it stood before today's decisions: each one taken back, then worked out on the steady path.
+  const before = useMemo(() => {
+    const taken = decided.filter((d) => d.undoable);
+    if (!taken.length) return null;
+    const was = taken.reduce((p, d) => undoDecision(p, d.record.id).plan, plan);
+    return project(was, { today, runs: 0, skipEarliest: true });
+  }, [decided, plan, today]);
 
   const undo = (recordId: string, label: string, key: string) => {
     const { kept } = undoDecision(plan, recordId);
@@ -78,6 +89,16 @@ export function Summary({ plan, agenda, parking, progress, update, today, checke
         Otium · decisions made {dateText(day)}
         {plan.people.length > 1 ? ` by ${plan.people.map((p, i) => nameOf(p, i)).join(" and ")}` : ""}
       </p>
+
+      {before && (
+        <section className="gd-sum__sec" aria-labelledby="gd-sum-now">
+          <h3 id="gd-sum-now" className="gd-h">
+            Where you stand now
+          </h3>
+          <p className="note">Each figure beside what it was before today's decisions.</p>
+          <OutcomeBar plan={plan} result={result} baseline={before} today={today} label="Where you stand now, against before today" />
+        </section>
+      )}
 
       {made > 0 && (
         <section className="gd-sum__sec" aria-labelledby="gd-sum-decided">

@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronDown, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "../engine";
 import { money, monthLabelLong } from "../format";
@@ -6,6 +6,7 @@ import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { AnnualField, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { AddRow } from "./AddRow";
 import "./PoliciesEditor.css";
 
 interface Props {
@@ -53,19 +54,13 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
           </li>
         ))}
       </ul>
-      <div className="pol__add">
-        <span>Add</span>
-        {plan.people.map((_, i) => (
-          <button key={i} type="button" className="pol__chip" onClick={() => add(i as 0 | 1)}>
-            <Plus size={13} strokeWidth={2.4} aria-hidden /> Add a policy on {nameOf(i)}
-          </button>
-        ))}
-        {couple && (
-          <button type="button" className="pol__chip" onClick={() => add("both")}>
-            <Plus size={13} strokeWidth={2.4} aria-hidden /> Second-to-die
-          </button>
-        )}
-      </div>
+      <AddRow
+        label="Add a policy"
+        options={[
+          ...plan.people.map((_, i) => ({ key: `on-${i}`, label: `On ${nameOf(i)}`, name: `Add a policy on ${nameOf(i)}`, onAdd: () => add(i as 0 | 1) })),
+          ...(couple ? [{ key: "both", label: "Second-to-die", name: "Add a second-to-die policy", onAdd: () => add("both") }] : []),
+        ]}
+      />
     </div>
   );
 }

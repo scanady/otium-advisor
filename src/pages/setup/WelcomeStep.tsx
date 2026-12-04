@@ -1,4 +1,4 @@
-import { Clock, ListChecks, Lock, User, Users, type LucideIcon } from "lucide-react";
+import { Lock, User, Users, type LucideIcon } from "lucide-react";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { isBlankPlan, type Plan } from "../../plan";
 
@@ -6,8 +6,6 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
   const facts: { icon: LucideIcon; title: string; text: string }[] = [
     { icon: Lock, title: "Private", text: "Everything you type stays on this computer. No account, no cloud, no AI." },
     { icon: Users, title: "Best together", text: "Sit side by side and take turns. Each of you answers in your own words; where you see things differently, talk it through." },
-    { icon: Clock, title: "About 20 minutes", text: "Stop any time. Your answers are saved as you go and this picks up where you left off." },
-    { icon: ListChecks, title: "Nine short steps", text: "Who you are, what freedom looks like and costs, what you have, what comes in, how cautious to be. Then your plan." },
   ];
   const resuming = !plan.synthetic && !plan.setupDone;
   return (

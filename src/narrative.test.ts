@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { project } from "./engine";
-import { betterSegments, changeSegments, layersSentence, marketsSegments, movesTitle, onPlanSegments, worseSegments, yearCommentary } from "./narrative";
+import { betterSegments, changeSegments, marketsSegments, movesTitle, onPlanSegments, worseSegments, yearCommentary } from "./narrative";
 import { samplePlan } from "./plan";
 
 const CENTS = /\$[\d,]+\.\d\d(?![\d,MBK])/;
@@ -9,13 +9,12 @@ describe("what the model works out carries no cents", () => {
   const plan = { ...samplePlan(), legacy: { mode: "target" as const, target: 2_000_000, countAssets: false } };
   const result = project({ ...plan, savings: { ...plan.savings, balance: 20_000_000 } }, { today: new Date(2026, 10, 1), runs: 0 });
 
-  it("the line on your plan and the layers beneath it read in rounded figures", () => {
+  it("the line on your plan reads in rounded figures", () => {
     const text = onPlanSegments({ ...plan, savings: { ...plan.savings, balance: 20_000_000 } }, result)
       .map((s) => s.text)
       .join("");
     expect(text).toMatch(/\$\d/);
     expect(text).not.toMatch(CENTS);
-    expect(layersSentence(result)).not.toMatch(CENTS);
   });
 
   it("every year's commentary does too", () => {

@@ -254,31 +254,6 @@ export function movesTitle(n: number): string {
   return n === 1 ? "The move that matters most" : `The ${COUNT_WORD[n] ?? n} moves that matter most`;
 }
 
-/** What your plan pays for, layer by layer, in the order it protects them. */
-export function layersSentence(r: Result): string {
-  const [needs, ...rest] = r.onPlan.layers;
-  const part = (funded: number, name: string) => (funded >= 0.995 ? `all your ${name}` : funded <= 0.005 ? `none of your ${name}` : `${percent(funded)} of your ${name}`);
-  if (needs && needs.funded < 0.995) return `Your plan funds ${percent(needs.funded)} of the built-in costs and needs (health care, long-term care, a cushion), before any of your goals.`;
-  const parts = ["the built-in costs", needs && needs.items.length ? "all your needs" : ""].filter(Boolean);
-  for (const l of rest) {
-    if (!l.items.length) continue;
-    if (l.layer === "legacy") parts.push(l.funded >= 0.995 ? "what you leave" : l.funded <= 0.005 ? "none of what you leave" : `${percent(l.funded)} of what you leave`);
-    else parts.push(part(l.funded, l.layer === "want" ? "wants" : "wishes"));
-  }
-  const last = parts.pop()!;
-  return `Your plan funds ${parts.length ? `${parts.join(", ")} and ` : ""}${last}.`;
-}
-
-/** Plain words for a probability. */
-export function oddsWord(p: number): string {
-  if (Number.isNaN(p)) return "—";
-  if (p >= 0.9) return "Very likely";
-  if (p >= 0.75) return "Likely";
-  if (p >= 0.55) return "Uncertain";
-  if (p >= 0.35) return "Unlikely";
-  return "Very unlikely";
-}
-
 /** One line of commentary for a year in the year-by-year view. */
 export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Result): string {
   const parts: string[] = [];

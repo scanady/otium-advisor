@@ -19,6 +19,7 @@ export const PAGES = [
   { id: "overview", label: "Overview" },
   { id: "goals", label: "Goals" },
   { id: "money", label: "Money" },
+  { id: "advice", label: "Advice" },
   { id: "decide", label: "Decide" },
   { id: "years", label: "Year by Year" },
   { id: "assumptions", label: "Assumptions" },

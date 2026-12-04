@@ -31,9 +31,9 @@ Paste the block into an eval cell (`language: js`, `timeout: 3600`). Set `ONLY` 
 capture a few. It writes `/tmp/otium-review/<household>/<theme>-<width>-<page>.png` and prints a summary, with a
 line for every page that showed `NaN`, the error boundary, an empty page or a console error.
 
-- 1440 wide: every page: overview, goals (each of 4 tabs), money (each of 4 tabs), decide session, one decision
+- 1440 wide: every page: overview, goals (each of 4 tabs), money (each of 4 tabs), advice, decide session, one decision
   item (the first on the agenda), decide/explore, decide/questions, years, assumptions, setup step 1, settings open.
-- 390 wide: the main pages only: overview, goals, money, decide session, years, assumptions, setup step 1 (no
+- 390 wide: the main pages only: overview, goals, money, advice, decide session, years, assumptions, setup step 1 (no
   tabs, no decision item, no explore/questions, no settings panel).
 - Each page waits until nothing has `[data-settling]` and the Decide count has appeared (a household with
   nothing to decide never shows one, so that wait is 1.5 s once the page has settled), or 10 s.
@@ -142,6 +142,7 @@ for (const h of households) {
           if (wide) {
             for (const t of a.goalsTabs) await visit(theme, `goals-${t}`, `goals/${t}`);
             for (const t of a.moneyTabs) await visit(theme, `money-${t}`, `money/${t}`);
+            await visit(theme, "advice", "advice");
             await visit(theme, "decide-session", "decide");
             // One decision item: the first link on the agenda that isn't Explore or Questions.
             const item = await page.evaluate(() => {
@@ -164,6 +165,7 @@ for (const h of households) {
           } else {
             await visit(theme, "goals", "goals");
             await visit(theme, "money", "money");
+            await visit(theme, "advice", "advice");
             await visit(theme, "decide-session", "decide");
             await visit(theme, "years", "years");
             await visit(theme, "assumptions", "assumptions");
