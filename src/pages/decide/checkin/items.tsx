@@ -24,6 +24,8 @@ export interface CheckinPaneProps {
   update: UpdatePlan;
   today: Date;
   onDone: () => void;
+  /** The step Done moves on to, named on the button so finishing and moving on read as one action. */
+  nextTitle?: string;
 }
 
 export interface CheckinItem {
@@ -75,10 +77,13 @@ const finishing = (plan: Plan, id: string, onDone: () => void) => () => {
   onDone();
 };
 
+/** Done, and where it goes next: one button that finishes the step and moves on, saying both. */
+const doneLabel = (p: CheckinPaneProps) => (p.nextTitle ? `Done · next: ${p.nextTitle}` : "Done");
+
 function SincePane(p: CheckinPaneProps) {
   const { ctx } = usePane(p);
   return (
-    <Frame title="Since last time" lead="A moment to look back before looking forward: what you decided, and how the figures have moved." onDone={finishing(p.plan, "checkin-since", p.onDone)}>
+    <Frame title="Since last time" lead="A moment to look back before looking forward: what you decided, and how the figures have moved." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-since", p.onDone)}>
       <SinceStep {...ctx} />
     </Frame>
   );
@@ -87,7 +92,7 @@ function SincePane(p: CheckinPaneProps) {
 function BalancesPane(p: CheckinPaneProps) {
   const { draft, ctx } = usePane(p);
   return (
-    <Frame title="Update your balances" lead="Update the total from your latest statements, then see how it compares with what the plan expected." onDone={finishing(p.plan, "checkin-balances", p.onDone)}>
+    <Frame title="Update your balances" lead="Update the total from your latest statements, then see how it compares with what the plan expected." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-balances", p.onDone)}>
       <SavingsStep {...ctx} sameOk={draft.sameOk} setSameOk={(sameOk) => patchDraft(p.plan, () => ({ sameOk }))} />
     </Frame>
   );
@@ -97,7 +102,7 @@ function LifePane(p: CheckinPaneProps) {
   const { draft, ctx } = usePane(p);
   const setLife = (fn: (l: LifeState) => LifeState) => patchDraft(p.plan, (d) => ({ life: fn(d.life) }));
   return (
-    <Frame title="Anything changed in your lives?" lead="Plans go out of date when life moves. Run through these together; say yes to anything that's true." onDone={finishing(p.plan, "checkin-life", p.onDone)}>
+    <Frame title="Anything changed in your lives?" lead="Plans go out of date when life moves. Run through these together; say yes to anything that's true." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-life", p.onDone)}>
       <LifeStep ctx={ctx} life={draft.life} setLife={setLife} />
     </Frame>
   );
@@ -106,7 +111,7 @@ function LifePane(p: CheckinPaneProps) {
 function SpendingPane(p: CheckinPaneProps) {
   const { ctx } = usePane(p);
   return (
-    <Frame title="Spending check" lead="Costs drift. Check each recurring amount against what you actually spend, and nudge what's off." onDone={finishing(p.plan, "checkin-spending", p.onDone)}>
+    <Frame title="Spending check" lead="Costs drift. Check each recurring amount against what you actually spend, and nudge what's off." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-spending", p.onDone)}>
       <SpendingStep {...ctx} />
     </Frame>
   );
@@ -119,7 +124,7 @@ function GoalsPane(p: CheckinPaneProps) {
       ? "Each of you, say whether every goal is still a need, a want or a wish. Differences are worth a conversation."
       : "Is every goal still a need, a want or a wish? Add what's new and remove what's gone.";
   return (
-    <Frame title="Goals and priorities" lead={lead} onDone={finishing(p.plan, "checkin-goals", p.onDone)}>
+    <Frame title="Goals and priorities" lead={lead} label={doneLabel(p)} onDone={finishing(p.plan, "checkin-goals", p.onDone)}>
       <GoalsStep {...ctx} />
     </Frame>
   );
@@ -128,7 +133,7 @@ function GoalsPane(p: CheckinPaneProps) {
 function AssumptionsPane(p: CheckinPaneProps) {
   const { ctx } = usePane(p);
   return (
-    <Frame title="Assumptions and costs" lead="Fees, tax and the built-in costs are worth a look every time. Returns only if the outlook has changed." onDone={finishing(p.plan, "checkin-assumptions", p.onDone)}>
+    <Frame title="Assumptions and costs" lead="Fees, tax and the built-in costs are worth a look every time. Returns only if the outlook has changed." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-assumptions", p.onDone)}>
       <AssumptionsStep {...ctx} />
     </Frame>
   );

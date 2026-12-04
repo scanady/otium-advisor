@@ -144,59 +144,22 @@
   color: var(--hero-bad-ink);
 }
 
-/* ---------------------------------------------------------------- coming up */
-
-.yr-up__list {
-  margin: 0 -22px;
-  padding: 2px 22px 8px;
-  list-style: none;
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding: 0 22px;
+/* The verdict pill is light in both themes: its definition opens as a plain card, never the hero's translucent one (unreadable on the pill in dark). */
+.yr-hero__verdict .def .def__button {
+  color: inherit;
 }
 
-.yr-up__card {
-  flex: 1 0 200px;
-  max-width: 280px;
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding: 14px 16px 15px;
+.yr-hero__verdict .def .def__text {
+  margin-top: 8px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: var(--wash);
-  scroll-snap-align: start;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
 }
 
-.yr-up__date {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.yr-up__label {
-  font-size: var(--text-md);
-  font-weight: 650;
-  line-height: var(--lh-snug);
-  letter-spacing: var(--track-title);
-  color: var(--ink);
-}
-
-.yr-up__card.yr-kind--out .yr-up__label {
-  color: var(--red);
-}
-
-.yr-up__card.yr-kind--freedom .yr-up__label {
-  color: var(--primary-ink);
-}
-
-.yr-up__ages {
-  font-size: var(--text-xs);
-  color: var(--grey);
+.yr-hero__verdict:has(.def[open]) {
+  border-radius: var(--radius-lg);
 }
 
 .yr-empty {
@@ -431,6 +394,11 @@
   color: var(--text);
 }
 
+.yr-fold {
+  justify-self: start;
+  margin-top: 12px;
+}
+
 .yr-foot {
   margin-top: 14px;
 }
@@ -452,19 +420,6 @@
 
   .yr-hero__stat {
     min-width: 0;
-  }
-
-  /* One column: a row of cards cut off at the edge gave no cue that there was more. */
-  .yr-up__list {
-    flex-direction: column;
-    margin: 0;
-    padding: 2px 0 8px;
-    overflow-x: visible;
-  }
-
-  .yr-up__card {
-    flex: 0 0 auto;
-    max-width: none;
   }
 
   /* On a phone the table gives way to one card per year; the same rows, nothing hidden. */

@@ -25,17 +25,11 @@
   z-index: -1;
 }
 
-.ge-hero__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 24px 32px;
-  align-items: center;
-}
-
-.ge-hero__text {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
+.ge-hero__figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 56px;
 }
 
 .ge-hero__title {
@@ -58,6 +52,14 @@
   letter-spacing: var(--track-display);
 }
 
+.ge-hero__figure--second {
+  font-size: var(--text-display-m);
+}
+
+.ge-hero__title--second {
+  margin: 0;
+}
+
 .ge-hero__figure small {
   font-size: var(--text-title);
   font-weight: 550;
@@ -67,55 +69,9 @@
 
 .ge-hero__sub {
   max-width: 58ch;
+  margin: 10px 0 0;
   font-size: var(--text-md);
   color: var(--on-hero-2);
-}
-
-.ge-hero__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ge-hero__chips li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border-radius: var(--radius-pill);
-  background: var(--hero-glass);
-  backdrop-filter: blur(6px);
-  font-size: var(--text-sm);
-  color: var(--on-hero-2);
-}
-
-.ge-hero__chips b {
-  font-weight: 700;
-  color: var(--on-hero);
-}
-
-.ge-hero__dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin-right: 1px;
-  border-radius: var(--radius-round);
-  box-shadow: 0 0 0 2px var(--hero-btn);
-}
-
-.ge-hero__dot--need {
-  background: var(--tier-need);
-}
-
-.ge-hero__dot--want {
-  background: var(--tier-want);
-}
-
-.ge-hero__dot--wish {
-  background: var(--tier-wish);
 }
 
 .ge-empty {
@@ -182,23 +138,12 @@
   line-height: var(--lh-body);
 }
 
-/* ------------------------------------------------------------ alignment + add */
-
-.ge-count {
-  margin-left: 6px;
-  vertical-align: 1px;
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-}
+/* ------------------------------------------------------------ how you set priorities */
 
 .ge-align {
   display: grid;
   justify-items: start;
   gap: 10px;
-  margin-bottom: 14px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .ge-align__summary {
@@ -209,44 +154,8 @@
   margin-top: -2px;
 }
 
-.ge-add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ge-add__label {
-  margin-right: 4px;
-  font-size: var(--text-sm);
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.ge-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease-out, color 140ms ease-out, transform 140ms var(--ease);
-}
-
-.ge-chip:hover {
-  background: var(--primary);
-  color: var(--on-accent);
-}
-
-.ge-chip:active {
-  transform: translateY(1px);
+.ge-tier .addrow {
+  margin-top: 12px;
 }
 
 /* ------------------------------------------------------------ tier widgets */
@@ -293,6 +202,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 28px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--tier-soft);
 }
 
 .ge-tierhead__title {
@@ -314,7 +226,7 @@
 .ge-tierhead__hint {
   grid-column: 2;
   font-size: var(--text-note);
-  color: var(--grey);
+  color: var(--text);
 }
 
 .ge-dot {
@@ -345,7 +257,7 @@
 
 .ge-stat small {
   font-size: var(--text-xs);
-  color: var(--grey);
+  color: var(--text);
 }
 
 .ge-tierhead__cover {
@@ -462,7 +374,7 @@
 .ge-goal__cost {
   font-size: var(--text-base);
   line-height: var(--lh-body);
-  color: var(--grey);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -873,15 +785,14 @@
     padding: 22px 18px 24px;
   }
 
-  .ge-hero__body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .ge-hero__figure {
     font-size: var(--text-display-m);
   }
 
-  .ge-chip,
+  .ge-hero__figure--second {
+    font-size: var(--text-display-s);
+  }
+
   .ge-name {
     min-height: 44px;
   }

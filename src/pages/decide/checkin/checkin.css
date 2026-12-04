@@ -394,38 +394,6 @@
   color: var(--green);
 }
 
-.ci-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ci-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease-out, color 140ms ease-out, transform 140ms var(--ease);
-}
-
-.ci-chip:hover {
-  background: var(--primary);
-  color: var(--on-accent);
-}
-
-.ci-chip:active {
-  transform: translateY(1px);
-}
-
 .ci-added {
   display: grid;
   gap: 8px;

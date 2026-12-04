@@ -76,9 +76,7 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
           </p>
         </div>
       </header>
-      <p className="comment gd-why">
-        <b>Why now:</b> {item.why}
-      </p>
+      <p className="gd-finding">{item.why}</p>
       {checks.length === 0 ? (
         <p className="comment">Every figure is checked.</p>
       ) : (

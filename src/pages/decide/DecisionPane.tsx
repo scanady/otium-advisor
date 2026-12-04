@@ -6,6 +6,7 @@ import { betterCell, blindSpots, confidenceOf, isUndoable, marketChange, meetsBa
 import { missedWords } from "../../decisions/objective";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
+import { VERDICT_LABEL } from "../../decide/review";
 import { chancePercent, duration, estimate, fundedPercent, monthLabel, percent, plural, points } from "../../format";
 import { nameOf } from "../../people";
 import type { Result } from "../../engine";
@@ -106,7 +107,7 @@ interface Props {
   hrefOf: (id: string) => string;
   /** Something to show under the options, for decisions with their own figures. */
   extra?: ReactNode;
-  /** Not now, Ask a pro, Next: they sit with the agreement at the foot. */
+  /** Not now, Ask a pro, Skip to: they sit with the agreement at the foot. */
   actions: ReactNode;
 }
 
@@ -226,7 +227,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const day = isoDay(today);
   const waiting = status.waitingOn.length + status.checks.length > 0;
   const tryable = pickedOption?.apply && !pickedOption.current ? pickedOption.apply : null;
-  const who = d.advisor === "you" ? "For the two of you" : `${ADVISORS[d.advisor].title} can help`;
+  const who = d.advisor === "you" ? "For the two of you" : `${ADVISORS[d.advisor].title}'s view`;
+  const recommendedLabel = advice.recommended ? d.options.find((o) => o.id === advice.recommended)?.label ?? null : null;
   // What the selected option changes, on its own row: not for the plan as it stands.
   const weighing = (id: string, m: DecisionMetrics | null) => (picked === id && m && base && !d.options.find((o) => o.id === id)?.current ? base : null);
   const hasDetails = !!((pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
@@ -244,15 +246,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 Provisional
               </span>
             )}
-            {item.state === "revisit" && <span className="tag tag--soon">Worth another look</span>}
+            {item.state === "revisit" ? <span className="tag tag--soon">Worth another look</span> : item.state === "open" && <span className={`tag tag--${item.urgency}`}>{VERDICT_LABEL[item.urgency]}</span>}
             {item.state === "asked" && item.asked && <span className="tag">With your {ADVISORS[item.asked].title.toLowerCase()}</span>}
           </p>
         </div>
       </header>
 
-      <p className="comment gd-why">
-        <b>Why now:</b> {d.why}
-      </p>
+      <p className="gd-finding">{d.why}</p>
 
       {waiting && item.bestAfter.length > 0 && (
         <p className="gd-after note">
@@ -355,7 +355,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
               </p>
             </section>
           )}
-          <fieldset className="gd-options">
+          <fieldset className={`gd-options${d.priced ? "" : " gd-options--plain"}`}>
             <legend className="gd-h">{record ? "Options, priced from the plan as it is now" : "Options, priced on your plan"}</legend>
             {d.priced && (
               <div className="gd-options__cols">
@@ -429,43 +429,42 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {onBetween && settling && <p className="note">Working out the market runs for this point…</p>}
 
           <section className="gd-advice" aria-label="The advisor's view">
-            {!shortfall && (
-              <p>
-                <b>{advice.recommended ? "Why the advisor suggests it" : "The advisor's view"}</b> {advice.reason}
-              </p>
-            )}
-            {confidence && (
-              <div className="gd-sure">
-                <p>
-                  <span className={`tag gd-sure__tag gd-sure__tag--${confidence.kind}`}>{confidence.label}</span> {confidence.text}
+            {!shortfall &&
+              (recommendedLabel ? (
+                <p className="gd-action">
+                  <b>Recommended: {recommendedLabel}.</b> {advice.reason}
                 </p>
-                {confidence.flip && (
-                  <p className="note">
-                    <b>What would flip it:</b> {confidence.flip}
-                  </p>
-                )}
-              </div>
-            )}
-            {(spots.length > 0 || unasked > 0) && (
-              <div className="gd-blind">
-                <b>What this can't see</b>
-                <ul>
-                  {spots.map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                  {unasked > 0 && (
-                    <li>
-                      {unasked} {plural(unasked, "question", "questions")} for your {pro} still open.
-                    </li>
-                  )}
-                </ul>
-              </div>
+              ) : (
+                <p>
+                  <b>The advisor's view</b> {advice.reason}
+                </p>
+              ))}
+            {confidence && (
+              <p className="gd-sure-line">
+                <span className={`tag gd-sure__tag gd-sure__tag--${confidence.kind}`}>{confidence.label}</span> {confidence.text}
+              </p>
             )}
             <RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />
             {tryable && (
               <button type="button" className="link gd-try" onClick={() => onExplore(tryable)}>
                 <ExternalLink size={13} aria-hidden /> Try it in Explore, with everything else
               </button>
+            )}
+            {(confidence?.flip || spots.length > 0 || unasked > 0) && (
+              <details className="gd-caveats">
+                <summary>{[confidence?.flip ? "What would change this" : null, spots.length > 0 || unasked > 0 ? "What this can't see" : null].filter(Boolean).join(" · ")}</summary>
+                {confidence?.flip && <p className="note">{confidence.flip}</p>}
+                {spots.map((t) => (
+                  <p key={t} className="note">
+                    {t}
+                  </p>
+                ))}
+                {unasked > 0 && (
+                  <p className="note">
+                    {unasked} {plural(unasked, "question", "questions")} for your {pro} still open.
+                  </p>
+                )}
+              </details>
             )}
             {hasDetails && (
               <details className="gd-more" open={item.state === "asked"}>

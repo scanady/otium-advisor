@@ -389,7 +389,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       label: r.title,
       lead: reminderLead(r.title),
       question: r.title,
-      why: r.why,
+      why: [r.finding, r.matters].filter(Boolean).join(" "),
       advisor: r.advisor,
       urgency: r.urgency,
       rec: r,

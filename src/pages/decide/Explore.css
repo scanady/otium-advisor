@@ -107,6 +107,13 @@
   background: var(--hero-glass-strong);
 }
 
+/* Nothing to keep yet: glass with the words still readable, not a faded white slab. */
+.wi-hero .btn:disabled {
+  background: var(--hero-glass);
+  color: var(--on-hero-2);
+  box-shadow: none;
+}
+
 .wi-hero__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -125,6 +132,7 @@
   font-size: var(--text-display-s);
   font-weight: 650;
   line-height: var(--lh-tight);
+  color: var(--on-hero);
 }
 
 .wi-hero .wi-answer__line {

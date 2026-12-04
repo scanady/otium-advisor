@@ -686,8 +686,54 @@
   color: var(--grey);
 }
 
-.gd-why b {
+/* The advice: what the plan shows as the headline, why it matters, then what to do, said outright. */
+.gd-rec {
+  display: grid;
+  gap: 8px;
+}
+
+.gd-finding {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--track-title);
   color: var(--ink);
+}
+
+.gd-action {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+}
+
+.gd-action b {
+  color: var(--primary-ink);
+}
+
+.gd-action__fx {
+  margin-left: 4px;
+  color: var(--green-ink);
+  font-weight: 650;
+}
+
+/* How sure it is and what it can't see: one quiet line, open on request. */
+.gd-caveats > summary {
+  width: fit-content;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+
+.gd-caveats > p {
+  margin-top: 6px;
+  max-width: 70ch;
 }
 
 /* A sentence, not a row of flex items: the closing ". You can still…" must wrap with the words before it. */
@@ -764,6 +810,11 @@
   padding: 0;
 }
 
+/* Unpriced options have no figure columns: the description takes the row. */
+.gd-options--plain {
+  --gd-cols: 22px minmax(0, 1fr);
+}
+
 .gd-options__cols,
 .gd-opt {
   display: grid;
@@ -782,18 +833,19 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* Options are white rows with a hairline, not grey blocks: the tags inside them ("Now", "Advisor suggests") stay readable. */
 .gd-opt {
   align-items: start;
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: var(--wash);
-  box-shadow: inset 0 0 0 1.5px transparent;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
   cursor: pointer;
   transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
 }
 
 .gd-opt:hover {
-  background: var(--wash-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .gd-opt.is-picked {
@@ -1034,6 +1086,14 @@
 
 .gd-advice b {
   color: var(--ink);
+}
+
+/* How sure the suggestion is: one line under it, not a box. */
+.gd-sure-line {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+  color: var(--text);
 }
 
 .gd-follow {
@@ -1310,14 +1370,11 @@
   white-space: normal;
 }
 
-/* Why the button can't be pressed yet: said to a screen reader and on hover where the ticks beside it say it already; shown on a phone, where the button is on its own. */
+/* Why the button can't be pressed yet, said beside it: a disabled button with no visible reason reads as broken. */
 .gd-dock__hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  font-size: var(--text-note);
+  color: var(--text);
+  text-align: right;
 }
 
 .gd-opt__changes b {
@@ -1339,22 +1396,36 @@
   gap: 8px;
 }
 
-.gd-dock__next {
-  min-width: 0;
-  max-width: 100%;
-  gap: 4px;
-  text-decoration: none;
-}
+/* On a wide screen the dock is two short rows: who agrees, with the button that records it on the right (its reason
+   beside it, not under it); then the quiet ways out, and on a reminder its one primary on the right. */
+@media (min-width: 861px) {
+  .gd-dock__decide {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
 
-.gd-dock__next span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .gd-dock__hint {
+    order: -1;
+    white-space: nowrap;
+  }
 
-.gd-dock__next b {
-  font-weight: 650;
+  .gd-dock .btn--quiet {
+    padding: 0 10px;
+  }
+
+  .gd-dock__go {
+    justify-content: flex-start;
+    gap: 4px 6px;
+  }
+
+  .gd-dock__set {
+    display: contents;
+  }
+
+  .gd-dock__set > .btn:not(.btn--quiet, .btn--line) {
+    order: 9;
+    margin-left: auto;
+  }
 }
 
 /* ---- Details folded under the advisor's view */
@@ -1736,24 +1807,6 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-
-  .gd-dock__next {
-    flex: 1 1 0;
-    min-width: 8rem;
-    justify-content: space-between;
-  }
-
-  /* The title may take two lines, and the "Next:" prefix is dropped: the arrow says it. */
-  .gd-dock__next span {
-    white-space: normal;
-    overflow: visible;
-    text-align: left;
-    line-height: var(--lh-snug);
-  }
-
-  .gd-dock__next span > .gd-dock__pre {
-    display: none;
   }
 
   .gd-figrow {

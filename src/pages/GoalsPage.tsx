@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronDown, HandHeart, HeartPulse, Plus, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, HandHeart, HeartPulse, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
 import { estimate, money, percent, plural, rate } from "../format";
@@ -14,6 +14,7 @@ import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePro
 import { costWords } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
 import { PageTabs } from "../components/PageTabs";
+import { AddRow } from "../components/AddRow";
 import { useDrivers } from "../useDrivers";
 import {
   BASELINE_INFO,
@@ -70,6 +71,15 @@ export const GOALS_TABS = [
 ] as const;
 
 export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
+
+/** What each tier offers to add: the templates that belong there, then "Something else" set to that tier. */
+function tierTemplates(priority: Priority): GoalTemplate[] {
+  const other = GOAL_TEMPLATES.find((t) => t.label === "Something else")!;
+  return [
+    ...GOAL_TEMPLATES.filter((t) => t !== other && t.goal.priority === priority),
+    { ...other, goal: { ...other.goal, priority } },
+  ];
+}
 
 export function GoalsPage({ plan, result, update, go, section, today }: PageProps) {
   // What the answers rest on is worked out in the background from the moment the page opens.
@@ -214,13 +224,6 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
         <p>Sort what freedom should hold into needs, wants and wishes. Needs are protected first; when money runs short, the plan cuts in the order you set below.</p>
       </header>
 
-      <PageTabs
-        page="goals"
-        label="Goals sections"
-        current={tab}
-        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: pricedGoals || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
-      />
-
       {blank ? (
         <section className="sec ge-empty" aria-labelledby="ge-empty-title">
           <h2 className="sec__title" id="ge-empty-title">
@@ -232,50 +235,39 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
         </section>
       ) : (
       <section className="ge-hero" aria-labelledby="ge-hero-title">
-        <div className="ge-hero__body">
-          <div className="ge-hero__text">
-            <h2 id="ge-hero-title" className="ge-hero__title">
-              <span className="ge-hero__lead">Freedom costs about</span>
-              <span className="ge-hero__figure num">
-                {estimate(result.averageAnnualCost)}
-                <small> a year</small>
-              </span>
-            </h2>
-            <div className="ge-hero__sub">
-              Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
-              <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
-                {DEFINITIONS.annualCost}
+        <div className="ge-hero__figures">
+          <h2 id="ge-hero-title" className="ge-hero__title">
+            <span className="ge-hero__lead">Freedom costs about</span>
+            <span className="ge-hero__figure num">
+              {estimate(result.averageAnnualCost)}
+              <small> a year</small>
+            </span>
+          </h2>
+          <p className="ge-hero__title ge-hero__title--second">
+            <span className="ge-hero__lead">
+              Nest egg needed{"\u00a0"}
+              <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
+                {DEFINITIONS.nestEggNeeded}
               </DefineFigure>
-            </div>
-            <ul className="ge-hero__chips">
-              <li>
-                <b className="num">{estimate(result.requirement.nestEgg)}</b> nest egg needed{"\u00a0"}
-                <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
-                  {DEFINITIONS.nestEggNeeded}
-                </DefineFigure>
-              </li>
-              <li>
-                <b className="num">{pricedGoals}</b> priced {plural(pricedGoals, "goal", "goals")}
-              </li>
-              {PRIORITIES.filter((p) => plan.goals.some((g) => g.priority === p && g.amount > 0)).map((p, i, all) => (
-                <li key={p}>
-                  <span className={`ge-hero__dot ge-hero__dot--${p}`} aria-hidden />
-                  {TIER_TITLE[p]} <b className="num">{percent(fundedLayer(p))}</b> funded
-                  {i === all.length - 1 && (
-                    <>
-                      {"\u00a0"}
-                      <Define term="Funded" onHero>
-                        {DEFINITIONS.tier}
-                      </Define>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+            </span>
+            <span className="ge-hero__figure ge-hero__figure--second num">{estimate(result.requirement.nestEgg)}</span>
+          </p>
         </div>
+        <p className="ge-hero__sub">
+          Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
+          <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
+            {DEFINITIONS.annualCost}
+          </DefineFigure>
+        </p>
       </section>
       )}
+
+      <PageTabs
+        page="goals"
+        label="Goals sections"
+        current={tab}
+        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: pricedGoals || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
+      />
 
       {tab === "words" && (
         <section className="sec" aria-labelledby="ge-words">
@@ -315,68 +307,34 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
 
       {tab === "goals" && (
         <>
-          <section className="sec" aria-labelledby="ge-goals">
-            <div className="sec__head">
-              <h2 className="sec__title" id="ge-goals">
-                Your goals <span className="tag ge-count">{total} {plural(total, "goal", "goals")}</span>
-              </h2>
-              <span className="sec__aside">Costs are in today's dollars.</span>
-            </div>
-
-            {paired && (
-              <div className="ge-align">
-                <Segmented
-                  label="How you set priorities"
-                  size="md"
-                  value={mode}
-                  options={[
-                    { value: "together", label: "Decide together", title: "Set one agreed priority for each goal" },
-                    { value: "each", label: "Each of you", title: "Each of you says how you see every goal" },
-                  ]}
-                  onChange={setMode}
-                />
-                <p className="comment ge-align__summary" aria-live="polite">
-                  {summary()}
+          {paired && (
+            <div className="sec ge-align" role="group" aria-label="How you set priorities">
+              <Segmented
+                label="How you set priorities"
+                size="md"
+                value={mode}
+                options={[
+                  { value: "together", label: "Decide together", title: "Set one agreed priority for each goal" },
+                  { value: "each", label: "Each of you", title: "Each of you says how you see every goal" },
+                ]}
+                onChange={setMode}
+              />
+              <p className="comment ge-align__summary" aria-live="polite">
+                {summary()}
+              </p>
+              {showEach && (
+                <p className="note ge-align__help">
+                  Take turns: {names[0]} answers every goal, then {names[1]}. Where you differ, talk it through and agree on one. The plan uses the agreed priority.
                 </p>
-                {showEach && (
-                  <p className="note ge-align__help">
-                    Take turns: {names[0]} answers every goal, then {names[1]}. Where you differ, talk it through and agree on one. The plan uses the agreed
-                    priority.
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="ge-add" role="group" aria-label="Add a goal">
-              <span className="ge-add__label">Add a goal</span>
-              {GOAL_TEMPLATES.map((t) => (
-                <button key={t.label} type="button" className="ge-chip" onClick={() => addGoal(t)}>
-                  <Plus size={14} strokeWidth={2} aria-hidden />
-                  {t.label}
-                </button>
-              ))}
+              )}
             </div>
-          </section>
-
-          <section className="sec ge-cut" aria-labelledby="ge-cut">
-            <div className="sec__head">
-              <h2 className="sec__title" id="ge-cut">
-                What goes first when money runs short{" "}
-                <Define term="Cut order">{DEFINITIONS.cutOrder}</Define>
-              </h2>
-            </div>
-            <p className="note ge-cut__lead">
-              Needs and wants are the life you described, and what you leave is part of it. If markets or years fall short, the plan cuts in this order. Within wants
-              and wishes, the goal listed last is cut first.
-            </p>
-            <CutOrderField plan={plan} update={update} />
-          </section>
+          )}
 
           <div className="ge-tiers">
             {PRIORITIES.map((priority) => {
               const all = plan.goals.filter((g) => g.priority === priority);
               const shown = all.filter(visible);
-              if ((filtering || blank) && shown.length === 0) return null;
+              if (filtering && shown.length === 0) return null;
               const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
               const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
               const covered = fundedLayer(priority);
@@ -421,7 +379,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                   {shown.length === 0 ? (
                     <p className="note ge-empty">
                       {all.length === 0
-                        ? `Nothing here yet. Add a goal above, or set another goal's priority to ${PRIORITY_LABEL[priority]}.`
+                        ? `Nothing here yet. Add one below, or set another goal's priority to ${PRIORITY_LABEL[priority]}.`
                         : "No goals here match."}
                     </p>
                   ) : (
@@ -433,7 +391,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                           people={people}
                           costGrowth={plan.assumptions.costGrowth}
                           impact={impacts.get(g.id)}
-                          funded={g.amount > 0 ? fundedGoal.get(g.id) : undefined}
+                          funded={g.amount > 0 && coverWords(fundedGoal.get(g.id) ?? 0) !== coverWords(covered) ? fundedGoal.get(g.id) : undefined}
                           totalShare={totalShare}
                           paired={paired}
                           showEach={showEach}
@@ -457,10 +415,44 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       ))}
                     </ul>
                   )}
+                  {!filtering && (
+                    <AddRow
+                      label={`Add a ${PRIORITY_LABEL[priority].toLowerCase()}`}
+                      options={tierTemplates(priority).map((t) => ({
+                        key: t.label,
+                        label: t.label,
+                        name: `Add ${t.label} to ${TIER_TITLE[priority]}`,
+                        onAdd: () => addGoal(t),
+                      }))}
+                    />
+                  )}
                 </section>
               );
             })}
           </div>
+          {!blank && (
+            <p className="note ge-reconcile">
+              Each tier's "a year" is what its goals cost in the first year of freedom. The {estimate(result.averageAnnualCost)} at the top also counts the built-in costs
+              and tax, averaged over every year of freedom.{" "}
+              <a className="link" href="#/goals/built-in">
+                See the built-in costs
+              </a>
+            </p>
+          )}
+
+          <section className="sec ge-cut" aria-labelledby="ge-cut">
+            <div className="sec__head">
+              <h2 className="sec__title" id="ge-cut">
+                What goes first when money runs short{" "}
+                <Define term="Cut order">{DEFINITIONS.cutOrder}</Define>
+              </h2>
+            </div>
+            <p className="note ge-cut__lead">
+              Needs and wants are the life you described, and what you leave is part of it. If markets or years fall short, the plan cuts in this order. Within wants
+              and wishes, the goal listed last is cut first.
+            </p>
+            <CutOrderField plan={plan} update={update} />
+          </section>
         </>
       )}
 

@@ -17,12 +17,12 @@
   --text: #2a3446;
   --grey: #5b6577; /* 5.9:1 on white */
   --grey-mid: #98a2b3; /* strokes and disabled only */
-  --placeholder: #6b7587; /* 4.7:1 on white */
+  --placeholder: #5b6577; /* ≥4.6:1 on white and every wash */
   --rule: #e6e9ef;
   --line: #d5dae3; /* field borders, hover borders, chart axis */
   --line-strong: #b9c1ce; /* hover on a field, unchecked choice-card outline */
-  --wash: #f5f7fb;
-  --wash-2: #eceff5;
+  --wash: #e6ecf6; /* inner groups on a widget: always darker than --bg (1.19:1 on white) */
+  --wash-2: #dfe5f0; /* tracks and count chips; --grey on it 4.65:1 */
   --track: #dae0ec; /* slider rail */
   --switch-off: #cdd3de;
   --scrollbar: #cfd5df;
@@ -44,7 +44,7 @@
   --halo-strong: rgb(36 82 241 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
   --hero: linear-gradient(135deg, #1838c9 0%, #2250e6 55%, #2552e2 100%); /* white text stays ≥4.5:1 at every point */
-  --hero-glow: radial-gradient(circle, rgb(255 236 179 / 0.5), transparent 68%);
+  --hero-glow: radial-gradient(circle, rgb(255 236 179 / 0.32), transparent 68%);
 
   /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
   --on-hero: #ffffff;
@@ -497,13 +497,18 @@ input {
   list-style: none;
 }
 
+/* A link that belongs only to the phone's More list (see MainNav). */
+.nav li[data-only="phone"] {
+  display: none;
+}
+
 .nav a {
   display: flex;
   align-items: center;
   gap: 11px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  color: var(--text);
+  color: var(--ink);
   font-size: var(--text-md);
   font-weight: 500;
   text-decoration: none;
@@ -511,7 +516,7 @@ input {
 }
 
 .nav a svg {
-  color: var(--grey);
+  color: var(--text);
   transition: color 140ms ease-out;
 }
 
@@ -521,12 +526,18 @@ input {
 }
 
 .nav a[aria-current="page"] {
-  background: var(--primary-soft);
-  color: var(--primary-ink);
+  background: var(--primary);
+  color: var(--on-accent);
   font-weight: 650;
+  box-shadow: var(--shadow-accent);
 }
 
 .nav a[aria-current="page"] svg {
+  color: var(--on-accent);
+}
+
+.nav a[aria-current="page"] .nav__count {
+  background: var(--on-accent);
   color: var(--primary-ink);
 }
 
@@ -540,8 +551,8 @@ input {
   height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: var(--wash-2);
-  color: var(--grey);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
   font-size: var(--text-xs);
   font-weight: 650;
 }
@@ -560,11 +571,6 @@ input {
 /* Icon and count are one box on the sidebar (the count sits at the row's end); under 860px they stack as a tab. */
 .nav__icon {
   display: contents;
-}
-
-.nav a svg {
-  width: 18px;
-  height: 18px;
 }
 
 .nav-more {
@@ -680,7 +686,7 @@ input {
   max-width: var(--page-max);
   width: 100%;
   margin: 0 auto;
-  padding: 14px var(--pad) 0;
+  padding: 12px var(--pad) 0;
 }
 
 .sample__inner {
@@ -689,11 +695,11 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
-  padding: 10px 12px 10px 16px;
+  padding: 6px 8px 6px 14px;
   border-radius: var(--radius-md);
   background: var(--amber-soft);
   color: var(--amber);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
 }
 
 .sample__inner b {
@@ -708,6 +714,27 @@ input {
 .sample__actions {
   display: flex;
   gap: 8px;
+}
+
+/* Only Overview (and Explore) carry the saturated hero. Other pages' header figures sit on a light band: the same
+   markup, its hero tokens re-pointed, so saturated blue stays rare enough to mean "the destination". */
+.ge-hero,
+.mn-hero,
+.yr-hero {
+  --hero: var(--primary-soft);
+  --hero-glow: none;
+  --shadow-hero: none;
+  --on-hero: var(--ink);
+  --on-hero-2: var(--text);
+  --on-hero-3: var(--primary-ink);
+  --hero-glass: var(--surface);
+  --hero-glass-strong: var(--wash);
+  --hero-line: var(--rule);
+  --hero-btn: var(--surface);
+  --hero-btn-ink: var(--primary-ink);
+  --hero-btn-hover: var(--wash);
+  --hero-good-ink: var(--green);
+  --hero-bad-ink: var(--red);
 }
 
 .main {
@@ -761,7 +788,7 @@ input {
 
 .page-head p {
   font-size: var(--text-md);
-  color: var(--grey);
+  color: var(--text);
   max-width: 68ch;
 }
 
@@ -819,7 +846,7 @@ input {
 
 .sec__aside {
   font-size: var(--text-note);
-  color: var(--grey);
+  color: var(--text);
 }
 
 .comment {
@@ -995,9 +1022,35 @@ input {
   font-size: var(--text-sm);
 }
 
+/* A secondary way out beside a primary (Not now, Ask a pro, Next): words, not a second button competing with it. */
+.btn--quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--primary-ink);
+  box-shadow: none;
+}
+
+.btn--quiet:hover {
+  background: var(--primary-soft);
+}
+
+/* Not yet pressable: a solid neutral, never a faded blue that reads as loading. The reason is said beside it. */
 .btn:disabled {
-  opacity: 0.45;
+  background: var(--wash-2);
+  border-color: transparent;
+  color: var(--text);
+  box-shadow: none;
   cursor: not-allowed;
+}
+
+.btn--line:disabled,
+.btn--quiet:disabled {
+  background: none;
+  color: var(--grey-mid);
+}
+
+.btn:disabled:active {
+  transform: none;
 }
 
 .link {
@@ -1414,6 +1467,64 @@ textarea:focus,
   white-space: nowrap;
 }
 
+/* ------------------------------------------------------------ add row: the last row of the list it adds to */
+
+.addrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+}
+
+.addrow__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.addrow__label svg {
+  color: var(--primary-ink);
+}
+
+.addrow__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.addrow__btn:hover {
+  background: var(--primary-soft-2);
+}
+
+.addrow__btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 860px) {
+  .addrow__btn {
+    min-height: 44px;
+  }
+}
+
 /* ------------------------------------------------------------ outcome chips */
 
 .outcome {
@@ -1436,7 +1547,7 @@ textarea:focus,
 .outcome__label {
   grid-column: 1 / -1;
   font-size: var(--text-xs);
-  color: var(--grey);
+  color: var(--text);
 }
 
 .outcome__value {
@@ -1885,6 +1996,11 @@ textarea:focus,
   color: var(--grey);
 }
 
+.tag--ok {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+
 /* ------------------------------------------------------------ disclosure */
 
 details > summary {
@@ -2026,6 +2142,17 @@ details > summary::-webkit-details-marker {
     outline-offset: -2px;
   }
 
+  /* In the bottom bar the current tab is a tint, like More: a solid fill per tab would outweigh the page above it. */
+  .nav-group--main .nav a[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    box-shadow: none;
+  }
+
+  .nav-group--main .nav a[aria-current="page"] svg {
+    color: var(--primary-ink);
+  }
+
   .nav__icon {
     position: relative;
     display: grid;
@@ -2048,8 +2175,8 @@ details > summary::-webkit-details-marker {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    background: var(--wash-2);
-    color: var(--ink);
+    background: var(--primary-soft);
+    color: var(--primary-ink);
     font-size: var(--text-xs);
     box-shadow: 0 0 0 2px var(--surface);
   }
@@ -2057,6 +2184,15 @@ details > summary::-webkit-details-marker {
   /* Detail pages: a short list above the bar, opened from More. */
   .nav-group--detail {
     display: none;
+  }
+
+  /* Advice is in the sidebar's main group, but the tab bar has five places: on a phone it heads the More list instead. */
+  .nav li[data-only="wide"] {
+    display: none;
+  }
+
+  .nav li[data-only="phone"] {
+    display: block;
   }
 
   .nav-groups.is-more .nav-group--detail {
@@ -2113,7 +2249,22 @@ details > summary::-webkit-details-marker {
   }
 
   .topbar .outcome__value {
-    font-size: var(--text-lg);
+    font-size: var(--text-md);
+  }
+
+  /* The sample notice: one sentence, its two actions sharing a row beneath it. */
+  .sample__inner {
+    gap: 6px;
+    padding: 8px 8px 8px 12px;
+  }
+
+  .sample__actions {
+    flex: 1 1 100%;
+  }
+
+  .sample__actions > * {
+    flex: 1 1 0;
+    justify-content: center;
   }
 
   .grid > * {
@@ -2231,58 +2382,60 @@ details > summary::-webkit-details-marker {
   gap: 8px;
 }
 
-/* Sub-navigation: one tab per question the page answers. */
+/* Sub-navigation: one tab per question the page answers. Underlined, so where you are never looks like a choice in a form (those are pill tracks). */
 .page-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  justify-self: start;
-  width: fit-content;
+  gap: 0 6px;
   max-width: 100%;
-  padding: 4px;
-  border-radius: var(--radius-md);
-  background: var(--wash-2);
+  border-bottom: 1px solid var(--line);
 }
 
 .page-tab {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 550;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--grey);
+  font-size: var(--text-md);
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out;
+  transition: border-color 140ms ease-out, color 140ms ease-out;
 }
 
 .page-tab:hover {
   color: var(--ink);
+  border-bottom-color: var(--line-strong);
 }
 
 .page-tab[aria-current="page"] {
-  background: var(--raised);
-  color: var(--ink);
-  font-weight: 650;
-  box-shadow: var(--shadow-raised);
+  color: var(--primary-ink);
+  font-weight: 700;
+  border-bottom-color: var(--primary);
 }
 
 .page-tab:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
 }
 
-
 .page-tab__count {
-  margin-left: 6px;
+  margin-left: 7px;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background: var(--wash);
-  color: var(--grey);
+  background: var(--wash-2);
+  color: var(--text);
   font-size: var(--text-xs);
   font-weight: 650;
+}
+
+.page-tab[aria-current="page"] .page-tab__count {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 .page-tab__note {
@@ -2296,15 +2449,18 @@ details > summary::-webkit-details-marker {
 }
 
 @media (max-width: 520px) {
+  /* One row that slides sideways, not two rows of tabs pushing the page down. */
   .page-tabs {
-    justify-self: stretch;
-    width: auto;
+    flex-wrap: nowrap;
+    overflow-x: auto; /* scroll-ok: the page tabs on a phone, one row */
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
   }
 
   .page-tab {
-    flex: 1 1 auto;
-    justify-content: center;
-    padding: 0 10px;
+    flex: none;
+    padding: 0 12px;
+    scroll-snap-align: start;
   }
 }
 

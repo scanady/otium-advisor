@@ -41,11 +41,11 @@
   vertical-align: -4px;
 }
 
-/* A bigger target than the icon: 24px, 44px on a phone. */
+/* A bigger target than the icon: 32px, 44px on a phone. */
 .def__button::after {
   content: "";
   position: absolute;
-  inset: -3px;
+  inset: -7px;
 }
 
 @media (pointer: coarse), (max-width: 600px) {

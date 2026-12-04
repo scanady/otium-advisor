@@ -39,13 +39,19 @@ export function Session(props: ExploreProps) {
   const summaryAsked = path[0] === SUMMARY_ID;
   const summing = !waiting && !asked && (summaryAsked || nowIsEmpty(agenda));
   const item = waiting || summing ? null : (asked ?? agenda.first);
-  const next = item ? nextAfter(agenda, item.id) : null;
   const id = item?.id;
+  // Where finishing this item moves on to, the same walk moveOn takes: a check-in step names it on Done.
+  const next = item ? nextAfter(agenda, item.id) : null;
 
   // A line about why you're here stays only while you're where it sent you.
   useEffect(() => {
     setLead((l) => (l && l.to !== id ? null : l));
   }, [id]);
+
+  // What matters to us takes the place of the item; opening an item from the agenda puts the item back.
+  useEffect(() => {
+    setChoosing(false);
+  }, [path[0]]);
 
   // Undo puts the session back as it was: the count, the shelf, the banner, and the view returns to the item.
   const slot = useRef<{ restore: (() => void) | null } | null>(null);
@@ -142,13 +148,13 @@ export function Session(props: ExploreProps) {
       <header className="gd-top no-print">
         <div className="gd-top__lead">
           <h1>Decide</h1>
-          {agendaReady ? (
-            <p className="gd-frame">{agenda.framing}</p>
-          ) : (
+          {!summing && !agendaReady && (
             <p className="gd-frame gd-frame--wait" role="status">
               Weighing your plan…
             </p>
           )}
+          {/* The review below says where things stand; a due check-in still says so here, because it comes before everything. */}
+          {!summing && agendaReady && agenda.checkin.some((i) => i.state !== "done") && <p className="gd-frame">{agenda.framing}</p>}
         </div>
         <nav className="gd-links" aria-label="More ways to work">
           <button type="button" className="btn btn--line btn--sm" aria-expanded={choosing} aria-controls="gd-choose" onClick={() => setChoosing((v) => !v)}>
@@ -176,16 +182,22 @@ export function Session(props: ExploreProps) {
         </nav>
       </header>
 
-      {choosing && (
-        <section className="sec gd-choose no-print" id="gd-choose" aria-label="What matters to us">
-          <p className="comment">Every suggestion follows these. Change them any time; the suggestions follow.</p>
-          <WhatMatters plan={plan} update={update} result={result} />
-        </section>
-      )}
-
       <div className="gd-layout">
         <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} summary={{ href: hrefOf(SUMMARY_ID), current: summing, last: nowIsEmpty(agenda) }} />
-        {item ? (
+        {choosing ? (
+          <section className="sec gd-choose no-print" id="gd-choose" aria-labelledby="gd-choose-title">
+            <div className="sec__head">
+              <h2 className="sec__title" id="gd-choose-title">
+                What matters to us
+              </h2>
+              <button type="button" className="btn btn--line btn--sm" onClick={() => setChoosing(false)}>
+                Back to the agenda
+              </button>
+            </div>
+            <p className="comment">Every suggestion follows these. Change them any time; the suggestions follow.</p>
+            <WhatMatters plan={plan} update={update} result={result} />
+          </section>
+        ) : item ? (
           <Focus
             page={{ ...props, update }}
             parking={parking}
@@ -205,7 +217,7 @@ export function Session(props: ExploreProps) {
             <p className="comment">Weighing your plan. The first thing to look at appears here in a moment.</p>
           </section>
         ) : (
-          <Summary plan={plan} agenda={agenda} parking={parking} progress={progress} update={update} today={props.today} checked={checked} hrefOf={hrefOf} lead={lead && lead.to === undefined ? lead.text : null} />
+          <Summary plan={plan} result={result} agenda={agenda} parking={parking} progress={progress} update={update} today={props.today} checked={checked} hrefOf={hrefOf} lead={lead && lead.to === undefined ? lead.text : null} />
         )}
       </div>
     </div>

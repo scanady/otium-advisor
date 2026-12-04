@@ -188,7 +188,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
           <h2 className="sec__title" id="as-presets">
             Start from a preset
           </h2>
-          <span className="sec__aside">{preset ? `Your plan is on ${preset.label}` : "Your plan is on Custom numbers"}</span>
+          {!preset && <span className="sec__aside">Your plan is on custom numbers</span>}
         </div>
         <RadioGroup className="as-cards" label="Assumption preset">
           {ASSUMPTION_PRESETS.map((pr) => (

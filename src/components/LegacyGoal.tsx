@@ -91,7 +91,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
           </>
         ) : (
           <>
-            You'd start freedom with a nest egg of <b>{estimate(result.requirement.nestEgg)}</b> and plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars.{" "}
+            You plan to leave <b>{plan.legacy.mode === "target" ? money(plan.legacy.target) : estimate(result.requirement.nestEgg)}</b> in today's dollars.{" "}
             On your plan {funded >= 0.995 ? "that is funded" : `${percent(funded)} of it is funded`}.{" "}
             {worse && (
               <span data-markets>

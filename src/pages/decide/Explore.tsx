@@ -8,7 +8,7 @@ import { matchingPreset, sameNumber } from "../../presets";
 import { ageAt, earlyDeathCheck, firstRetiree, freedomMonth, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, SURVIVOR_SPENDING, TIER_LABEL, yearOfMonth, type LeverImpact, type Result } from "../../engine";
 import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate } from "../../format";
 import { nameOf } from "../../people";
-import { betterSegments, marketsSegments, onPlanSegments, planRunsOut, worseSegments, type Segment } from "../../narrative";
+import { betterSegments, onPlanSegments, planRunsOut, worseSegments, type Segment } from "../../narrative";
 import { cancelSale, downsize, downsizeOf, removeAsset, upkeepOf, type Downsize } from "../../assets";
 import {
   ASSUMPTION_PRESETS,
@@ -249,7 +249,7 @@ function Move({ impact, onTry }: { impact: LeverImpact; onTry: () => void }) {
       <span className="wi-move__fx">
         <Effect value={impact.dFunded} format={(n) => `${points(n)} funded`} better="up" />
       </span>
-      <button type="button" className="btn btn--sm" onClick={onTry} aria-label={`Try it: ${lever.label}`}>
+      <button type="button" className="btn btn--line btn--sm" onClick={onTry} aria-label={`Try it: ${lever.label}`}>
         Try it
       </button>
     </li>
@@ -479,7 +479,6 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
                 <div className="wi-answer">
                   <h2 className="answer wi-answer__title">{begun ? `Freedom since ${monthLabelLong(retireMonth(outPlan.people[firstRetiree(outPlan.people)]))}` : `Freedom in ${monthLabelLong(out.timeline.freedom)}`}</h2>
                   <Sentence className="wi-answer__line" segments={[...onPlanSegments(outPlan, out), ...reachSegments(outPlan, out)]} />
-                  <Sentence className="wi-answer__line wi-answer__line--odds" segments={marketsSegments(out)} />
                   <Sentence className="wi-answer__line" segments={worseSegments(out)} />
                   <Sentence className="wi-answer__line" segments={betterSegments(out)} />
                 </div>
@@ -491,7 +490,7 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
               <Commentary active={changes.length > 0} base={result} now={out} list={list} />
             </section>
 
-            <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this what-if" />
+            <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this what-if" live />
 
             <section className="sec wi-chartw" aria-labelledby="wi-chart-title">
               <div className="sec__head">

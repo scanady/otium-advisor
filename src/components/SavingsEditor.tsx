@@ -1,4 +1,4 @@
-import { Landmark, LineChart, PiggyBank, Plus, Trash2 } from "lucide-react";
+import { Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { taxPlan } from "../taxplan";
@@ -8,6 +8,7 @@ import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type P
 import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
+import { AddRow } from "./AddRow";
 import "./SavingsEditor.css";
 
 const QUICK: AccountKind[] = ["401k", "roth-ira", "traditional-ira", "roth-401k", "brokerage", "cash", "hsa"];
@@ -185,19 +186,14 @@ export function SavingsEditor({ plan, update, before }: Props) {
               );
             })}
           </ul>
-          <div className="sav__add">
-            <span>Add an account</span>
-            {QUICK.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className="sav__chip"
-                onClick={() => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, defaultOwner(k, x.accounts, plan.people.length))] }))}
-              >
-                <Plus size={13} strokeWidth={2.4} aria-hidden /> {ACCOUNT_KINDS[k].label}
-              </button>
-            ))}
-          </div>
+          <AddRow
+            label="Add an account"
+            options={QUICK.map((k) => ({
+              key: k,
+              label: ACCOUNT_KINDS[k].label,
+              onAdd: () => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, defaultOwner(k, x.accounts, plan.people.length))] })),
+            }))}
+          />
           <p className="sav__totals">
             <span>
               Total <b>{money(s.balance)}</b>

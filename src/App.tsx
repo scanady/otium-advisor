@@ -22,6 +22,7 @@ import { reviewState } from "./review";
 import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { DecidePage } from "./pages/DecidePage";
+import { AdvicePage } from "./pages/AdvicePage";
 import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
 import { UndoToast, type Undoable } from "./components/UndoToast";
 import { useAdvisor } from "./useAdvisor";
@@ -407,6 +408,26 @@ export function App() {
         {repairs.length > 0 && <RepairNotice repairs={repairs} onDismiss={() => setRepairs([])} />}
         {stalled && live && <StalledNotice onRetry={retryFailedWork} />}
 
+        {plan?.synthetic && (
+          <div className="sample" role="note">
+            <div className="sample__inner">
+              <p>
+                <b>Sample household:</b> every figure is made up. Replace them with yours; nothing leaves this computer.
+              </p>
+              <span className="sample__actions">
+                {page !== "setup" && (
+                  <a className="btn btn--sm" href="#/setup">
+                    Set up your plan
+                  </a>
+                )}
+                <button type="button" className="btn btn--line btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
+                  Edit the sample instead
+                </button>
+              </span>
+            </div>
+          </div>
+        )}
+
         {showBar && plan && result && (
           <div className="topbar">
             <div className="topbar__inner">
@@ -429,26 +450,6 @@ export function App() {
           </div>
         )}
 
-        {plan?.synthetic && (
-          <div className="sample" role="note">
-            <div className="sample__inner">
-              <p>
-                <b>Sample household:</b> every figure is made up. Replace them with yours; nothing leaves this computer.
-              </p>
-              <span className="sample__actions">
-                {page !== "setup" && (
-                  <a className="btn btn--sm" href="#/setup">
-                    Set up your plan
-                  </a>
-                )}
-                <button type="button" className="btn btn--line btn--sm" onClick={() => update((p) => ({ ...p, synthetic: false }))}>
-                  Edit the sample instead
-                </button>
-              </span>
-            </div>
-          </div>
-        )}
-
       <main className="main" id="main" tabIndex={-1}>
         <TodayProvider today={today}>
           {route.missing && <NotFound />}
@@ -456,6 +457,7 @@ export function App() {
           {!route.missing && props && page === "overview" && <OverviewPage {...props} />}
           {!route.missing && props && page === "goals" && <GoalsPage {...props} />}
           {!route.missing && props && page === "money" && <MoneyPage {...props} />}
+          {!route.missing && props && page === "advice" && <AdvicePage {...props} />}
           {!route.missing && props && page === "assumptions" && <AssumptionsPage {...props} />}
           {!route.missing && props && page === "years" && <YearsPage {...props} />}
           {!route.missing && props && page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
