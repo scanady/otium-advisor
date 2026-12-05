@@ -10,7 +10,7 @@ import { patchDraft } from "./pages/decide/checkin/draft";
 import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
-import { createSaver, fileRevision, openPlan, putPlan, UNREACHABLE_SAVE } from "./persist";
+import { createSaver, fileRevision, openPlan, putPlan, restoreBackup, UNREACHABLE_SAVE } from "./persist";
 import { ASSUMPTION_TABS, AssumptionsPage } from "./pages/AssumptionsPage";
 import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
 import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
@@ -264,6 +264,19 @@ export function App() {
     [offers],
   );
 
+  // An earlier copy of the plan file put back as the plan. What this page was still saving goes first, so it can't land on top
+  // of the copy; the notice's Undo brings back the plan as it was here, kept changes and all.
+  const restoreCopy = useCallback(
+    async (name: string, when: string) => {
+      await saver.flush();
+      const opened = await restoreBackup(name);
+      based.current = { plan: opened.plan, revision: fileRevision() };
+      setRepairs(opened.repairs);
+      update(() => opened.plan, { undo: `Restored the plan from ${when}` });
+    },
+    [saver, update],
+  );
+
   useEffect(() => {
     document.title = titleFor(route);
   }, [route]);
@@ -426,7 +439,7 @@ export function App() {
             {save === "error" ? "Not saved" : save === "saving" ? "Saving…" : save === "loading" ? "Loading…" : "Saved"}
           </span>
         </div>
-        <Settings />
+        <Settings plan={plan} today={today} update={update} onRestore={restoreCopy} />
       </aside>
 
       <div className="workspace">

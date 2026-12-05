@@ -149,6 +149,7 @@
   --radius-lg: 18px; /* a widget, a hero, a sheet */
   --radius-pill: 999px; /* tags, chips, pill tracks */
   --radius-round: 50%; /* avatars, dots, rings */
+  --size-check: 18px; /* a checkbox: it keeps its size beside a long label */
   --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.05); /* a widget */
   --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 14px 32px rgb(16 24 40 / 0.1); /* a popover */
   --shadow-hero: 0 12px 32px rgb(36 82 241 / 0.28);
@@ -2501,6 +2502,7 @@ details > summary::-webkit-details-marker {
 
 @media (min-width: 861px) {
   .sidebar {
+    z-index: 8; /* above the page, so the settings panel (fixed beside it) is too */
     overflow-y: auto; /* scroll-ok: the fixed navigation on a short window; it is chrome, not a view */
   }
 }
@@ -2558,6 +2560,19 @@ details > summary::-webkit-details-marker {
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-lift);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto; /* scroll-ok: a popover taller than a short window */
+}
+
+/* On a wide screen it opens beside the navigation, at its foot, so the links stay in reach while it is open. */
+@media (min-width: 861px) {
+  .settings__panel {
+    position: fixed;
+    left: calc(var(--sidebar) + 8px);
+    right: auto;
+    bottom: 12px;
+    width: 340px;
+  }
 }
 
 .settings__title {
@@ -2607,6 +2622,7 @@ details > summary::-webkit-details-marker {
     bottom: auto;
     z-index: 40;
     width: min(300px, calc(100vw - 24px));
+    max-height: calc(100vh - 84px);
   }
 
   .appearance .seg__opt {
@@ -2653,6 +2669,78 @@ details > summary::-webkit-details-marker {
 
 .appearance .seg {
   display: flex;
+}
+
+/* Your plan file: where it is, a copy to keep, a way to start over, and the earlier copies to go back to. */
+.planfile {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.planfile > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--grey);
+}
+
+.planfile p {
+  margin: 0;
+}
+
+.planfile__where {
+  font-size: var(--text-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.planfile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.planfile__actions .btn {
+  gap: 6px;
+}
+
+.planfile__sub {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.planfile__note {
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+.planfile__note--problem {
+  color: var(--red-ink);
+}
+
+.planfile__copies {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planfile__copies li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text);
 }
 
 .appearance .seg__opt {

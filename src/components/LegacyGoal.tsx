@@ -5,6 +5,7 @@ import { isBlankPlan, type LegacyMode, type Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { hrefTo } from "../routes";
 import { AssetWarnings } from "./AssetsEditor";
+import { DecidedNote } from "./DecidedNote";
 import { NumberField } from "./fields";
 import { RadioCard, RadioGroup } from "./RadioGroup";
 import { HeirsRateField } from "./TaxBasics";
@@ -55,6 +56,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
         </h2>
         <span className="sec__aside">The plan runs to age {lastAge}, the later of your life expectancies</span>
       </div>
+      <DecidedNote plan={plan} decision="legacy" />
       <RadioGroup className="as-cards" label="What to leave behind">
         {LEGACY.map((l) => (
           <RadioCard key={l.mode} className="as-card as-card--legacy" checked={plan.legacy.mode === l.mode} onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}>

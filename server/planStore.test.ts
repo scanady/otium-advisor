@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,12 +11,18 @@ let dir: string;
 let server: Server;
 let url: string;
 
+/** Mounted the way connect does: the handler sees the address without the mount path ("/info", "" for the plan itself). */
+const mounted = (mount: string, fn: (req: IncomingMessage, res: ServerResponse) => void) => (req: IncomingMessage, res: ServerResponse) => {
+  req.url = (req.url ?? "").slice(mount.length);
+  fn(req, res);
+};
+
 /** The plugin's middleware on a real HTTP server, serving a plan file in a temporary folder. */
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "otium-plan-"));
   let handler!: (req: IncomingMessage, res: ServerResponse) => void;
   const plugin = planStore(path.join(dir, "plan.json"));
-  (plugin.configureServer as (s: unknown) => void)({ middlewares: { use: (_path: string, fn: typeof handler) => (handler = fn) } });
+  (plugin.configureServer as (s: unknown) => void)({ config: { root: dir }, middlewares: { use: (mount: string, fn: typeof handler) => (handler = mounted(mount, fn)) } });
   server = createServer((req, res) => handler(req, res));
   // The project targets ES2022, which has no Promise.withResolvers.
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -113,7 +119,7 @@ describe("plan backups", () => {
   const start = async () => {
     let handler!: (req: IncomingMessage, res: ServerResponse) => void;
     const plugin = planStore(file());
-    (plugin.configureServer as (s: unknown) => void)({ config: { logger: { warn: () => undefined } }, middlewares: { use: (_path: string, fn: typeof handler) => (handler = fn) } });
+    (plugin.configureServer as (s: unknown) => void)({ config: { logger: { warn: () => undefined } }, middlewares: { use: (mount: string, fn: typeof handler) => (handler = mounted(mount, fn)) } });
     const second = createServer((req, res) => handler(req, res));
     await new Promise<void>((resolve) => second.listen(0, "127.0.0.1", resolve));
     return { address: `http://127.0.0.1:${(second.address() as AddressInfo).port}/api/plan`, stop: () => new Promise<void>((resolve) => second.close(() => resolve())) };
@@ -138,5 +144,100 @@ describe("plan backups", () => {
     expect((await save(address, planWithVision("after failure"))).status).toBe(204);
     await stop();
     expect(await readFile(file(), "utf8")).toContain("after failure");
+  });
+});
+
+describe("the plan file's backups over HTTP", () => {
+  const file = () => path.join(dir, "plan.json");
+  const backupsDir = () => path.join(dir, "backups");
+  const info = () => fetch(`${url}/info`);
+  const restore = (body: unknown, headers: Record<string, string> = {}) => fetch(`${url}/restore`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  /** Three backups, oldest first, then a plan file that is none of them. */
+  const seed = async () => {
+    for (let i = 0; i < 3; i++) {
+      await writeFile(file(), planWithVision(`v${i}`));
+      await backUpPlan(file(), new Date(2026, 11, 1, 9, 30, i));
+    }
+    await writeFile(file(), planWithVision("now"));
+  };
+
+  it("says where the file is, from the Otium folder, and lists the backups newest first", async () => {
+    expect(await (await info()).json()).toEqual({ file: "plan.json", backups: [] });
+    await seed();
+    const body = await (await info()).json();
+    expect(body.backups.map((b: { name: string }) => b.name)).toEqual(["plan-2026-12-01-093002.json", "plan-2026-12-01-093001.json", "plan-2026-12-01-093000.json"]);
+    expect(new Date(body.backups[0].date).getTime()).toBe(new Date(2026, 11, 1, 9, 30, 2).getTime());
+    expect(body.backups[0].bytes).toBe(Buffer.byteLength(planWithVision("v2")));
+  });
+
+  it("puts a backup back as the plan after keeping what was there, and hands out the new revision", async () => {
+    await seed();
+    const res = await restore({ name: "plan-2026-12-01-093001.json" });
+    expect(res.status).toBe(204);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("v1"));
+    const kept = await Promise.all((await readdir(backupsDir())).map((n) => readFile(path.join(backupsDir(), n), "utf8")));
+    expect(kept).toContain(planWithVision("now"));
+    expect(res.headers.get("ETag")).toBe((await fetch(url)).headers.get("ETag"));
+  });
+
+  it("can be undone straight away by restoring what it kept, even within the same second", async () => {
+    await seed();
+    await restore({ name: "plan-2026-12-01-093000.json" });
+    const [made] = (await (await info()).json()).backups.filter((b: { name: string }) => !b.name.startsWith("plan-2026-12-01-0930"));
+    expect(made).toBeDefined();
+    expect((await restore({ name: made.name })).status).toBe(204);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("now"));
+  });
+
+  it("restores the oldest backup even when making the new one would push it out", async () => {
+    for (let i = 0; i < BACKUPS_KEPT; i++) {
+      await writeFile(file(), planWithVision(`v${i}`));
+      await backUpPlan(file(), new Date(2026, 0, 1, 0, 0, i));
+    }
+    await writeFile(file(), planWithVision("now"));
+    const [oldest] = await readdir(backupsDir());
+    expect((await restore({ name: oldest })).status).toBe(204);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("v0"));
+  });
+
+  it("takes only a backup's own name: nothing outside the backups folder, nothing missing, nothing that isn't a plan", async () => {
+    await seed();
+    await writeFile(path.join(dir, "secret.json"), planWithVision("secret"));
+    await writeFile(path.join(backupsDir(), "plan-2026-12-01-093009.json"), "{oops");
+    for (const name of ["../secret.json", "..\\secret.json", "plan-2026-12-01-093000.json/../../secret.json", "secret.json", "", 5, null]) {
+      expect((await restore({ name })).status).toBe(400);
+    }
+    expect((await restore({ name: "plan-2030-01-01-000000.json" })).status).toBe(404);
+    expect((await restore({ name: "plan-2026-12-01-093009.json" })).status).toBe(422);
+    expect((await fetch(`${url}/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" })).status).toBe(400);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("now"));
+  });
+
+  it("refuses to restore over a plan that has changed since the page saw it", async () => {
+    await seed();
+    const stale = (await fetch(url)).headers.get("ETag")!;
+    await writeFile(file(), planWithVision("changed elsewhere"));
+    expect((await restore({ name: "plan-2026-12-01-093000.json" }, { "If-Match": stale })).status).toBe(409);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("changed elsewhere"));
+  });
+
+  it("answers local requests only, and only the methods each address takes", async () => {
+    await seed();
+    // fetch won't send another Host, so the request is made by hand.
+    const asHost = (route: string, method: string, body?: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(`${url}${route}`, { method, headers: { Host: "example.com", "Content-Type": "application/json" } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on("error", reject);
+        req.end(body);
+      });
+    expect(await asHost("/info", "GET")).toBe(403);
+    expect(await asHost("/restore", "POST", JSON.stringify({ name: "plan-2026-12-01-093000.json" }))).toBe(403);
+    expect(await readFile(file(), "utf8")).toBe(planWithVision("now"));
+    expect((await fetch(`${url}/info`, { method: "POST" })).status).toBe(405);
+    expect((await fetch(`${url}/restore`)).status).toBe(405);
+    expect((await fetch(`${url}/nothing`)).status).toBe(404);
   });
 });

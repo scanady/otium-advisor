@@ -259,8 +259,10 @@
 }
 
 .dc-agree input {
-  width:17px;
-  height:17px;
+  flex:none;
+  width:var(--size-check);
+  height:var(--size-check);
+  margin:0;
   accent-color:var(--primary);
 }
 
@@ -1803,21 +1805,29 @@
   }
 
   /*
-   * On a phone only the button that records the decision sticks, above the tab bar: the agreement and the
-   * note sit in the page just above it, and Not now / Ask a pro / Next below it. The dock is not a quarter of the screen.
+   * On a phone the ticks and the button that records the decision stick together, above the tab bar, so what unlocks the
+   * button is never far from it. The note sits in the page just above, and Not now / Ask a pro / Next below.
    */
   .gd-dock,
   .gd-dock__sign {
     display: contents;
   }
 
+  /* Each name gets half the row or the whole of it; a long name wraps beside its box. */
   .gd-dock__agree {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: 0 18px;
   }
 
   .gd-dock__agree .dc-agree,
   .gd-dock__addnote {
     min-height: 44px;
+  }
+
+  .dc-agree__who {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .gd-dock__addnote {
@@ -1829,10 +1839,10 @@
     bottom: var(--tabbar);
     z-index: 4;
     display: grid;
-    gap: 4px;
+    gap: 2px;
     max-width: none;
     margin: 0 -16px;
-    padding: 8px 16px 10px;
+    padding: 4px 16px 10px;
     border-top: 1px solid var(--rule);
     background: var(--surface);
     box-shadow: var(--shadow-dock);
@@ -1841,11 +1851,6 @@
   .gd-dock__button {
     width: 100%;
     min-height: 44px;
-  }
-
-  .gd-dock__hint--go {
-    min-height: 44px;
-    text-decoration: underline;
   }
 
   .gd-dock__hint {

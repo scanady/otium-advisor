@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { firstSentence, URGENCY_LABEL } from "../decide/agenda";
-import { latestRecord, setActionDone, standingActions } from "../decisions";
+import { setActionDone, standingActions } from "../decisions";
 import { isoDay } from "../figures";
 import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
@@ -8,6 +8,7 @@ import { AdvisorAvatar } from "../components/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { DifferentPaths } from "../components/DifferentPaths";
+import { DecidedNote } from "../components/DecidedNote";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../engine";
 import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
 import { ADVISORS } from "../guidance";
@@ -110,8 +111,6 @@ function PlanIt({
   onReset: () => void;
   openWhatIf: (p: Plan) => void;
 }) {
-  // The date and saving are a decision once made on Decide: keeping a slider change quietly reopens it, so say so before it happens.
-  const decided = latestRecord(plan, "freedom-date");
   // A date already passed can't be moved, and with everyone stopped there is no saving to change.
   const now = base.timeline.start;
   const working = plan.people.map((person, i) => ({ person, i })).filter(({ person }) => retireMonth(person) > now);
@@ -175,11 +174,7 @@ function PlanIt({
         {dirty ? (
           <>
             <Sentence segments={changeSegments(base, draftResult)} />
-            {decided && (
-              <p className="note">
-                {plan.people.length > 1 ? "You both" : "You"} decided the date and saving on {dateText(decided.date)}. Keeping this changes that decision, so Decide will ask you to look at it again.
-              </p>
-            )}
+            <DecidedNote plan={plan} decision="freedom-date" />
             <div className="ov-plan__actions">
               <button type="button" className="btn" onClick={onKeep}>
                 Keep these changes
