@@ -44,14 +44,14 @@ function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolea
   }
   if (Math.abs(x.worse.funds - y.worse.funds) >= 0.01) {
     const gain = worseGap(x.worse, y.worse);
-    const text = gain ? `Level on the bars; in ${WORSE} it ${gain}, compared with ${name}.` : `Level on the bars; in ${WORSE} it funds a little more than ${name}.`;
+    const text = gain ? `Level on the bars. In ${WORSE} it ${gain}, compared with ${name}.` : `Level on the bars. In ${WORSE} it funds a little more than ${name}.`;
     return { clear: x.worse.funds - y.worse.funds >= 1, text };
   }
-  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on the bars and the worse market, but freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
+  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on the bars and in the worse market. Freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
   const [ax, ay] = [addsOf(x.better), addsOf(y.better)];
-  if (Math.abs(ax - ay) >= 0.01) return { clear: ax - ay >= 1, text: `Level on the bars, the worse market and the date; in ${BETTER} it adds ${x.better.adds.length ? listNames(x.better.adds) : "nothing"}, ${name} ${y.better.adds.length ? listNames(y.better.adds) : "nothing"}.` };
+  if (Math.abs(ax - ay) >= 0.01) return { clear: ax - ay >= 1, text: `Level on the bars, the worse market and the date. In ${BETTER} it adds ${x.better.adds.length ? listNames(x.better.adds) : "nothing"}. ${name} adds ${y.better.adds.length ? listNames(y.better.adds) : "nothing"}.` };
   const gap = x.legacy - y.legacy;
-  if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Level on everything but heirs: about ${estimate(x.legacy)} after their tax, ${name} ${estimate(y.legacy)}.` };
+  if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Level on everything but heirs. It leaves them about ${estimate(x.legacy)} after their tax. ${name} leaves ${estimate(y.legacy)}.` };
   return null;
 }
 

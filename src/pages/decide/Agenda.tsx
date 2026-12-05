@@ -2,7 +2,7 @@ import { Check, ChevronDown, ChevronRight, Circle, Clock, RotateCcw, UserRound }
 import { useState, type ReactNode } from "react";
 import type { Agenda as AgendaModel, AgendaItem } from "../../decide/agenda";
 import { ADVISORS } from "../../guidance";
-import { dateMonth } from "../../format";
+import { dateLong, dateMonth } from "../../format";
 import { dateText } from "./shared";
 
 const monthYear = (iso: string) => dateMonth(new Date(iso));
@@ -72,6 +72,7 @@ export function Agenda({
   done,
   loading,
   summary,
+  recorded,
 }: {
   agenda: AgendaModel;
   currentId: string | null;
@@ -79,7 +80,9 @@ export function Agenda({
   done: number;
   loading: boolean;
   /** The way to the end of the session: where it is, whether it is showing, and whether Now is already empty. */
-  summary: { href: string; current: boolean; last: boolean };
+  summary: { href: string; current: boolean; last: boolean; onGo: () => void; hidden: boolean };
+  /** A check-in recorded today: a row in Decided that opens the summary. */
+  recorded: Date | null;
 }) {
   const [later, setLater] = useState(false);
   const [now, setNow] = useState(false);
@@ -118,7 +121,12 @@ export function Agenda({
       )}
       {agenda.checkin.length > 0 && (
         <section className="gd-group">
-          <h2 className="gd-group__h gd-group__h--plain">Check-in due</h2>
+          <h2 className="gd-group__h gd-group__h--plain">
+            Check-in due
+            <small>
+              {agenda.checkin.filter((i) => i.state === "done").length} of {agenda.checkin.length} done
+            </small>
+          </h2>
           <ul className="gd-rows">{agenda.checkin.map(row)}</ul>
         </section>
       )}
@@ -144,14 +152,32 @@ export function Agenda({
           <ul className="gd-rows">{agenda.later.map(row)}</ul>
         </Fold>
       )}
-      {agenda.decided.length > 0 && (
-        <Fold title="Decided" count={agenda.decided.length} note={todos > 0 ? `${todos} to do` : undefined} open={decided || holds(agenda.decided)} onToggle={() => setDecided((v) => !v)}>
-          <ul className="gd-rows">{agenda.decided.map(row)}</ul>
+      {(agenda.decided.length > 0 || recorded) && (
+        <Fold title="Decided" count={agenda.decided.length + (recorded ? 1 : 0)} note={todos > 0 ? `${todos} to do` : undefined} open={decided || holds(agenda.decided)} onToggle={() => setDecided((v) => !v)}>
+          <ul className="gd-rows">
+            {recorded && (
+              <li>
+                <a className="gd-row gd-row--done" href={summary.href}>
+                  <span className="gd-row__mark" aria-hidden>
+                    <Check size={13} strokeWidth={2.6} />
+                  </span>
+                  <span className="gd-row__body">
+                    <b>Check-in · {dateLong(recorded)}</b>
+                    <small>Recorded</small>
+                  </span>
+                  <ChevronRight className="gd-row__go" size={15} aria-hidden />
+                </a>
+              </li>
+            )}
+            {agenda.decided.map(row)}
+          </ul>
         </Fold>
       )}
-      <a className="btn btn--line btn--sm gd-agenda__done" href={summary.href} aria-current={summary.current ? "true" : undefined}>
-        {summary.last ? "Today's summary" : "We're done for today"}
-      </a>
+      {!summary.hidden && (
+        <a className="btn btn--line btn--sm gd-agenda__done" href={summary.href} aria-current={summary.current ? "true" : undefined} onClick={summary.onGo}>
+          {summary.last ? "Today's summary" : "We're done for today"}
+        </a>
+      )}
     </nav>
   );
 }

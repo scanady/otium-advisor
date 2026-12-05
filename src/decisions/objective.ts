@@ -109,10 +109,10 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   let reason: string;
   if (bars && !nBars) reason = `It meets both bars. ${standingText(b)} ${name} falls short. ${missedWords(n, obj)}`;
   else if (!bars && closenessDiffers(b, n)) reason = `Nothing here meets both bars. ${barsText(obj)} This comes closest. ${standingText(b)}`;
-  else if (fundsDiffer(b, n)) reason = `${bars ? "Both meet your bars. " : ""}In ${WORSE} it ${cutsText(b.worse, n.worse)}; ${name} ${cutsText(n.worse, b.worse)}.`;
+  else if (fundsDiffer(b, n)) reason = `${bars ? "Both meet your bars. " : ""}In ${WORSE} it ${cutsText(b.worse, n.worse)}. In ${WORSE}, ${name} ${cutsText(n.worse, b.worse)}.`;
   else if (b.freedom !== n.freedom) reason = `It funds as much as ${name} in ${WORSE}, with freedom ${duration(n.freedom - b.freedom)} sooner, in ${monthLabel(b.freedom)}.`;
-  else if (Math.abs(addsOf(b.better) - addsOf(n.better)) >= SAME_SHARE) reason = `It funds as much, on the same date, and in ${BETTER} it adds ${b.better.adds.length ? listNames(b.better.adds) : "nothing"}; ${name} adds ${n.better.adds.length ? listNames(n.better.adds) : "nothing"}.`;
-  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on the bars, the worse market and the date, and leaves heirs about ${estimate(b.legacy)} after their tax, against ${estimate(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
+  else if (Math.abs(addsOf(b.better) - addsOf(n.better)) >= SAME_SHARE) reason = `It funds as much, on the same date, and in ${BETTER} it adds ${b.better.adds.length ? listNames(b.better.adds) : "nothing"}. ${name} adds ${n.better.adds.length ? listNames(n.better.adds) : "nothing"}.`;
+  else reason = Math.abs(b.legacy - n.legacy) > Math.max(10_000, b.legacy * 0.01) ? `It's level with ${name} on the bars, the worse market and the date, and leaves heirs about ${estimate(b.legacy)} after their tax. ${name} leaves ${estimate(n.legacy)}.` : `It's level with ${name} on everything the plan measures; either is sound, and this one edges it.`;
 
   let flip: string | null = null;
   if (n.freedom < b.freedom && nBars) flip = `If an earlier date matters more, ${name} gets you there ${duration(b.freedom - n.freedom)} sooner and in ${WORSE} ${cutsText(n.worse, b.worse)}.`;

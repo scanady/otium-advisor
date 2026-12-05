@@ -6,7 +6,7 @@ import { setActionDone, undoDecision } from "../../decisions";
 import { project, type Result } from "../../engine";
 import { OutcomeBar } from "../../components/answer";
 import { isoDay } from "../../figures";
-import { plural } from "../../format";
+import { dateLong, plural } from "../../format";
 import { ADVISORS } from "../../guidance";
 import type { Parking } from "../../decide/parking";
 import type { Progress } from "../../decide/useAgenda";
@@ -37,9 +37,10 @@ interface Props {
  */
 export function Summary({ plan, result, agenda, parking, progress, update, today, checked, hrefOf, lead }: Props) {
   const summary = useMemo(() => buildSummary(plan, agenda, parking.parked, today, checked), [plan, agenda, parking.parked, today, checked]);
-  const { decided, handled, todos, waiting, lookAgain } = summary;
+  const { checkin, decided, handled, todos, waiting, lookAgain } = summary;
   const day = isoDay(today);
   const made = decided.length + handled.length;
+  const open = agenda.items.length;
   // The plan as it stood before today's decisions: each one taken back, then worked out on the steady path.
   const before = useMemo(() => {
     const taken = decided.filter((d) => d.undoable);
@@ -70,15 +71,19 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
 
       <header className="gd-sum__head">
         <div>
-          <h2 id="gd-sum-h">Today's session</h2>
+          <h2 id="gd-sum-h" tabIndex={-1}>Today's session</h2>
           <p className="comment">
-            {made > 0
-              ? `You decided ${made === 1 ? "one thing" : `${made} things`} today. Each can be undone here.`
-              : isQuiet(summary)
-                ? nowIsEmpty(agenda)
-                  ? "Nothing was decided today, and nothing is waiting. Explore freely when you want to try something."
-                  : "Nothing was decided today. Open anything on the agenda when you're ready."
-                : "Nothing was decided today. This is what is still open."}
+            {checkin
+              ? made > 0
+                ? `You checked in today and decided ${made === 1 ? "one thing" : `${made} things`}. Each decision can be undone here.`
+                : `You checked in today.${checkin.next ? ` Next one around ${dateLong(checkin.next)}.` : ""}`
+              : made > 0
+                ? `You decided ${made === 1 ? "one thing" : `${made} things`} today. Each can be undone here.`
+                : isQuiet(summary)
+                  ? nowIsEmpty(agenda)
+                    ? "Nothing was decided today, and nothing is waiting. Explore freely when you want to try something."
+                    : "Nothing was decided today. Open anything on the agenda when you're ready."
+                  : `Nothing was decided today. ${open === 1 ? "1 thing is" : `${open} things are`} still on the agenda.`}
           </p>
         </div>
         <button type="button" className="btn gd-sum__print no-print" onClick={() => window.print()}>
@@ -88,7 +93,31 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
       <p className="gd-sum__stamp">
         Otium · decisions made {dateText(day)}
         {plan.people.length > 1 ? ` by ${plan.people.map((p, i) => nameOf(p, i)).join(" and ")}` : ""}
+        {checkin ? ` · Check-in recorded ${dateLong(today)}` : ""}
       </p>
+
+      {checkin && (
+        <section className="gd-sum__sec" aria-labelledby="gd-sum-checkin">
+          <h3 id="gd-sum-checkin" className="gd-h">
+            Check-in recorded
+          </h3>
+          {checkin.changes.length > 0 ? (
+            <ul className="ci-bullets">
+              {checkin.changes.map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="comment">Nothing changed in the plan.</p>
+          )}
+          {checkin.notes.trim() && (
+            <>
+              <span className="note">Your note for next time</span>
+              <blockquote className="ci-quote">{checkin.notes}</blockquote>
+            </>
+          )}
+        </section>
+      )}
 
       {before && (
         <section className="gd-sum__sec" aria-labelledby="gd-sum-now">
@@ -199,6 +228,11 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
           <b>Look again:</b> {lookAgain.map((l) => `${l.what}, ${dateText(l.on)}`).join(" · ")}.
         </p>
       )}
+      <footer className="gd-sum__foot no-print">
+        <a className="btn btn--quiet" href="#/overview">
+          Back to Overview
+        </a>
+      </footer>
     </section>
   );
 }

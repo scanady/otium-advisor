@@ -21,9 +21,12 @@ describe("routes", () => {
     expect(parseHash("#/decide/journal").canonical).toBe("#/decide");
     expect(parseHash("#/decide/session").canonical).toBe("#/decide");
     expect(parseHash("#/decide/session/choose").canonical).toBe("#/decide");
-    expect(parseHash("#/decide/session/figures").canonical).toBe("#/decide");
+    expect(parseHash("#/decide/session/figures").canonical).toBe("#/decide/figures");
     expect(parseHash("#/decide/choose").canonical).toBe("#/decide");
-    expect(parseHash("#/decide/figures").canonical).toBe("#/decide");
+  });
+
+  it("keeps the figures item where it is: it's on the agenda, not an old step", () => {
+    expect(parseHash("#/decide/figures").canonical).toBeNull();
   });
 
   it("sends the old meeting sheets to the questions", () => {

@@ -6,7 +6,7 @@ import { nameOf } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
-import { Define, DefineFigure } from "../components/answer";
+import { Define, DefineFigure, TierBar } from "../components/answer";
 import { CutOrderField } from "../components/CutOrderField";
 import { DEFINITIONS } from "../narrative";
 import { hasPricedGoal } from "../plan";
@@ -72,11 +72,12 @@ export const GOALS_TABS = [
 
 export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
 
-/** What each tier offers to add: the templates that belong there, then "Something else" set to that tier. */
-function tierTemplates(priority: Priority): GoalTemplate[] {
+/** What each tier offers to add: the templates that belong there and aren't in the plan already, then "Something else" set to that tier. */
+function tierTemplates(priority: Priority, goals: Goal[]): GoalTemplate[] {
   const other = GOAL_TEMPLATES.find((t) => t.label === "Something else")!;
+  const have = new Set(goals.map((g) => g.name.trim().toLowerCase()));
   return [
-    ...GOAL_TEMPLATES.filter((t) => t !== other && t.goal.priority === priority),
+    ...GOAL_TEMPLATES.filter((t) => t !== other && t.goal.priority === priority && !have.has(t.goal.name.toLowerCase())),
     { ...other, goal: { ...other.goal, priority } },
   ];
 }
@@ -92,14 +93,15 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusNew, setFocusNew] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  /** After a goal moves between groups its control is remounted; put focus back on it. */
-  const pendingFocus = useRef<{ id: string; ctl: string } | null>(null);
+  /** After a goal moves between groups its control is remounted; put focus back on it (or, if it's gone, on the first of `or` still there). */
+  const pendingFocus = useRef<{ id: string; ctl: string; or?: { id: string; ctl: string }[] } | null>(null);
 
   useEffect(() => {
     const p = pendingFocus.current;
     if (!p) return;
     pendingFocus.current = null;
-    const scope = root.current?.querySelector(`[data-goal="${p.id}"] [data-ctl="${p.ctl}"]`);
+    const find = ({ id, ctl }: { id: string; ctl: string }) => root.current?.querySelector(`[data-goal="${id}"] [data-ctl="${ctl}"], [data-goal="${id}"][data-ctl="${ctl}"]`);
+    const scope = [p, ...(p.or ?? [])].map(find).find(Boolean);
     let target = scope?.querySelector<HTMLElement>('[aria-checked="true"], input:checked') ?? scope?.querySelector<HTMLElement>("button, input");
     // A goal moved to the end of its list can't go further that way: land on the other arrow.
     if (target instanceof HTMLButtonElement && target.disabled) target = scope?.closest(".ge-goal__actions")?.querySelector<HTMLElement>("button:not(:disabled)") ?? null;
@@ -165,8 +167,16 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   };
 
   const removeGoal = (id: string) => {
-    const name = plan.goals.find((g) => g.id === id)?.name.trim();
-    update((p) => removeGoalAndAsset(p, id), { undo: `Removed ${name || "the goal"}` });
+    const gone = plan.goals.find((g) => g.id === id);
+    // Focus moves on to the next goal in the same tier still there (removing a home takes its upkeep with it), else back up the tier, else its add row.
+    const tier = plan.goals.filter((g) => g.priority === gone?.priority);
+    const at = tier.findIndex((g) => g.id === id);
+    const then = [...tier.slice(at + 1), ...tier.slice(0, at).reverse()].map((g) => ({ id: g.id, ctl: "edit" }));
+    if (gone) {
+      const [first, ...rest] = [...then, { id: `add-${gone.priority}`, ctl: "add" }];
+      pendingFocus.current = { ...first, or: rest };
+    }
+    update((p) => removeGoalAndAsset(p, id), { undo: `Removed ${gone?.name.trim() || "the goal"}` });
     setOpenId((o) => (o === id ? null : o));
   };
 
@@ -221,46 +231,54 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     <div className="stack ge" ref={root}>
       <header className="page-head">
         <h1>Goals</h1>
-        <p>Sort what freedom should hold into needs, wants and wishes. Needs are protected first; when money runs short, the plan cuts in the order you set below.</p>
+        <p>What freedom should hold: in your own words, as needs, wants and wishes with their costs, the costs every household has, and what you leave.</p>
       </header>
 
-      {blank ? (
-        <section className="sec ge-empty" aria-labelledby="ge-empty-title">
-          <h2 className="sec__title" id="ge-empty-title">
-            Nothing priced yet
-          </h2>
-          <p>
-            Freedom costs nothing until your goals have amounts. Pick a goal and set its cost, or use "Set up your plan" at the top for a guided pass.
-          </p>
-        </section>
-      ) : (
-      <section className="ge-hero" aria-labelledby="ge-hero-title">
-        <div className="ge-hero__figures">
-          <h2 id="ge-hero-title" className="ge-hero__title">
-            <span className="ge-hero__lead">Freedom costs about</span>
-            <span className="ge-hero__figure num">
-              {estimate(result.averageAnnualCost)}
-              <small> a year</small>
-            </span>
-          </h2>
-          <p className="ge-hero__title ge-hero__title--second">
-            <span className="ge-hero__lead">
-              Nest egg needed{"\u00a0"}
-              <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
-                {DEFINITIONS.nestEggNeeded}
-              </DefineFigure>
-            </span>
-            <span className="ge-hero__figure ge-hero__figure--second num">{estimate(result.requirement.nestEgg)}</span>
-          </p>
-        </div>
-        <p className="ge-hero__sub">
-          Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
-          <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
-            {DEFINITIONS.annualCost}
-          </DefineFigure>
-        </p>
-      </section>
-      )}
+      {/* The cost of freedom belongs with the goals and the built-in costs that make it up, not above the words or what you leave. */}
+      {(tab === "goals" || tab === "built-in") &&
+        (blank ? (
+          <section className="sec ge-empty" aria-labelledby="ge-empty-title">
+            <h2 className="sec__title" id="ge-empty-title">
+              Nothing priced yet
+            </h2>
+            <p>
+              Freedom costs nothing until your goals have amounts. Pick a goal and set its cost, or use "Set up your plan" at the top for a guided pass.
+            </p>
+          </section>
+        ) : (
+          <section className="ge-hero" aria-labelledby="ge-hero-title">
+            <div className="ge-hero__main">
+              <div className="ge-hero__figures">
+                <h2 id="ge-hero-title" className="ge-hero__title">
+                  <span className="ge-hero__lead">Freedom costs about</span>
+                  <span className="ge-hero__figure num">
+                    {estimate(result.averageAnnualCost)}
+                    <small> a year</small>
+                  </span>
+                </h2>
+                <p className="ge-hero__title ge-hero__title--second">
+                  <span className="ge-hero__lead">
+                    Nest egg needed{"\u00a0"}
+                    <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
+                      {DEFINITIONS.nestEggNeeded}
+                    </DefineFigure>
+                  </span>
+                  <span className="ge-hero__figure ge-hero__figure--second num">{estimate(result.requirement.nestEgg)}</span>
+                </p>
+              </div>
+              <p className="ge-hero__sub">
+                Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
+                <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
+                  {DEFINITIONS.annualCost}
+                </DefineFigure>
+              </p>
+            </div>
+            <div className="ge-hero__tiers">
+              <p className="ge-hero__lead">What your plan funds</p>
+              <TierBar result={result} compact />
+            </div>
+          </section>
+        ))}
 
       <PageTabs
         page="goals"
@@ -347,10 +365,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       <h2 className="sec__title" id={`ge-tier-${priority}`}>
                         {TIER_TITLE[priority]}
                       </h2>
-                      <p className="ge-tierhead__hint">
-                        {PRIORITY_HINT[priority]}
-                        {ordered ? " Listed first is funded longest; the last is cut first." : ""}
-                      </p>
+                      <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
                     </div>
                     {yearly > 0 || share > 0 ? (
                       <div className="ge-tierhead__sum">
@@ -368,12 +383,22 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     )}
                   </div>
                   {share > 0 && (
-                    <div className="ge-tierhead__cover">
-                      <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} funded on your plan`}>
-                        <i style={{ width: `${covered * 100}%` }} />
-                      </span>
-                      <span className="ge-tierhead__state">{coverWords(covered)}</span>
-                    </div>
+                    <>
+                      <div className="ge-tierhead__cover">
+                        <span className="ge-cover" role="img" aria-label={`${TIER_TITLE[priority]}: ${percent(covered)} funded on your plan`}>
+                          <i style={{ width: `${covered * 100}%` }} />
+                        </span>
+                        <span className="ge-tierhead__state">{coverWords(covered)} on your plan</span>
+                      </div>
+                      {covered < 0.995 && (
+                        <p className="ge-tierhead__why">
+                          {priority === "need" ? "The money runs out before every need is met." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, in the order below.`}{" "}
+                          <a className="link" href="#/decide">
+                            See what would fund {covered <= 0.005 ? "them" : "the rest"}
+                          </a>
+                        </p>
+                      )}
+                    </>
                   )}
 
                   {shown.length === 0 ? (
@@ -416,15 +441,17 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     </ul>
                   )}
                   {!filtering && (
-                    <AddRow
-                      label={`Add a ${PRIORITY_LABEL[priority].toLowerCase()}`}
-                      options={tierTemplates(priority).map((t) => ({
-                        key: t.label,
-                        label: t.label,
-                        name: `Add ${t.label} to ${TIER_TITLE[priority]}`,
-                        onAdd: () => addGoal(t),
-                      }))}
-                    />
+                    <div className="ge-tier__add" data-goal={`add-${priority}`} data-ctl="add">
+                      <AddRow
+                        label={`Add a ${PRIORITY_LABEL[priority].toLowerCase()}`}
+                        options={tierTemplates(priority, plan.goals).map((t) => ({
+                          key: t.label,
+                          label: t.label,
+                          name: `Add ${t.label} to ${TIER_TITLE[priority]}`,
+                          onAdd: () => addGoal(t),
+                        }))}
+                      />
+                    </div>
                   )}
                 </section>
               );
@@ -551,24 +578,35 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
           )}
           {state === "differ" && a !== null && b !== null && (
             <p className="ge-goal__flag">
-              <span>
-                {names[0]}: <b>{PRIORITY_LABEL[a]}</b> · {names[1]}: <b>{PRIORITY_LABEL[b]}</b>
-              </span>
-              <button
-                type="button"
-                className="link"
-                aria-expanded={talk}
-                aria-controls={talkId}
-                aria-label={talk ? `Hide the talk about ${label}` : `Talk it through for ${label}`}
-                onClick={() => setTalk((t) => !t)}
-              >
-                {talk ? "Hide" : "Talk it through"}
-              </button>
-              {!open && (
-                <button type="button" className="link" aria-label={`Change each view of ${label}`} onClick={onToggle}>
-                  Change a view
-                </button>
+              {/* In "Each of you" the two views are the controls beside it; here they'd only say it twice. */}
+              {!showEach && (
+                <span className="ge-goal__views">
+                  {[a, b].map((v, i) => (
+                    <span className="ge-view" key={i}>
+                      <Avatar index={i} name={names[i]} size={24} />
+                      <span className="sr-only">{names[i]}: </span>
+                      <b>{PRIORITY_LABEL[v]}</b>
+                    </span>
+                  ))}
+                </span>
               )}
+              <span className="ge-goal__flagacts">
+                <button
+                  type="button"
+                  className="link"
+                  aria-expanded={talk}
+                  aria-controls={talkId}
+                  aria-label={talk ? `Hide the talk about ${label}` : `Talk it through for ${label}`}
+                  onClick={() => setTalk((t) => !t)}
+                >
+                  {talk ? "Hide" : showEach ? "You differ: talk it through" : "Talk it through"}
+                </button>
+                {!open && !showEach && (
+                  <button type="button" className="link" aria-label={`Change each view of ${label}`} onClick={onToggle}>
+                    Change a view
+                  </button>
+                )}
+              </span>
             </p>
           )}
           {state !== "differ" && bothSame && (
@@ -634,17 +672,19 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
               </span>
             </>
           )}
-          <button
-            type="button"
-            className="btn btn--line btn--sm ge-goal__edit"
-            aria-expanded={open}
-            aria-controls={editorId}
-            aria-label={`${open ? "Close" : "Edit"} ${label}`}
-            onClick={onToggle}
-          >
-            {open ? "Done" : "Edit"}
-            <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
-          </button>
+          <span data-ctl="edit">
+            <button
+              type="button"
+              className="btn btn--line btn--sm ge-goal__edit"
+              aria-expanded={open}
+              aria-controls={editorId}
+              aria-label={`${open ? "Close" : "Edit"} ${label}`}
+              onClick={onToggle}
+            >
+              {open ? "Done" : "Edit"}
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
+            </button>
+          </span>
         </div>
       </div>
 

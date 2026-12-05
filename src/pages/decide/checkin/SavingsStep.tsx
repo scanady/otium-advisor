@@ -8,7 +8,7 @@ import { PoliciesEditor } from "../../../components/PoliciesEditor";
 import { setSavings, switchDetail } from "../../../accounts";
 import { NumberField } from "../../../components/fields";
 import { estimate, money, plural, rate, signed } from "../../../format";
-import { type Ctx, health } from "./shared";
+import { type Ctx, health, small } from "./shared";
 
 export function SavingsStep({ plan, before, last, today, update, sameOk, setSameOk }: Ctx & { sameOk: boolean; setSameOk: (v: boolean) => void }) {
   const h = health(plan, last, today);
@@ -62,7 +62,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
             <p className="comment">
               Enter today's total above and you'll see whether you're ahead of or behind what last time's plan expected.{" "}
               <button type="button" className="link" onClick={() => setSameOk(true)}>
-                It really is the same
+                The balances are the same as last time
               </button>
             </p>
           ) : (
@@ -73,7 +73,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
                 </b>
                 {h.state !== "on" && (
                   <>
-                    <Delta value={h.pct * 100} format={(n) => signed(n / 100, rate)} better="up" />
+                    <Delta value={h.pct * 100} format={(n) => signed(n / 100, rate)} better="up" immaterial={1} />
                   </>
                 )}
               </div>
@@ -136,7 +136,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
           <span className="ci-ask__control">
             <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))} />
             <small>a month</small>
-            {then && <Delta value={plan.savings.monthlyContribution - then.monthlyContribution} format={(n) => signed(n)} better="up" />}
+            {then && <Delta value={plan.savings.monthlyContribution - then.monthlyContribution} format={(n) => signed(n)} better="up" immaterial={small(then.monthlyContribution)} />}
           </span>
         </div>
       </section>

@@ -1585,6 +1585,12 @@ textarea:focus,
   background: var(--red-soft);
 }
 
+/* Too small to matter: said plainly, in neither colour. */
+.delta--flat {
+  color: var(--text);
+  background: var(--wash-2);
+}
+
 @keyframes delta-in {
   from {
     opacity: 0;
@@ -2384,6 +2390,8 @@ details > summary::-webkit-details-marker {
 
 /* Sub-navigation: one tab per question the page answers. Underlined, so where you are never looks like a choice in a form (those are pill tracks). */
 .page-tabs {
+  /* Positioned so what's visually hidden inside a tab (an absolute sr-only span) is clipped with the strip, not left to widen the page. */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 0 6px;
@@ -2729,6 +2737,17 @@ details > summary::-webkit-details-marker {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* On Decide's wide layout the notice stays over the agenda column, never over the item being read beside it. */
+@media (min-width: 861px) {
+  body:has(.gd-layout) .toast {
+    max-width: 284px;
+  }
+
+  body:has(.gd-layout) .toast__text {
+    white-space: normal;
+  }
 }
 
 .toast__undo,

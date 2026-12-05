@@ -59,12 +59,12 @@ export function cutsText(f: MarketFunds, other?: MarketFunds): string {
   return parts.length ? parts.join("; ") : "cuts nothing";
 }
 
-/** How much more `a` funds in a worse market than `b`, in words: "keeps Small trips and $190,000 more of what you leave"; null when it funds no more. */
+/** How much more `a` funds in a worse market than `b`, as a predicate after "it": "keeps Small trips and $190,000 more of what you leave", "keeps $190,000 more of what you leave"; null when it funds no more. */
 export function worseGap(a: MarketFunds, b: MarketFunds): string | null {
   const keeps = b.cuts.filter((x) => x.id !== LEAVE && !a.cuts.some((y) => y.id === x.id));
   const more = a.leave && b.leave ? a.leave.amount - b.leave.amount : 0;
-  const parts = [keeps.length ? `keeps ${listNames(keeps)}` : "", a.leave && more > a.leave.planned * 0.01 ? `${estimate(more)} more of what you leave` : ""].filter(Boolean);
-  return parts.length ? parts.join(" and ") : null;
+  const parts = [keeps.length ? listNames(keeps) : "", a.leave && more > a.leave.planned * 0.01 ? `${estimate(more)} more of what you leave` : ""].filter(Boolean);
+  return parts.length ? `keeps ${parts.join(" and ")}` : null;
 }
 
 /** How much an option adds in a better market, as a count of goals (what you leave counts by the share kept). */

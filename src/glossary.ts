@@ -199,7 +199,7 @@ export const GLOSSARY = {
   },
   handled: {
     say: "handled",
-    means: "you have already dealt with it outside Otium; nothing is changed in the plan. The button is \"Mark as handled\".",
+    means: "you have already dealt with it outside Otium; nothing is changed in the plan. The button says what you did, in the reminder's own words (\"We've set up a cash reserve\"), or \"We've dealt with this\".",
     never: ["dismissed", "resolved", "ignored", "skipped", "done"],
   },
   notNow: {

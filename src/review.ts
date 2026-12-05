@@ -105,3 +105,9 @@ export function completeReview(plan: Plan, r: Result, entry: { kind: ReviewRecor
   const record: ReviewRecord = { id: newId(), date: today.toISOString(), snapshot: snapshotOf(plan, r), ...entry };
   return { ...plan, synthetic: false, setupDone: plan.setupDone || entry.kind === "setup", reviews: { ...plan.reviews, history: [...plan.reviews.history, record] } };
 }
+
+/** Whether a check-in was recorded on this calendar day, so the session can treat it as done rather than offer another. */
+export function checkedInToday(plan: Plan, today: Date): boolean {
+  const last = lastReview(plan);
+  return !!last && new Date(last.date).toDateString() === today.toDateString();
+}

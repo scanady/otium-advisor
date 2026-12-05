@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyDerived } from "../derive";
 import { samplePlan, type DecisionMetrics, type Plan } from "../plan";
 import { byObjective, confidenceOf, decisionsFor, diffPlan, isUndoable, priceDecisions, recordDecision, undoDecision } from ".";
-import { metrics } from "./metrics.fixture";
+import { market, metrics } from "./metrics.fixture";
 import type { Evaluated } from "./types";
 
 const today = new Date(2026, 10, 30);
@@ -34,6 +34,15 @@ describe("how sure a suggestion is", () => {
     const list = [ev("a", m({})), ev("b", m({ needsHold: 0.1 }), { ruledOut: "too much" })];
     expect(confidenceOf(list, byObjective(list, obj), obj, true)!.kind).toBe("alone");
     expect(confidenceOf(list, { recommended: null, reason: "", flip: null }, obj, true)!.kind).toBe("yours");
+  });
+
+  it("words a worse-market gain in what you leave as a full sentence, one comparison each", () => {
+    const worse = (amount: number, funds: number) => ({ worse: market({ funds, leave: { amount, planned: 2_000_000 } }) });
+    const list = [ev("a", m(worse(1_500_000, 5.5))), ev("b", m(worse(1_300_000, 5)))];
+    const c = confidenceOf(list, byObjective(list, obj), obj, true)!;
+    expect(c.text).toContain("it keeps $200,000 more of what you leave");
+    expect(c.text).not.toMatch(/it \$/);
+    expect(c.text.split(". ")).toHaveLength(2);
   });
 
   it("waits for the figures", () => {
