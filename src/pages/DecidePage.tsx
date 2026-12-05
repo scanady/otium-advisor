@@ -43,7 +43,7 @@ export function DecidePage(props: ExploreProps) {
   if (place === decideAt.questions) {
     return (
       <Place title="Questions to ask" lead="Everything to bring to whoever can help, by subject. Tick them off as you get answers and note what they said." back={{ href: "#/decide", label: "Back to the session" }}>
-        <QuestionsPage agenda={props.agenda} />
+        <QuestionsPage agenda={props.agenda} household={props.plan.people} />
       </Place>
     );
   }

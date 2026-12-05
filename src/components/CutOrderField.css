@@ -56,3 +56,10 @@
   flex: none;
   gap: 6px;
 }
+
+@media (max-width: 860px) {
+  .cut-order__moves .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -1047,7 +1047,7 @@ input {
 .btn--line:disabled,
 .btn--quiet:disabled {
   background: none;
-  color: var(--grey-mid);
+  color: var(--grey);
 }
 
 .btn:disabled:active {
@@ -1559,6 +1559,10 @@ textarea:focus,
   letter-spacing: var(--track-title);
   color: var(--ink);
   white-space: nowrap;
+  /* A long name ends in an ellipsis rather than pushing the page sideways. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .outcome__value small {
@@ -2894,8 +2898,30 @@ details > summary::-webkit-details-marker {
   cursor: wait;
 }
 
-.toast :focus-visible {
+.toast :focus-visible,
+.ov-hero :focus-visible,
+.wi-hero :focus-visible,
+.wi-hero__bar :focus-visible {
   outline-color: var(--on-hero);
+}
+
+/* The shortcut named beside Undo is for a keyboard: not on a phone. */
+.toast__key {
+  font-weight: 400;
+}
+
+@media (max-width: 860px) {
+  .toast__key {
+    display: none;
+  }
+}
+
+/* Landmarks and headings that take focus when the page changes or an item is undone are not controls: no ring across the page. */
+.main:focus,
+.main:focus-visible,
+.main h1[tabindex="-1"]:focus,
+.main h1[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 @keyframes toast-in {
@@ -2905,8 +2931,10 @@ details > summary::-webkit-details-marker {
   }
 }
 
-/* What is focused is never left under a notice, the phone tab bar or the Decide dock. */
+/* What is focused is never left under the outcome strip at the top (--topbar-h, 0 where it doesn't stick), another sticky row (--stick-h:
+   Explore's headline), or a notice, the phone tab bar or a sticky footer at the bottom (--dock-h). */
 html {
+  scroll-padding-top: calc(var(--topbar-h, 0px) + var(--stick-h, 0px) + 12px);
   scroll-padding-bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + var(--toast-h, 0px) + 16px);
 }
 

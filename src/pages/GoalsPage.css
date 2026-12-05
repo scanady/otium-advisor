@@ -364,35 +364,64 @@
   gap: 2px;
 }
 
-.ge-name {
-  width: 100%;
-  min-height: 32px;
+.ge-name-box {
+  position: relative;
   margin-left: -9px;
+  padding-block: 6px;
+  border-radius: var(--radius-sm);
+  transition: background-color 120ms ease-out;
+}
+
+.ge-name-box:hover {
+  background: var(--surface);
+}
+
+/* What is read: the name over up to two lines, then an ellipsis. The field lies over it and shows only while it has focus. */
+.ge-name__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding: 0 9px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  font-weight: 650;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--track-title);
+  color: var(--ink);
+}
+
+.ge-name {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0 8px;
   border: 1.5px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink);
+  color: transparent;
+  caret-color: var(--ink);
   font: inherit;
   font-size: var(--text-md);
   font-weight: 650;
   letter-spacing: var(--track-title);
+  text-overflow: ellipsis;
   transition: border-color 120ms ease-out, background-color 120ms ease-out, box-shadow 120ms ease-out;
-}
-
-.ge-name:hover {
-  background: var(--surface);
 }
 
 .ge-name:focus {
   outline: none;
   background: var(--surface);
+  color: var(--ink);
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--halo);
 }
 
 .ge-name::placeholder {
   font-weight: 450;
+  color: var(--grey);
 }
 
 .ge-goal__cost {
@@ -403,7 +432,11 @@
 }
 
 .ge-goal__cost.is-empty {
-  color: var(--amber);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  cursor: default;
 }
 
 .ge-goal__note {
@@ -838,8 +871,9 @@
     font-size: var(--text-display-s);
   }
 
-  .ge-name {
+  .ge-name-box {
     min-height: 44px;
+    padding-block: 12px;
   }
 }
 

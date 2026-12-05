@@ -73,7 +73,7 @@ export const GLOSSARY = {
   },
   roomToSpare: {
     say: "room to spare",
-    means: "what your plan holds above the core's cost, said in dollars and never as 101%.",
+    means: "what your plan holds above the core's cost, said in dollars and never as 101%, and only for a clear margin: a tenth or more above what everything asked for needs (wishes included). Inside a tenth the core is \"funded\" (\"$1.96M of $1.94M needed\"), because a poor few years or costs a tenth higher use that up.",
     never: ["101%", "surplus", "overfunded", "excess"],
   },
   markets: {
@@ -110,8 +110,13 @@ export const GLOSSARY = {
   },
   savingNeeded: {
     say: "saving needed",
-    means: "the saving a month, from today, at which the steady path funds everything at the freedom date.",
+    means: "the least saving a month, from today, at which the steady path funds the core at the freedom date: your first bar, \"to fund the core on your plan\". Needs lasting to the end in a worse market, your second bar, can take more; that is \"saving to meet both bars\".",
     never: ["required saving", "required contribution", "monthly saving needed", "savings target"],
+  },
+  savingBothBars: {
+    say: "saving to meet both bars",
+    means: "the least saving a month, from today, at which the core is funded on your plan and needs last to the end in at least as many market runs as your bar asks. Never less than the saving needed to fund the core, and often more.",
+    never: ["safe saving", "saving needed to be safe"],
   },
   savingAMonth: {
     say: "saving a month",

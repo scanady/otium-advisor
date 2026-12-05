@@ -1,5 +1,5 @@
 import { describeChanges } from "./changes";
-import { normalizePlanReporting, type Plan } from "./plan";
+import { isBlankPlan, normalizePlanReporting, type Plan } from "./plan";
 
 /*
  * A copy of the plan that could not be saved (the server stopped, the folder isn't writable, the file changed
@@ -100,14 +100,20 @@ export function clearOwnUnsaved(storage: Store | null = safe()): void {
 export type UnsavedOffer =
   /** The file is still the one the copy was made from: the copy can be put back as it is. */
   | { kind: "restore"; time: number; plan: Plan }
+  /** There is no saved plan to undo (no file, or only the untouched sample or an empty plan), and the copy holds a real one: it can be put back whole. */
+  | { kind: "whole"; time: number; plan: Plan }
   /** The file has been saved since. `changes` is what applying would change in it, in words; `apply` does it to a plan. */
   | { kind: "older"; time: number; changes: string[]; apply: (current: Plan) => Plan }
   /** The file has been saved since, and the copy doesn't say what it was made from, so what it changed can't be told. */
   | { kind: "unsure"; time: number };
 
+/** A plan someone has put figures into: not the sample, and not one with nothing entered. */
+const isReal = (plan: Plan) => !plan.synthetic && !isBlankPlan(plan);
+
 export function offerUnsaved(unsaved: Unsaved, saved: Plan, savedRevision: string | null): UnsavedOffer {
   const { base, plan, time } = unsaved;
   if (base && base.revision !== null && base.revision === savedRevision) return { kind: "restore", time, plan };
+  if (!isReal(saved) && isReal(plan)) return { kind: "whole", time, plan };
   if (!base) return { kind: "unsure", time };
   const apply = (current: Plan) => mergeChanges(base.plan, plan, current);
   return { kind: "older", time, changes: describeChanges(saved, apply(saved)), apply };

@@ -41,6 +41,24 @@ interface Props {
 export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, onStep, onExit, exitLabel, heading, lead, aside, next, children }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stepsRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  // The footer sticks to the bottom on a phone: its height is `--dock-h`, so scroll padding keeps a focused field above it and
+  // notices sit above it. Where it doesn't stick (a very short window) it is 0.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--dock-h", getComputedStyle(nav).position === "sticky" ? `${Math.ceil(nav.getBoundingClientRect().height)}px` : "0px");
+    const watch = new ResizeObserver(measure);
+    watch.observe(nav);
+    addEventListener("resize", measure);
+    measure();
+    return () => {
+      watch.disconnect();
+      removeEventListener("resize", measure);
+      root.style.removeProperty("--dock-h");
+    };
+  }, []);
   useEffect(() => {
     headingRef.current?.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -103,6 +121,7 @@ export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, 
             </>
           )}
           <ol>{steps.flatMap((s, i) => (s.pre ? [] : [stepButton(s, i)]))}</ol>
+          {reached < steps.length - 1 && <p className="wiz__later">Later steps open as you go.</p>}
         </nav>
 
         <section className="wiz__panel" aria-labelledby="wiz-heading">
@@ -115,15 +134,17 @@ export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, 
           </Heading>
           {lead && <div className="wiz__lead">{lead}</div>}
           <div className="wiz__content">{children}</div>
-          <footer className="wiz__nav">
+          <footer className="wiz__nav" ref={navRef}>
             {next.disabled && next.reason && (
               <p className="wiz__reason" id="wiz-reason" role="status">
                 {next.reason}
               </p>
             )}
-            <button type="button" className="btn btn--line" onClick={() => onStep(current - 1)} disabled={current === 0}>
-              <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Back
-            </button>
+            {current > 0 && (
+              <button type="button" className="btn btn--line" onClick={() => onStep(current - 1)}>
+                <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Back
+              </button>
+            )}
             <button type="button" className="btn" onClick={next.onClick} disabled={next.disabled} aria-describedby={next.disabled && next.reason ? "wiz-reason" : undefined}>
               {next.label} <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
             </button>

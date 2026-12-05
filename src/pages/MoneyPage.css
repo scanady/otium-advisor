@@ -486,3 +486,13 @@
 .mn-hero__btn {
   justify-self: start;
 }
+
+/* A blank plan has no dates of its own: the sliders stay, the dates and timeline worked out from stand-in birth years don't. */
+.mn-blank .rd-person__when,
+.mn-blank .rd-lanes {
+  display: none;
+}
+
+.mn-claimed--paying {
+  flex-wrap: wrap;
+}

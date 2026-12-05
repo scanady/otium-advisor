@@ -1,3 +1,13 @@
+/* Every label in the plot sits over lines: a halo in the surface colour keeps the lines from striking through the letters. */
+.bchart__marker text,
+.bchart__target text,
+.bchart__reached text {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
 /* The point on the balance itself: what is projected at the freedom date. */
 .bchart__reached circle {
   fill: var(--ink);

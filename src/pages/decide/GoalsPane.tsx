@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
 import { recordDecision, type DecisionView } from "../../decisions";
-import { nameOf } from "../../people";
+import { nameOf, youAll } from "../../people";
 import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { Dock } from "./Dock";
@@ -70,7 +70,7 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
         <div>
           <h2 id="gd-goals-h">{item.title}</h2>
           <p className="gd-head__tags">
-            <span>For the two of you</span>
+            <span>For {youAll(plan.people)}</span>
           </p>
         </div>
       </header>
@@ -164,7 +164,7 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
       )}
       {item.questions.length > 0 && (
         <Behind title="Talk it over">
-          <Questions item={item} checked={checked} onToggle={onToggle} />
+          <Questions item={item} checked={checked} onToggle={onToggle} people={plan.people} />
         </Behind>
       )}
 

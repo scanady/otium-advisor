@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { retireMonth, TIER_LABEL, type Result, type Tier } from "../engine";
 import { estimate, percent } from "../format";
+import { hasRoomToSpare } from "../narrative";
 import { hasPricedGoal, type Plan } from "../plan";
 import "./PlanFlow.css";
 
@@ -95,6 +96,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   const have = income + assets + projected;
   const shortfall = Math.max(0, usesTotal - have);
   useValue.cushion = Math.max(0, have - usesTotal);
+  const roomy = hasRoomToSpare(have, usesTotal);
 
   const sourceValue: Record<SourceId, number> = { income, assets, saved, future, growth, shortfall };
   const SOURCES: SourceId[] = ["income", "assets", "saved", "future", "growth", "shortfall"];
@@ -123,7 +125,8 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   for (const s of SOURCES) if (sourceValue[s] > 1) nodes.push({ id: `s-${s}`, label: s === "income" ? incomeBandLabel(plan, t.freedom) : SOURCE_LABEL[s], value: sourceValue[s], col: 0, kind: s });
   for (const u of USE_ORDER) {
     if (useValue[u] <= 1) continue;
-    nodes.push({ id: `u-${u}`, label: USE_LABEL[u], value: useValue[u], col: 1, kind: u, funded: 1 - shortTo[u] / useValue[u] });
+    // What is held beyond everything is "room to spare" only when the margin is clear; a sliver is just what is left over.
+    nodes.push({ id: `u-${u}`, label: u === "cushion" && !roomy ? "Left over" : USE_LABEL[u], value: useValue[u], col: 1, kind: u, funded: 1 - shortTo[u] / useValue[u] });
   }
   for (const c of items) {
     const v = itemValue(c);
@@ -132,7 +135,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
     nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]) });
     links.push({ source: `u-${tier}`, target: `i-${c.id}`, value: v, kind: tier });
   }
-  return { nodes, links, total: Math.max(usesTotal, have), shortfall, income: income + assets, projected };
+  return { nodes, links, total: Math.max(usesTotal, have), shortfall, roomy, income: income + assets, projected };
 }
 
 const H = 460;
@@ -203,6 +206,8 @@ export interface Flow {
   links: FlowLink[];
   total: number;
   shortfall: number;
+  /** What is held clears what everything costs by enough to say "room to spare". */
+  roomy: boolean;
   income: number;
   projected: number;
 }
@@ -233,7 +238,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
             .map((n) => n.label.toLowerCase())
             .join(", ") || "the last layers"
         }.`
-      : "Every goal funded, with room to spare.";
+      : `Every goal funded${flow.roomy ? ", with room to spare" : ""}.`;
   const priced = hasPricedGoal(plan);
 
   return (

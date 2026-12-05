@@ -99,7 +99,8 @@
 
 .dp__move {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* The label gets the room; a long result is capped at two fifths of the row and wraps. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 40%) auto;
   align-items: center;
   gap: 4px 14px;
   min-height: 44px;
@@ -139,6 +140,11 @@
   font-weight: 600;
   color: var(--green-ink);
   text-align: right;
+}
+
+/* A move that closes little of the gap is not good news: no green. */
+.dp__move .dp__effect--small {
+  color: var(--text);
 }
 
 .dp__foot {

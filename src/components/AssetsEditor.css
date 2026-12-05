@@ -87,6 +87,7 @@
 .ast__grid select {
   width: 100%;
   min-width: 0;
+  text-overflow: ellipsis;
 }
 
 .ast__val {

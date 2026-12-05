@@ -374,6 +374,12 @@ interface Flows {
    * taxplan.ts); null when the household set its own flat rate.
    */
   taxCost: Float64Array | null;
+  /**
+   * The tax a version of this plan with enough saved would pay each month, set when the plan itself runs short:
+   * what the nest egg needed is priced with. A plan that runs dry withdraws less and so pays less tax, which
+   * would make the nest egg "needed" fall as the plan gets worse.
+   */
+  needTax?: Float64Array | null;
   /** The part of taxCost that is tax on Roth conversions; scaled with savings in each market history. */
   conversionTax: Float64Array | null;
 }
@@ -382,6 +388,8 @@ interface Flows {
 interface Schedule {
   cost: Float64Array;
   conversion: Float64Array;
+  /** Whether the money ran short in some month of this version of the plan. */
+  short: boolean;
 }
 
 /** What savings pay in month `k` for `net` of spending: plus that month's tax, or grossed up by a flat rate. */
@@ -400,12 +408,25 @@ function scheduleFor(plan: Plan, today: Date, t: Timeline, scenario: Scenario = 
     cost[k] = tp.taxCost[k + t.start - tp.start] ?? 0;
     conversion[k] = tp.conversionCost[k + t.start - tp.start] ?? 0;
   }
-  return { cost, conversion };
+  return { cost, conversion, short: tp.years.some((y) => y.short > 0) };
+}
+
+/**
+ * For a plan that runs short: the monthly tax of the same plan with today's savings and saving scaled up to
+ * the nest egg needed at freedom. One pass from the first estimate of that nest egg: it leaves the scale a
+ * little low, and the tax plan covers what is still unpaid at its last fully paid year's rate.
+ * Null when the plan doesn't run short, the tax isn't worked out, or there is nothing saved to scale.
+ */
+function fundedTax(plan: Plan, today: Date, t: Timeline, scenario: Scenario, f: Flows, s: Schedule | null, balance: number): Float64Array | null {
+  if (!s?.short || balance < 1) return null;
+  const scale = requirement(plan, f).nestEgg / balance;
+  return scale > 1 ? (scheduleFor(plan, today, t, { ...scenario, fund: scale })?.cost ?? null) : null;
 }
 
 function withSchedule(f: Flows, s: Schedule | null): Flows {
   f.taxCost = s?.cost ?? null;
   f.conversionTax = s?.conversion ?? null;
+  f.needTax = null;
   return f;
 }
 
@@ -740,7 +761,7 @@ function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null
   const gone = (p: AssetPath) => !keep(p.tier) || (!!skip && p.asset.purchaseGoal !== null && skip.has(p.asset.purchaseGoal));
   const dropped = f.assets.filter(gone);
   // The tax belongs to the version of the plan it was worked out for, so the caller supplies it.
-  const tax = { taxCost: s?.cost ?? null, conversionTax: s?.conversion ?? null };
+  const tax = { taxCost: s?.cost ?? null, conversionTax: s?.conversion ?? null, needTax: null };
   if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), ...tax };
   const incomeTotal = Float64Array.from(f.incomeTotal);
   const lumpTotal = Float64Array.from(f.lumpTotal);
@@ -788,11 +809,14 @@ function spendingPV(plan: Plan, f: Flows, extra = 0): { pv: number; disc: number
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
   const tax = flatTax(plan.assumptions);
+  // Priced with the tax a funded plan pays, when this one runs short.
+  const cost = f.needTax ?? f.taxCost;
   let pv = 0;
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
     const k = m - t.start;
-    pv += (withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k], tax) - f.lumpTotal[k]) * disc;
+    const net = f.goalTotal[k] - f.incomeTotal[k] - extra * f.carry[k];
+    pv += ((cost ? net + cost[k] : gross(net, tax)) - f.lumpTotal[k]) * disc;
     disc /= 1 + r;
   }
   return { pv, disc };
@@ -947,7 +971,7 @@ export interface LayerFunding {
 export interface OnPlan {
   /** 0–1, capped: how much of the core (built-in costs, needs, wants, what you leave) the steady path funds. The ring. */
   coreCoverage: number;
-  /** Savings needed at freedom to fund the whole core; `projectedAtFreedom − coreNestEgg` is the room to spare (or the shortfall). */
+  /** Savings needed at freedom to fund the whole core; `projectedAtFreedom − coreNestEgg` is the margin above it (or the shortfall), "room to spare" only when it is a tenth or more of it (`hasRoomToSpare`). */
   coreNestEgg: number;
   /** Every layer in pay order (most protected first). */
   layers: LayerFunding[];
@@ -1325,7 +1349,7 @@ interface CutFlows {
   of(mask: number): Flows;
 }
 
-function cutFlows(f: Flows, taxFor: TaxFor): CutFlows {
+function cutFlows(f: Flows, taxFor: TaxFor, fund: (g: Flows, keep: (t: Tier) => boolean, s: Schedule | null) => void): CutFlows {
   const has = (tier: Tier) => f.items.some((i) => i.tier === tier) || f.assets.some((p) => p.tier === tier);
   const present = (has("want") ? WANTS : 0) | (has("wish") ? WISHES : 0);
   const made = new Map<number, Flows>();
@@ -1337,7 +1361,9 @@ function cutFlows(f: Flows, taxFor: TaxFor): CutFlows {
       let g = made.get(m);
       if (!g) {
         const keep = keepMask(m);
-        g = filterFlows(f, keep, taxFor(keep));
+        const s = taxFor(keep);
+        g = filterFlows(f, keep, s);
+        fund(g, keep, s);
         made.set(m, g);
       }
       return g;
@@ -1506,7 +1532,7 @@ const lerp = (a: Float64Array, b: Float64Array, w: number) => a.map((x, k) => x 
 
 /** A tax schedule part-way between the plan with a layer's goals left out and with all of them: `w` is the share of the layer included. */
 const blend = (a: Flows, b: Flows, w: number): Schedule | null =>
-  a.taxCost && b.taxCost && a.conversionTax && b.conversionTax ? { cost: lerp(a.taxCost, b.taxCost, w), conversion: lerp(a.conversionTax, b.conversionTax, w) } : null;
+  a.taxCost && b.taxCost && a.conversionTax && b.conversionTax ? { cost: lerp(a.taxCost, b.taxCost, w), conversion: lerp(a.conversionTax, b.conversionTax, w), short: false } : null;
 
 /**
  * Replays every market history with each layer funded in turn (see "answer" above), ranks them by
@@ -1994,6 +2020,8 @@ export interface TaxFlows {
 export interface Scenario {
   death?: EarlyDeath;
   keep?: (tier: Tier) => boolean;
+  /** Today's savings and saving multiplied by this: the plan as it would be with more put away, to price the tax a funded plan pays. */
+  fund?: number;
 }
 
 export function taxFlows(plan: Plan, today: Date, scenario: Scenario = {}): TaxFlows {
@@ -2138,10 +2166,17 @@ function refineRequiredMonthly(plan: Plan, today: Date, t: Timeline, death: Earl
   let c = first;
   for (let round = 0; round < 4; round++) {
     const at = withContribution(plan, c);
-    const f = withSchedule(buildFlows(at, t, death), scheduleFor(at, today, t, { death }));
-    const nest = requirement(at, f).nestEgg;
+    const schedule = scheduleFor(at, today, t, { death });
+    const f = withSchedule(buildFlows(at, t, death), schedule);
     const acc = accumulate(at, f, c);
-    if (Math.abs(acc.balance - nest) <= 0.001 * Math.max(nest, 1) || (c === 0 && acc.balance >= nest)) break;
+    // The same pricing as the plan's own nest egg needed: a funded plan's tax while this saving still runs short.
+    f.needTax = fundedTax(at, today, t, { death }, f, schedule, acc.balance);
+    const nest = requirement(at, f).nestEgg;
+    if (Math.abs(acc.balance - nest) <= 0.001 * Math.max(nest, 1) || (c === 0 && acc.balance >= nest)) {
+      // Close enough to stop re-running the tax: step over what is still short, so saving this amount funds the plan.
+      if (nest > acc.balance && acc.perDollar > 0) c += (nest - acc.balance) / acc.perDollar;
+      break;
+    }
     const next = solveRequiredMonthly(at, f, acc);
     if (next === null || next === c) break;
     c = next;
@@ -2167,9 +2202,12 @@ export function project(input: Plan, options: ProjectOptions): Result {
     if (!taxed.has(key)) taxed.set(key, scheduleFor(plan, today, t, { death, keep }));
     return taxed.get(key)!;
   };
-  const cut = cutFlows(f, taxFor);
-  const req = requirement(plan, f);
   const acc = accumulate(plan, f, plan.savings.monthlyContribution);
+  f.needTax = fundedTax(plan, today, t, { death }, f, schedule, acc.balance);
+  const cut = cutFlows(f, taxFor, (g, keep, s) => {
+    g.needTax = fundedTax(plan, today, t, { death, keep }, g, s, acc.balance);
+  });
+  const req = requirement(plan, f);
   const { inflation } = plan.assumptions;
   const fees = plan.assumptions.fees ?? 0;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, axisMoney, chancePercent, count, csvNumber, csvRate, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate, signed } from "./format";
+import { ageLabel, axisMoney, chancePercent, count, csvNumber, csvRate, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate, roundDownShown, roundUpShown, savingNeeded, signed } from "./format";
 
 describe("money", () => {
   it("shows dollars with grouping, and cents only when there are any", () => {
@@ -178,5 +178,16 @@ describe("counts and spreadsheet rates", () => {
     expect(csvRate(0.06875)).toBe("6.875%");
     expect(csvRate(0.0325)).toBe("3.25%");
     expect(csvRate(Number.NaN)).toBe("");
+  });
+
+  it("rounds an amount that is applied to the precision it is read at, up for what is needed and down for what is allowed", () => {
+    expect(roundUpShown(38_976.6)).toBe(39_000);
+    expect(roundUpShown(39_020)).toBe(39_100);
+    expect(roundUpShown(9_981)).toBe(9_990);
+    expect(roundUpShown(842.2)).toBe(843);
+    expect(roundDownShown(39_190)).toBe(39_100);
+    // The saving needed reads the figure that funds, not the nearest one: $39,020 needs $39,100, not $39,000.
+    expect(estimate(39_020)).toBe("$39,000");
+    expect(savingNeeded(39_020)).toBe("$39,100");
   });
 });

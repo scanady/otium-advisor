@@ -13,15 +13,17 @@ const SUBJECT = {
 
 export type DecidedKey = keyof typeof SUBJECT;
 
-export function decidedNoteText(plan: Plan, decision: DecidedKey): string | null {
+/** `held`: the field is shown as decided, not edited here, so the note says only what was decided and when. */
+export function decidedNoteText(plan: Plan, decision: DecidedKey, held = false): string | null {
   const record = latestRecord(plan, decision);
   if (!record) return null;
   const who = record.agreed.length > 1 ? "You both" : "You";
-  return `${who} decided ${SUBJECT[decision]} on ${dateText(record.date)}, so changing this means Decide will ask you to look at it again.`;
+  const decided = `${who} decided ${SUBJECT[decision]} on ${dateText(record.date)}`;
+  return held ? `${decided}.` : `${decided}, so changing this means Decide will ask you to look at it again.`;
 }
 
 /** A line beside a field that feeds a recorded decision: editing it reopens that decision, so say so first. Nothing when none was made. */
-export function DecidedNote({ plan, decision }: { plan: Plan; decision: DecidedKey }) {
-  const text = decidedNoteText(plan, decision);
+export function DecidedNote({ plan, decision, held }: { plan: Plan; decision: DecidedKey; held?: boolean }) {
+  const text = decidedNoteText(plan, decision, held);
   return text ? <p className="note">{text}</p> : null;
 }

@@ -1,21 +1,22 @@
 import { ChevronRight, Printer } from "lucide-react";
 import { useState } from "react";
+import { advisorTitle, ADVISOR_ORDER } from "../../guidance";
 import type { Agenda } from "../../decide/agenda";
 import { answerers, questionsBySubject } from "../../decide/questions";
 import type { Advisor } from "../../engine";
-import { ADVISOR_ORDER } from "../../guidance";
 import { AdvisorChip } from "./shared";
 import { useNotes, useTicks } from "./ticks";
 import "./QuestionsPage.css";
 
-const WHO: Record<Advisor, string> = { you: "The two of you", planner: "Fee-only planner", tax: "Tax advisor", estate: "Estate attorney", insurance: "Insurance broker" };
+const WHO: Record<Exclude<Advisor, "you">, string> = { planner: "Fee-only planner", tax: "Tax advisor", estate: "Estate attorney", insurance: "Insurance broker" };
 
 /**
  * Every question to bring, grouped by what it is about. Each says who usually answers it, which is
  * only a tag: narrowing to one person doesn't regroup. Ticks and notes stay in this browser; Print
  * prints what is on screen.
  */
-export function QuestionsPage({ agenda }: { agenda: Agenda }) {
+export function QuestionsPage({ agenda, household }: { agenda: Agenda; household: readonly unknown[] }) {
+  const whoLabel = (a: Advisor) => (a === "you" ? advisorTitle(a, household) : WHO[a]);
   const [who, setWho] = useState<Advisor | null>(null);
   const [checked, toggle] = useTicks();
   const [notes, setNote] = useNotes();
@@ -34,8 +35,8 @@ export function QuestionsPage({ agenda }: { agenda: Agenda }) {
           </button>
           {people.map((p) => (
             <button key={p.who} type="button" className="qp-chip" aria-pressed={who === p.who} onClick={() => setWho(p.who)}>
-              <AdvisorChip who={p.who} size={24} />
-              {WHO[p.who]}
+              <AdvisorChip who={p.who} size={24} people={household} />
+              {whoLabel(p.who)}
               <span>{p.count}</span>
             </button>
           ))}
@@ -48,7 +49,7 @@ export function QuestionsPage({ agenda }: { agenda: Agenda }) {
       <header className="qp-printhead">
         <h1>Questions to ask</h1>
         <p>
-          {who ? `For ${WHO[who].toLowerCase()}` : "For everyone who can help"} · {shown} {shown === 1 ? "question" : "questions"}
+          {who ? `For ${whoLabel(who).toLowerCase()}` : "For everyone who can help"} · {shown} {shown === 1 ? "question" : "questions"}
         </p>
       </header>
 
@@ -75,8 +76,8 @@ export function QuestionsPage({ agenda }: { agenda: Agenda }) {
                       <span>{a.text}</span>
                     </label>
                     <p className="qp-q__meta">
-                      <AdvisorChip who={a.who} size={24} />
-                      <span>{WHO[a.who]}</span>
+                      <AdvisorChip who={a.who} size={24} people={household} />
+                      <span>{whoLabel(a.who)}</span>
                       <a className="link" href={`#/decide/${a.item.id}`}>
                         From: {a.item.label} <ChevronRight size={13} aria-hidden />
                       </a>

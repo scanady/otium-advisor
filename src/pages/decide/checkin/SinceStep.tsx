@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { advisorView, setActionDone, standingActions } from "../../../decisions";
 import { isBlankPlan } from "../../../plan";
 import { nameOf } from "../../../people";
-import { dateLong, dateShort } from "../../../format";
+import { dateLong } from "../../../format";
 import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
 
 /** Open to-dos from recorded decisions, and decisions worth another look. */
@@ -21,7 +21,7 @@ export function DecisionsSince({ plan, update, today }: Pick<Ctx, "plan" | "upda
                 <input type="checkbox" checked={false} onChange={() => update((p) => setActionDone(p, a.id, true, today))} />
                 <span>
                   {a.text}
-                  {a.due && <small> · by {dateShort(new Date(`${a.due}T12:00:00`))}</small>}
+                  {a.due && <small> · by {dateLong(new Date(`${a.due}T12:00:00`))}</small>}
                 </span>
               </label>
             </li>

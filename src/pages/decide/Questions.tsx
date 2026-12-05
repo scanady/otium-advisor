@@ -6,7 +6,7 @@ import { AdvisorChip } from "./shared";
  * Who can help with an item and what to bring them: the questions to tick off as the answers come
  * (kept on this machine), and how to find the right person. Marked for someone, it says so.
  */
-export function Questions({ item, checked, onToggle }: { item: AgendaItem; checked: Record<string, boolean>; onToggle: (key: string) => void }) {
+export function Questions({ item, checked, onToggle, people }: { item: AgendaItem; checked: Record<string, boolean>; onToggle: (key: string) => void; people?: readonly unknown[] }) {
   const who = item.asked ?? item.advisor;
   const info = ADVISORS[who];
   const together = who === "you";
@@ -15,7 +15,7 @@ export function Questions({ item, checked, onToggle }: { item: AgendaItem; check
   return (
     <section className="gd-help" aria-label="Who can help">
       <div className="gd-help__who">
-        <AdvisorChip who={who} />
+        <AdvisorChip who={who} people={people} />
         <span>
           <b>{item.asked ? `Marked for your ${info.title.toLowerCase()}` : together ? "Talk it over" : `Who can help: ${info.title}`}</b>
           <small>{info.role}</small>

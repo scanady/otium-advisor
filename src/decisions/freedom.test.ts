@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { syncTotals } from "../accounts";
 import { applyDerived } from "../derive";
 import { project, shiftRetirement } from "../engine";
 import { listFigures } from "../figures";
-import { chancePercent, estimate } from "../format";
+import { chancePercent, estimate, savingNeeded } from "../format";
 import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "../plan";
 import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
 import { meetsBars } from "./answer";
@@ -27,8 +28,17 @@ const withBalance = (balance: number) => (): Plan => {
   return { ...p, savings: { ...p.savings, balance } };
 };
 
+/** The sample with its savings held in accounts: a 401(k) taking pay and a match, and a brokerage account. The saving asked for lands in the 401(k), and the tax plan has to see it there. */
+const inAccounts = (): Plan => {
+  const p = samplePlan();
+  const account = (id: string, kind: "401k" | "brokerage", owner: 0 | "joint", balance: number, monthlyContribution: number, employerMatch: number) => ({ id, name: "", provider: "", kind, owner, balance, monthlyContribution, employerMatch });
+  const accounts = [account("k1", "401k", 0, 420_000, 1_500, 500), account("b1", "brokerage", "joint", 310_000, 0, 0)];
+  return { ...p, savings: syncTotals({ ...p.savings, detail: "accounts", accounts }) };
+};
+
 describe.each([
   ["the sample", samplePlan],
+  ["savings held in accounts", inAccounts],
   ["a smaller balance", withBalance(900_000)],
   ["a balance a little different", withBalance(1_234_567)],
   ["a larger balance", withBalance(2_100_000)],
@@ -44,7 +54,10 @@ describe.each([
 
   it("saving what the freedom option says leaves nothing short, and the label states exactly what it sets", () => {
     const { o, next } = take("freedom-date", "saving");
-    expect(project(plan, { today, runs: 0 }).gap).toBeGreaterThan(0);
+    const before = project(plan, { today, runs: 0 });
+    expect(before.gap).toBeGreaterThan(0);
+    // The saving needed on the outcome strip and the option that saves it are one figure.
+    expect(o.label).toContain(savingNeeded(before.requiredMonthly!));
     const after = project(next, { today, runs: 0 });
     expect(after.gap).toBeLessThanOrEqual(0);
     expect(after.requiredMonthly ?? 0).toBeLessThanOrEqual(next.savings.monthlyContribution);

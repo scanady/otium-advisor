@@ -61,10 +61,6 @@ export const spendingAdjusted = (before: Plan, plan: Plan) => {
     const b = before.goals.find((x) => x.id === g.id);
     if (b && b.frequency === "recurring" && b.amount !== g.amount) n++;
   }
-  for (const c of plan.baseline) {
-    const b = before.baseline.find((x) => x.id === c.id);
-    if (b && b.amount !== c.amount) n++;
-  }
   return n;
 };
 
@@ -87,7 +83,10 @@ export const assumptionChanges = (before: Plan, plan: Plan) => {
   if (!(was.withdrawalTaxAuto && now.withdrawalTaxAuto) && !sameNumber(was.withdrawalTax, now.withdrawalTax)) n++;
   if (!sameNumber(was.gainsTax, now.gainsTax)) n++;
   if (!sameNumber(was.fees, now.fees)) n++;
-  for (const c of plan.baseline) if (before.baseline.find((x) => x.id === c.id)?.enabled !== c.enabled) n++;
+  for (const c of plan.baseline) {
+    const b = before.baseline.find((x) => x.id === c.id);
+    if (b?.enabled !== c.enabled || (b && c.enabled && b.amount !== c.amount)) n++;
+  }
   return n;
 };
 
@@ -104,7 +103,7 @@ export function baselineWords(b: BaselineCost, people: number): string {
 
 export const addGoalFrom = (update: UpdatePlan, t: GoalTemplate) => update((p) => addFromTemplate(p, t, newId()));
 
-export const removeGoalFrom = (update: UpdatePlan, id: string) => update((p) => removeGoal(p, id));
+export const removeGoalFrom = (update: UpdatePlan, id: string, name: string) => update((p) => removeGoal(p, id), { undo: `Removed ${name.trim() || "the goal"}` });
 
 export const patchGoalIn = (update: UpdatePlan, id: string, patch: Partial<Goal>) =>
   update((p) => ({ ...p, goals: p.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }));
@@ -152,7 +151,7 @@ export function AddedGoals({ plan, before, update }: Pick<Ctx, "plan" | "before"
         {added.map((g) => (
           <li key={g.id}>
             <NewGoalFields goal={g} update={update} />
-            <button type="button" className="icon-btn" aria-label={`Remove ${g.name || "this goal"}`} onClick={() => removeGoalFrom(update, g.id)}>
+            <button type="button" className="icon-btn" aria-label={`Remove ${g.name || "this goal"}`} onClick={() => removeGoalFrom(update, g.id, g.name)}>
               <Trash2 size={16} strokeWidth={1.75} aria-hidden />
             </button>
           </li>
@@ -237,9 +236,13 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
       delta: then && <Delta value={now.freedomMonth - then.freedomMonth} format={(n) => `${duration(n)} ${n > 0 ? "later" : "earlier"}`} better="down" />,
     },
   ];
+  // Against an earlier check-in only what moved is worth a card: a row of unchanged figures says nothing, and the page already shows them once.
+  const moved = (c: (typeof cards)[number]) => c.big !== "" && c.was !== undefined && c.big.toLowerCase() !== c.was.toLowerCase();
+  const shown = then ? cards.filter(moved) : cards;
+  if (shown.length === 0) return <p className="note">Nothing has moved yet.</p>;
   return (
     <ul className="ci-stats">
-      {cards.map((c) => (
+      {shown.map((c) => (
         <li key={c.id} className="ci-stat">
           <span className="ci-stat__label">{c.label}</span>
           <b className={`ci-stat__big num${c.big === "" ? " ci-stat__big--wait" : ""}`} aria-busy={c.big === "" || undefined}>{c.big}</b>

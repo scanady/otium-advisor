@@ -173,21 +173,18 @@
 .yr-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 4px 16px;
   margin: -4px 0 14px;
   padding: 0;
   list-style: none;
 }
 
+/* A plain key, dot and words: nothing here can be pressed, so nothing is drawn like a button. */
 .yr-legend li {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 11px 3px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--wash);
+  gap: 6px;
   font-size: var(--text-xs);
-  font-weight: 550;
   color: var(--text);
 }
 
@@ -213,6 +210,7 @@
 .yr-cols__item {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 6px;
   cursor: pointer;
 }
@@ -291,6 +289,16 @@
 
 .yr-table thead .yr-age {
   color: var(--grey);
+}
+
+/* A long name is cut to one line here; the full name is the heading's title and its accessible name. */
+.yr-age__name {
+  display: block;
+  max-width: 6.5rem;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .yr-why {
@@ -388,6 +396,12 @@
 .yr-events .is-red b,
 .yr-events .is-red .yr-events__when {
   color: var(--red);
+}
+
+.yr-short {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .yr-comment {

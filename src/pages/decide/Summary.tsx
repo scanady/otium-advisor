@@ -14,6 +14,7 @@ import { nameOf } from "../../people";
 import type { Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { AdvisorChip, dateText } from "./shared";
+import { dropStoredDrafts } from "./itemDraft";
 
 interface Props {
   plan: Plan;
@@ -49,11 +50,13 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
     return project(was, { today, runs: 0, skipEarliest: true });
   }, [decided, plan, today]);
 
-  const undo = (recordId: string, label: string, key: string) => {
+  const undo = (recordId: string, label: string, key: string, decisionKey: string) => {
     const { kept } = undoDecision(plan, recordId);
     const item = resolveItem(agenda, key);
     update((p) => undoDecision(p, recordId).plan, { undo: `Undid: ${label}${kept ? ` (${kept} later ${plural(kept, "edit", "edits")} kept)` : ""}`, onUndo: () => item && progress.finish(item) });
     if (item) progress.unfinish(item);
+    // What the two of you had ticked to agree to it goes with it: undone means asked afresh.
+    dropStoredDrafts(decisionKey, key);
   };
 
   return (
@@ -86,7 +89,7 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
                   : `Nothing was decided today. ${open === 1 ? "1 thing is" : `${open} things are`} still on the agenda.`}
           </p>
         </div>
-        <button type="button" className="btn gd-sum__print no-print" onClick={() => window.print()}>
+        <button type="button" className="btn btn--line btn--sm gd-sum__print no-print" onClick={() => window.print()}>
           <Printer size={15} aria-hidden /> Print this summary
         </button>
       </header>
@@ -119,8 +122,9 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
         </section>
       )}
 
+      {/* The outcome strip above is the one place the four answers show on screen; it does not print, so on paper they are here. */}
       {before && (
-        <section className="gd-sum__sec" aria-labelledby="gd-sum-now">
+        <section className="gd-sum__sec gd-sum__print-only" aria-labelledby="gd-sum-now">
           <h3 id="gd-sum-now" className="gd-h">
             Where you stand now
           </h3>
@@ -149,7 +153,7 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
                   )}
                 </div>
                 {undoable && (
-                  <button type="button" className="btn btn--line btn--sm no-print" onClick={() => undo(record.id, record.choiceLabel, item?.id ?? record.key)}>
+                  <button type="button" className="btn btn--line btn--sm no-print" onClick={() => undo(record.id, record.choiceLabel, item?.id ?? record.key, record.key)}>
                     <RotateCcw size={13} aria-hidden /> Undo
                   </button>
                 )}

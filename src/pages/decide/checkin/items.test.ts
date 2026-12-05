@@ -59,8 +59,9 @@ describe("checkinItems", () => {
     expect(out.reviews.history).toHaveLength(plan.reviews.history.length + 1);
     expect(rec.kind).toBe("check-in");
     expect(rec.changes.length).toBeGreaterThan(0);
-    expect(rec.notes).toContain("knee surgery");
-    expect(rec.notes).toContain("talk to planner");
+    // What they said yes to is a line of changes, never inside their own note.
+    expect(rec.changes).toContain("You said: health changed. knee surgery.");
+    expect(rec.notes).toBe("talk to planner");
     expect(checkinItems(out, today)).toEqual([]);
   });
 });

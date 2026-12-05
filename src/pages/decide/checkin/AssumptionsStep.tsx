@@ -1,17 +1,18 @@
-import { NumberField } from "../../../components/fields";
+import { AnnualAmount, NumberField } from "../../../components/fields";
 import { RadioCard, RadioGroup } from "../../../components/RadioGroup";
 import { Switch } from "../../../components/Switch";
 import { WithdrawalTax } from "../../../components/WithdrawalTax";
-import { estimate, rate } from "../../../format";
+import { estimate, money, rate } from "../../../format";
 import { ASSUMPTION_PRESETS, BASELINE_INFO, BASELINE_ORDER, DEFAULT_FEES, type BaselineCost } from "../../../plan";
 import { matchingPreset, sameNumber } from "../../../presets";
 import { type Ctx, baselineWords } from "./shared";
 
-export function AssumptionsStep({ plan, result, update }: Ctx) {
+export function AssumptionsStep({ plan, before, result, update }: Ctx) {
   const a = plan.assumptions;
   const preset = matchingPreset(a);
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
   const set = (key: "fees", value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
+  const setAmount = (id: string, amount: number) => update((p) => ({ ...p, baseline: p.baseline.map((x) => (x.id === id ? { ...x, amount } : x)) }));
   const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
   return (
     <>
@@ -80,7 +81,7 @@ export function AssumptionsStep({ plan, result, update }: Ctx) {
 
       <section className="ci-group" aria-label="Built-in costs">
         <h3 className="ci-group__title">Built-in costs</h3>
-        <p className="note">Costs nearly every household has in freedom. Keep each one unless you have a reason; switching one off makes the plan look better than it is.</p>
+        <p className="note">Costs nearly every household has in freedom. Keep each one unless you have a reason; switching one off makes the plan look better than it is. Change an amount only if you know what yours costs.</p>
         <ul className="ci-builtin">
           {items.map((b) => (
             <li key={b.id} className={b.enabled ? "" : "is-off"}>
@@ -91,6 +92,19 @@ export function AssumptionsStep({ plan, result, update }: Ctx) {
                 </span>
                 <Switch checked={b.enabled} label={BASELINE_INFO[b.id].label} onChange={(enabled) => update((p) => ({ ...p, baseline: p.baseline.map((x) => (x.id === b.id ? { ...x, enabled } : x)) }))} />
               </label>
+              {b.enabled && (
+                <div className="ci-builtin__amount">
+                  {BASELINE_INFO[b.id].unit === "share" ? (
+                    <NumberField kind="percent" label={`${BASELINE_INFO[b.id].label} amount`} min={0} width="6rem" value={b.amount} onChange={(n) => setAmount(b.id, n)} />
+                  ) : (
+                    <AnnualAmount label={`${BASELINE_INFO[b.id].label} amount`} value={b.amount} onChange={(n) => setAmount(b.id, n)} />
+                  )}
+                  {(() => {
+                    const was = before.baseline.find((x) => x.id === b.id)?.amount;
+                    return was !== undefined && Math.abs(was - b.amount) > 1e-9 ? <span className="ci-row__was">was {BASELINE_INFO[b.id].unit === "share" ? rate(was) : money(was)}</span> : null;
+                  })()}
+                </div>
+              )}
             </li>
           ))}
         </ul>

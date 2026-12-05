@@ -2,9 +2,12 @@ import { ageAt, firstRetiree, monthOf, retireMonth, type Month } from "../engine
 import { useState } from "react";
 import { ageLabel, duration, monthLabel, monthLabelLong } from "../format";
 import { nameOf } from "../people";
+import { hrefTo } from "../routes";
+import { reviewState } from "../review";
 import type { Person, Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { Avatar } from "./Avatar";
+import { DecidedNote } from "./DecidedNote";
 import { Slider } from "./fields";
 import { useToday } from "./today";
 import { retireAgeMax } from "./PlanThroughField";
@@ -38,7 +41,7 @@ export function retirementSummary(people: Person[], now: Month): string {
  * When each person stops working. Freedom starts with the first; whoever is still working
  * keeps earning and saving until they stop too.
  */
-export function RetirementDates({ plan, update, showSummary = true }: { plan: Plan; update: UpdatePlan; /** The freedom date and who stops when, under the sliders; off where the page already says it above. */ showSummary?: boolean }) {
+export function RetirementDates({ plan, update, showSummary = true, showNote = true }: { plan: Plan; update: UpdatePlan; /** The freedom date and who stops when, under the sliders; off where the page already says it above. */ showSummary?: boolean; /** The note on the 59½ and 65 rules; off where the page words it for where the household stands. */ showNote?: boolean }) {
   const { people } = plan;
   const couple = people.length > 1;
   const today = useToday();
@@ -52,6 +55,9 @@ export function RetirementDates({ plan, update, showSummary = true }: { plan: Pl
   // Someone who has already stopped has no date to move, so their slider waits behind "Change".
   const [changing, setChanging] = useState<number[]>([]);
   const stopped = (i: number) => months[i] <= now && !changing.includes(i);
+  // Once setup is done the date is a decision the two of you agree in Decide: whoever is still working shows it as decided, with the way to Decide. Setting it the first time (Set up) is not a re-decision.
+  const decided = reviewState(plan, today).state !== "setup";
+  const held = (i: number) => decided && months[i] > now;
 
   const setPerson = (i: number, patch: Partial<Person>) => update((p) => ({ ...p, people: p.people.map((q, k) => (k === i ? { ...q, ...patch } : q)) }));
 
@@ -62,7 +68,7 @@ export function RetirementDates({ plan, update, showSummary = true }: { plan: Pl
   const at = (m: Month) => `${((Math.min(to, Math.max(from, m)) - from) / (to - from)) * 100}%`; // CSS
   const bandFrac = (Math.min(to, Math.max(from, freedom)) - from) / (to - from);
   // The 59½ and 65 rules apply to whoever is youngest when withdrawals begin.
-  const youngest = Math.min(...people.map((p) => ageAt(p, freedom)));
+  const youngest = Math.min(...people.map((p) => ageAt(p, Math.max(freedom, now))));
 
   return (
     <div className="rd">
@@ -85,6 +91,8 @@ export function RetirementDates({ plan, update, showSummary = true }: { plan: Pl
                   Change
                 </button>
               </p>
+            ) : held(i) ? (
+              <p className="rd-person__done">At age {ageLabel(p.retireAge)}.</p>
             ) : (
               <Slider
                 label={`${nameOf(p, i)}'s age when they stop working`}
@@ -99,6 +107,15 @@ export function RetirementDates({ plan, update, showSummary = true }: { plan: Pl
           </div>
         ))}
       </div>
+
+      {people.some((_, i) => held(i)) && (
+        <div className="rd-held">
+          <DecidedNote plan={plan} decision="freedom-date" held />
+          <a className="link" href={hrefTo("decide", "freedom-date")}>
+            Change it in Decide
+          </a>
+        </div>
+      )}
 
       {couple && months.some((m) => m > now) && (
         <div className="rd-lanes" aria-hidden>
@@ -146,13 +163,13 @@ export function RetirementDates({ plan, update, showSummary = true }: { plan: Pl
         </div>
       )}
 
-      <p className="note">
+      {showNote && <p className="note">
         {youngest < 59.5
           ? "Before 59½, most retirement accounts charge a 10% penalty on withdrawals, so the early years usually run on money outside them. Health insurance until Medicare at 65 is also yours to pay."
           : youngest < 65
-            ? "From 59½ you can use most retirement accounts without the 10% early-withdrawal penalty. Until Medicare starts at 65, health insurance is yours to pay for each of you once you stop working."
+            ? `From 59½ you can use most retirement accounts without the 10% early-withdrawal penalty. Until Medicare starts at 65, health insurance is yours to pay${people.length > 1 ? " for each of you" : ""} once you stop working.`
             : "Medicare covers health care from 65, and Social Security can already be claimed."}
-      </p>
+      </p>}
     </div>
   );
 }

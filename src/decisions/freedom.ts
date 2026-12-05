@@ -1,8 +1,8 @@
 import { project, shiftRetirement } from "../engine";
-import { ageLabel, duration, estimate, money, monthLabel } from "../format";
+import { ageLabel, duration, estimate, money, monthLabel, roundDownShown, roundUpShown } from "../format";
 import { nameOf } from "../people";
 import { meetsBars } from "./answer";
-import { r2, roundDownShown, roundUpShown, withMonthlySaving } from "./helpers";
+import { r2, withMonthlySaving } from "./helpers";
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { MOST_TRIM, trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
@@ -104,7 +104,7 @@ function decide(ctx: DecisionContext): Decision[] {
     freedomOptions.push({
       id: "saving",
       label: `Save ${estimate(need)} a month, keep ${monthLabel(t.freedom)}`,
-      detail: more ? `${estimate(need - contribution)} more a month until you stop working.` : `${estimate(contribution - need)} less a month, and everything is still funded.`,
+      detail: more ? `${estimate(need - contribution)} more a month until you stop working: the least that funds the core on your plan.` : `${estimate(contribution - need)} less a month, and the core is still funded on your plan.`,
       apply: (p) => withMonthlySaving(p, need),
       ruledOut: savingRuledOut(need),
       needsCap: more && max === null && !savingRuledOut(need),
@@ -146,7 +146,7 @@ function decide(ctx: DecisionContext): Decision[] {
       freedomOptions.push({
         id: "safe-saving",
         label: `Save ${estimate(saving)} a month, keep ${monthLabel(t.freedom)}`,
-        detail: `${estimate(saving - contribution)} more a month until you stop working: the least that meets both your bars.`,
+        detail: `${estimate(saving - contribution)} more a month until you stop working: the least that meets both your bars, funding the core on your plan and keeping needs lasting to the end in a worse market.`,
         apply: (p) => withMonthlySaving(p, saving),
         ruledOut: savingRuledOut(saving),
         needsCap: max === null && saving > contribution && !savingRuledOut(saving),

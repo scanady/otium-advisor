@@ -3,7 +3,7 @@ import { Avatar } from "../../components/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
 import { AnnualField, Field } from "../../components/fields";
 import { MIN_BIRTH_YEAR } from "./shared";
-import { nameOf } from "../../people";
+import { nameOf, oneOfYou } from "../../people";
 import { HomeStateField } from "../../components/TaxBasics";
 import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -66,11 +66,16 @@ export function AboutStep({
                 maxLength={40}
                 aria-label={couple ? `First name, person ${i + 1}` : "First name"}
                 aria-invalid={seen[`n${i}`] && !person.name.trim() ? true : undefined}
+                aria-describedby={seen[`n${i}`] && !person.name.trim() ? `su-name-hint-${i}` : undefined}
                 onBlur={() => blur(`n${i}`)}
                 onChange={(e) => setPerson(i, { name: e.target.value })}
               />
             </Field>
-            {seen[`n${i}`] && !person.name.trim() && <p className="su-hint">Add a name so the plan can talk to you by it.</p>}
+            {seen[`n${i}`] && !person.name.trim() && (
+              <p className="su-hint" id={`su-name-hint-${i}`}>
+                Add a name so the plan can talk to you by it.
+              </p>
+            )}
             <div className="su-row">
               <Field label="Born, month">
                 <select
@@ -95,6 +100,7 @@ export function AboutStep({
                   aria-label={couple ? `Born, year, person ${i + 1}` : "Born, year"}
                   value={yearText[i] ?? ""}
                   aria-invalid={seen[`y${i}`] && !yearOk(i) ? true : undefined}
+                  aria-describedby={seen[`y${i}`] && !yearOk(i) ? `su-year-hint-${i}` : undefined}
                   onBlur={() => blur(`y${i}`)}
                   onChange={(e) => {
                     const t = e.target.value.replace(/\D/g, "").slice(0, 4);
@@ -104,26 +110,30 @@ export function AboutStep({
                 />
               </Field>
             </div>
-            {seen[`y${i}`] && !yearOk(i) && <p className="su-hint">Enter a four-digit year from {MIN_BIRTH_YEAR} to {today.getFullYear() - 18}, such as 1981.</p>}
-            <Field
-              label="Plan through age"
-              hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95."
-            >
+            {seen[`y${i}`] && !yearOk(i) && (
+              <p className="su-hint" id={`su-year-hint-${i}`}>
+                Enter a four-digit year from {MIN_BIRTH_YEAR} to {today.getFullYear() - 18}, such as 1981.
+              </p>
+            )}
+            <Field label="Plan through age">
               <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
             </Field>
             <AnnualField
               label="Take-home pay"
               amountLabel={`${nameOf(person, i)} take-home pay`}
-              hint={
-                couple
-                  ? "After tax and after what you save. It sets the most you could save a month, covers a stretch where one of you works on after the other stops, and checks life cover. Leave it at zero if you'd rather not say."
-                  : "After tax and after what you save. It sets the most you could save a month. Leave it at zero if you'd rather not say."
-              }
               value={person.workIncome}
               onChange={(workIncome) => setPerson(i, { workIncome })}
             />
           </fieldset>
         ))}
+      </div>
+      <div className="su-notes">
+        <p className="note">
+          <b>Plan through age.</b> Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95.
+        </p>
+        <p className="note">
+          <b>Take-home pay.</b> After tax and after what you save. It sets the most you could save a month{couple ? `, covers a stretch where ${oneOfYou(plan.people)} works on after the other stops,` : ""} and checks life cover. Leave it at zero if you'd rather not say.
+        </p>
       </div>
       <div className="su-group">
         <h3 className="su-h3">Where you live</h3>

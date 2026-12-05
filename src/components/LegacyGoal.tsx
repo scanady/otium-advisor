@@ -54,7 +54,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
         <h2 className="sec__title" id="ge-legacy">
           What you want left at the end
         </h2>
-        <span className="sec__aside">The plan runs to age {lastAge}, the later of your life expectancies</span>
+        <span className="sec__aside">The plan runs to age {lastAge}{plan.people.length > 1 ? ", the later of your life expectancies" : ""}</span>
       </div>
       <DecidedNote plan={plan} decision="legacy" />
       <RadioGroup className="as-cards" label="What to leave behind">

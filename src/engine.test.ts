@@ -720,3 +720,19 @@ describe("assets that cost money", () => {
     expect(warn({ loan: { balance: 100_000, rate: 0.05, monthlyPayment: 2_000 } }).warnings).toEqual([]);
   });
 });
+
+describe("a plan that runs short is priced with the tax a funded plan pays", () => {
+  const today = new Date(2026, 11, 5);
+  for (const id of ["sample", "underfunded", "single"]) {
+    it(`${id}: lower returns while saving never make the plan look better`, async () => {
+      const { HOUSEHOLDS } = await import("./fixtures/households");
+      const base = HOUSEHOLDS.find((h) => h.id === id)!.plan(today);
+      const at = (d: number) => project({ ...base, assumptions: { ...base.assumptions, returnBefore: base.assumptions.returnBefore + d } }, { today, runs: 0 });
+      const steps = [0.01, 0.005, 0, -0.005, -0.01, -0.015, -0.02].map(at);
+      for (let i = 1; i < steps.length; i++) {
+        expect(steps[i].fundedRatio).toBeLessThan(steps[i - 1].fundedRatio);
+        expect(steps[i].requiredMonthly!).toBeGreaterThan(steps[i - 1].requiredMonthly!);
+      }
+    });
+  }
+});

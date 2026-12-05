@@ -164,6 +164,9 @@
 }
 
 .ad-about > summary {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
   width: fit-content;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -183,6 +186,14 @@
 
   .ad-lead__title,
   .ad-rest li {
+    min-height: 44px;
+  }
+
+  /* The link and the fold are the targets, not the row around them. */
+  .ad-rest a,
+  .ad-about > summary {
+    display: flex;
+    align-items: center;
     min-height: 44px;
   }
 }

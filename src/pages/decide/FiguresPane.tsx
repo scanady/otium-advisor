@@ -91,9 +91,9 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
             return (
               <li key={c.id} className={`gd-figrow${done ? " is-done" : ""}`}>
                 <div className="gd-figrow__what">
-                  <b>{fig ? plainLabel(fig) : c.title}</b>
-                  <span className="note">{fig ? `Compare it with ${fig.statement}.` : c.detail}</span>
-                  {fig && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ${pointsEither(pts)} if it's 10% off`}.</span>}
+                  <b>{fig && c.severity !== "fix" ? plainLabel(fig) : c.title}</b>
+                  <span className="note">{fig && c.severity !== "fix" ? `Compare it with ${fig.statement}.` : c.detail}</span>
+                  {fig && c.severity !== "fix" && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ${pointsEither(pts)} if it's 10% off`}.</span>}
                 </div>
                 {fig && (
                   <span className="gd-figrow__value num">
@@ -144,7 +144,7 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                       {fig && (
                         <button
                           type="button"
-                          className="btn btn--sm"
+                          className="btn btn--line btn--sm"
                           onClick={() => {
                             confirm(fig, source?.kind ?? "estimate", isoDay(today));
                             finishIfLast(c);
@@ -161,7 +161,7 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                           finishIfLast(c);
                         }}
                       >
-                        Not now
+                        Set this one aside
                       </button>
                     </span>
                   )}

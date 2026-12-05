@@ -1,4 +1,4 @@
-import { nameOf } from "./people";
+import { nameOf, oneOfYou, YouAll } from "./people";
 import { ageAt, retireMonth, SURVIVOR_SPENDING, type Advisor, type Result } from "./engine";
 import { chancePercent, estimate, percent } from "./format";
 import { assetLabel, type PersonIndex, type Plan } from "./plan";
@@ -13,6 +13,9 @@ export interface AdvisorInfo {
   /** How to find a good one. */
   find: string;
 }
+
+/** The role's name for this household: "The two of you" becomes "You" when there is one person. Every other role is the same for everyone. */
+export const advisorTitle = (who: Advisor, people: readonly unknown[]): string => (who === "you" ? YouAll(people) : ADVISORS[who].title);
 
 export const ADVISORS: Record<Advisor, AdvisorInfo> = {
   you: {
@@ -103,17 +106,24 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
     });
   }
 
+  // The reminder is about a bad start, which only the core's share of market runs can show; what it says and how urgent it is are in the product's two figures:
+  // the core funded on your plan (coverage), and needs lasting to the end in a share of market runs against the household's bar.
   if (markets && markets.coreHolds < 0.8) {
+    const bar = plan.objective.needsHold;
+    const needsMet = markets.needsHold >= bar - 1e-9;
+    const coreFunded = r.onPlan.coreCoverage >= 1 - 1e-9;
     recs.push({
       id: "sequence",
       advisor: "planner",
-      urgency: markets.needsHold < 0.8 ? "now" : "soon",
+      urgency: !needsMet ? "now" : coreFunded ? "later" : "soon",
       title: "Protect against bad markets early in freedom",
-      finding: `Your core lasts to the end in only ${chancePercent(markets.coreHolds)} of market runs.`,
+      finding: needsMet
+        ? `Needs last to the end in ${chancePercent(markets.needsHold)} of market runs, which meets your bar of ${chancePercent(bar)}. A bad start can still cut into wants or what you leave.`
+        : `Needs last to the end in only ${chancePercent(markets.needsHold)} of market runs, short of your bar of ${chancePercent(bar)}.`,
       matters: "Losses in the first years of withdrawals do the most damage, because you sell low to pay for life.",
       action: "Hold one to two years of withdrawals in cash or short bonds at your freedom date, and agree now what you'd trim after a bad year.",
       done: "We've set up a cash reserve",
-      rule: "Raised because the core lasts to the end in fewer than 80% of market runs.",
+      rule: "Raised because in more than 1 in 5 market runs a bad start cuts into the core.",
       unseen: "The market runs replay your cash flows; they can't see a particular bad year, or how you would react to one.",
       needs: ["savings", "pay", "social-security", "income", "asset", "spending"],
       questions: [
@@ -218,12 +228,12 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       action: sold ? "Get a professional valuation and plan how and when it changes hands." : "Decide who runs it and who inherits it, with a buy-sell agreement if there are partners.",
       done: sold ? "We've planned the handover" : "We've decided what happens to it",
       rule: "Raised because a business is in the plan.",
-      unseen: "A valuation, buy-sell terms and what happens if one of you can't work aren't modelled.",
+      unseen: `A valuation, buy-sell terms and what happens if ${oneOfYou(plan.people)} can't work aren't modelled.`,
       needs: ["asset"],
       questions: [
         "What would a professional valuation say it's worth, and to whom?",
         "Do we have a buy-sell agreement, and is it funded?",
-        "If one of us can't work, who runs it, and what's it worth then?",
+        plan.people.length > 1 ? "If one of us can't work, who runs it, and what's it worth then?" : "If I can't work, who runs it, and what's it worth then?",
       ],
     });
   }
@@ -314,7 +324,7 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
       questions: [
         "Is a reverse mortgage cheaper than downsizing or a home-equity line for what we need?",
         "What are the upfront fees and the rate, insurance included?",
-        "What happens if one of us moves into care, or the other dies?",
+        plan.people.length > 1 ? "What happens if one of us moves into care, or the other dies?" : "What happens if I move into care, or die?",
       ],
     });
   }

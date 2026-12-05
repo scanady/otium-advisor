@@ -1,7 +1,8 @@
 import { monthAtAge, firstRetiree, shiftRetirement } from "../engine";
 import type { Plan } from "../plan";
 import { buildContext } from "./context";
-import { roundUpShown, withMonthlySaving } from "./helpers";
+import { roundUpShown } from "../format";
+import { withMonthlySaving } from "./helpers";
 import { meetsBars } from "./answer";
 import { decisionMetrics } from "./objective";
 import type { Reach } from "./types";

@@ -49,6 +49,18 @@
   grid-row: span 2;
 }
 
+/* Once decided: what was decided, and the one way to change it. */
+.rd-held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.rd-held .note {
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- lanes */
 
 .rd-lanes {

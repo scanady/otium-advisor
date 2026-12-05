@@ -1,13 +1,13 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "../../../components/Avatar";
-import { withMonthlySaving } from "../../../decisions/helpers";
 import { PlanThroughField, retireAgeMax } from "../../../components/PlanThroughField";
 import { NumberField, Slider } from "../../../components/fields";
 import { Switch } from "../../../components/Switch";
 import { retireMonth } from "../../../engine";
 import { ageLabel, money, monthLabel } from "../../../format";
 import { nameOf } from "../../../people";
+import { SAID } from "../../../review";
 import type { UpdatePlan } from "../../types";
 import { type LifeId, type LifeState } from "./draft";
 import { AddedGoals, Chips, type Ctx, addGoalFrom } from "./shared";
@@ -16,20 +16,28 @@ export interface LifeItem {
   id: LifeId;
   title: string;
   short: string;
+  /** What a yes says, to finish "You said: …". */
+  said: string;
   text: string;
   icon: LucideIcon;
   placeholder: string;
 }
 
 export const LIFE: LifeItem[] = [
-  { id: "income", title: "A job or income change", short: "Work or income", text: "A new job, a raise, fewer hours, a layoff, or a partner starting or stopping work.", icon: Briefcase, placeholder: "What changed, and for whom" },
-  { id: "health", title: "A change in health", short: "Health", text: "A diagnosis, a new ongoing cost, or a different view of how long you'll be active.", icon: HeartPulse, placeholder: "What's different, and who it affects" },
-  { id: "family", title: "A change in the family", short: "Family", text: "Children, grandchildren, or parents who may need your help or support.", icon: Users, placeholder: "Who, and what kind of help" },
-  { id: "home", title: "Something with the home", short: "Home", text: "Moving, selling, buying, or a big repair on the way.", icon: House, placeholder: "What's planned, and roughly when" },
-  { id: "windfall", title: "A windfall or inheritance", short: "Windfall", text: "Money that arrived, or is about to, beyond your regular saving.", icon: Gift, placeholder: "Roughly how much, and when" },
-  { id: "date", title: "You want to change the freedom date", short: "Freedom date", text: "Sooner, later, or you've simply started to feel differently about it.", icon: CalendarClock, placeholder: "Why the change of heart" },
-  { id: "dream", title: "A new dream, or something you no longer want", short: "Dreams", text: "A trip, a place, a project, or a goal that has lost its pull.", icon: Sparkles, placeholder: "What's new, or what's off the list" },
+  { id: "income", title: "A job or income change", short: "Work or income", said: "work or income changed", text: "A new job, a raise, fewer hours, a layoff, or a partner starting or stopping work.", icon: Briefcase, placeholder: "What changed, and for whom" },
+  { id: "health", title: "A change in health", short: "Health", said: "health changed", text: "A diagnosis, a new ongoing cost, or a different view of how long you'll be active.", icon: HeartPulse, placeholder: "What's different, and who it affects" },
+  { id: "family", title: "A change in the family", short: "Family", said: "something changed in the family", text: "Children, grandchildren, or parents who may need your help or support.", icon: Users, placeholder: "Who, and what kind of help" },
+  { id: "home", title: "Something with the home", short: "Home", said: "something is happening with the home", text: "Moving, selling, buying, or a big repair on the way.", icon: House, placeholder: "What's planned, and roughly when" },
+  { id: "windfall", title: "A windfall or inheritance", short: "Windfall", said: "money arrived or is about to", text: "Money that arrived, or is about to, beyond your regular saving.", icon: Gift, placeholder: "Roughly how much, and when" },
+  { id: "date", title: "You want to change the freedom date", short: "Freedom date", said: "you want to change the freedom date", text: "Sooner, later, or you've simply started to feel differently about it.", icon: CalendarClock, placeholder: "Why the change of heart" },
+  { id: "dream", title: "A new dream, or something you no longer want", short: "Dreams", said: "there is a new dream, or something you no longer want", text: "A trip, a place, a project, or a goal that has lost its pull.", icon: Sparkles, placeholder: "What's new, or what's off the list" },
 ];
+
+/** What a yes was, as the check-in records it: its own line, apart from the couple's notes. */
+export const saidLine = (item: LifeItem, note: string | undefined) => {
+  const n = note?.trim();
+  return `${SAID}${item.said}${n ? `. ${/[.!?]$/.test(n) ? n : `${n}.`}` : ""}`;
+};
 
 export function Windfall({ update }: { update: UpdatePlan }) {
   const [amount, setAmount] = useState(0);
@@ -63,13 +71,13 @@ export function LifeControls({ id, ctx }: { id: LifeId; ctx: Ctx }) {
     case "income":
       return (
         <>
-          <div className="ci-more__row">
-            <span className="ci-more__label">Saving a month now</span>
-            <span className="ci-more__control">
-              <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => withMonthlySaving(p, monthlyContribution))} />
-              <small>a month</small>
-            </span>
-          </div>
+          <p className="note">
+            If what you save each month changed, set it once, under{" "}
+            <a className="link" href="#/decide/checkin-balances">
+              Update your balances
+            </a>
+            .
+          </p>
           <p className="note">
             Pay or Social Security changed?{" "}
             <a className="link" href="#/money/income">

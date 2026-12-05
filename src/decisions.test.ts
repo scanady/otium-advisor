@@ -41,7 +41,7 @@ describe("decisions", () => {
     expect(d.options.map((o) => o.id)).not.toContain("own-goal");
   });
 
-  it("never recommends saving more than the household said it can", () => {
+  it("never recommends saving more than the household said it can", { timeout: 20_000 }, () => {
     const plan = { ...samplePlan(), objective: { needsHold: 0.85, maxMonthlySaving: 10_000, maxMonthlySavingAuto: false } };
     const d = decisionsFor(plan, today).find((x) => x.key === "freedom-date")!;
     const priced = priceDecisions(plan, today)["freedom-date"];

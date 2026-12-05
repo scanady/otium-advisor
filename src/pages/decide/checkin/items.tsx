@@ -1,9 +1,9 @@
 import { useDeferredValue, useMemo, type ReactElement, type ReactNode } from "react";
 import { describeChanges } from "../../../changes";
 import { project } from "../../../engine";
-import { dateShort, estimate, plural } from "../../../format";
+import { dateLong, estimate, plural } from "../../../format";
 import { matchingPreset } from "../../../presets";
-import { completeReview, lastReview, reviewState } from "../../../review";
+import { checkinChanges, completeReview, lastReview, reviewState, snapshotOf } from "../../../review";
 import { useProjection } from "../../../useProjection";
 import { alignment } from "../../../votes";
 import type { Plan } from "../../../plan";
@@ -11,7 +11,7 @@ import type { UpdatePlan } from "../../types";
 import { clearDraft, markDone, patchDraft, readDraft, useDraft, ensureDraft, loadDraft, type Draft, type LifeState } from "./draft";
 import { AssumptionsStep } from "./AssumptionsStep";
 import { GoalsStep } from "./GoalsStep";
-import { LIFE, LifeStep } from "./LifeStep";
+import { LIFE, LifeStep, saidLine } from "./LifeStep";
 import { SavingsStep } from "./SavingsStep";
 import { SinceStep } from "./SinceStep";
 import { SpendingStep } from "./SpendingStep";
@@ -38,6 +38,9 @@ export interface CheckinItem {
 }
 
 export const CHECKIN_FINISH = "checkin-finish";
+
+/** What a check-in involves and how long it takes, said once: the session opens with it, and every other page that mentions the check-in uses it. */
+export const CHECKIN_SUMMARY = "Seven short steps, about 15 minutes: last time, balances, what changed, spending, goals and assumptions, then record it.";
 
 /** The panes' shared inputs: the check-in's draft (where it began, what's noted) and the plan as it stands, projected. */
 function usePane({ plan, update: rawUpdate, today }: CheckinPaneProps) {
@@ -92,7 +95,7 @@ function SincePane(p: CheckinPaneProps) {
 function BalancesPane(p: CheckinPaneProps) {
   const { draft, ctx } = usePane(p);
   return (
-    <Frame title="Update your balances" lead="Update the total from your latest statements, then see how it compares with what the plan expected." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-balances", p.onDone)}>
+    <Frame title="Update your balances" lead="Check your invested total and what you save a month, then see how they compare with what the plan expected." label={doneLabel(p)} onDone={finishing(p.plan, "checkin-balances", p.onDone)}>
       <SavingsStep {...ctx} sameOk={draft.sameOk} setSameOk={(sameOk) => patchDraft(p.plan, () => ({ sameOk }))} />
     </Frame>
   );
@@ -141,9 +144,11 @@ function AssumptionsPane(p: CheckinPaneProps) {
 
 /** The plan with this check-in recorded: what changed since it began, what you told each other, and your notes. */
 export function recordCheckin(plan: Plan, draft: Pick<Draft, "before" | "life" | "notes">, today: Date): Plan {
-  const lifeLines = LIFE.filter((l) => draft.life[l.id]?.on).map((l) => `${l.short}: ${draft.life[l.id]?.note.trim() || "yes"}`);
-  const notes = [...lifeLines, draft.notes.trim()].filter(Boolean).join("\n");
-  return completeReview(plan, project(plan, { today }), { kind: "check-in", changes: describeChanges(draft.before, plan), notes }, today);
+  const said = LIFE.filter((l) => draft.life[l.id]?.on).map((l) => saidLine(l, draft.life[l.id]?.note));
+  const result = project(plan, { today });
+  const changes = checkinChanges({ planChanges: describeChanges(draft.before, plan), said, now: snapshotOf(plan, result), then: lastReview(plan) });
+  // The notes are the household's own words; what they said yes to is a line of changes.
+  return completeReview(plan, result, { kind: "check-in", changes, notes: draft.notes.trim() }, today);
 }
 
 function FinishPane(p: CheckinPaneProps) {
@@ -190,7 +195,7 @@ export function checkinItems(plan: Plan, today: Date): CheckinItem[] {
 
   const item = (id: string, title: string, why: string, Pane: CheckinItem["Pane"]): CheckinItem => ({ id, title, why, done: done.includes(id), Pane });
   return [
-    item("checkin-since", "Since last time", last ? `Last check-in ${dateShort(new Date(last.date))}, ${ago(new Date(last.date), today)}.` : "Your first check-in: today's figures become the starting point.", SincePane),
+    item("checkin-since", "Since last time", last ? `Last check-in ${dateLong(new Date(last.date))}, ${ago(new Date(last.date), today)}.` : "Your first check-in: today's figures become the starting point.", SincePane),
     item("checkin-balances", "Update your balances", balances, BalancesPane),
     item("checkin-life", "Anything changed in your lives", lifeCount > 0 ? `${lifeCount} ${plural(lifeCount, "change", "changes")} noted.` : "Work, health, family or home: say yes to anything new.", LifePane),
     item("checkin-spending", "Spending check", spend > 0 ? `${spend} ${plural(spend, "amount", "amounts")} adjusted so far.` : "Check each recurring amount against what you actually spend.", SpendingPane),

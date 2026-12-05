@@ -29,11 +29,6 @@
   padding: 4px 8px 14px 4px;
 }
 
-.wi-side__inner > .wi-hero {
-  position: sticky;
-  top: 76px;
-  z-index: 1;
-}
 
 /* ------------------------------------------------------------ outcome hero */
 
@@ -62,11 +57,24 @@
   z-index: -1;
 }
 
+/* The headline row: the one thing in the column that stays in view. Its height feeds the page's scroll padding (App, --stick-h),
+   so a focused control is never left under it. */
 .wi-hero__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--hero);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-hero-sm);
+}
+
+.wi-side__inner > .wi-hero__bar {
+  position: sticky;
+  top: calc(var(--topbar-h, 0px) + 12px);
+  z-index: 2;
 }
 
 .wi-hero__status {
@@ -85,30 +93,35 @@
   gap: 8px;
 }
 
-.wi-hero .btn {
+.wi-hero .btn,
+.wi-hero__bar .btn {
   background: var(--hero-btn);
   border-color: transparent;
   color: var(--hero-btn-ink);
   box-shadow: var(--shadow-raised);
 }
 
-.wi-hero .btn:hover:not(:disabled) {
+.wi-hero .btn:hover:not(:disabled),
+.wi-hero__bar .btn:hover:not(:disabled) {
   background: var(--hero-btn-hover);
 }
 
-.wi-hero .btn--line {
+.wi-hero .btn--line,
+.wi-hero__bar .btn--line {
   background: var(--hero-glass);
   border-color: var(--hero-glass-strong);
   color: var(--on-hero);
   box-shadow: none;
 }
 
-.wi-hero .btn--line:hover:not(:disabled) {
+.wi-hero .btn--line:hover:not(:disabled),
+.wi-hero__bar .btn--line:hover:not(:disabled) {
   background: var(--hero-glass-strong);
 }
 
 /* Nothing to keep yet: glass with the words still readable, not a faded white slab. */
-.wi-hero .btn:disabled {
+.wi-hero .btn:disabled,
+.wi-hero__bar .btn:disabled {
   background: var(--hero-glass);
   color: var(--on-hero-2);
   box-shadow: none;
@@ -511,7 +524,8 @@
 }
 
 .wi-check input:focus-visible + .wi-switch {
-  box-shadow: 0 0 0 3px var(--halo-strong);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .wi-check input:not(:checked) ~ .wi-check__name {
@@ -610,8 +624,8 @@
     padding: 0;
   }
 
-  .wi-side__inner > .wi-hero {
-    position: relative;
+  .wi-side__inner > .wi-hero__bar {
+    position: static;
   }
 
   .wi-side .outcome {

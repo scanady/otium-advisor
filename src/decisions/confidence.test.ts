@@ -8,46 +8,59 @@ import type { Evaluated } from "./types";
 const today = new Date(2026, 10, 30);
 const obj = { needsHold: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: false };
 const m = metrics;
+const TWO = [{}, {}];
 const ev = (id: string, metrics: DecisionMetrics, extra: object = {}): Evaluated => ({ option: { id, label: id.toUpperCase(), detail: "", ...extra }, metrics });
 
 describe("how sure a suggestion is", () => {
   it("is a clear call when the runner-up misses a bar by a lot", () => {
     const list = [ev("a", m({ needsHold: 0.92 })), ev("b", m({ needsHold: 0.7 }))];
-    const c = confidenceOf(list, byObjective(list, obj), obj, true)!;
+    const c = confidenceOf(list, byObjective(list, obj), obj, true, TWO)!;
     expect(c.kind).toBe("clear");
     expect(c.text).toBe(`With "B", the chance that needs last to the end is 22 points lower.`);
   });
 
   it("is a close call when the runner-up is a few markets behind, and names the bar that would flip it", () => {
     const list = [ev("a", m({ needsHold: 0.86, freedom: 24_400 })), ev("b", m({ needsHold: 0.83, freedom: 24_300 }))];
-    const c = confidenceOf(list, byObjective(list, obj), obj, true)!;
+    const c = confidenceOf(list, byObjective(list, obj), obj, true, TWO)!;
     expect(c.kind).toBe("close");
     expect(c.flip).toBe('Lower your bar for needs lasting to the end from 85% to 83% of market runs and "B" would be the pick.');
   });
 
   it("says level when nothing the plan measures separates them", () => {
     const list = [ev("a", m({})), ev("b", m({}))];
-    expect(confidenceOf(list, byObjective(list, obj), obj, true)!.kind).toBe("level");
+    expect(confidenceOf(list, byObjective(list, obj), obj, true, TWO)!.kind).toBe("level");
   });
 
   it("makes not being sure a normal answer, and ignores options that are ruled out", () => {
     const list = [ev("a", m({})), ev("b", m({ needsHold: 0.1 }), { ruledOut: "too much" })];
-    expect(confidenceOf(list, byObjective(list, obj), obj, true)!.kind).toBe("alone");
-    expect(confidenceOf(list, { recommended: null, reason: "", flip: null }, obj, true)!.kind).toBe("yours");
+    expect(confidenceOf(list, byObjective(list, obj), obj, true, TWO)!.kind).toBe("alone");
+    expect(confidenceOf(list, { recommended: null, reason: "", flip: null }, obj, true, TWO)!.kind).toBe("yours");
   });
 
   it("words a worse-market gain in what you leave as a full sentence, one comparison each", () => {
     const worse = (amount: number, funds: number) => ({ worse: market({ funds, leave: { amount, planned: 2_000_000 } }) });
     const list = [ev("a", m(worse(1_500_000, 5.5))), ev("b", m(worse(1_300_000, 5)))];
-    const c = confidenceOf(list, byObjective(list, obj), obj, true)!;
+    const c = confidenceOf(list, byObjective(list, obj), obj, true, TWO)!;
     expect(c.text).toContain("it keeps $200,000 more of what you leave");
     expect(c.text).not.toMatch(/it \$/);
     expect(c.text.split(". ")).toHaveLength(2);
   });
 
+  it("says nothing while any option is still being priced, even when nothing is recommended", () => {
+    const list: Evaluated[] = [ev("a", m({})), { option: { id: "b", label: "B", detail: "" }, metrics: null }];
+    expect(confidenceOf(list, { recommended: null, reason: "", flip: null }, obj, true, TWO)).toBeNull();
+  });
+
+  it("addresses one person as you, not as two", () => {
+    const list = [ev("a", m({})), ev("b", m({}))];
+    const none = { recommended: null, reason: "", flip: null };
+    expect(confidenceOf(list, none, obj, true, [{}])!.text).toBe("The figures don't separate these options, so it's for you to answer.");
+    expect(confidenceOf(list, none, obj, true, TWO)!.text).toContain("the two of you");
+  });
+
   it("waits for the figures", () => {
     const list: Evaluated[] = [ev("a", m({})), { option: { id: "b", label: "B", detail: "" }, metrics: null }];
-    expect(confidenceOf(list, { recommended: "b", reason: "", flip: null }, obj, true)).toBeNull();
+    expect(confidenceOf(list, { recommended: "b", reason: "", flip: null }, obj, true, TWO)).toBeNull();
   });
 });
 

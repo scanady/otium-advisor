@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import { Segmented } from "../../../components/fields";
-import { Ring } from "../../../components/viz";
 import { describeChanges } from "../../../changes";
 import { type Result } from "../../../engine";
 import { type LifeState } from "./draft";
 import { dateLong } from "../../../format";
-import { type Ctx, NoFigures, Stats, addMonths, figsOf, fundedText } from "./shared";
+import { type Ctx, NoFigures, Stats, addMonths, figsOf } from "./shared";
 import { isBlankPlan } from "../../../plan";
-import { LIFE } from "./LifeStep";
+import { LIFE, saidLine } from "./LifeStep";
 
 export function WrapStep({
   ctx,
@@ -38,19 +37,14 @@ export function WrapStep({
             ))}
           </ul>
         ) : (
-          <p className="comment">Nothing changed in the plan. That's a perfectly good result: the plan still fits your life.</p>
+          <p className="comment">No changes to the plan so far. That's a perfectly good result if the plan still fits your life.</p>
         )}
         {noted.length > 0 && (
-          <div className="ci-noted">
-            <b>You told each other</b>
-            <ul className="ci-bullets">
-              {noted.map((l) => (
-                <li key={l.id}>
-                  {l.short}: {life[l.id]?.note.trim() || "yes"}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="ci-bullets ci-noted">
+            {noted.map((l) => (
+              <li key={l.id}>{saidLine(l, life[l.id]?.note)}</li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -58,14 +52,8 @@ export function WrapStep({
         <NoFigures />
       ) : (
         <section className="ci-wrapstats" aria-label="Outcome now against the start">
-          <div className="ci-wrapstats__ring">
-            <Ring value={result.onPlan.coreCoverage} size={132} stroke={12}>
-              <span className="ci-ring__pct">{fundedText(result.onPlan.coreCoverage)}</span>
-              <span className="ci-ring__label">core funded</span>
-            </Ring>
-            <p className="note">{start ? "Now, against when this check-in began" : "Working out where you started…"}</p>
-          </div>
-          <Stats now={figsOf(result)} then={start ? figsOf(start) : null} thenWord="Started at" marketsKnown={result.odds.markets !== null} />
+          <h3 className="ci-group__title">What moved since this check-in began</h3>
+          {start ? <Stats now={figsOf(result)} then={figsOf(start)} thenWord="Started at" marketsKnown={result.odds.markets !== null} /> : <p className="note">Working out where you started…</p>}
         </section>
       )}
 

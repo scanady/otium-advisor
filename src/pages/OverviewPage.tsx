@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { firstSentence, URGENCY_LABEL } from "../decide/agenda";
 import { setActionDone, standingActions } from "../decisions";
 import { isoDay } from "../figures";
@@ -8,16 +8,15 @@ import { AdvisorAvatar } from "../components/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { DifferentPaths } from "../components/DifferentPaths";
-import { DecidedNote } from "../components/DecidedNote";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../engine";
-import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
-import { ADVISORS } from "../guidance";
-import { initial, nameOf } from "../people";
+import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded } from "../format";
+import { initial, nameOf, youAll } from "../people";
 import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "../narrative";
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
 import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
-import { patchDraft } from "./decide/checkin/draft";
+import { patchDraft, readDraft } from "./decide/checkin/draft";
+import { CHECKIN_SUMMARY } from "./decide/checkin/items";
 import { decideAt, hrefTo } from "../routes";
 import { useDraft } from "../drafts";
 import { useDrivers } from "../useDrivers";
@@ -28,11 +27,20 @@ import "./OverviewPage.css";
 function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan; r: Result; dirty: boolean; today: Date }) {
   const t = r.timeline;
   const away = t.freedom - t.start;
-  const first = firstRetiree(plan.people);
-  const ages = plan.people.map((p, i) => `${nameOf(p, i)} age ${ageLabel(ageAt(p, t.freedom))}`).join(" · ");
-  // The date rests on when the first of you stops working: say whose age sets it.
-  const lead = plan.people[first];
-  const setBy = [`${nameOf(lead, first)} stops working at ${ageLabel(ageAt(lead, t.freedom))}`, ...plan.people.flatMap((p, i) => (i === first ? [] : [`${nameOf(p, i)} ${ageLabel(ageAt(p, t.freedom))}`])), `${duration(away)} away`].join(" · ");
+  const first = firstRetiree(basis.people);
+  const ppl = basis.people;
+  const ages = ppl.map((p, i) => `${nameOf(p, i)} age ${ageLabel(ageAt(p, t.freedom))}`).join(" · ");
+  // The date rests on when the first of you stops working. Say who stops when, and how old the other is then and until when they work: never one name beside someone else's age.
+  const lead = ppl[first];
+  const leadName = nameOf(lead, first);
+  const other = ppl.length > 1 ? (first === 0 ? 1 : 0) : null;
+  const startsWhen =
+    other === null
+      ? `It starts when ${leadName} stops working at ${ageLabel(ageAt(lead, t.freedom))}.`
+      : retireMonth(ppl[other]) === retireMonth(lead)
+        ? `It starts when both of you stop working, ${leadName} at ${ageLabel(ageAt(lead, t.freedom))} and ${nameOf(ppl[other], other)} at ${ageLabel(ageAt(ppl[other], t.freedom))}.`
+        : `It starts when ${leadName} stops working at ${ageLabel(ageAt(lead, t.freedom))}; ${nameOf(ppl[other], other)} is ${ageLabel(ageAt(ppl[other], t.freedom))} then and works until ${ageLabel(ppl[other].retireAge)}.`;
+  const setBy = `${duration(away)} away. ${startsWhen}`;
   const visions = plan.people.map((p, i) => ({ p, i })).filter(({ p }) => p.vision.trim());
   const priced = hasPricedGoal(plan);
   return (
@@ -83,7 +91,7 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
   );
 }
 
-/** Sliders on a draft; nothing changes until "Keep these changes". */
+/** Sliders on a draft. The date and saving are committed only by both of you in Decide: the draft is handed over there. */
 function PlanIt({
   plan,
   base,
@@ -94,7 +102,7 @@ function PlanIt({
   draft,
   draftResult,
   dirty,
-  onKeep,
+  onDecide,
   onReset,
   openWhatIf,
 }: {
@@ -107,7 +115,7 @@ function PlanIt({
   draft: Plan;
   draftResult: Result;
   dirty: boolean;
-  onKeep: () => void;
+  onDecide: () => void;
   onReset: () => void;
   openWhatIf: (p: Plan) => void;
 }) {
@@ -115,17 +123,38 @@ function PlanIt({
   const now = base.timeline.start;
   const working = plan.people.map((person, i) => ({ person, i })).filter(({ person }) => retireMonth(person) > now);
   if (working.length === 0) {
+    // What is still open: spending always, Social Security only while someone has yet to claim, and what you leave.
+    const ssOpen = plan.income.some((i) => i.kind === "social-security" && monthAtAge(plan.people[i.person], i.claimAge) > now);
+    const open = [
+      <a key="spend" className="link" href={hrefTo("goals", "goals")}>
+        how much you spend
+      </a>,
+      ...(ssOpen
+        ? [
+            <a key="ss" className="link" href={hrefTo("decide", decideAt.item("social-security"))}>
+              when Social Security starts
+            </a>,
+          ]
+        : []),
+      <a key="leave" className="link" href={hrefTo("decide", decideAt.item("legacy"))}>
+        what you leave
+      </a>,
+    ];
     return (
       <section className="sec ov-plan" aria-labelledby="ov-plan-title">
         <h2 className="sec__title" id="ov-plan-title">
           Freedom has begun
         </h2>
-        <p className="comment">What still moves the answer is how much you spend, when Social Security starts and what you leave.</p>
-        <div className="ov-plan__actions">
-          <a className="btn" href={hrefTo("decide")}>
-            Decide what changes next
-          </a>
-        </div>
+        <p className="comment">
+          What still moves the answer is{" "}
+          {open.map((x, i) => (
+            <Fragment key={i}>
+              {i > 0 && (i === open.length - 1 ? " and " : ", ")}
+              {x}
+            </Fragment>
+          ))}
+          .
+        </p>
       </section>
     );
   }
@@ -164,7 +193,7 @@ function PlanIt({
         <div className="ov-plan__label">
           <span>Saving a month</span>
           {base.requiredMonthly !== null && (
-            <span className="muted">{(draftResult.requiredMonthly ?? base.requiredMonthly) > 0 ? `funded in full at ${estimate(draftResult.requiredMonthly ?? base.requiredMonthly)}` : "no saving needed"}</span>
+            <span className="muted">{(draftResult.requiredMonthly ?? base.requiredMonthly) > 0 ? `funded in full at ${savingNeeded(draftResult.requiredMonthly ?? base.requiredMonthly)}` : "no saving needed"}</span>
           )}
         </div>
         <Slider label="Saving a month" value={saving} min={0} max={Math.max(40_000, Math.ceil((base.requiredMonthly ?? 0) / 5000) * 5000)} step={250} mark={plan.savings.monthlyContribution} onChange={setSaving} format={money} />
@@ -174,10 +203,10 @@ function PlanIt({
         {dirty ? (
           <>
             <Sentence segments={changeSegments(base, draftResult)} />
-            <DecidedNote plan={plan} decision="freedom-date" />
+            <p className="note">Nothing changes until {youAll(plan.people)} agree in Decide.</p>
             <div className="ov-plan__actions">
-              <button type="button" className="btn" onClick={onKeep}>
-                Keep these changes
+              <button type="button" className="btn" onClick={onDecide}>
+                Decide this{plan.people.length > 1 ? " together" : ""}
               </button>
               <button type="button" className="btn btn--line" onClick={() => openWhatIf(draft)}>
                 Try more in Explore
@@ -185,7 +214,7 @@ function PlanIt({
             </div>
           </>
         ) : (
-          <p className="muted">Drag a slider to see what it does; nothing changes until you keep it.</p>
+          <p className="muted">Drag a slider to see what it does; nothing changes until {youAll(plan.people)} agree in Decide.</p>
         )}
       </div>
     </section>
@@ -194,27 +223,50 @@ function PlanIt({
 
 /**
  * What to do next, from the one source every page uses: the agenda's first item (the item Decide opens on and Set up
- * hands over to) as the one call to action, then the to-dos from what was decided, which happen outside the app and
- * so need a place on the page that opens first, then the rest of Now.
+ * hands over to), named once, with the page's one primary button. Then the to-dos from what was decided, which happen
+ * outside the app and so need a place on the page that opens first, then the rest of Now.
+ *
+ * While a check-in is due or half done the next step is the check-in's: it is offered here and nowhere else, so this
+ * block goes at the top (`part="lead"`) and the rest of the agenda stays below (`part="rest"`).
  */
-function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | "agenda" | "update" | "today"> & { ready: boolean }) {
+function Steps({
+  plan,
+  agenda,
+  ready,
+  update,
+  today,
+  part,
+  due,
+  primary,
+}: Pick<PageProps, "plan" | "agenda" | "update" | "today"> & {
+  ready: boolean;
+  part: "all" | "lead" | "rest";
+  /** The check-in is due, not just begun early. */
+  due: boolean;
+  /** Whether this block carries the page's one blue button. */
+  primary: boolean;
+}) {
   const steps = agenda.checkin;
-  const left = steps.filter((i) => i.state !== "done");
+  const done = steps.filter((i) => i.state === "done").length;
   const lead = agenda.first;
   const day = isoDay(today);
-  const todos = standingActions(plan).filter((t) => !t.action.done);
-  const rest = agenda.now.filter((r) => r.id !== lead?.id).slice(0, 3);
+  const todos = part === "lead" ? [] : standingActions(plan).filter((t) => !t.action.done);
+  const rest = part === "lead" ? [] : agenda.now.filter((r) => r.id !== lead?.id).slice(0, 3);
+  if (part === "rest" && todos.length === 0 && rest.length === 0) return null;
+  const inCheckin = !!lead?.checkin;
   return (
-    <section className="sec ov-steps" aria-labelledby="ov-steps-title">
+    <section className="sec ov-steps" aria-labelledby={`ov-steps-${part}`}>
       <div className="sec__head">
-        <h2 className="sec__title" id="ov-steps-title">
-          Next up
+        <h2 className="sec__title" id={`ov-steps-${part}`}>
+          {part === "rest" ? "On the agenda" : "Next up"}
         </h2>
-        <a className="link" href={hrefTo("decide")}>
-          {ready ? `All ${agenda.count}` : "See all"}
-        </a>
+        {part !== "rest" && (
+          <a className="link" href={hrefTo("decide")}>
+            {ready ? `All ${agenda.count}` : "See all"}
+          </a>
+        )}
       </div>
-      {!ready ? (
+      {part === "rest" ? null : !ready ? (
         <p className="note" role="status">
           Working out what to look at first…
         </p>
@@ -222,12 +274,12 @@ function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | 
         <div className="ov-next">
           <AdvisorAvatar who={lead.advisor} size={34} />
           <div className="ov-next__text">
-            <small>{left.length > 0 ? `Your check-in is due: ${left.length} of ${steps.length} steps left` : "Start with"}</small>
+            <small>{inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}</small>
             <b>{lead.title}</b>
-            {lead.why && <span>{firstSentence(lead.why)}</span>}
+            {inCheckin && done === 0 ? <span>{CHECKIN_SUMMARY}</span> : lead.why && <span>{firstSentence(lead.why)}</span>}
           </div>
-          <a className="btn" href={hrefTo("decide", decideAt.item(lead.id))}>
-            Open it in Decide
+          <a className={primary ? "btn" : "btn btn--line"} href={hrefTo("decide", decideAt.item(lead.id))}>
+            {inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
           </a>
         </div>
       ) : (
@@ -254,7 +306,7 @@ function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | 
 
       {rest.length > 0 && (
         <>
-          <h3 className="ov-steps__h">Also on the agenda</h3>
+          <h3 className="ov-steps__h">{part === "rest" ? "Waiting in Decide" : "Also on the agenda"}</h3>
           <ul className="ov-steps__list">
             {rest.map((r) => (
               <li key={r.id}>
@@ -262,7 +314,7 @@ function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | 
                   <AdvisorAvatar who={r.advisor} size={34} />
                   <span className="ov-steps__text">
                     <b>{r.title}</b>
-                    <small>{ADVISORS[r.advisor].title}</small>
+                    <small>{r.who}</small>
                   </span>
                   <span className={`tag tag--${r.urgency}`}>{URGENCY_LABEL[r.urgency]}</span>
                 </a>
@@ -275,10 +327,9 @@ function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | 
   );
 }
 
-/** The next facilitated session: setup if never done, otherwise the periodic check-in. */
+/** The next facilitated session: setup if never done, otherwise a quiet trace of the last check-in, or the way to check in early. A due check-in is offered in Next up. */
 function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
   const s = reviewState(plan, today);
-  // A due check-in is time-bound and the sidebar card is hidden here, so it is said at the top, not only in "Next up" far below.
   // Nothing due: a quiet trace of the last check-in, which is also what a phone shows (the sidebar card is hidden there).
   if (s.state === "ok") {
     const last = lastReview(plan);
@@ -290,14 +341,13 @@ function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
       </p>
     );
   }
+  if (s.state === "due") return null;
   // On the sample plan the banner above every page already offers setup: one call to action per screen.
   if (s.state === "setup" && plan.synthetic) return null;
   const copy =
     s.state === "setup"
       ? { title: "Make this plan yours", body: "A 20-minute guided session for the two of you: your picture of freedom, your goals, your money and the costs most people forget.", cta: "Set up your plan", href: "#/setup" }
-      : s.state === "due"
-        ? { title: "Your check-in is due", body: "A short sitting together: update your balances, what changed and your spending, then see where you stand.", cta: "Start the check-in", href: "#/decide" }
-        : { title: `Check-in coming up in ${dateMonthLong(s.due)}`, body: "Gather your latest balances and a rough total of the last year's spending before you sit down together.", cta: "Check in early", href: "#/decide" };
+      : { title: `Check-in coming up in ${dateMonthLong(s.due)}`, body: "Gather your latest balances and a rough total of the last year's spending before you sit down together.", cta: "Check in early", href: "#/decide" };
   return (
     <section className={`ov-session ov-session--${s.state}`} aria-labelledby="ov-session-title">
       <div>
@@ -305,7 +355,8 @@ function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
         <p>{copy.body}</p>
       </div>
       <a
-        className="btn"
+        // Setting up is the page's one call to action; checking in early is only an option, so it stays quiet.
+        className={s.state === "setup" ? "btn" : "btn btn--line"}
         href={copy.href}
         // Checking in early is the same as one being due: its steps appear on the agenda.
         onClick={s.state === "soon" ? () => patchDraft(plan, () => ({})) : undefined}
@@ -355,14 +406,20 @@ export function OverviewPage(props: PageProps) {
   const settling = dirty && drafted.settling;
   const r = (dirty && drafted.result) || result;
   const reset = () => sliders.discard();
-  const keep = () => {
-    update(() => draft);
-    sliders.commit();
-  };
-  const explore = (p: Plan) => {
-    openWhatIf(p);
+  // The date and saving are agreed in Decide by both of you, never made the plan from here: the draft goes with you to the freedom-date item.
+  const explore = (p: Plan, from?: string) => {
+    openWhatIf(p, from);
     sliders.discard();
   };
+  const decide = () => {
+    openWhatIf(draft, "freedom-date");
+    props.go("decide", decideAt.item("freedom-date"));
+    sliders.discard();
+  };
+  const review = reviewState(plan, today);
+  // A due or half-done check-in is the next step, offered once at the top; otherwise Next up sits where the agenda goes.
+  const checkinOn = review.state === "due" || readDraft(plan) !== null;
+  const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty && !(review.state === "setup" && !plan.synthetic) };
 
   const priced = hasPricedGoal(plan);
 
@@ -391,7 +448,7 @@ export function OverviewPage(props: PageProps) {
   return (
     <div className="stack ov" data-settling={settling ? "" : undefined}>
       <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-      <SessionPrompt plan={plan} today={today} />
+      {checkinOn ? <Steps {...next} part="lead" /> : <SessionPrompt plan={plan} today={today} />}
       <div className="grid ov-top">
         <Destination plan={plan} basis={dirty ? draft : plan} r={r} dirty={dirty} today={today} />
         <PlanIt
@@ -404,7 +461,7 @@ export function OverviewPage(props: PageProps) {
           draft={draft}
           draftResult={r}
           dirty={dirty}
-          onKeep={keep}
+          onDecide={decide}
           onReset={reset}
           openWhatIf={explore}
         />
@@ -434,7 +491,8 @@ export function OverviewPage(props: PageProps) {
               <p className="ov-stat__sub">Projected on the steady path. Price a goal to see what it has to cover.</p>
             </>
           )}
-          {draft.legacy.mode === "target" && draft.legacy.countAssets && r.assetsLeft > 0 && (
+          {/* "Already cover what you want to leave" is good news about the core: said only once the core is funded. */}
+          {draft.legacy.mode === "target" && draft.legacy.countAssets && r.assetsLeft > 0 && (r.savingsLegacyTarget > 0 || r.onPlan.coreCoverage >= 1 - 1e-9) && (
             <p className="ov-stat__sub">
               {r.savingsLegacyTarget <= 0
                 ? `Your home and other assets already cover the ${estimate(draft.legacy.target)} you want to leave.`
@@ -447,7 +505,7 @@ export function OverviewPage(props: PageProps) {
 
       {priced && <DifferentPaths plan={dirty ? draft : plan} movePlan={plan} result={r} advisor={props.advisor} today={today} />}
 
-      <Steps plan={plan} agenda={props.agenda} ready={props.agendaReady} update={update} today={today} />
+      <Steps {...next} part={checkinOn ? "rest" : "all"} />
 
       <p className="note ov-more">
         Where the money comes from and how the nest egg grows: <a href="#/years/picture">the picture, year by year</a>

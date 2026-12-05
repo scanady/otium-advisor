@@ -1,7 +1,7 @@
 import { Check, ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { reviewPlan, VERDICT_LABEL } from "../decide/review";
-import { ADVISORS } from "../guidance";
+import { ADVISORS, advisorTitle } from "../guidance";
 import { isBlankPlan } from "../plan";
 import { decideAt, hrefTo } from "../routes";
 import type { PageProps } from "./types";
@@ -60,7 +60,7 @@ export function AdvicePage({ plan, result, agenda, agendaReady }: PageProps) {
                 <div className="ad-role__body">
                   <div className="ad-role__main">
                   <h2 className="ad-role__name" id={`ad-${who}`}>
-                    {ADVISORS[who].title}
+                    {advisorTitle(who, plan.people)}
                   </h2>
 
                   {strength && (

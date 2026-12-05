@@ -3,8 +3,9 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { ageAt, firstRetiree, retireMonth, type LayerFunding, type Result } from "../engine";
 import type { Driver } from "../drivers";
 import { figureStatus } from "../figures";
-import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, monthLabel, percent, points, signed } from "../format";
-import { assumptionsName, DEFINITIONS, type Segment } from "../narrative";
+import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, points, savingNeeded, signed } from "../format";
+import { assumptionsName, DEFINITIONS, planHasRoomToSpare, type Segment } from "../narrative";
+import { nameOf } from "../people";
 import { hasPricedGoal, type Plan } from "../plan";
 import type { Sensitivity } from "../sensitivities";
 import { useDrivers } from "../useDrivers";
@@ -278,16 +279,22 @@ interface OutcomeProps {
 
 /** The four answers in one row; used as the sticky bar and in What if. The first is the headline on your plan; the second is the chance across the markets. */
 export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, live, children }: OutcomeProps) {
-  const lead = plan.people[firstRetiree(plan.people)];
+  const leadIndex = firstRetiree(plan.people);
+  const lead = plan.people[leadIndex];
   const e = result.earliestFreedom;
   const be = baseline?.earliestFreedom ?? null;
   const markets = result.odds.markets;
   const baseMarkets = baseline?.odds.markets ?? null;
   const coverage = result.onPlan.coreCoverage;
+  // "Room to spare" only for a clear margin over what the core needs; a razor-thin one is "funded".
+  const roomy = coverage >= 1 && planHasRoomToSpare(result);
+  // Whose age: the person whose stopping starts freedom, named when there are two of you.
+  const whose = plan.people.length > 1 ? `${nameOf(lead, leadIndex)} is` : "you are";
   const priced = hasPricedGoal(plan);
   const add = <span className="outcome__value">Add a priced goal</span>;
   // Already stopped working: there is no saving to find and no date to move.
   const begun = result.timeline.freedom <= result.timeline.start;
+  const earliestText = begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? `Not before ${whose} 80` : `${monthLabel(e)} · ${whose} ${ageLabel(ageAt(lead, e))}`;
   return (
     <section className="outcome" aria-label={label} aria-live={live ? "polite" : undefined}>
       <div className="outcome__item">
@@ -299,7 +306,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
         </span>
         {priced ? (
           <span className="outcome__value">
-            {fundedPercent(coverage)} <small>{coverage >= 1 ? "room to spare" : "funded"}</small>
+            {fundedPercent(coverage)} <small>{roomy ? "funded, with room to spare" : "funded"}</small>
           </span>
         ) : (
           add
@@ -320,7 +327,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
         ) : (
           add
         )}
-        {priced && markets && baseMarkets && <Delta value={(markets.needsHold - baseMarkets.needsHold) * 100} format={chanceChange} better="up" />}
+        {priced && markets && baseMarkets && <Delta value={(markets.needsHold - baseMarkets.needsHold) * 100} format={points} better="up" />}
       </div>
       <div className="outcome__item">
         <span className="outcome__label">
@@ -329,7 +336,15 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
             {DEFINITIONS.monthly}
           </DefineFigure>
         </span>
-        {priced ? <span className="outcome__value">{begun ? "Not needed" : result.requiredMonthly === null ? "—" : estimate(result.requiredMonthly)}</span> : add}
+        {priced ? (
+          <span className="outcome__value">
+            {begun ? "Not needed" : result.requiredMonthly === null ? "—" : savingNeeded(result.requiredMonthly)}
+            {/* What is being saved now, beside what is needed: after a decision saves more than the least that funds the core, the two differ and the words say why. */}
+            {!begun && result.requiredMonthly !== null && <small> saving {money(plan.savings.monthlyContribution)} now</small>}
+          </span>
+        ) : (
+          add
+        )}
         {priced && baseline && result.requiredMonthly !== null && baseline.requiredMonthly !== null && (
           // A change under 1% of what was needed (the $45 a step of rounding moves it) is said plainly, not as an alarm.
           <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n, estimate)} better="down" immaterial={Math.max(100, Math.abs(baseline.requiredMonthly) * 0.01)} />
@@ -348,8 +363,8 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
           )}
         </span>
         {priced ? (
-        <span className="outcome__value">
-          {begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? "Not before 80" : `${monthLabel(e)} · age ${ageLabel(ageAt(lead, e))}`}
+        <span className="outcome__value" title={earliestText}>
+          {earliestText}
         </span>
         ) : (
           add

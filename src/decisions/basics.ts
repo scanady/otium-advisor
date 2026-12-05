@@ -1,10 +1,11 @@
 import { bucketTotals } from "../accounts";
 import { ageAt, retireMonth, SURVIVOR_SPENDING } from "../engine";
 import { earlyDeath } from "./memo";
-import { ageLabel, estimate, fundedPercent, money } from "../format";
+import { hasRoomToSpare } from "../narrative";
+import { ageLabel, estimate, fundedPercent, money, roundUpShown } from "../format";
 import { newId, type PersonIndex, type Plan } from "../plan";
-import { nameOf } from "../people";
-import { r2, roundUpShown, setBaseline } from "./helpers";
+import { nameOf, oneOfYou } from "../people";
+import { r2, setBaseline } from "./helpers";
 import { meetsBars } from "./answer";
 import { barsText, standingText } from "./objective";
 import type { Decision, DecisionContext, StageModule } from "./types";
@@ -142,7 +143,7 @@ function decide(ctx: DecisionContext): Decision[] {
     stage: "basics",
     question: "Are your wills, powers of attorney and beneficiaries up to date?",
     why:
-      "Without them, state law and old beneficiary forms decide who inherits, and who makes decisions if one of you can't." +
+      `Without them, state law and old beneficiary forms decide who inherits, and who makes decisions if ${oneOfYou(plan.people)} can't.` +
       (plan.legacy.mode !== "spend" ? " Your plan intends to leave money, which makes this matter more." : ""),
     advisor: "estate",
     needs: [],
@@ -176,8 +177,8 @@ function decide(ctx: DecisionContext): Decision[] {
   return out;
 }
 
-/** A steady-path funding share as it is said: capped at "fully funded, with room to spare", never above 100%. */
-const fundedWords = (ratio: number) => (ratio >= 1.005 ? "fully funded, with room to spare" : `${fundedPercent(ratio)} funded`);
+/** A steady-path funding share as it is said: "funded" at 100%, with "room to spare" only for a clear margin, never above 100%. */
+const fundedWords = (ratio: number) => (hasRoomToSpare(ratio, 1) ? "fully funded, with room to spare" : ratio >= 0.995 ? "fully funded" : `${fundedPercent(ratio)} funded`);
 
 export const basics: StageModule = {
   id: "basics", title: "Safety nets", heading: "Put the safety nets in first", lead: "Cash for surprises, protection if one of you dies early, care late in life, and the documents that say what you want. None of it is exciting; all of it comes first.",
