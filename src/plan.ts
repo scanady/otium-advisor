@@ -1431,6 +1431,8 @@ export function blankPlan(today: Date): Plan {
       { name: "Person 2", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
     ],
     savings: emptySavings(),
+    // A new household plans to spend it all; leaving something is a choice, and 250,000 is only the amount Setup suggests then.
+    legacy: { mode: "spend", target: 250_000, countAssets: true },
     assets: [],
     policies: [],
     goals: [{ ...GOAL_TEMPLATES[0].goal, id: newId(), votes: [null, null], note: "" }],

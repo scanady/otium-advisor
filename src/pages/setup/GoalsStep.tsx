@@ -1,10 +1,10 @@
 import { Building2, Car, GraduationCap, Gift, HandHeart, Home, MessageCircle, Plane, Plus, ShoppingBasket, Sparkles, Tent, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "../../assets";
-import { AnnualAmount, CharCount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
+import { CharCount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
 import { Avatar } from "../../components/Avatar";
 import { costWords } from "../../goaltext";
-import { money } from "../../format";
+import { estimate } from "../../format";
 import { GOAL_TEMPLATES, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "../../plan";
 import { nameOf } from "../../people";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, votePrompt, votesDiffer } from "../../votes";
@@ -35,16 +35,16 @@ function agreedPriority(votes: (Vote | null)[], current: Priority): Priority {
   return given.length === 0 ? current : given.reduce((best, v) => (RANK[v] > RANK[best] ? v : best));
 }
 
-/** "$12,500 × 2 a year", "$650,000, once". */
-function briefCost(g: Goal): string {
-  if (g.amount <= 0) return "Add an amount";
-  const units = `${money(g.amount)}${g.count > 1 ? ` × ${g.count}` : ""}`;
-  if (g.frequency === "once") return `${units}, once`;
+/** How often it costs, beside the amount field: "a year", "2 × a year", "once", "every 8 years". */
+function cadence(g: Goal): string {
+  if (g.frequency === "once") return g.count > 1 ? `${g.count} times, once each` : "once";
   const every = Math.max(1, Math.round(g.everyYears));
-  return `${units} ${every === 1 ? "a year" : `every ${every} years`}`;
+  const times = g.count > 1 ? `${g.count} × ` : "";
+  return `${times}${every === 1 ? "a year" : `every ${every} years`}`;
 }
 
-export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+
+export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; update: UpdatePlan; spendingAtFreedom: number }) {
   const { people } = plan;
   const paired = people.length > 1;
   const [each, setEach] = useState(() => paired && plan.goals.some(votesDiffer));
@@ -57,8 +57,8 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   /** A switched-off goal keeps its numbers in case it is switched back on. */
   const stash = useRef(new Map<string, Goal>());
 
-  const templates = GOAL_TEMPLATES.filter((t) => t.goal.name !== "");
-  const other = GOAL_TEMPLATES.find((t) => t.goal.name === "") as GoalTemplate;
+  const other = GOAL_TEMPLATES.find((t) => t.label === "Something else") as GoalTemplate;
+  const templates = GOAL_TEMPLATES.filter((t) => t !== other);
   const byGoal = new Map<string, GoalTemplate>();
   const byTemplate = new Map<string, Goal>();
   const claim = (t: GoalTemplate, g: Goal | undefined) => {
@@ -125,7 +125,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
   const differing = paired ? plan.goals.filter(votesDiffer).length : 0;
   const filtering = onlyDiffer && differing > 0;
-  const unpriced = plan.goals.length > 0 && plan.goals.every((g) => g.amount <= 0);
+  const priced = plan.goals.some((g) => g.amount > 0);
   /** Chosen shapes in the order they are offered, then the household's own goals. */
   const rows = [...templates.flatMap((t) => byTemplate.get(t.label) ?? []), ...plan.goals.filter((g) => !byGoal.has(g.id))];
 
@@ -162,6 +162,9 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               </button>
             )}
           </div>
+          <p className="su-tiers">
+            <b>Need</b>: must happen · <b>Want</b>: flexible · <b>Wish</b>: if things go well
+          </p>
           <ul className="su-goals">
             {rows.map((g) => (
               <GoalItem
@@ -178,6 +181,11 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               />
             ))}
           </ul>
+          {priced && (
+            <p className="su-total" role="status">
+              Your goals so far: about <b className="num">{estimate(spendingAtFreedom)}</b> a year
+            </p>
+          )}
         </>
       )}
 
@@ -237,12 +245,6 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
           </table>
         </div>
       )}
-
-      {unpriced && (
-        <p className="su-need" role="status">
-          Add an amount to at least one goal; the plan can't tell what freedom costs without one.
-        </p>
-      )}
     </>
   );
 }
@@ -259,11 +261,13 @@ interface GoalItemProps {
   onRemove: () => void;
 }
 
-/** One line per goal; the full editor opens underneath on request. */
+/** One line per goal with its cost field; the rest (how many, how often, when) opens underneath on request. */
 function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
+  const costRef = useRef<HTMLSpanElement>(null);
   const Icon = (tpl && TEMPLATE_ICON[tpl.label]) || Sparkles;
   const recurring = g.frequency === "recurring";
-  const label = g.name.trim() || "this goal";
+  const shown = tpl && g.name === tpl.goal.name ? tpl.label : g.name.trim() || "Unnamed goal";
+  const label = g.name.trim() ? shown : "this goal";
   const editorId = `su-edit-${g.id}`;
   return (
     <li className={`su-goal su-goal--${g.priority}${open ? " is-open" : ""}`}>
@@ -272,12 +276,20 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
           <Icon size={16} strokeWidth={1.75} />
         </span>
         <span className="su-goal__text">
-          <b className="su-goal__name">{g.name.trim() || "Unnamed goal"}</b>
-          <small className={g.amount > 0 ? undefined : "is-empty"}>{briefCost(g)}</small>
+          <b className="su-goal__name">{shown}</b>
+          <small>{cadence(g)}</small>
+        </span>
+        <span className="su-goal__cost" ref={costRef}>
+          <NumberField label={`${label}: ${g.count > 1 || g.everyYears > 1 || g.frequency === "once" ? "cost each time" : "cost a year"}`} kind="money" min={0} width="7.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
+          {g.amount <= 0 && (
+            <button type="button" className="link su-goal__add" onClick={() => costRef.current?.querySelector("input")?.focus()}>
+              Add an amount
+            </button>
+          )}
         </span>
         <Segmented label={`${label}: how much does it matter`} size="sm" value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
-        <button type="button" className="btn btn--line btn--sm su-goal__edit" aria-expanded={open} aria-controls={editorId} aria-label={`${open ? "Close editor for" : "Edit"} ${label}`} onClick={onToggle}>
-          {open ? "Done" : "Edit"}
+        <button type="button" className="btn btn--line btn--sm su-goal__edit" aria-expanded={open} aria-controls={editorId} aria-label={`${open ? "Close details for" : "Details for"} ${label}`} onClick={onToggle}>
+          {open ? "Done" : "Details"}
         </button>
         <button type="button" className="icon-btn su-goal__remove" aria-label={`Remove ${label}`} onClick={onRemove}>
           <Trash2 size={15} strokeWidth={1.75} aria-hidden />
@@ -299,14 +311,8 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
               />
             </Field>
           )}
+          {tpl?.goal.name === "Everyday living" && <p className="su-goal__says">A normal year now, without work costs or what you save, in today's dollars.</p>}
           <div className="su-goal__fields">
-            <Q label={recurring ? (g.count === 1 && g.everyYears <= 1 ? "Cost" : "Cost each time") : "Total cost"} hint={tpl?.goal.name === "Everyday living" ? "A normal month or year now, without work costs or what you save." : "In today's dollars. A rough figure is fine."}>
-              {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
-                <AnnualAmount label={`${label}: cost`} value={g.amount} onChange={(amount) => onPatch({ amount })} />
-              ) : (
-                <NumberField label={`${label}: cost`} kind="money" min={0} width="8.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
-              )}
-            </Q>
             <Q label="How many" hint="Several at once: 2 trips at the same cost.">
               <NumberField label={`${label}: how many`} min={1} max={999} width="5rem" value={g.count} onChange={(count) => onPatch({ count })} />
             </Q>

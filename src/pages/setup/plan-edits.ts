@@ -14,7 +14,6 @@ export function blankFor(n: 1 | 2, today: Date): Plan {
     ...b,
     people,
     goals: b.goals.map((g) => ({ ...g, votes: people.map(() => null) })),
-    legacy: { mode: "target", target: 250_000, countAssets: true },
   };
 }
 

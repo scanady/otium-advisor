@@ -5,7 +5,9 @@ import { isBlankPlan, type Plan } from "../../plan";
 export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "two"; setWho: (w: "one" | "two") => void }) {
   const facts: { icon: LucideIcon; title: string; text: string }[] = [
     { icon: Lock, title: "Private", text: "Everything you type stays on this computer. No account, no cloud, no AI." },
-    { icon: Users, title: "Best together", text: "Sit side by side and take turns. Each of you answers in your own words; where you see things differently, talk it through." },
+    who === "one"
+      ? { icon: User, title: "At your own pace", text: "Answer in your own words. Everything saves as you go, so you can stop and pick it up later." }
+      : { icon: Users, title: "Best together", text: "Sit side by side and take turns. Each of you answers in your own words; where you see things differently, talk it through." },
   ];
   const resuming = !plan.synthetic && !plan.setupDone;
   return (

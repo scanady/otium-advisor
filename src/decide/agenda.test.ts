@@ -183,9 +183,10 @@ describe("agenda", () => {
   });
 
   it("never names as next something that isn't in Now, such as the second of two like decisions", () => {
-    // One life cover decision per person: one is in Now and the other waits in Later.
+    // One life cover decision per person: one is in Now and the other waits in Later. The fixture was built on a plan that
+    // leaves $2M, so it says so rather than relying on a new plan's default (now Spend it all).
     const b = blankPlan(today);
-    const couple = applyDerived(b, { ...b, people: [{ ...b.people[0], name: "Sam", birthYear: 1972, workIncome: 110_000 }, { ...b.people[1], name: "Riley", birthYear: 1975, workIncome: 85_000 }], savings: { ...b.savings, balance: 850_000, monthlyContribution: 3_000 }, goals: [{ ...b.goals[0], amount: 78_000 }] }, today);
+    const couple = applyDerived(b, { ...b, legacy: { mode: "preserve", target: 2_000_000, countAssets: true }, people: [{ ...b.people[0], name: "Sam", birthYear: 1972, workIncome: 110_000 }, { ...b.people[1], name: "Riley", birthYear: 1975, workIncome: 85_000 }], savings: { ...b.savings, balance: 850_000, monthlyContribution: 3_000 }, goals: [{ ...b.goals[0], amount: 78_000 }] }, today);
     const { agenda: bare } = agendaOf(couple);
     const cover = bare.items.filter((i) => i.id.startsWith("life-cover:"));
     expect(cover.map((i) => i.group).sort()).toEqual(["later", "now"]);

@@ -31,6 +31,14 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
     });
   };
 
+  /** A starter left on its own isn't the household's words: leaving the box drops it. */
+  const dropBareStarters = (i: number) => {
+    const text = people[i].vision;
+    if (!text) return;
+    const rest = PROMPTS.reduce((t, pr) => t.split(pr.phrase.trim()).join(""), text);
+    if (rest.trim() === "") setVision(i, "");
+  };
+
   return (
     <>
       <div className="su-people">
@@ -50,6 +58,7 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
               value={person.vision}
               placeholder="Where are you? Who's there? What does an ordinary day feel like?"
               onChange={(e) => setVision(i, e.target.value)}
+              onBlur={() => dropBareStarters(i)}
             />
             <CharCount value={person.vision} max={VISION_MAX} />
             <div className="su-chips" role="group" aria-label={`Prompts for ${nameOf(person, i)}`}>

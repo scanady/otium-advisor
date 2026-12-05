@@ -33,7 +33,7 @@ interface Props {
   lead?: ReactNode;
   /** Live preview beside the step (optional). */
   aside?: ReactNode;
-  next: { label: string; onClick: () => void; disabled?: boolean };
+  next: { label: string; onClick: () => void; disabled?: boolean; /** Why Next is off, in words beside it. */ reason?: string };
   children: ReactNode;
 }
 
@@ -106,17 +106,25 @@ export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, 
         </nav>
 
         <section className="wiz__panel" aria-labelledby="wiz-heading">
-          <p className="wiz__count">{onPre ? "Before you start" : `Step ${current - preCount + 1} of ${numbered}`}</p>
+          <p className="wiz__count">
+            {onPre ? "Before you start" : `Step ${current - preCount + 1} of ${numbered}`}
+            <span className="wiz__count-title"> · {steps[current]?.title}</span>
+          </p>
           <Heading id="wiz-heading" className="wiz__heading" tabIndex={-1} ref={headingRef}>
             {heading}
           </Heading>
           {lead && <div className="wiz__lead">{lead}</div>}
           <div className="wiz__content">{children}</div>
           <footer className="wiz__nav">
+            {next.disabled && next.reason && (
+              <p className="wiz__reason" id="wiz-reason" role="status">
+                {next.reason}
+              </p>
+            )}
             <button type="button" className="btn btn--line" onClick={() => onStep(current - 1)} disabled={current === 0}>
               <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Back
             </button>
-            <button type="button" className="btn" onClick={next.onClick} disabled={next.disabled}>
+            <button type="button" className="btn" onClick={next.onClick} disabled={next.disabled} aria-describedby={next.disabled && next.reason ? "wiz-reason" : undefined}>
               {next.label} <ChevronRight size={16} strokeWidth={2.2} aria-hidden />
             </button>
           </footer>
