@@ -39,8 +39,8 @@ export function priceWithReach(plan: Plan, today: Date): { priced: PricedOptions
 export function withReach(plan: Plan, today: Date, priced: PricedOptions): { priced: PricedOptions; reach: Reach | null } {
   const metrics = priced["freedom-date"];
   const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date");
-  // An option that meets both bars but is ruled out (more than could be saved) doesn't count.
-  if (!freedom || !metrics || freedom.options.some((o) => !o.ruledOut && meetsBars(metrics[o.id], plan.objective))) return { priced, reach: null };
+  // An option that meets both bars but can't be recommended (ruled out, or needing a saving limit nobody has given) doesn't count.
+  if (!freedom || !metrics || freedom.options.some((o) => !o.ruledOut && !o.needsCap && meetsBars(metrics[o.id], plan.objective))) return { priced, reach: null };
   const reach = solveReach(plan, today);
   return { priced: { ...priced, ...priceDecisions(plan, today, reach, "freedom-date") }, reach };
 }
@@ -126,6 +126,3 @@ export function snapshotFrom(plan: Plan, today: Date, priced: PricedOptions, rea
     }));
   return { priced, reach, material: [...material], open };
 }
-
-/** Where to send someone to make a decision: the first one open that isn't waiting on another, else the first open. */
-export const nextDecision = (advisor: { open: OpenDecision[] } | null): OpenDecision | null => advisor?.open.find((o) => !o.waiting) ?? advisor?.open[0] ?? null;

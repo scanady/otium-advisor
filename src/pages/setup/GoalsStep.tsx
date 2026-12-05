@@ -5,6 +5,7 @@ import { CharCount, Field, NumberField, Segmented, WhenPicker } from "../../comp
 import { Avatar } from "../../components/Avatar";
 import { costWords } from "../../goaltext";
 import { estimate } from "../../format";
+import { goalsCost, takeHomePay } from "./plan-edits";
 import { GOAL_TEMPLATES, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "../../plan";
 import { nameOf } from "../../people";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, votePrompt, votesDiffer } from "../../votes";
@@ -44,7 +45,7 @@ function cadence(g: Goal): string {
 }
 
 
-export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; update: UpdatePlan; spendingAtFreedom: number }) {
+export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
   const paired = people.length > 1;
   const [each, setEach] = useState(() => paired && plan.goals.some(votesDiffer));
@@ -126,6 +127,9 @@ export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; upd
   const differing = paired ? plan.goals.filter(votesDiffer).length : 0;
   const filtering = onlyDiffer && differing > 0;
   const priced = plan.goals.some((g) => g.amount > 0);
+  const cost = goalsCost(plan.goals);
+  /** Take-home pay is a fair first guess at a normal year's living, so Everyday living never starts as a sum to work out. */
+  const livingGuess = takeHomePay(people);
   /** Chosen shapes in the order they are offered, then the household's own goals. */
   const rows = [...templates.flatMap((t) => byTemplate.get(t.label) ?? []), ...plan.goals.filter((g) => !byGoal.has(g.id))];
 
@@ -171,6 +175,7 @@ export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; upd
                 key={g.id}
                 goal={g}
                 tpl={byGoal.get(g.id)}
+                suggest={byGoal.get(g.id)?.goal.name === "Everyday living" ? livingGuess : 0}
                 people={people}
                 open={editing === g.id}
                 autoFocus={focusId === g.id}
@@ -183,7 +188,13 @@ export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; upd
           </ul>
           {priced && (
             <p className="su-total" role="status">
-              Your goals so far: about <b className="num">{estimate(spendingAtFreedom)}</b> a year
+              Your goals so far: about <b className="num">{estimate(cost.yearly)}</b> a year
+              {cost.oneOff > 0 && (
+                <>
+                  , plus <b className="num">{estimate(cost.oneOff)}</b> in one-off costs
+                </>
+              )}
+              .<span className="su-total__note"> Built-in costs and tax come later.</span>
             </p>
           )}
         </>
@@ -252,6 +263,8 @@ export function GoalsStep({ plan, update, spendingAtFreedom }: { plan: Plan; upd
 interface GoalItemProps {
   goal: Goal;
   tpl: GoalTemplate | undefined;
+  /** A yearly amount to offer while the cost is empty; 0 when there is none to offer. */
+  suggest: number;
   people: Person[];
   open: boolean;
   autoFocus: boolean;
@@ -262,7 +275,7 @@ interface GoalItemProps {
 }
 
 /** One line per goal with its cost field; the rest (how many, how often, when) opens underneath on request. */
-function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
+function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
   const costRef = useRef<HTMLSpanElement>(null);
   const Icon = (tpl && TEMPLATE_ICON[tpl.label]) || Sparkles;
   const recurring = g.frequency === "recurring";
@@ -281,11 +294,16 @@ function GoalItem({ goal: g, tpl, people, open, autoFocus, onToggle, onPatch, on
         </span>
         <span className="su-goal__cost" ref={costRef}>
           <NumberField label={`${label}: ${g.count > 1 || g.everyYears > 1 || g.frequency === "once" ? "cost each time" : "cost a year"}`} kind="money" min={0} width="7.5rem" value={g.amount} onChange={(amount) => onPatch({ amount })} />
-          {g.amount <= 0 && (
-            <button type="button" className="link su-goal__add" onClick={() => costRef.current?.querySelector("input")?.focus()}>
-              Add an amount
-            </button>
-          )}
+          {g.amount <= 0 &&
+            (suggest > 0 ? (
+              <button type="button" className="link su-goal__add" onClick={() => onPatch({ amount: suggest })}>
+                Use {estimate(suggest)} a year: your take-home pay
+              </button>
+            ) : (
+              <button type="button" className="link su-goal__add" onClick={() => costRef.current?.querySelector("input")?.focus()}>
+                Add an amount
+              </button>
+            ))}
         </span>
         <Segmented label={`${label}: how much does it matter`} size="sm" value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
         <button type="button" className="btn btn--line btn--sm su-goal__edit" aria-expanded={open} aria-controls={editorId} aria-label={`${open ? "Close details for" : "Details for"} ${label}`} onClick={onToggle}>

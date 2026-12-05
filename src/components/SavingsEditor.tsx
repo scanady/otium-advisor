@@ -1,5 +1,5 @@
 import { Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { taxPlan } from "../taxplan";
 import { money, percent } from "../format";
@@ -24,6 +24,8 @@ const DETAIL_OPTIONS: { value: SavingsDetail; label: string }[] = [
   { value: "total", label: "One total" },
 ];
 
+const SWITCHED: Record<SavingsDetail, string> = { accounts: "Switched to each account", groups: "Switched to three groups", total: "Switched to one total" };
+
 interface Props {
   plan: Plan;
   update: UpdatePlan;
@@ -45,12 +47,48 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
   const patchAccount = (id: string, patch: Partial<Account>) => set((x) => ({ ...x, accounts: x.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
   const wasBalance = (id: string) => before?.savings.accounts.find((a) => a.id === id)?.balance;
 
+  const owner: Account["owner"] = plan.people.length > 1 ? "joint" : 0;
+  const switchTo = (to: SavingsDetail) => update((p) => setSavings(p, (x) => switchDetail(x, to, owner)), { undo: SWITCHED[to] });
+  const root = useRef<HTMLDivElement>(null);
+  /** After adding, focus the new account's balance; after removing, the next account's Remove (or the add row), never the page. */
+  const pending = useRef<{ add: string } | { remove: string[] } | null>(null);
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const find = (css: string) => root.current?.querySelector<HTMLElement>(css) ?? null;
+    if ("add" in p) {
+      const el = find(`[data-acct="${p.add}"] [data-ctl="balance"] input`);
+      el?.focus();
+      el?.scrollIntoView({ block: "nearest" });
+    } else {
+      const next = p.remove.map((id) => find(`[data-acct="${id}"] [data-ctl="remove"]`)).find(Boolean) ?? find('[data-ctl="add"] button');
+      next?.focus();
+    }
+  }, [s.accounts]);
+  const remove = (a: Account, label: string) => {
+    const ids = s.accounts.map((x) => x.id);
+    const i = ids.indexOf(a.id);
+    pending.current = { remove: [...ids.slice(i + 1), ...ids.slice(0, i).reverse()] };
+    update((p) => setSavings(p, (x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) })), { undo: `Removed ${label}` });
+  };
+  /** What choosing "Each account" would do to the plan, said before it happens. */
+  const effect = (() => {
+    if (s.detail === "accounts") return null;
+    const next = switchDetail(s, "accounts", owner);
+    if (next.accounts === s.accounts) return "Each account brings back the accounts you entered before.";
+    if (s.detail === "total") return s.balance > 0 ? `Each account splits ${money(s.balance)} into one account of unknown type${owner === "joint" ? ", owned jointly," : ""} for you to divide.` : null;
+    if (next.accounts.length === 0) return null;
+    const untyped = next.accounts[0].kind === "retirement-other";
+    return `Each account turns your three groups into ${next.accounts.length} account${next.accounts.length === 1 ? "" : "s"}${untyped ? "; the first has no account type yet, for you to set" : ""}.`;
+  })();
+
   return (
-    <div className="sav">
+    <div className="sav" ref={root}>
       {!(detailAfterFirst && s.detail === "accounts" && s.accounts.length === 0) && (
       <div className="sav__mode">
         <span className="sav__mode-label">How much detail?</span>
-        <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
+        <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={switchTo} />
         <span className="sav__mode-hint">
           {s.detail === "total"
             ? "Quickest now, harder to keep up. Each account is recommended."
@@ -58,6 +96,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
               ? "Three rough groups: a first tax picture. Each account is recommended."
               : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
         </span>
+        {effect && <span className="sav__mode-effect">{effect}</span>}
       </div>
       )}
 
@@ -75,7 +114,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
           </label>
           <p className="sav__prompt note" role="note">
             One total counts as all pre-tax: every dollar withdrawn is taxed as ordinary income, which overstates tax if some of it is Roth, brokerage or cash.{" "}
-            <button type="button" className="link" onClick={() => set((x) => switchDetail(x, "accounts"))}>
+            <button type="button" className="link" onClick={() => switchTo("accounts")}>
               Add account detail
             </button>{" "}
             for a truer tax picture; what you've entered carries over.
@@ -130,36 +169,51 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
               const was = wasBalance(a.id);
               const label = accountLabel(a, plan.people, s.accounts);
               return (
-                <li key={a.id} className={`sav__acct sav__acct--${bucket}`}>
+                <li key={a.id} className={`sav__acct sav__acct--${bucket}`} data-acct={a.id}>
                   <span className="sav__name">
                     <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people, s.accounts.map((x) => (x.id === a.id ? { ...x, name: "" } : x)))} onChange={(name) => patchAccount(a.id, { name })} />
                   </span>
-                  <input
-                    className="text-input sav__held"
-                    aria-label={`${label}: where it's held`}
-                    placeholder="Schwab, Fidelity…"
-                    value={a.provider}
-                    onChange={(e) => patchAccount(a.id, { provider: e.target.value })}
-                  />
-                  <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
-                    {KIND_GROUPS.map((g) => (
-                      <optgroup key={g.label} label={g.label}>
-                        {g.kinds.map((k) => (
-                          <option key={k} value={k}>
-                            {ACCOUNT_KINDS[k].label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
-                    {owners.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="sav__bal">
+                  <span className="sav__bal sav__f--held">
+                    <span className="sav__cap" aria-hidden>
+                      Held at
+                    </span>
+                    <input
+                      className="text-input sav__held"
+                      aria-label={`${label}: where it's held`}
+                      placeholder="Schwab, Fidelity…"
+                      value={a.provider}
+                      onChange={(e) => patchAccount(a.id, { provider: e.target.value })}
+                    />
+                  </span>
+                  <span className="sav__bal sav__f--type">
+                    <span className="sav__cap" aria-hidden>
+                      Type
+                    </span>
+                    <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
+                      {KIND_GROUPS.map((g) => (
+                        <optgroup key={g.label} label={g.label}>
+                          {g.kinds.map((k) => (
+                            <option key={k} value={k}>
+                              {ACCOUNT_KINDS[k].label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </span>
+                  <span className="sav__bal sav__f--owner">
+                    <span className="sav__cap" aria-hidden>
+                      Owner
+                    </span>
+                    <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+                      {owners.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                  <span className="sav__bal sav__f--balance" data-ctl="balance">
                     <span className="sav__cap" aria-hidden>
                       Balance
                     </span>
@@ -171,33 +225,39 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                       </small>
                     )}
                   </span>
-                  <span className="sav__bal">
+                  <span className="sav__bal sav__f--add">
                     <span className="sav__cap" aria-hidden>
-                      You add /mo
+                      You add a month
                     </span>
                     <NumberField label={`${label}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
                   </span>
-                  <span className="sav__bal">
+                  <span className="sav__bal sav__f--match">
                     <span className="sav__cap" aria-hidden>
-                      Match /mo
+                      Match a month
                     </span>
                     <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
                   </span>
-                  <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => setSavings(p, (x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) })), { undo: `Removed ${label}` })}>
+                  <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={() => remove(a, label)}>
                     <Trash2 size={16} strokeWidth={1.8} />
                   </button>
                 </li>
               );
             })}
           </ul>
-          <AddRow
-            label="Add an account"
-            options={QUICK.map((k) => ({
-              key: k,
-              label: ACCOUNT_KINDS[k].label,
-              onAdd: () => set((x) => ({ ...x, accounts: [...x.accounts, newAccount(k, defaultOwner(k, x.accounts, plan.people.length))] })),
-            }))}
-          />
+          <div data-ctl="add">
+            <AddRow
+              label="Add an account"
+              options={QUICK.map((k) => ({
+                key: k,
+                label: ACCOUNT_KINDS[k].label,
+                onAdd: () => {
+                  const added = newAccount(k, defaultOwner(k, s.accounts, plan.people.length));
+                  pending.current = { add: added.id };
+                  set((x) => ({ ...x, accounts: [...x.accounts, added] }));
+                },
+              }))}
+            />
+          </div>
           <p className="sav__totals">
             <span>
               Total <b>{money(s.balance)}</b>

@@ -75,9 +75,15 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
   if (!priced) return { kind: "rule", label: "Rule of thumb", text: "Suggested by a rule that fits most households, not by pricing the options on your plan.", flip: advice.flip };
   const rec = ev.find((e) => e.option.id === advice.recommended);
   if (!rec?.metrics) return null;
-  const others = ev.filter((e) => e.metrics && !e.option.ruledOut && e.option.id !== rec.option.id);
+  const others = ev.filter((e) => e.metrics && !e.option.ruledOut && !e.option.needsCap && e.option.id !== rec.option.id);
   if (!others.length) return { kind: "alone", label: "Only one", text: "It's the only option priced, so nothing runs close behind it.", flip: advice.flip };
   const runner = [...others].sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj))[0];
+  // A pick that meets both bars is not a preference over a runner-up that only scores higher on the finer points
+  // (more for heirs, more in a worse market): meeting the bars is enough, and the advisor stops there (freedom.ts).
+  if (meetsBars(rec.metrics, obj) && compareMetrics(rec.metrics, runner.metrics!, obj) > 0) {
+    const lead = rec.option.current ? "It already meets both bars, so nothing asks you to change it." : "It meets both bars, which is enough.";
+    return { kind: "level", label: "Good enough", text: `${lead} "${runner.option.label}" would too, and scores higher on the finer points.`, flip: advice.flip };
+  }
   const name = `"${runner.option.label}"`;
   if (compareMetrics(rec.metrics, runner.metrics!, obj) > 0) {
     return { kind: "preference", label: "Your preference", text: `It follows your own preference; ${name} scores higher on the objective, so weigh the two.`, flip: advice.flip };

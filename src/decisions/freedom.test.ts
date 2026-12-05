@@ -3,9 +3,11 @@ import { applyDerived } from "../derive";
 import { project, shiftRetirement } from "../engine";
 import { listFigures } from "../figures";
 import { chancePercent, estimate } from "../format";
-import { blankPlan, samplePlan, type Plan } from "../plan";
+import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "../plan";
 import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
 import { meetsBars } from "./answer";
+import { market, metrics } from "./metrics.fixture";
+import type { Evaluated, Option } from "./types";
 
 const today = new Date(2026, 11, 1);
 
@@ -173,5 +175,67 @@ describe("the amount a saving option names is the amount it applies", () => {
     }
     // At least the funding saving was checked.
     expect(freedom.decision.options.some((o) => o.id === "saving")).toBe(true);
+  });
+});
+
+describe("the freedom date, once the household already meets both bars", () => {
+  const plan = samplePlan();
+  const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date")!;
+  const obj = plan.objective;
+  const fails = metrics({ coreOnPlan: 0.5, needsHold: 0.4 });
+  /** Every option priced as short of the bars, except where `at` says otherwise. */
+  const priced = (at: Record<string, DecisionMetrics>, flags: Record<string, Partial<Option>> = {}): Evaluated[] =>
+    freedom.options.map((o) => ({ option: { ...o, ...flags[o.id] }, metrics: at[o.id] ?? fails }));
+
+  it("keeps what it has, though a year later would fund more in a worse market", () => {
+    const list = priced({ keep: metrics({ needsHold: 0.9 }), later: metrics({ needsHold: 0.97, worse: market({ funds: 9 }), freedom: 24_440 }) });
+    const advice = freedom.advise(list, obj);
+    expect(advice.recommended).toBe("keep");
+    expect(advice.reason).toContain("already meets both bars");
+    // What the alternative would add stays visible as the reason to choose it.
+    expect(advice.flip).toContain("One year later");
+  });
+
+  it("suggests a sooner date or a lower saving that also meets both bars, never a later one", () => {
+    const keep = metrics({ needsHold: 0.9, freedom: 24_400 });
+    expect(freedom.advise(priced({ keep, date: metrics({ needsHold: 0.88, freedom: 24_300 }) }), obj).recommended).toBe("date");
+    const less = priced({ keep, saving: metrics({ needsHold: 0.88, freedom: 24_400 }) }, { saving: { savesLess: true, needsCap: false } });
+    expect(freedom.advise(less, obj).recommended).toBe("saving");
+    const more = priced({ keep, saving: metrics({ needsHold: 0.95, freedom: 24_400 }) }, { saving: { savesLess: false, needsCap: false } });
+    expect(freedom.advise(more, obj).recommended).toBe("keep");
+  });
+});
+
+describe("saving more when the most you could save is not known", () => {
+  const plan = samplePlan();
+  const option = (p: Plan, id: string) => decisionsFor(p, today).find((d) => d.key === "freedom-date")!.options.find((o) => o.id === id)!;
+
+  it("marks an option that needs more saving than today as waiting on that, and never recommends it", () => {
+    expect(plan.objective.maxMonthlySaving).toBeNull();
+    const saving = option(plan, "saving");
+    expect(saving.needsCap).toBe(true);
+    expect(saving.caveat).toBeUndefined();
+    const { priced, reach } = priceWithReach(plan, today);
+    const freedom = advisorView(plan, priced, null, today, reach).items.find((i) => i.decision.key === "freedom-date")!;
+    expect(freedom.advice.recommended).not.toBe("saving");
+  });
+
+  it("offers it as what would meet both bars, with nothing recommended, when it is the only thing that does", () => {
+    const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date")!;
+    const at: Record<string, DecisionMetrics> = { saving: metrics({ needsHold: 0.9 }) };
+    const list: Evaluated[] = freedom.options.map((o) => ({ option: o, metrics: at[o.id] ?? metrics({ coreOnPlan: 0.5, needsHold: 0.4 }) }));
+    const advice = freedom.advise(list, plan.objective);
+    expect(advice.recommended).toBeNull();
+    expect(advice.shortfall!.reaches).toEqual(["saving"]);
+  });
+
+  it("applies the usual limit once it is said: too much is ruled out, enough is no longer waiting", () => {
+    const set = (n: number): Plan => applyDerived(plan, { ...plan, objective: { ...plan.objective, maxMonthlySaving: n } }, today);
+    const low = option(set(8_000), "saving");
+    expect(low.ruledOut).toBeDefined();
+    expect(low.needsCap).toBeFalsy();
+    const high = option(set(1_000_000), "saving");
+    expect(high.ruledOut).toBeUndefined();
+    expect(high.needsCap).toBeFalsy();
   });
 });

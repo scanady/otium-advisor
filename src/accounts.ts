@@ -36,9 +36,10 @@ function groupsOf(accounts: Account[]): Savings["groups"] {
  * Switches how savings are entered without losing what's there: a total becomes the
  * retirement group, groups become three accounts, and accounts roll up into groups. Groups or
  * accounts left from an earlier visit come back only while they still add up to what's entered
- * now; otherwise what was just typed wins.
+ * now; otherwise what was just typed wins. `owner` holds a retirement balance that had no account
+ * (a couple passes "joint", so nothing is handed to one person unasked).
  */
-export function switchDetail(s: Savings, to: SavingsDetail): Savings {
+export function switchDetail(s: Savings, to: SavingsDetail, owner: Account["owner"] = 0): Savings {
   if (to === s.detail) return s;
   let next: Savings = { ...s, detail: to };
   if (to === "groups") {
@@ -53,7 +54,7 @@ export function switchDetail(s: Savings, to: SavingsDetail): Savings {
     if (!kept) {
       const accounts: Account[] = [];
       // Someone with nothing saved yet still keeps the monthly saving, in a retirement account.
-      if (g.retirement > 0 || s.monthlyContribution > 0) accounts.push({ ...newAccount("retirement-other", 0, g.retirement), monthlyContribution: s.monthlyContribution });
+      if (g.retirement > 0 || s.monthlyContribution > 0) accounts.push({ ...newAccount("retirement-other", owner, g.retirement), monthlyContribution: s.monthlyContribution });
       if (g.brokerage > 0) accounts.push(newAccount("brokerage", "joint", g.brokerage));
       if (g.cash > 0) accounts.push(newAccount("cash", "joint", g.cash));
       next.accounts = accounts;

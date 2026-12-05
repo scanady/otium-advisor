@@ -32,7 +32,8 @@ export type AgendaState =
   /** A check-in step, or the figures, done. */
   | "done";
 
-export const URGENCY_LABEL: Record<Urgency, string> = { now: "Now", soon: "Before freedom", later: "Worth doing" };
+/** How an item asks to be taken, in the one wording every page uses (Decide, Overview, Advice, Set up): never "Now", which names the agenda's group. */
+export const URGENCY_LABEL: Record<Urgency, string> = { now: "Act now", soon: "Act before freedom", later: "Worth doing" };
 
 /** What the household has set aside or handed on, kept on this machine (see `parking.ts`). */
 export interface Parked {
@@ -276,6 +277,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
   const checkIds = new Set(checks.map((c) => c.id));
   // What an item rests on that isn't a decision: the figures, once, however many checks it names.
   const restsOnFigures = (cs: Check[]) => cs.some((c) => checkIds.has(c.id));
+  // A decision already made still rests on figures nobody has checked: they stay in Now until checked or set aside, so deciding never hides the caveat it came with.
+  let decidedOnFigures = false;
 
   /* decisions */
   const goalViews = view.items.filter((v) => v.decision.key.startsWith(GOAL_PREFIX));
@@ -312,7 +315,10 @@ export function buildAgenda(input: AgendaInput): Agenda {
       order: order++,
     };
     if (isOpen(status) || raisedWhy) drafts.push(base);
-    else decided.push(asItem(base, "decided", "decided"));
+    else {
+      decided.push(asItem(base, "decided", "decided"));
+      if (restsOnFigures(status.checks)) decidedOnFigures = true;
+    }
   }
 
   /* the goals the two of you see differently: one conversation */
@@ -346,7 +352,10 @@ export function buildAgenda(input: AgendaInput): Agenda {
       order: order++,
     };
     if (open.length || raisedWhy) drafts.push(base);
-    else decided.push(asItem(base, "decided", "decided"));
+    else {
+      decided.push(asItem(base, "decided", "decided"));
+      if (restsOnFigures(goalViews.flatMap((v) => v.status.checks))) decidedOnFigures = true;
+    }
   }
 
   /* the figures */
@@ -436,7 +445,6 @@ export function buildAgenda(input: AgendaInput): Agenda {
     .slice(0, MAX_NOW);
   const nowIds = new Set(seeds.map((d) => d.id));
   const figures = byId.get(FIGURES_ID);
-  if (figures && !isParked(FIGURES_ID) && (figures.urgencyRank === 0 || seeds.some((s) => s.prereqs.includes(FIGURES_ID)))) nowIds.add(FIGURES_ID);
   for (const id of held) if (byId.has(id) && !isParked(id)) nowIds.add(id);
   // What something in Now is best taken after comes with it, unless it was set aside on purpose: never "best after" something left in Later.
   const pull = (id: string) => {
@@ -447,6 +455,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
     }
   };
   for (const id of [...nowIds]) pull(id);
+  // The figures join when anything in Now rests on them (including what stayed from before, or was pulled in), or a decision already made does.
+  if (figures && !isParked(FIGURES_ID) && (figures.urgencyRank === 0 || decidedOnFigures || [...nowIds].some((id) => byId.get(id)?.prereqs.includes(FIGURES_ID)))) nowIds.add(FIGURES_ID);
   // What was in Now stays, in its place; what joins comes after, or ahead of the first thing that rests on it.
   const nowOrder = held.filter((id) => nowIds.has(id));
   for (const id of sequence.map((d) => d.id).filter((id) => nowIds.has(id) && !held.includes(id))) {

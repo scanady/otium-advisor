@@ -9,7 +9,6 @@ import { ASSUMPTION_PRESETS, DEFAULT_FEES, type Assumptions, type LegacyMode, ty
 import { matchingPreset } from "../../presets";
 import type { UpdatePlan } from "../types";
 import { Q, FUND_FEES } from "./shared";
-import { HomeStateField } from "../../components/TaxBasics";
 
 const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   { mode: "spend", title: "Spend it all", text: "Plan to end at zero by the last age in the plan. The smallest nest egg, with no cushion if you live longer or markets disappoint." },
@@ -100,12 +99,6 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
 
       <section className="su-section" aria-labelledby="su-taxes">
         <h3 className="su-section__title" id="su-taxes">Taxes and what you leave</h3>
-        <div className="su-group">
-          <h4 className="su-h3">Where you live</h4>
-          <p className="comment">The plan works your tax out year by year. Your state is the one fact it can't see for itself.</p>
-          <HomeStateField plan={plan} update={update} />
-        </div>
-
         <div className="su-group">
           <h4 className="su-h3">Tax on what you withdraw</h4>
           <WithdrawalTax plan={plan} update={update} />

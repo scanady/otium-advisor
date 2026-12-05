@@ -109,6 +109,15 @@ export function worseCell(m: DecisionMetrics, obj: Objective): Cell {
   return { text: cuts ?? leaveClause(w) ?? "cuts nothing", sub: cuts ? (leaveClause(w) ?? undefined) : undefined, tone: "short" };
 }
 
+/**
+ * The "needs last to the end" column: the bar itself, as the share of market runs in which needs last, with one verdict
+ * against the household's bar. What the one worse market cuts is shown beneath it, never as a second verdict.
+ */
+export function needsCell(m: DecisionMetrics, obj: Objective): Cell {
+  const held = needsHeld(m, obj);
+  return { text: `${held ? "✓" : "✗"} ${chancePercent(m.needsHold)} of runs`, tone: held ? "good" : "plain" };
+}
+
 /** Better market: the wishes it adds. */
 export function betterCell(m: DecisionMetrics): Cell {
   const b = m.better;

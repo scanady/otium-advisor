@@ -27,6 +27,10 @@ export interface Option {
   caveat?: string;
   /** Why this option can't be the recommendation (e.g. more saving than the most you could manage). */
   ruledOut?: string;
+  /** More saving than today while the most you could save is not known: feasibility is unknown, so it can't be the recommendation until that is said. */
+  needsCap?: boolean;
+  /** Saves less a month than the plan does today: it asks less of you. */
+  savesLess?: boolean;
   actions?: OptionAction[];
   /** One of the changes that would bring the plan to both bars when nothing else does. */
   reaches?: boolean;

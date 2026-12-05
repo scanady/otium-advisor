@@ -1,7 +1,7 @@
 import { describeChanges } from "../../changes";
 import { ageLabel, money, plural, rate } from "../../format";
 import { nameOf } from "../../people";
-import { blankPlan, type Plan, type PersonIndex, type Until, type When } from "../../plan";
+import { blankPlan, type Goal, type Person, type Plan, type PersonIndex, type Until, type When } from "../../plan";
 import { matchingPreset } from "../../presets";
 import { stateName } from "../../states";
 import { isOther, isSocialSecurity } from "./shared";
@@ -78,4 +78,21 @@ export function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): st
   lines.push(`${matchingPreset(p.assumptions)?.label ?? "Custom"} assumptions, ${rate(p.assumptions.withdrawalTax)} tax on withdrawals`);
   lines.push(p.tax.homeSaid ? `Home state: ${stateName(p.tax.homes[0]?.state ?? "other")}` : "Home state not chosen yet");
   return lines;
+}
+
+/** What the listed goals cost: repeating ones per year, one-offs added up on their own, so the total says only what it holds. */
+export function goalsCost(goals: Goal[]): { yearly: number; oneOff: number } {
+  let yearly = 0;
+  let oneOff = 0;
+  for (const g of goals) {
+    if (g.amount <= 0) continue;
+    if (g.frequency === "once") oneOff += g.amount * g.count;
+    else yearly += (g.amount * g.count) / Math.max(1, Math.round(g.everyYears));
+  }
+  return { yearly, oneOff };
+}
+
+/** The household's take-home pay a year, rounded to the nearest thousand: 0 when nobody said. */
+export function takeHomePay(people: Person[]): number {
+  return Math.round(people.reduce((sum, p) => sum + p.workIncome, 0) / 1000) * 1000;
 }

@@ -2,7 +2,7 @@ import { ExternalLink, Lock, RotateCcw } from "lucide-react";
 import { Fragment, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { firstSentence, type AgendaItem } from "../../decide/agenda";
 import { describeChanges } from "../../changes";
-import { blindSpots, confidenceOf, coreFunded, isUndoable, listNames, marketChange, meetsBars, metricsOf, recordDecision, setActionDone, undoDecision, betterCell, type Cell, type Option, type Recorded } from "../../decisions";
+import { blindSpots, confidenceOf, coreFunded, isUndoable, listNames, marketChange, meetsBars, metricsOf, needsCell, recordDecision, setActionDone, undoDecision, betterCell, type Cell, type Option, type Recorded } from "../../decisions";
 import { leaveClause } from "../../decisions/answer";
 import { missedWords } from "../../decisions/objective";
 import { isoDay } from "../../figures";
@@ -11,8 +11,9 @@ import { VERDICT_LABEL } from "../../decide/review";
 import { chancePercent, duration, estimate, fundedPercent, monthLabel, percent, plural, points } from "../../format";
 import { nameOf } from "../../people";
 import type { Result } from "../../engine";
-import type { DecisionMetrics, MetricItem, Plan } from "../../plan";
+import type { DecisionMetrics, MetricItem, Objective, Plan } from "../../plan";
 import { Define } from "../../components/answer";
+import { NumberField } from "../../components/fields";
 import { DEFINITIONS } from "../../narrative";
 import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";
@@ -23,6 +24,7 @@ import { Questions } from "./Questions";
 import { RestsOn } from "./RestsOn";
 import { AdvisorChip, dateText } from "./shared";
 import { Behind, BehindPart, Suggestion } from "./ItemParts";
+import { defaultPick, layoutOptions } from "./optionRows";
 
 
 /** What an option does beyond the figures every option has. */
@@ -37,9 +39,6 @@ function extras(m: DecisionMetrics): string[] {
 const BETWEEN = "between";
 /** How many of what an option changes are listed under it; the rest are counted. */
 const SHOWN_CHANGES = 3;
-/** How many options are listed before the rest sit behind "Show more". */
-const SHOWN_OPTIONS = 3;
-
 /** A change against what the plan does today: better in green, worse only as a plain figure, never an alarm on a choice you are weighing. */
 function Change({ value, format, better }: { value: number; format: (n: number) => string; better: "up" | "down" }) {
   if (Math.abs(value) < 0.5) return null;
@@ -48,7 +47,7 @@ function Change({ value, format, better }: { value: number; format: (n: number) 
 }
 
 /** The columns options are compared in. How rare each market is sits in its definition, not its name. */
-const COLUMNS = ["Core on your plan", "Needs in a worse market", "Freedom date"] as const;
+const COLUMNS = ["Core on your plan", "Needs last to the end", "Freedom date"] as const;
 
 /** One cell: what the option does there, in goals, with what it changes against the option being weighed. */
 function PriceCell({ label, cell, markets, children }: { label: string; cell: Cell; markets?: boolean; children?: ReactNode }) {
@@ -71,31 +70,60 @@ const Changes = ({ list }: { list: { text: string; good: boolean }[] }) => (
   </>
 );
 
-/** What a count of goals cut is called, with their names one tap away: shown once per option. */
-function CutCount({ goals, leave }: { goals: MetricItem[]; leave: string | null }) {
+/** What a count of goals cut is called, with their names one tap away: shown once per option. `lead` words the summary when it is not the plain "n goals cut". */
+function CutCount({ goals, leave, lead }: { goals: MetricItem[]; leave: string | null; lead?: string }) {
   if (!goals.length) return leave ? <small>{leave}</small> : null;
   return (
     <details className="gd-opt__cuts">
       <summary>
-        {goals.length} {plural(goals.length, "goal", "goals")} cut
+        {lead ? `${lead} ${goals.length} ${plural(goals.length, "goal", "goals")}` : `${goals.length} ${plural(goals.length, "goal", "goals")} cut`}
       </summary>
       <small>{[listNames(goals, goals.length), leave].filter(Boolean).join("; ")}</small>
     </details>
   );
 }
 
-/** What differs between options: the core on your plan, needs in a worse market, the date; the rest is smaller beneath. */
-function Figures({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | null }) {
+/**
+ * The most you could save a month, asked under the option that needs it. Typed into a draft and kept with a button: the
+ * field saves as you type everywhere else, but here the first digit would set the limit and rule the option out mid-word.
+ * It starts at what you save now, the one figure known to be possible. Outside the option's label, so it isn't part of its name.
+ */
+function CapField({ start, onSet }: { start: number; onSet: (n: number) => void }) {
+  const [value, setValue] = useState(start);
+  return (
+    <div className="gd-opt__cap">
+      <p className="note gd-opt__out">This is more than you save now, and nobody has said how much you could. Say the most you could save a month, and the advisor can weigh it.</p>
+      <span className="gd-opt__capfield">
+        <span>The most we could save a month</span>
+        <NumberField kind="money" label="The most we could save a month" value={value} min={0} width="9rem" onChange={setValue} />
+      </span>
+      <button type="button" className="btn btn--line btn--sm" onClick={() => onSet(value)}>
+        Use this limit
+      </button>
+      <button type="button" className="link" onClick={() => onSet(start)}>
+        No more than we save now
+      </button>
+    </div>
+  );
+}
+
+/**
+ * What differs between options: the core on your plan, how often needs last to the end (the bar itself, one verdict),
+ * the date; what a worse market cuts is smaller beneath it, and the rest below.
+ */
+function Figures({ m, base, objective }: { m: DecisionMetrics; base: DecisionMetrics | null; objective: Objective }) {
   const w = m.worse;
   const planGoals = m.planCuts.filter((x) => x.id !== "@leave");
+  const needs = needsCell(m, objective);
   return (
     <span className="gd-opt__figs">
       <PriceCell label={COLUMNS[0]} cell={{ text: coreFunded(m) ? "✓ funded" : "✗ short", tone: coreFunded(m) ? "good" : "plain", sub: coreFunded(m) ? undefined : `core ${fundedPercent(m.coreOnPlan)} funded` }}>
         {!coreFunded(m) && <CutCount goals={planGoals} leave={null} />}
         {base && <Change value={(m.coreOnPlan - base.coreOnPlan) * 100} format={points} better="up" />}
       </PriceCell>
-      <PriceCell label={COLUMNS[1]} cell={{ text: w.needs ? "✓ held" : "✗ not held", tone: w.needs ? "good" : "plain" }} markets>
-        <CutCount goals={w.cuts.filter((x) => x.id !== "@leave")} leave={leaveClause(w)} />
+      <PriceCell label={COLUMNS[1]} cell={needs} markets>
+        <CutCount goals={w.cuts.filter((x) => x.id !== "@leave")} leave={leaveClause(w)} lead="a worse market cuts" />
+        {base && <Change value={(m.needsHold - base.needsHold) * 100} format={points} better="up" />}
       </PriceCell>
       <PriceCell label={COLUMNS[2]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
         {base && <Change value={m.freedom - base.freedom} format={(n) => `${duration(Math.abs(n))} ${n < 0 ? "sooner" : "later"}`} better="down" />}
@@ -152,16 +180,18 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const shortfall = advice.shortfall;
   const pending = d.priced && evaluated.some((e) => !e.metrics);
   const known = (id: string | null) => id !== null && d.options.some((o) => o.id === id);
-  // Nothing is picked until the figures are in: what is selected never changes under you. The advisor's pick, if it has one; otherwise what the
+  // Nothing is picked until the figures are in: what is selected never changes under you. Then the advisor's pick; failing that the best compromise; else what the
   // plan does now, but only where options are priced: a question of fact only you can answer (are the wills done?) starts with nothing picked.
   const choice = dialled ? BETWEEN : known(saved.choice) ? saved.choice : null;
-  const picked = choice ?? (pending ? null : (advice.recommended ?? (d.priced ? current?.id : null) ?? null));
+  const picked = choice ?? (pending ? null : defaultPick(advice, current, d.priced));
   const setChoice = (id: string | null) => {
     setDialled(id === BETWEEN);
     keepDraft({ choice: id === BETWEEN ? null : id });
   };
   const note = saved.note;
   const setNote = (text: string) => keepDraft({ note: text });
+  // The most you could save a month, said where the option that needs it is: derive.ts turns off the pay-based guess once it is typed.
+  const setMaxSaving = (n: number) => update((p) => ({ ...p, objective: { ...p.objective, maxMonthlySaving: n } }));
   const [showAll, setShowAll] = useState(false);
   const [showMore, setShowMore] = useState(false);
 
@@ -192,8 +222,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const changes = useMemo(() => (applied ? describeChanges(plan, applied) : []), [plan, applied]);
 
   // Options that come out exactly alike on every figure are one choice: fold them into the first, unless
-  // you're on one, it's recommended or it's picked.
-  const mustShow = (e: (typeof evaluated)[number]) => !e.metrics || e.option.current || advice.recommended === e.option.id || picked === e.option.id;
+  // you're on one, it's recommended, it's the best compromise or it's picked.
+  const mustShow = (e: (typeof evaluated)[number]) => !e.metrics || e.option.current || advice.recommended === e.option.id || shortfall?.compromise === e.option.id || picked === e.option.id;
   const shown = evaluated.filter(mustShow);
   const foldedInto = new Map<string, string[]>();
   const visible = evaluated.filter((e) => {
@@ -225,21 +255,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     onDecided(current.label);
   };
 
-  // When nothing meets both bars, what would is listed first, and everything that falls short beneath it.
-  const ordered = [...evaluated.filter((e) => e.option.id === advice.recommended), ...evaluated.filter((e) => e.option.id !== advice.recommended)];
-  const all = (showAll ? ordered : ordered.filter((e) => visible.includes(e)));
-  // Three options at a time: the suggested one first, the one selected, then the rest in order; the others sit behind "Show more".
-  const keepIds = new Set(all.filter((e) => e.option.id === advice.recommended || e.option.id === picked).map((e) => e.option.id));
-  for (const e of all) if (keepIds.size < SHOWN_OPTIONS) keepIds.add(e.option.id);
-  const hidden = all.length > SHOWN_OPTIONS && !showMore ? all.length - SHOWN_OPTIONS : 0;
-  const rows = hidden ? all.filter((e) => keepIds.has(e.option.id)) : all;
-  const reaching = (e: (typeof rows)[number]) => !!e.metrics && meetsBars(e.metrics, plan.objective);
-  const groups: { title: string | null; rows: typeof rows }[] = shortfall?.reaches.length
-    ? [
-        { title: "What would meet both bars", rows: rows.filter(reaching) },
-        { title: "What falls short", rows: rows.filter((e) => !reaching(e)) },
-      ]
-    : [{ title: null, rows }];
+  const { groups, hidden } = layoutOptions({ pool: showAll ? evaluated : evaluated.filter((e) => visible.includes(e)), advice, objective: plan.objective, picked, expanded: showMore });
 
   const todos = record ? record.actions : [];
   const didApply = record ? (record as Recorded).applied : undefined;
@@ -403,7 +419,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                   {COLUMNS.map((c) => (
                     <span key={c}>
                       {c}
-                      {c === COLUMNS[1] && <Define term="Worse market">{DEFINITIONS.worse}</Define>}
+                      {c === COLUMNS[1] && <Define term="Needs last to the end">{DEFINITIONS.holds} {DEFINITIONS.worse}</Define>}
                       {c === COLUMNS[2] && <Define term="Better market">{DEFINITIONS.better}</Define>}
                     </span>
                   ))}
@@ -417,7 +433,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                   const detail = [o.detail, ...(metrics ? extras(metrics) : [])].filter(Boolean).join(" · ");
                   const against = weighing(o.id, metrics);
                   return (
-                    <label key={o.id} className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
+                    <Fragment key={o.id}>
+                    <label className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
                       <input type="radio" name={`gd-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
                       <span className="gd-opt__main">
                         <span className="gd-opt__label">
@@ -437,13 +454,15 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                           </span>
                         )}
                       </span>
-                      {d.priced && (metrics ? <Figures m={metrics} base={against} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
+                      {d.priced && (metrics ? <Figures m={metrics} base={against} objective={plan.objective} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
                     </label>
+                    {o.needsCap && <CapField start={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
+                    </Fragment>
                   );
                 })}
               </Fragment>
             ))}
-            {(hidden > 0 || (showMore && all.length > SHOWN_OPTIONS)) && (
+            {hidden > 0 && (
               <button type="button" className="link gd-opts__more" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}>
                 {showMore ? "Show fewer" : `Show ${hidden} more`}
               </button>
@@ -459,7 +478,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     <span className="note">{onBetween ? spec.label(dial) : "Stop anywhere between the options above, and see what the plan does."}</span>
                   </span>
                 </label>
-                {onBetween && betweenMetrics && <Figures m={betweenMetrics} base={base} />}
+                {onBetween && betweenMetrics && <Figures m={betweenMetrics} base={base} objective={plan.objective} />}
                 {onBetween && <div className="gd-dials">{spec.controls(dial, (patch) => setDial((v) => ({ ...v, ...patch })))}</div>}
               </div>
             )}

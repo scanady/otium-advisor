@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "../plan";
-import { betterCell, cutsText, leaveClause, listNames, marketChange, planCell, worseCell, worseGap } from "./answer";
+import { betterCell, cutsText, leaveClause, listNames, marketChange, needsCell, needsHeld, planCell, worseCell, worseGap } from "./answer";
 import { buildContext } from "./context";
 import { market, metrics } from "./metrics.fixture";
 import { stampBasis, statusOf } from "./status";
@@ -75,5 +75,22 @@ describe("a decision recorded under the old rule", () => {
     expect(old.revisit).toEqual([expect.stringContaining('would now choose "One year later')]);
     expect(old.revisit[0]).toContain("on the new answer");
     expect(status(stampBasis(d, ctx)).revisit[0]).not.toContain("on the new answer");
+  });
+});
+
+describe("the needs column is the bar itself", () => {
+
+  it("says the share of market runs in which needs last, against the household's bar", () => {
+    expect(needsCell(metrics({ needsHold: 0.93 }), obj)).toMatchObject({ text: "✓ 93% of runs", tone: "good" });
+    expect(needsCell(metrics({ needsHold: 0.2 }), obj)).toMatchObject({ text: "✗ 20% of runs", tone: "plain" });
+  });
+
+  it("gives the same verdict as the bar whatever the one worse market did, so it never contradicts the heading", () => {
+    // Needs missed in the single worse run, yet they last in 93% of runs: the bar is met.
+    const meets = metrics({ needsHold: 0.93, worse: market({ needs: false, core: false }) });
+    expect(needsCell(meets, obj).text.startsWith("✓")).toBe(needsHeld(meets, obj));
+    expect(needsCell(meets, obj).text.startsWith("✓")).toBe(true);
+    const misses = metrics({ needsHold: 0.5, worse: market() });
+    expect(needsCell(misses, obj).text.startsWith("✓")).toBe(needsHeld(misses, obj));
   });
 });

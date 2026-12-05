@@ -4,7 +4,7 @@ import { ADVISOR_ORDER } from "../guidance";
 import { alignment } from "../votes";
 import { hasPricedGoal, type Plan } from "../plan";
 import type { Urgency } from "../decisions";
-import type { Agenda, AgendaItem } from "./agenda";
+import { URGENCY_LABEL, type Agenda, type AgendaItem } from "./agenda";
 
 /**
  * The plan, reviewed: each role that can help looks at it through its own lens and says where it
@@ -15,13 +15,8 @@ import type { Agenda, AgendaItem } from "./agenda";
 
 export type Verdict = Urgency | "ok";
 
-/** How an item, or a whole lens, asks to be taken. Never an alarm: an invitation graded by when it matters. */
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  now: "Act now",
-  soon: "Act before freedom",
-  later: "Worth doing",
-  ok: "On track",
-};
+/** How an item, or a whole lens, asks to be taken: the agenda's own wording, plus "On track" for a lens with nothing open. */
+export const VERDICT_LABEL: Record<Verdict, string> = { ...URGENCY_LABEL, ok: "On track" };
 
 export interface Lens {
   who: Advisor;

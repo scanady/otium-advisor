@@ -80,7 +80,7 @@ describe("typedEntry", () => {
   });
 
   it("goes back to the focus-time value on Escape, which is showing that value's text again", () => {
-    // Escape sets the box to display(start) = "0.00"; the plan holds 12 from live typing.
-    expect(typedEntry("0.00", 12, 0, "money", 0)).toEqual({ commit: 0, error: null });
+    // Escape sets the box to display(start) = "0"; the plan holds 12 from live typing.
+    expect(typedEntry("0", 12, 0, "money", 0)).toEqual({ commit: 0, error: null });
   });
 });

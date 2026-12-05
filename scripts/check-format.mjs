@@ -1,5 +1,5 @@
 // Fails when a source file turns numbers or dates into text on its own instead of through src/format.ts,
-// so a typed or checkable figure stays $1,234,567.89 (money), a figure the model works out reads $3.02M or
+// so a typed or checkable figure stays exact ($1,234,567.89, or $950,000 when it's whole dollars: money), a figure the model works out reads $3.02M or
 // $256,500 (estimate), every rate 3.99%, and every date a word (Mar 4, 2026).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 const RULES = [
   { re: /Intl\.NumberFormat/, why: "use money / estimate / rate / percent / count from format.ts" },
   { re: /toLocaleString\(\s*"en-US"\s*,\s*\{/, why: "use money / estimate / rate / percent from format.ts" },
-  { re: /\bmoney(Short|Round|Compact|Approx)\b/, why: "removed: money is exact (cents), estimate is a projection (no cents); there is no third form" },
+  { re: /\bmoney(Short|Round|Compact|Approx)\b/, why: "removed: money is exact (cents unless whole dollars), estimate is a projection (no cents); there is no third form" },
   { re: /\*\s*100\)?\s*\}\s*%/, why: "a hand-made percentage: use rate (two decimals) or percent (whole)" },
   { re: /\.toFixed\(/, why: "use rate / money / estimate / csvNumber from format.ts" },
   { re: /toLocale(Date|Time)String|Intl\.DateTimeFormat/, why: "dates and times go through format.ts: dateShort, dateLong, dateMonth, dateMonthLong, whenWritten" },

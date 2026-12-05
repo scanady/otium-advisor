@@ -3,7 +3,7 @@ import { monthDate, type Month } from "./engine";
 /*
  * The one place numbers become text. Money comes in two precisions, by where the figure comes from:
  *   money     what you typed or can check today (a balance, a contribution, a loan, a statement figure, a limit):
- *             currency with cents, $1,234,567.89.
+ *             exactly as given, with cents only when there are any: $1,234,567.89, $950,000.
  *   estimate  what the model works out (nest egg, gap, projected balances, saving needed, year-by-year rows, tax and
  *             sale totals, costs per year, impact deltas, chart labels): no cents, at the precision its guesses
  *             deserve. Under $1,000 the nearest dollar ($842); $1,000 to $10,000 the nearest $10 ($2,580);
@@ -30,18 +30,19 @@ const MINUS = "−";
 /** Rounds half away from zero, so a negative figure rounds the way its positive twin does (Math.round sends −0.5 to −0 but 0.5 to 1). */
 const roundHalf = (n: number) => Math.sign(n) * Math.round(Math.abs(n));
 
-/** Rounds to cents and drops a negative zero, so −0.004 reads $0.00. */
+/** Rounds to cents and drops a negative zero, so −0.004 reads $0. */
 const cents = (n: number) => {
   const c = roundHalf(n * 100) / 100;
   // n × 100 overflows for an absurd n: leave it be rather than turn it into Infinity.
   return !Number.isFinite(c) ? n : c === 0 ? 0 : c;
 };
 
-/** $1,234,567.89; −$1,234.56. */
+/** $1,234,567.89; $950,000; −$1,234.56. Cents show only when the figure has them, so a round estimate typed in doesn't read as false precision. */
 export function money(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const c = cents(n);
-  return c < 0 ? `${MINUS}${usd.format(-c)}` : usd.format(c);
+  const fmt = Number.isInteger(c) ? usdWhole : usd;
+  return c < 0 ? `${MINUS}${fmt.format(-c)}` : fmt.format(c);
 }
 
 /**

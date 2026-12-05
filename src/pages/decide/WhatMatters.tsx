@@ -68,7 +68,7 @@ export function WhatMatters({ plan, update, result }: { plan: Plan; update: Page
         <div className="dc-ask">
           {obj.maxMonthlySaving === null ? (
             <div className="dc-row">
-              <span className="note">Not said yet. Without it, the advisor can recommend saving more than you can manage, and will say so.</span>
+              <span className="note">Not said yet. Until it is, the advisor will not recommend saving more than you do now.</span>
               <button type="button" className="btn btn--line btn--sm" onClick={() => setObj({ maxMonthlySaving: Math.round(plan.savings.monthlyContribution) })}>
                 Set an amount
               </button>

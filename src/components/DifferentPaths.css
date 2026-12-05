@@ -99,7 +99,7 @@
 
 .dp__move {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px 14px;
   min-height: 44px;
@@ -107,6 +107,21 @@
   border-radius: var(--radius-sm);
   color: var(--ink);
   text-decoration: none;
+}
+
+.dp__go {
+  color: var(--grey);
+}
+
+/* When the plan runs short, the moves come before the chart: a list of choices in its own box, never read as the chart's title. */
+.dp__moves--fix {
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+.dp__moves--fix li:first-child {
+  border-top: 0;
 }
 
 .dp__move:hover {
@@ -146,11 +161,17 @@
 
 @media (max-width: 600px) {
   .dp__move {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .dp__move em {
+    grid-row: 2;
     text-align: left;
+  }
+
+  .dp__go {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }
 

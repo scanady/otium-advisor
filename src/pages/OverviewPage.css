@@ -247,6 +247,95 @@
   color: var(--ink);
 }
 
+/* ---- The one next step: the agenda's first item, the same one Decide opens on */
+.ov-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+}
+
+.ov-next__text {
+  display: grid;
+  gap: 2px;
+  line-height: var(--lh-snug);
+}
+
+.ov-next__text small {
+  color: var(--grey);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.ov-next__text b {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.ov-next__text span {
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.ov-steps__h {
+  margin: 18px 0 6px;
+  color: var(--grey);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* To-dos from what was decided: ticked off in place, each opens its decision. */
+.ov-todos {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-todos li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ov-todos input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+
+.ov-todos__text {
+  display: grid;
+  gap: 1px;
+  min-height: 44px;
+  align-content: center;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: var(--lh-snug);
+}
+
+.ov-todos__text b {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.ov-todos__text small {
+  color: var(--grey);
+  font-size: var(--text-xs);
+}
+
+.ov-todos li.is-late small {
+  color: var(--amber);
+}
+
 /* ---- Next steps */
 .ov-steps__list {
   display: grid;
@@ -321,6 +410,14 @@
 }
 
 @media (max-width: 860px) {
+  .ov-next {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ov-next .btn {
+    grid-column: 1 / -1;
+  }
+
   .ov-steps__list {
     grid-template-columns: minmax(0, 1fr);
   }

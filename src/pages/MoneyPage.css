@@ -68,6 +68,46 @@
   backdrop-filter: blur(6px);
 }
 
+/* What a hero figure is made of: one row per part, its amount on the right. */
+.mn-hero__list {
+  margin: 0;
+  list-style: none;
+  gap: 0;
+  padding: 6px 20px;
+}
+
+.mn-hero__list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-base);
+  color: var(--text);
+}
+
+.mn-hero__list li:first-child {
+  border-top: 0;
+}
+
+.mn-hero__list li > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mn-hero__list small {
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+.mn-hero__list b {
+  flex: none;
+  font-weight: 650;
+  color: var(--ink);
+}
+
 .mn-hero__income {
   display: flex;
   flex-wrap: wrap;
@@ -120,13 +160,10 @@
   color: var(--on-hero);
 }
 
+/* A sentence about the list below it: plain text, with room before the first row. Not a tinted box sitting on tinted rows. */
 .mn-note {
-  margin-top: 14px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--primary-soft);
-  color: var(--ink);
-  max-width: none;
+  margin: 0 0 14px;
+  max-width: 75ch;
 }
 
 /* ------------------------------------------------------------ layout */
@@ -363,11 +400,8 @@
 }
 
 .mn-ss-note {
-  margin-top: 14px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--primary-soft);
-  max-width: none;
+  margin: 16px 0 0;
+  max-width: 75ch;
 }
 
 /* ------------------------------------------------------------ other income */
@@ -381,18 +415,34 @@
 }
 
 .mn-other-item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  align-items: start;
-  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px 18px;
   border-radius: var(--radius-md);
   background: var(--wash);
 }
 
-.mn-remove {
-  margin-top: 22px;
-  margin-left: auto;
+/* The name, and the way to remove it, on one line above the fields. */
+.mn-other-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The fields in even columns, in the same order on every row; they wrap a whole field at a time. */
+.mn-other-item__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 14px 24px;
+  align-items: start;
+}
+
+.mn-other-item__fields .field,
+.mn-other-item__fields .when,
+.mn-other-item__fields select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mn-empty {
@@ -434,10 +484,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .mn-remove {
-    margin-top: 0;
-  }
-
   .mn-person,
   .mn-ss-item {
     padding: 14px;
@@ -455,6 +501,4 @@
 
 .mn-hero__btn {
   justify-self: start;
-  background: var(--hero-btn);
-  color: var(--hero-btn-ink);
 }

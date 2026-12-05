@@ -103,8 +103,10 @@ function savesWithinReach(plan: Plan, to: Plan, today: Date): boolean {
 const isMoveOption = (key: string, id: string) => !key.startsWith("goal-priority:") || id === "skip";
 
 /**
- * Up to `limit` moves, best first: each priced option that does better in a worse market than the
- * plan as it stands, the best of each decision. Empty until the options are priced.
+ * Up to `limit` moves, best first: for each decision, the option Decide itself puts forward (the advisor's suggestion,
+ * or the best compromise when nothing meets both bars) when it does better in a worse market than the plan as it
+ * stands, otherwise that decision's option that does best there. So Overview names the same move Decide opens on.
+ * Empty until the options are priced.
  */
 export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Date, limit = 3): Move[] {
   if (!priced) return [];
@@ -115,9 +117,10 @@ export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Da
     const current = d.options.find((o) => o.current);
     const base = current && at[current.id];
     if (!base) continue;
-    const best = d.options
-      .filter((o) => o.apply && !o.current && !o.ruledOut && isMoveOption(d.key, o.id) && at[o.id] && savesWithinReach(plan, o.apply(plan), today) && improves(at[o.id].worse, base.worse))
-      .sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
+    const eligible = d.options.filter((o) => o.apply && !o.current && !o.ruledOut && !o.needsCap && isMoveOption(d.key, o.id) && at[o.id] && savesWithinReach(plan, o.apply(plan), today) && improves(at[o.id].worse, base.worse));
+    const advice = d.advise(d.options.map((o) => ({ option: o, metrics: at[o.id] ?? null })), plan.objective);
+    const pick = advice.recommended ?? advice.shortfall?.compromise ?? null;
+    const best = eligible.find((o) => o.id === pick) ?? [...eligible].sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
     if (best) found.push({ move: { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key }, worse: at[best.id].worse });
   }
   return found

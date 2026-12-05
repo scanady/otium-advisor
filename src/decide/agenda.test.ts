@@ -126,6 +126,22 @@ describe("agenda", () => {
     expect(item.revisitOn === null || item.revisitOn > item.decidedOn!).toBe(true);
   });
 
+  it("keeps the figures in Now after deciding, while a decision made still rests on figures nobody has checked", () => {
+    expect(agenda.now.map((i) => i.id)).toContain(FIGURES_ID);
+    // Everything decided without checking one figure: nothing open rests on them any more, yet the decisions do.
+    const decidedAll = view.items.reduce(
+      (p, v) => recordDecision(p, v.decision, { ...v.decision.options[0], apply: undefined }, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today),
+      plan,
+    );
+    const after = agendaOf(decidedAll).agenda;
+    expect(after.byId.get("freedom-date")!.group).toBe("decided");
+    expect(after.byId.get(FIGURES_ID)).toMatchObject({ group: "now", state: "open" });
+    // Until they are set aside on purpose.
+    const check = after.byId.get(FIGURES_ID)!.checks!;
+    const parked = check.reduce((q, c) => putLater(q, c.id, today), NOTHING_PARKED);
+    expect(agendaOf(decidedAll, { parked }).agenda.byId.get(FIGURES_ID)?.group).not.toBe("now");
+  });
+
   it("shows what was finished this session in Decided, and a handled reminder", () => {
     const withDone = agendaOf(plan, { finished: [{ id: "gone", title: "Check the figures the plan rests on", kind: "figure" }] }).agenda;
     expect(withDone.decided.map((i) => i.id)).toContain("gone");

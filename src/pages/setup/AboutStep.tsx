@@ -4,6 +4,7 @@ import { PlanThroughField } from "../../components/PlanThroughField";
 import { AnnualField, Field } from "../../components/fields";
 import { MIN_BIRTH_YEAR } from "./shared";
 import { nameOf } from "../../people";
+import { HomeStateField } from "../../components/TaxBasics";
 import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { MONTHS, birthYearOk } from "./shared";
@@ -89,7 +90,7 @@ export function AboutStep({
                   className="text-input su-year"
                   inputMode="numeric"
                   maxLength={4}
-                  placeholder="1980"
+                  placeholder="YYYY"
                   autoComplete="bday-year"
                   aria-label={couple ? `Born, year, person ${i + 1}` : "Born, year"}
                   value={yearText[i] ?? ""}
@@ -123,6 +124,11 @@ export function AboutStep({
             />
           </fieldset>
         ))}
+      </div>
+      <div className="su-group">
+        <h3 className="su-h3">Where you live</h3>
+        <p className="comment">The plan works your tax out year by year. Your state is the one fact it can't see for itself.</p>
+        <HomeStateField plan={plan} update={update} />
       </div>
     </>
   );

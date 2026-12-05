@@ -101,11 +101,6 @@
   gap: 8px;
 }
 
-.pol__none {
-  font-size: var(--text-base);
-  color: var(--grey);
-}
-
 .pol__outlook {
   margin: 0;
   font-size: var(--text-base);
