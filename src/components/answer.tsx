@@ -211,9 +211,13 @@ export function AnswerRing({ plan, result, size, stroke, className, pctClass, la
   );
 }
 
-/** A change against a reference value; colour says better or worse, not up or down. */
-export function Delta({ value, format, better }: { value: number; format: (n: number) => string; better: "up" | "down" }) {
+/**
+ * A change against a reference value; colour says better or worse, not up or down. A change smaller than
+ * `immaterial` (in the value's own units) is still said but neutral: it is not worth a colour.
+ */
+export function Delta({ value, format, better, immaterial = 0 }: { value: number; format: (n: number) => string; better: "up" | "down"; immaterial?: number }) {
   if (Math.abs(value) < 0.5) return null;
+  if (Math.abs(value) < immaterial) return <span className="delta delta--flat">{format(value)}</span>;
   const good = better === "up" ? value > 0 : value < 0;
   return <span className={`delta ${good ? "delta--good" : "delta--bad"}`}>{format(value)}</span>;
 }

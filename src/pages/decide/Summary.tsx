@@ -71,7 +71,7 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
 
       <header className="gd-sum__head">
         <div>
-          <h2 id="gd-sum-h">Today's session</h2>
+          <h2 id="gd-sum-h" tabIndex={-1}>Today's session</h2>
           <p className="comment">
             {checkin
               ? made > 0

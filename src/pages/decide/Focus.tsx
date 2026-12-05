@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronLeft } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GOALS_ID } from "../../decisions";
 import type { AgendaItem } from "../../decide/agenda";
 import { blocking, checkFigures } from "../../figures";
@@ -82,6 +82,15 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
   const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
   const Checkin = useMemo(() => (item.checkin ? checkinItems(plan, today).find((c) => c.id === item.id)?.Pane : undefined), [item.checkin, item.id, plan, today]);
   const reminderChecks = useMemo(() => (item.rec?.needs ? blocking(checkFigures(plan, today), item.rec.needs) : []), [item.rec, plan, today]);
+  const section = useRef<HTMLElement>(null);
+  // Arriving by moving on (not by opening from the agenda) puts focus on the new item's heading.
+  useEffect(() => {
+    if (!lead) return;
+    const heading = section.current?.querySelector<HTMLElement>(".gd-head h2, .gd-decision h2, .ci-pane__title");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }, [item.id, lead]);
   const settled = item.group === "decided";
   const parked = item.state === "later" || item.state === "asked";
 
@@ -194,7 +203,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
   }
 
   return (
-    <section className="gd-focus sec" aria-label={item.title}>
+    <section className="gd-focus sec" aria-label={item.title} ref={section}>
       <a className="gd-back no-print" href="#/decide">
         <ChevronLeft size={16} aria-hidden /> Agenda
       </a>

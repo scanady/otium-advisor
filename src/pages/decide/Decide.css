@@ -849,7 +849,7 @@
 /* ---- The options, priced side by side */
 
 .gd-options {
-  --gd-cols: 22px minmax(0, 1.2fr) minmax(0, 3.2fr);
+  --gd-cols: 22px minmax(0, 1.4fr) minmax(0, 2.6fr);
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -883,7 +883,7 @@
 }
 
 .gd-opt__figs {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* Options are white rows with a hairline, not grey blocks: the tags inside them ("Now", "Advisor suggests") stay readable. */
@@ -1058,6 +1058,30 @@
 
 .gd-opt__fig--short b {
   color: var(--amber-ink);
+}
+
+/* Secondary figures sit beneath the three that tell options apart. Cuts are a count, never amber: amber means a want. */
+.gd-opt__more {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 3px;
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+.gd-opt__cuts summary {
+  cursor: pointer;
+  font-size: var(--text-xs);
+  color: var(--text);
+}
+
+.gd-opt__cuts small {
+  display: block;
+  margin-top: 2px;
+}
+
+.gd-opts__more {
+  justify-self: start;
 }
 
 .gd-opt__fig::before {
@@ -1691,7 +1715,7 @@
 
   .gd-opt__figs {
     grid-column: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px 12px;
   }
 
@@ -1998,6 +2022,11 @@
 .gd-sum__sec {
   display: grid;
   gap: 10px;
+}
+
+.gd-sum__foot {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .gd-sum__rows {

@@ -1585,6 +1585,12 @@ textarea:focus,
   background: var(--red-soft);
 }
 
+/* Too small to matter: said plainly, in neither colour. */
+.delta--flat {
+  color: var(--text);
+  background: var(--wash-2);
+}
+
 @keyframes delta-in {
   from {
     opacity: 0;

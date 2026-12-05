@@ -52,6 +52,8 @@ describe("the price columns, in goals", () => {
     const to = market({ cuts: [item("Car")] });
     expect(marketChange(from, to, "worse")).toEqual([{ text: "also cuts Car", good: false }, { text: "no longer cuts Small trips", good: true }]);
     expect(worseGap(market({ leave: { amount: 1_500_000, planned: 2_000_000 } }), market({ cuts: [item("Small trips")], leave: { amount: 1_300_000, planned: 2_000_000 } }))).toBe("keeps Small trips and $200,000 more of what you leave");
+    expect(worseGap(market({ leave: { amount: 1_500_000, planned: 2_000_000 } }), market({ leave: { amount: 1_300_000, planned: 2_000_000 } }))).toBe("keeps $200,000 more of what you leave");
+    expect(worseGap(market({ leave: { amount: 1_300_000, planned: 2_000_000 } }), market({ leave: { amount: 1_500_000, planned: 2_000_000 } }))).toBeNull();
     expect(worseGap(market(), market())).toBeNull();
     expect(listNames([item("A"), item("B"), item("C"), item("D")])).toBe("A, B and 2 more");
   });

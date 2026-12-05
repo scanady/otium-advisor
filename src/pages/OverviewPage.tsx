@@ -5,12 +5,12 @@ import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { DifferentPaths } from "../components/DifferentPaths";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../engine";
-import { ageLabel, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
+import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong } from "../format";
 import { ADVISORS } from "../guidance";
 import { initial, nameOf } from "../people";
 import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "../narrative";
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
-import { reviewState } from "../review";
+import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
 import { URGENCY_LABEL } from "../decide/agenda";
 import { patchDraft } from "./decide/checkin/draft";
@@ -227,7 +227,18 @@ function Steps({ agenda, ready }: Pick<PageProps, "agenda"> & { ready: boolean }
 function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
   const s = reviewState(plan, today);
   // A check-in that is due is the first row of "Next up", so it is not offered twice.
-  if (s.state === "ok" || s.state === "due") return null;
+  // Nothing due: a quiet trace of the last check-in, which is also what a phone shows (the sidebar card is hidden there).
+  if (s.state === "ok") {
+    const last = lastReview(plan);
+    return (
+      <p className="ov-last">
+        <a className="link" href="#/decide">
+          Last check-in {dateLong(new Date(last!.date))}: {last!.changes[0] ?? "nothing changed"}. Next around {dateLong(s.due)}.
+        </a>
+      </p>
+    );
+  }
+  if (s.state === "due") return null;
   // On the sample plan the banner above every page already offers setup: one call to action per screen.
   if (s.state === "setup" && plan.synthetic) return null;
   const copy =

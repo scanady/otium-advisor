@@ -184,6 +184,9 @@ export function NoFigures() {
   );
 }
 
+/** Under 1% of the figure it is measured against: too small to colour. */
+export const small = (base: number) => Math.abs(base) * 0.01;
+
 /** Figures now against a reference, each with a green or red pill. */
 export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs; then: Figs | null; thenWord: string; /** False until the market histories have answered: that tile holds a skeleton rather than a dash. */ marketsKnown?: boolean }) {
   const cards: { id: string; label: string; big: string; was?: string; delta?: ReactNode }[] = [
@@ -193,28 +196,28 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
       big: now.coreCoverage === null ? "—" : fundedText(now.coreCoverage),
       // A check-in made before the freedom answer didn't record it.
       was: then?.coreCoverage != null ? fundedText(then.coreCoverage) : undefined,
-      delta: then?.coreCoverage != null && now.coreCoverage !== null && <Delta value={fundedPct(now.coreCoverage) - fundedPct(then.coreCoverage)} format={points} better="up" />,
+      delta: then?.coreCoverage != null && now.coreCoverage !== null && <Delta value={fundedPct(now.coreCoverage) - fundedPct(then.coreCoverage)} format={points} better="up" immaterial={1} />,
     },
     {
       id: "holds",
       label: "Core lasts to the end, in market runs",
       big: marketsKnown && now.coreHolds !== null ? chancePercent(now.coreHolds) : "",
       was: then?.coreHolds != null ? chancePercent(then.coreHolds) : undefined,
-      delta: then?.coreHolds != null && marketsKnown && now.coreHolds !== null && <Delta value={(now.coreHolds - then.coreHolds) * 100} format={chanceChange} better="up" />,
+      delta: then?.coreHolds != null && marketsKnown && now.coreHolds !== null && <Delta value={(now.coreHolds - then.coreHolds) * 100} format={chanceChange} better="up" immaterial={1} />,
     },
     {
       id: "nest",
       label: "Nest egg needed",
       big: estimate(now.nestEgg),
       was: then ? estimate(then.nestEgg) : undefined,
-      delta: then && <Delta value={now.nestEgg - then.nestEgg} format={(n) => signed(n, estimate)} better="down" />,
+      delta: then && <Delta value={now.nestEgg - then.nestEgg} format={(n) => signed(n, estimate)} better="down" immaterial={small(then.nestEgg)} />,
     },
     {
       id: "projected",
       label: "Nest egg at freedom",
       big: estimate(now.projectedAtFreedom),
       was: then ? estimate(then.projectedAtFreedom) : undefined,
-      delta: then && <Delta value={now.projectedAtFreedom - then.projectedAtFreedom} format={(n) => signed(n, estimate)} better="up" />,
+      delta: then && <Delta value={now.projectedAtFreedom - then.projectedAtFreedom} format={(n) => signed(n, estimate)} better="up" immaterial={small(then.projectedAtFreedom)} />,
     },
     {
       id: "saving",
@@ -222,7 +225,7 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
       big: now.requiredMonthly === null ? "Already free" : estimate(now.requiredMonthly),
       was: then ? (then.requiredMonthly === null ? "already free" : estimate(then.requiredMonthly)) : undefined,
       delta: then && now.requiredMonthly !== null && then.requiredMonthly !== null && (
-        <Delta value={now.requiredMonthly - then.requiredMonthly} format={(n) => signed(n, estimate)} better="down" />
+        <Delta value={now.requiredMonthly - then.requiredMonthly} format={(n) => signed(n, estimate)} better="down" immaterial={small(then.requiredMonthly)} />
       ),
     },
     {

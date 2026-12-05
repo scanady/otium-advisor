@@ -100,6 +100,11 @@ function Figures({ m, base }: { m: DecisionMetrics; base: DecisionMetrics | null
       <PriceCell label={COLUMNS[2]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
         {base && <Change value={m.freedom - base.freedom} format={(n) => `${duration(Math.abs(n))} ${n < 0 ? "sooner" : "later"}`} better="down" />}
       </PriceCell>
+      <span className="gd-opt__more" data-markets>
+        {m.better.core && m.better.adds.length > 0 && <span>In a better market: {betterCell(m).text.replace(/^\+ /, "")}</span>}
+        {base && <Changes list={marketChange(base.better, m.better, "better")} />}
+        {base && <Changes list={marketChange(base.worse, m.worse, "worse")} />}
+      </span>
     </span>
   );
 }

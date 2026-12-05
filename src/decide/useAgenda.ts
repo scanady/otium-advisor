@@ -115,12 +115,15 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
     }
   }, [agenda, ready]);
 
+  // A check-in step is not a decision: the check-in shows its own progress, and "done this session" counts only what was settled.
   const finish = useCallback((item: AgendaItem) => {
+    if (item.checkin) return;
     setDoneIds((d) => markDone(d, item.id));
     // A figure check or a reminder leaves the agenda altogether; keep a note of it.
     if (item.kind === "figure") setFinished((f) => (f.some((x) => x.id === item.id) ? f : [...f, { id: item.id, title: item.label, kind: item.kind }]));
   }, []);
   const unfinish = useCallback((item: AgendaItem) => {
+    if (item.checkin) return;
     setDoneIds((d) => unmarkDone(d, item.id));
     if (item.kind === "figure") setFinished((f) => f.filter((x) => x.id !== item.id));
   }, []);

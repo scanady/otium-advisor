@@ -1,16 +1,18 @@
-import { ClipboardCheck, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ClipboardCheck, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { moveOn, nextAfter, resolveItem, type Agenda as AgendaModel, type AgendaItem, type MovedOn } from "../../decide/agenda";
+import { moveOn, nextAfter, resolveItem, whyNext, type Agenda as AgendaModel, type AgendaItem, type MovedOn } from "../../decide/agenda";
 import type { Advisor } from "../../engine";
 import { ADVISORS } from "../../guidance";
 import { isBlankPlan, type Plan } from "../../plan";
-import { reviewState } from "../../review";
+import { checkedInToday, lastReview, reviewState } from "../../review";
 import { decideAt } from "../../routes";
 import { shelved } from "../../decide/parking";
 import { nowIsEmpty, SUMMARY_ID } from "../../decide/summary";
 import type { ExploreProps, UpdatePlan } from "../types";
 import { Agenda } from "./Agenda";
 import { patchDraft } from "./checkin/draft";
+import { CHECKIN_FINISH } from "./checkin/items";
+import { Recorded } from "./checkin/Recorded";
 import { Focus } from "./Focus";
 import { Summary } from "./Summary";
 import { useTicks } from "./ticks";
@@ -32,6 +34,15 @@ export function Session(props: ExploreProps) {
   // Something just set down: moving on waits for the agenda to answer it, so "next" is the next of what the agenda has become.
   const [pending, setPending] = useState<{ from: AgendaItem; how: MovedOn; before: AgendaModel; chose?: string } | null>(null);
 
+  // A check-in just recorded: its steps are gone from the agenda, so the moment that follows is held here until you choose where to go.
+  const [recorded, setRecorded] = useState<{ from: AgendaItem; before: AgendaModel } | null>(null);
+
+  // Set when "We're done for today" is chosen: the summary's heading takes focus when it appears.
+  const focusSummary = useRef(false);
+  const doneToday = () => {
+    focusSummary.current = true;
+  };
+
   const asked = resolveItem(agenda, path[0]);
   // Until every worker has answered, Now is not the whole of it: it is shown as loading rather than built and then rearranged.
   const waiting = !agendaReady && !asked;
@@ -51,7 +62,19 @@ export function Session(props: ExploreProps) {
   // What matters to us takes the place of the item; opening an item from the agenda puts the item back.
   useEffect(() => {
     setChoosing(false);
+    setRecorded(null);
   }, [path[0]]);
+
+  // The finish step's address names a step that is gone once the check-in is recorded (and after a reload): the address says where you are.
+  const staleFinish = path[0] === CHECKIN_FINISH && !asked && !recorded && agendaReady;
+  useEffect(() => {
+    if (staleFinish) location.replace("#/decide");
+  }, [staleFinish]);
+
+  // The tab names the moment, as it names every place.
+  useEffect(() => {
+    if (recorded) document.title = "Check-in recorded · Otium";
+  }, [recorded]);
 
   // Undo puts the session back as it was: the count, the shelf, the banner, and the view returns to the item.
   const slot = useRef<{ restore: (() => void) | null } | null>(null);
@@ -72,6 +95,10 @@ export function Session(props: ExploreProps) {
 
   const onMove = (how: MovedOn, who?: Advisor, chose?: string) => {
     if (!item || pending) return;
+    if (item.id === CHECKIN_FINISH && how === "done") {
+      setRecorded({ from: item, before: agenda });
+      return;
+    }
     const was = shelved(parking.parked, item.id);
     const nowWas = progress.nowHeld();
     const moved = item;
@@ -112,9 +139,32 @@ export function Session(props: ExploreProps) {
     return () => clearTimeout(t);
   }, [pending, agenda, go]);
 
+  // After the recorded moment: on to the next thing as moving on always goes, or to the end of the session.
+  const goOn = () => {
+    if (!recorded) return;
+    const next = nextAfter(agenda, recorded.from.id, recorded.before);
+    setRecorded(null);
+    if (next) setLead({ text: whyNext(recorded.from, next), to: next.id });
+    go("decide", next ? decideAt.item(next.id) : decideAt.item(SUMMARY_ID));
+  };
+
+  // Moving on with the dock leaves focus on the new item's heading, not on a button that is gone.
+  const arrived = lead && lead.to === id ? lead.text : null;
+  useEffect(() => {
+    // The recorded moment shows in place of the summary until it is cleared; the heading exists only after that.
+    if (!summing || recorded) return;
+    if (focusSummary.current || (lead && lead.to === undefined)) {
+      focusSummary.current = false;
+      document.getElementById("gd-sum-h")?.focus();
+    }
+  }, [summing, lead, recorded]);
+
   // A check-in is on the agenda when one is due; otherwise one can be started early from here.
   const review = reviewState(plan, props.today);
-  const checkInEarly = (review.state === "soon" || review.state === "ok") && agenda.checkin.length === 0;
+  const recordedToday = checkedInToday(plan, props.today);
+  const checkInEarly = (review.state === "soon" || review.state === "ok") && agenda.checkin.length === 0 && !recordedToday;
+  // While the recorded moment or the summary shows, the agenda marks nothing and offers one way out, not two.
+  const closing = !!recorded || summing;
 
   // Nothing entered yet: any advice would be built from nothing, so there is none to give.
   if (isBlankPlan(plan)) {
@@ -144,7 +194,7 @@ export function Session(props: ExploreProps) {
   }
 
   return (
-    <div className="gd" data-view={(asked || summaryAsked) && path[0] ? "item" : "agenda"}>
+    <div className="gd" data-view={(asked || summaryAsked || recorded) && path[0] ? "item" : "agenda"}>
       <header className="gd-top no-print">
         <div className="gd-top__lead">
           <h1>Decide</h1>
@@ -183,7 +233,7 @@ export function Session(props: ExploreProps) {
       </header>
 
       <div className="gd-layout">
-        <Agenda agenda={agenda} currentId={item?.id ?? null} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} summary={{ href: hrefOf(SUMMARY_ID), current: summing, last: nowIsEmpty(agenda) }} />
+        <Agenda agenda={agenda} currentId={closing ? null : (item?.id ?? null)} hrefOf={hrefOf} done={progress.done} loading={!agendaReady} summary={{ href: hrefOf(SUMMARY_ID), current: summing, last: nowIsEmpty(agenda), onGo: doneToday, hidden: closing }} recorded={recordedToday && lastReview(plan) ? new Date(lastReview(plan)!.date) : null} />
         {choosing ? (
           <section className="sec gd-choose no-print" id="gd-choose" aria-labelledby="gd-choose-title">
             <div className="sec__head">
@@ -197,13 +247,23 @@ export function Session(props: ExploreProps) {
             <p className="comment">Every suggestion follows these. Change them any time; the suggestions follow.</p>
             <WhatMatters plan={plan} update={update} result={result} />
           </section>
+        ) : recorded ? (
+          <section className="gd-focus sec" aria-label="Check-in recorded">
+            <a className="gd-back no-print" href="#/decide">
+              <ChevronLeft size={16} aria-hidden /> Agenda
+            </a>
+            <Recorded plan={plan} today={props.today} hasNow={agenda.now.length > 0} save={props.save} onGoOn={goOn} onDone={() => {
+              doneToday();
+              go("decide", decideAt.item(SUMMARY_ID));
+            }} />
+          </section>
         ) : item ? (
           <Focus
             page={{ ...props, update }}
             parking={parking}
             item={item}
             next={next}
-            lead={lead && lead.to === item.id ? lead.text : null}
+            lead={arrived}
             checked={checked}
             onToggle={toggleChecked}
             hrefOf={hrefOf}
