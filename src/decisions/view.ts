@@ -126,6 +126,3 @@ export function snapshotFrom(plan: Plan, today: Date, priced: PricedOptions, rea
     }));
   return { priced, reach, material: [...material], open };
 }
-
-/** Where to send someone to make a decision: the first one open that isn't waiting on another, else the first open. */
-export const nextDecision = (advisor: { open: OpenDecision[] } | null): OpenDecision | null => advisor?.open.find((o) => !o.waiting) ?? advisor?.open[0] ?? null;

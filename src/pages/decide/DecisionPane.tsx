@@ -84,6 +84,30 @@ function CutCount({ goals, leave, lead }: { goals: MetricItem[]; leave: string |
 }
 
 /**
+ * The most you could save a month, asked under the option that needs it. Typed into a draft and kept with a button: the
+ * field saves as you type everywhere else, but here the first digit would set the limit and rule the option out mid-word.
+ * It starts at what you save now, the one figure known to be possible. Outside the option's label, so it isn't part of its name.
+ */
+function CapField({ start, onSet }: { start: number; onSet: (n: number) => void }) {
+  const [value, setValue] = useState(start);
+  return (
+    <div className="gd-opt__cap">
+      <p className="note gd-opt__out">This is more than you save now, and nobody has said how much you could. Say the most you could save a month, and the advisor can weigh it.</p>
+      <span className="gd-opt__capfield">
+        <span>The most we could save a month</span>
+        <NumberField kind="money" label="The most we could save a month" value={value} min={0} width="9rem" onChange={setValue} />
+      </span>
+      <button type="button" className="btn btn--line btn--sm" onClick={() => onSet(value)}>
+        Use this limit
+      </button>
+      <button type="button" className="link" onClick={() => onSet(start)}>
+        No more than we save now
+      </button>
+    </div>
+  );
+}
+
+/**
  * What differs between options: the core on your plan, how often needs last to the end (the bar itself, one verdict),
  * the date; what a worse market cuts is smaller beneath it, and the rest below.
  */
@@ -409,7 +433,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                   const detail = [o.detail, ...(metrics ? extras(metrics) : [])].filter(Boolean).join(" · ");
                   const against = weighing(o.id, metrics);
                   return (
-                    <label key={o.id} className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
+                    <Fragment key={o.id}>
+                    <label className={`gd-opt${picked === o.id ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
                       <input type="radio" name={`gd-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
                       <span className="gd-opt__main">
                         <span className="gd-opt__label">
@@ -421,19 +446,6 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                         {detail && <span className="note">{detail}</span>}
                         {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                         {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
-                        {o.needsCap && (
-                          <span className="gd-opt__cap">
-                            <span className="note gd-opt__out">This is more than you save now, and nobody has said how much you could. Say the most you could save a month, and the advisor can weigh it.</span>
-                            {/* It starts at what you save now: the one figure known to be possible, never a $0 that reads as an answer. */}
-                            <span className="gd-opt__capfield">
-                              <span>The most we could save a month</span>
-                              <NumberField kind="money" label="The most we could save a month" value={Math.round(plan.savings.monthlyContribution)} min={0} width="9rem" onChange={setMaxSaving} />
-                            </span>
-                            <button type="button" className="link" onClick={() => setMaxSaving(Math.round(plan.savings.monthlyContribution))}>
-                              No more than we save now
-                            </button>
-                          </span>
-                        )}
                         {advice.recommended === o.id && o.caveat && <span className="note gd-opt__out">{o.caveat}</span>}
                         {picked === o.id && changes.length > 0 && (
                           <span className="note gd-opt__changes">
@@ -444,6 +456,8 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                       </span>
                       {d.priced && (metrics ? <Figures m={metrics} base={against} objective={plan.objective} /> : <span className="gd-opt__wait note">Working out the figures…</span>)}
                     </label>
+                    {o.needsCap && <CapField start={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
+                    </Fragment>
                   );
                 })}
               </Fragment>

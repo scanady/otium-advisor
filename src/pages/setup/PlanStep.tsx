@@ -103,7 +103,7 @@ export function PlanStep({
             </p>
             <p className="note">{first.why}</p>
             <div className="su-start__actions">
-              <a className="btn btn--primary btn--sm" href={hrefTo("decide", decideAt.item(first.id))}>
+              <a className="btn btn--line btn--sm" href={hrefTo("decide", decideAt.item(first.id))}>
                 Open it in Decide
               </a>
               {first.lever && (

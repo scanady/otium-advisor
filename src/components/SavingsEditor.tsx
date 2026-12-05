@@ -78,7 +78,9 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
     const next = switchDetail(s, "accounts", owner);
     if (next.accounts === s.accounts) return "Each account brings back the accounts you entered before.";
     if (s.detail === "total") return s.balance > 0 ? `Each account splits ${money(s.balance)} into one account of unknown type${owner === "joint" ? ", owned jointly," : ""} for you to divide.` : null;
-    return `Each account turns your three groups into ${next.accounts.length} account${next.accounts.length === 1 ? "" : "s"}; the first has no type yet, for you to divide.`;
+    if (next.accounts.length === 0) return null;
+    const untyped = next.accounts[0].kind === "retirement-other";
+    return `Each account turns your three groups into ${next.accounts.length} account${next.accounts.length === 1 ? "" : "s"}${untyped ? "; the first has no account type yet, for you to set" : ""}.`;
   })();
 
   return (

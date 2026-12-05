@@ -229,8 +229,9 @@ export function App() {
     dirty.current = true;
     planRef.current = offer.before;
     setPlan(offer.before);
+    // Going back to before this change also takes back every later one: each of those gets its own undo step too, newest first.
+    for (const o of offers.filter((o) => o.id >= id).sort((a, b) => b.id - a.id)) o.onUndo?.();
     setOffers((all) => all.filter((o) => o.id < id));
-    offer.onUndo?.();
     // The button that was pressed is gone: keep the place in the page rather than dropping to its start.
     document.getElementById("main")?.focus({ preventScroll: true });
     },

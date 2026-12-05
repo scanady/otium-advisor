@@ -119,7 +119,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   const summary =
     p.benefit > 0
       ? [money(p.benefit), p.premium ? `${money(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ")
-      : "Not counted until it has a death benefit";
+      : [p.premium ? `${money(p.premium)} a year` : null, "no death benefit yet"].filter(Boolean).join(" · ");
 
   return (
     <div className="pol__card">
@@ -197,19 +197,22 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
       </div>
       )}
 
-      <Outlook policy={p} outlook={outlook} />
+      <Outlook policy={p} outlook={outlook} couple={plan.people.length > 1} />
     </div>
   );
 }
 
 /** What the engine makes of the plan for this policy. The engine's figure is in today's dollars; the typed benefit is not raised for prices. */
-function Outlook({ policy, outlook }: { policy: Policy; outlook?: PolicyOutlook }) {
-  if (policy.benefit <= 0) return <p className="pol__outlook">Not counted in the plan until it has a death benefit.</p>;
+function Outlook({ policy, outlook, couple }: { policy: Policy; outlook?: PolicyOutlook; couple: boolean }) {
+  // The premium is a cost in the plan either way; only the payout waits for a figure.
+  if (policy.benefit <= 0) return <p className="pol__outlook">Its premium is counted; the payout isn't until you enter the death benefit.</p>;
   if (!outlook) return null;
   if (outlook.pays === null) {
     return (
       <p className="pol__outlook">
-        In the plan as it stands this cover ends before it would pay. It is there in case one of you dies early, which the plan doesn't assume; "If one of you died early" above shows that case.
+        {couple
+          ? `In the plan as it stands this cover ends before it would pay. It is there in case one of you dies early, which the plan doesn't assume; "If one of you died early" above shows that case.`
+          : "In the plan as it stands this cover ends before it would pay: it is there in case of an early death, which the plan doesn't assume. Explore can show that case."}
       </p>
     );
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "./accounts";
-import { advisorSnapshot, advisorView, compareMetrics, decisionMetrics, decisionsFor, heldUp, nextDecision, priceDecisions, recordDecision, standingActions } from "./decisions";
+import { advisorSnapshot, advisorView, compareMetrics, decisionMetrics, decisionsFor, heldUp, priceDecisions, recordDecision, standingActions } from "./decisions";
 import { applyDerived } from "./derive";
 import { checkFigures, figureStatus, listFigures, materiality } from "./figures";
 import { describeChanges } from "./changes";
@@ -113,7 +113,6 @@ describe("decisions", () => {
     const snap = advisorSnapshot(plan, today);
     const all = decisionsFor(plan, today);
     expect(snap.open.length).toBe(all.length);
-    expect(nextDecision(snap)?.key).toBe(snap.open.find((o) => !o.waiting)?.key);
     const steps = nextSteps(advise(plan, project(plan, { today }), today), snap.open);
     // A choice is a decision now, never also a reminder.
     const reminderIds = advise(plan, project(plan, { today }), today).map((r) => r.id);
@@ -242,7 +241,7 @@ describe("edge cases in the decisions", () => {
       { ...newAccount("401k", 0, 100_000), monthlyContribution: 500 },
       { ...newAccount("traditional-ira", 0, 10_000), monthlyContribution: 8_600 / 12 },
     ]);
-    expect(decisionsFor(plan, today).find((x) => x.key === "next-dollar")!.why).not.toMatch(/\$0\.00 IRA/);
+    expect(decisionsFor(plan, today).find((x) => x.key === "next-dollar")!.why).not.toMatch(/\$0(\.00)? IRA/);
   });
 
   it("offers no new date or saving once everyone has stopped working", () => {
@@ -329,6 +328,6 @@ describe("wording and dates, second pass", () => {
     const d = decisionsFor(sample, today).find((x) => x.key === "drawdown")!;
     const { reason } = d.advise(d.options.map((option) => ({ option, metrics: m({}) })), sample.objective);
     expect(reason).toContain("the same");
-    expect(reason).not.toContain("$0.00 more");
+    expect(reason).not.toMatch(/\$0(\.00)? more/);
   });
 });

@@ -951,8 +951,14 @@
 .gd-opt__cap {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px 12px;
+  /* Under the option it belongs to, in line with the option's words rather than its radio. */
+  padding: 2px 16px 10px 52px;
+}
+
+.gd-opt__cap > p {
+  margin: 0;
 }
 
 .gd-opt__cap > .note {

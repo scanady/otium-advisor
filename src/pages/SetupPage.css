@@ -1101,37 +1101,6 @@ label.su-h3 {
   color: var(--ink);
 }
 
-.su-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: su;
-}
-
-.su-list li {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.su-list li > div {
-  display: grid;
-  gap: 2px;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-  color: var(--text);
-}
-
-.su-list b {
-  font-size: var(--text-md);
-}
-
 /* ---------------------------------------------------------------- live destination (aside) */
 
 .su-dest {

@@ -140,10 +140,10 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const share = hasPricedGoal(plan) && spending > 0 ? result.incomeAtFreedom / spending : null;
   const owned = result.assets.reduce((sum, a) => sum + a.equityToday, 0);
   const policies = plan.policies;
-  // A policy with no death benefit pays nothing, so it isn't cover yet.
+  // A policy with no death benefit pays nothing yet, so it isn't cover; its premium is a cost all the same.
   const counted = policies.filter((p) => p.benefit > 0);
   const cover = counted.reduce((sum, p) => sum + p.benefit, 0);
-  const premiums = counted.reduce((sum, p) => sum + p.premium, 0);
+  const premiums = policies.reduce((sum, p) => sum + p.premium, 0);
 
   // Every source of income in freedom, with what it brings a year and when it starts: Social Security and the other incomes alike.
   const nowMonth = monthOf(today.getFullYear(), today.getMonth() + 1);
@@ -158,12 +158,15 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
       // Social Security runs for life; another income says when it stops, if it does.
       until: s.kind === "other" && s.end.type !== "end" ? resolveUntil(s.end, people, freedom) : null,
     }))
+    // Only what pays during freedom: an income that stops before it isn't part of this tab's answer.
+    .filter((x) => x.end > freedom)
     .sort((a, b) => a.start - b.start);
-  // The most that comes in at once: sources start and stop at different times, so it isn't simply their sum.
+  // The most that comes in at once during freedom: sources start and stop at different times, so it isn't simply their sum.
   const peak = sources.reduce<{ amount: number; from: number }>(
     (best, at) => {
-      const amount = sources.filter((x) => x.start <= at.start && at.start < x.end).reduce((sum, x) => sum + x.annual, 0);
-      return amount > best.amount + 0.5 ? { amount, from: at.start } : best;
+      const m = Math.max(at.start, freedom);
+      const amount = sources.filter((x) => x.start <= m && m < x.end).reduce((sum, x) => sum + x.annual, 0);
+      return amount > best.amount + 0.5 ? { amount, from: m } : best;
     },
     { amount: 0, from: freedom },
   );
@@ -271,12 +274,11 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <span className="sr-only">: </span>
                   <span className="mn-hero__figure num">{counted.length > 0 ? estimate(cover) : policies.length > 0 ? "Add a death benefit" : "None counted"}</span>
                 </h2>
-                {counted.length > 0 ? (
+                {policies.length > 0 && (
                   <p className="mn-hero__cover">
-                    {counted.length} {counted.length === 1 ? "policy" : "policies"}, <span className="num">{estimate(premiums)}</span> a year in premiums
+                    {counted.length > 0 ? `${counted.length} ${counted.length === 1 ? "policy" : "policies"}, ` : "Enter a death benefit for it to count as cover. "}
+                    <span className="num">{estimate(premiums)}</span> a year in premiums
                   </p>
-                ) : (
-                  policies.length > 0 && <p className="mn-hero__cover">A policy counts once it has a death benefit.</p>
                 )}
               </div>
               {couple && (
