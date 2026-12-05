@@ -14,7 +14,9 @@ Otium is private by construction: nothing you type leaves your computer. This pa
 
 ## Back up, restore or move your plan
 
-Run these from the project folder.
+**From the app.** Open **Settings** (foot of the sidebar) › **Your plan file**: it shows where the plan is saved, **Download a copy**, **Start over** (a blank plan, with Undo), and the five most recent earlier copies, each with **Restore**. Restoring backs up the current plan first and offers Undo.
+
+**From a terminal.** Run these from the project folder.
 
 **See your backups** (one per start of the app, newest last):
 

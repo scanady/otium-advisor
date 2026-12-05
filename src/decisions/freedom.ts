@@ -1,11 +1,12 @@
 import { project, shiftRetirement } from "../engine";
-import { duration, estimate, money, monthLabel } from "../format";
+import { ageLabel, duration, estimate, money, monthLabel } from "../format";
+import { nameOf } from "../people";
 import { meetsBars } from "./answer";
 import { r2, roundDownShown, roundUpShown, withMonthlySaving } from "./helpers";
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { MOST_TRIM, trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
-import type { Objective } from "../plan";
+import type { Objective, Plan } from "../plan";
 
 /**
  * The freedom decision's advice. A household that already meets both bars keeps what it has, unless another option that
@@ -49,6 +50,16 @@ function advise(ev: Evaluated[], obj: Objective): Advice {
   };
 }
 
+/**
+ * An option's detail, ending in each person's new stop age when moving the date moves more than one person's: the
+ * option's label names one date, so without this the second person's change shows only in "What changes".
+ */
+export function withStopAges(detail: string, plan: Plan, moved: Plan): string {
+  const changed = moved.people.map((p, i) => ({ p, i })).filter(({ p, i }) => p.retireAge !== plan.people[i].retireAge);
+  if (changed.length < 2) return `${detail}.`;
+  return `${detail}; ${changed.map(({ p, i }) => `${nameOf(p, i)} works until ${ageLabel(p.retireAge)}`).join(", ")}.`;
+}
+
 function decide(ctx: DecisionContext): Decision[] {
   const { plan, today, result: r, timeline: t, working, couple } = ctx;
   const out: Decision[] = [];
@@ -67,7 +78,7 @@ function decide(ctx: DecisionContext): Decision[] {
     freedomOptions.push({
       id: "date",
       label: `Freedom in ${monthLabel(r.earliestFreedom)}`,
-      detail: `${duration(shift)} ${shift < 0 ? "sooner" : "later"}, at today's saving: the date it all funds.`,
+      detail: withStopAges(`${duration(shift)} ${shift < 0 ? "sooner" : "later"}, at today's saving: the date it all funds`, plan, shiftRetirement(plan, shift, today)),
       apply: (p) => shiftRetirement(p, shift, today),
       caveat: shift > 0 ? `That's ${duration(shift)} more work for each of you.` : undefined,
     });
@@ -110,7 +121,7 @@ function decide(ctx: DecisionContext): Decision[] {
       freedomOptions.push({
         id: "stretch",
         label: `Save ${maxText(stretch)} a month, freedom in ${monthLabel(at)}`,
-        detail: `The most ${maxFrom}, and the date it all funds then: ${duration(at - t.freedom)} ${at < t.freedom ? "sooner" : "later"}.`,
+        detail: withStopAges(`The most ${maxFrom}, and the date it all funds then: ${duration(at - t.freedom)} ${at < t.freedom ? "sooner" : "later"}`, plan, shiftRetirement(plan, at - t.freedom, today)),
         apply: (p) => shiftRetirement(withMonthlySaving(p, stretch), at - t.freedom, today),
         actions: [savingAction(stretch)],
       });
@@ -125,7 +136,7 @@ function decide(ctx: DecisionContext): Decision[] {
       freedomOptions.push({
         id: "safe-date",
         label: `Freedom in ${monthLabel(t.freedom + shift)}, saving ${money(contribution)} a month`,
-        detail: `${duration(shift)} later: the earliest freedom that meets both your bars.`,
+        detail: withStopAges(`${duration(shift)} later: the earliest freedom that meets both your bars`, plan, shiftRetirement(plan, shift, today)),
         apply: (p) => shiftRetirement(p, shift, today),
         caveat: `That's ${duration(shift)} more work${couple ? " for each of you" : ""}.`,
         reaches: true,
@@ -155,7 +166,7 @@ function decide(ctx: DecisionContext): Decision[] {
     }
   }
   if (working.length && !freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
-    freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: "Each of you works a year more, at today's saving.", apply: (p) => shiftRetirement(p, 12, today) });
+    freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: withStopAges("Each of you works a year more, at today's saving", plan, shiftRetirement(plan, 12, today)), apply: (p) => shiftRetirement(p, 12, today) });
   }
   out.push({
     key: "freedom-date",

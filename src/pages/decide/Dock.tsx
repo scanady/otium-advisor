@@ -69,7 +69,7 @@ function useClearance(els: RefObject<HTMLElement | null>[], rebuilt: unknown) {
   }, [rebuilt]);
 }
 
-/** Whether the viewport is a phone's, where the ticks sit in the page above the button that records. */
+/** Whether the viewport is a phone's, where the ticks sit in the bar with the button that records. */
 function usePhone(): boolean {
   const query = "(max-width: 860px)";
   const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
@@ -85,7 +85,8 @@ function usePhone(): boolean {
 /**
  * What stays at the foot of the item in focus: both of you agreeing and recording it, with the button
  * naming what it applies, and the ways to set it down and move on. On a wide screen the whole of it sticks to the
- * foot; on a phone only the button that records it does, so it takes a slice of the screen and not a quarter.
+ * foot; on a phone the ticks and the button that records it stick together (the ticks never sit far from the button
+ * they unlock), and the note and the ways out stay in the page.
  */
 export function Dock({
   plan,
@@ -107,39 +108,28 @@ export function Dock({
   const [noting, setNoting] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
   const decide = useRef<HTMLSpanElement>(null);
-  const agree = useRef<HTMLDivElement>(null);
   const phone = usePhone();
-  // On a phone the ticks are far above the button: the hint that asks for them takes you there.
-  const toTicks = phone && !agreeDisabled && agreed.some((a) => !a);
   useClearance([dock, decide], signing);
+  const ticks = (
+    <div className="gd-dock__agree" role="group" aria-label="Agreement">
+      {plan.people.map((p, i) => (
+        <label key={i} className="dc-agree">
+          <input
+            type="checkbox"
+            disabled={agreeDisabled}
+            checked={!!agreed[i]}
+            onChange={(e) => onAgree(plan.people.map((_, k) => (k === i ? e.target.checked : !!agreed[k])))}
+          />
+          <span className="dc-agree__who">{couple ? `${nameOf(p, i)} agrees` : "I've decided"}</span>
+        </label>
+      ))}
+    </div>
+  );
   return (
     <div className="gd-dock no-print" ref={dock}>
       {signing && (
         <div className="gd-dock__sign">
-          <div
-            className="gd-dock__agree"
-            role="group"
-            aria-label="Agreement"
-            ref={agree}
-          >
-            {plan.people.map((p, i) => (
-              <label key={i} className="dc-agree">
-                <input
-                  type="checkbox"
-                  disabled={agreeDisabled}
-                  checked={!!agreed[i]}
-                  onChange={(e) =>
-                    onAgree(
-                      plan.people.map((_, k) =>
-                        k === i ? e.target.checked : !!agreed[k],
-                      ),
-                    )
-                  }
-                />
-                {couple ? `${nameOf(p, i)} agrees` : "I've decided"}
-              </label>
-            ))}
-          </div>
+          {!phone && ticks}
           {(noting || note) && (
             <input
               type="text"
@@ -151,9 +141,10 @@ export function Dock({
             />
           )}
           <span className="gd-dock__decide" ref={decide}>
+            {phone && ticks}
             {more}
             {/* On a wide screen the reason it can't be pressed yet is the button's own words ("Each of you ticks…"), so
-                the row stays one line; on a phone the ticks are far above, so the reason sits under it and takes you there. */}
+                the row stays one line; on a phone the ticks are right above the button, so the reason sits under it. */}
             <button
               type="button"
               className="btn gd-dock__button"
@@ -163,29 +154,10 @@ export function Dock({
             >
               {!canDecide && hint && !phone ? hint : decideLabel}
             </button>
-            {phone && hint && toTicks ? (
-              <button
-                type="button"
-                className="gd-dock__hint gd-dock__hint--go link"
-                id="gd-dock-hint"
-                onClick={() => {
-                  const first =
-                    [...(agree.current?.querySelectorAll("input") ?? [])].find(
-                      (i) => !i.checked,
-                    ) ?? agree.current?.querySelector("input");
-                  first?.scrollIntoView({ block: "center" });
-                  first?.focus({ preventScroll: true });
-                }}
-              >
+            {phone && hint && (
+              <span className="gd-dock__hint note" id="gd-dock-hint">
                 {hint}
-              </button>
-            ) : (
-              phone &&
-              hint && (
-                <span className="gd-dock__hint note" id="gd-dock-hint">
-                  {hint}
-                </span>
-              )
+              </span>
             )}
           </span>
         </div>

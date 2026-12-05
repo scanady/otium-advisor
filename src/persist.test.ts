@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSaver, readPlanFile, type SaveReport } from "./persist";
+import { createSaver, planCopyName, readPlanFile, type SaveReport } from "./persist";
 import { samplePlan, type Plan } from "./plan";
 
 const named = (name: string): Plan => ({ ...samplePlan(), people: samplePlan().people.map((p) => ({ ...p, name })) });
@@ -53,6 +53,41 @@ describe("the saver", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(saver.failed).toBe(false);
     expect(reports.at(-1)).toEqual({ state: "saved" });
+  });
+});
+
+describe("flushing the saver", () => {
+  it("resolves only once what was waiting, and what came in while it was sent, has gone", async () => {
+    const sent: string[] = [];
+    const open: (() => void)[] = [];
+    const saver = createSaver(
+      (body) => {
+        sent.push(nameIn(body));
+        return new Promise<void>((resolve) => open.push(resolve));
+      },
+      () => {},
+    );
+    saver.save(named("a"));
+    let done = false;
+    const flushed = saver.flush().then(() => (done = true));
+    saver.save(named("b"));
+    open[0]();
+    await vi.waitFor(() => expect(sent).toEqual(["a", "b"]));
+    expect(done).toBe(false);
+    open[1]();
+    await flushed;
+    expect(done).toBe(true);
+  });
+
+  it("resolves at once with nothing to send", async () => {
+    await createSaver(() => Promise.reject(new Error("never sent")), () => {}).flush();
+  });
+});
+
+describe("a downloaded copy of the plan", () => {
+  it("is named by the local date", () => {
+    expect(planCopyName(new Date(2026, 0, 5, 23, 59))).toBe("otium-plan-2026-01-05.json");
+    expect(planCopyName(new Date(2026, 11, 25))).toBe("otium-plan-2026-12-25.json");
   });
 });
 

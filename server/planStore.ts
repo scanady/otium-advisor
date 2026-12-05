@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
@@ -101,9 +101,16 @@ export async function backUpPlan(target: string, now: Date = new Date()): Promis
   let made: string | null = null;
   const newest = names[names.length - 1];
   if (newest === undefined || (await readFile(path.join(dir, newest), "utf8")) !== text) {
-    made = path.join(dir, `plan-${stamp(now)}.json`);
-    // "wx": never replace an existing backup, even one made in the same second.
-    await writeFile(made, text, { encoding: "utf8", flag: "wx" });
+    // "wx": never replace an existing backup. One made in the same second (a restore and its undo) takes the next free second.
+    for (let second = 0; made === null; second++) {
+      const candidate = path.join(dir, `plan-${stamp(new Date(now.getTime() + second * 1000))}.json`);
+      try {
+        await writeFile(candidate, text, { encoding: "utf8", flag: "wx" });
+        made = candidate;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      }
+    }
     names.push(path.basename(made));
     names.sort();
   }
@@ -111,8 +118,45 @@ export async function backUpPlan(target: string, now: Date = new Date()): Promis
   return made;
 }
 
+/** The date and time a backup's name records (local time, as `stamp` wrote it). */
+function backupDate(name: string): Date {
+  const [y, mo, d, hms] = name.slice("plan-".length, -".json".length).split("-");
+  return new Date(Number(y), Number(mo) - 1, Number(d), Number(hms.slice(0, 2)), Number(hms.slice(2, 4)), Number(hms.slice(4, 6)));
+}
+
+export interface BackupInfo {
+  name: string;
+  /** When it was taken, ISO. */
+  date: string;
+  bytes: number;
+}
+
+/** The backups beside the plan file, newest first. */
+export async function listBackups(target: string): Promise<BackupInfo[]> {
+  const dir = path.join(path.dirname(target), "backups");
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw err;
+  }
+  const out: BackupInfo[] = [];
+  for (const name of names.filter((n) => BACKUP_NAME.test(n)).sort().reverse()) {
+    out.push({ name, date: backupDate(name).toISOString(), bytes: (await stat(path.join(dir, name))).size });
+  }
+  return out;
+}
+
+/** Whether this is a plan file the app can open: JSON with a known version and someone in the household. */
+function isPlan(value: unknown): boolean {
+  const plan = value as { version?: unknown; people?: unknown } | null;
+  return typeof plan === "object" && plan !== null && [2, 3].includes(plan.version as number) && Array.isArray(plan.people) && plan.people.length > 0;
+}
+
 /**
- * Serves GET/PUT /api/plan from a JSON file in the project folder.
+ * Serves /api/plan from a JSON file in the project folder: GET and PUT the plan, GET /info (where the file is and
+ * its backups) and POST /restore (put a backup back as the plan).
  * Dev-server only; the file never leaves the machine.
  *
  * Every response carries the file's revision (ETag). A save says which revision it was based on
@@ -130,6 +174,12 @@ export function planStore(file: string): Plugin {
     }
   };
   let saving: Promise<unknown> = Promise.resolve();
+  /** Runs one change to the file after the ones before it; a failed one must not hold up the next. */
+  const queued = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = saving.then(job);
+    saving = run.catch(() => undefined);
+    return run;
+  };
   return {
     name: "otium-plan-store",
     configureServer(server) {
@@ -143,6 +193,56 @@ export function planStore(file: string): Plugin {
       server.middlewares.use("/api/plan", async (req, res) => {
         if (!isLocalRequest(req)) return fail(res, 403, "Local requests only.");
         try {
+          const route = new URL(req.url ?? "/", "http://localhost").pathname;
+          const allow = (methods: string) => {
+            res.setHeader("Allow", methods);
+            return fail(res, 405, "Method not allowed.");
+          };
+          if (route === "/info") {
+            if (req.method !== "GET") return allow("GET");
+            const root = server.config?.root ?? process.cwd();
+            return send(res, 200, JSON.stringify({ file: path.relative(root, target).split(path.sep).join("/"), backups: await listBackups(target) }));
+          }
+          if (route === "/restore") {
+            if (req.method !== "POST") return allow("POST");
+            if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
+            const body = await readBody(req);
+            if (body === null) return fail(res, 413, "Request is too large.");
+            let name: unknown;
+            try {
+              name = (JSON.parse(body) as { name?: unknown }).name;
+            } catch {
+              return fail(res, 400, "Not valid JSON.");
+            }
+            // Only a backup's own name: no folders, no other file.
+            if (typeof name !== "string" || !BACKUP_NAME.test(name)) return fail(res, 400, "Not the name of a backup.");
+            const basedOn = req.headers["if-match"];
+            return await queued(async () => {
+              let text: string;
+              try {
+                text = await readFile(path.join(path.dirname(target), "backups", name), "utf8");
+              } catch (err) {
+                if ((err as NodeJS.ErrnoException).code === "ENOENT") return fail(res, 404, "That backup is gone.");
+                throw err;
+              }
+              let parsed: unknown = null;
+              try {
+                parsed = JSON.parse(text);
+              } catch {
+                // Falls through to the same refusal as a file that isn't a plan.
+              }
+              if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Otium can open.");
+              const current = await read();
+              if (basedOn !== undefined && basedOn !== revisionOf(current)) {
+                return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; restoring from here would overwrite it.", { ETag: revisionOf(current) });
+              }
+              // What is there now is kept first, so a restore can itself be undone by restoring that.
+              await backUpPlan(target);
+              await writeAtomically(target, text);
+              return send(res, 204, "", { ETag: revisionOf(text) });
+            });
+          }
+          if (route !== "/") return fail(res, 404, "Not found.");
           if (req.method === "GET") {
             const text = await read();
             if (text === null) return fail(res, 404, "No saved plan yet.", { ETag: revisionOf(null) });
@@ -152,18 +252,16 @@ export function planStore(file: string): Plugin {
             if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
             const body = await readBody(req);
             if (body === null) return fail(res, 413, "Plan is too large to save.");
-            let parsed: { version?: unknown; people?: unknown };
+            let parsed: unknown;
             try {
               parsed = JSON.parse(body);
             } catch {
               return fail(res, 400, "Not valid JSON.");
             }
-            if (typeof parsed !== "object" || parsed === null || ![2, 3].includes(parsed.version as number) || !Array.isArray(parsed.people) || parsed.people.length === 0) {
-              return fail(res, 400, "Not a plan file.");
-            }
+            if (!isPlan(parsed)) return fail(res, 400, "Not a plan file.");
             const text = `${JSON.stringify(parsed, null, 2)}\n`;
             const basedOn = req.headers["if-match"];
-            const run = saving.then(async () => {
+            return await queued(async () => {
               const current = await read();
               if (basedOn !== undefined && basedOn !== revisionOf(current)) {
                 return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; saving here would overwrite it.", { ETag: revisionOf(current) });
@@ -171,12 +269,8 @@ export function planStore(file: string): Plugin {
               await writeAtomically(target, text);
               return send(res, 204, "", { ETag: revisionOf(text) });
             });
-            // A failed save must not hold up the next one.
-            saving = run.catch(() => undefined);
-            return await run;
           }
-          res.setHeader("Allow", "GET, PUT");
-          return fail(res, 405, "Method not allowed.");
+          return allow("GET, PUT");
         } catch (err) {
           return fail(res, 500, (err as Error).message);
         }

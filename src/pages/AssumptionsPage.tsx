@@ -2,6 +2,7 @@ import { taxPlan } from "../taxplan";
 import { useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { DEFINITIONS } from "../narrative";
+import { DecidedNote } from "../components/DecidedNote";
 import { NumberField, Segmented } from "../components/fields";
 import { PageTabs } from "../components/PageTabs";
 import { RadioCard, RadioGroup } from "../components/RadioGroup";
@@ -342,6 +343,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
             </div>
             <div className="as-row__input">
               <NumberField kind="percent" label="Share in stocks in freedom" value={plan.investing.stocksAfter} min={0} max={1} onChange={(stocksAfter) => update((p) => ({ ...p, investing: { ...p.investing, stocksAfter } }))} width="8rem" />
+              <DecidedNote plan={plan} decision="mix" />
               <span className="note">
                 {percent(1 - plan.investing.stocksAfter)} bonds. About {rate(mix.ret)} a year after inflation, swinging about {rate(mix.swing)} in a typical year.
               </span>
@@ -369,6 +371,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
               <p className="comment">A guardrail: in a year that starts with savings well behind where the plan expected, wants and wishes are trimmed until they recover. Needs are never touched.</p>
             </div>
             <div className="as-row__input">
+              <DecidedNote plan={plan} decision="guardrail" />
               <Segmented
                 label="Spending guardrail"
                 value={plan.investing.guardrail ? "on" : "off"}

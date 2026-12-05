@@ -11,6 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates, retirementSummary } from "../components/RetirementDates";
 import { DefineFigure } from "../components/answer";
+import { DecidedNote } from "../components/DecidedNote";
 import { AssetsEditor } from "../components/AssetsEditor";
 import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
@@ -233,17 +234,12 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 </h2>
                 {sources.length > 1 && <p className="mn-hero__cover">At its most, {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}, when those sources overlap.</p>}
                 {!blank && share !== null && (
-                  <>
-                    <span className="mn-hero__meter" role="img" aria-label={`Income covers ${share >= 1 ? "all" : percent(share)} of first-year goal spending`}>
-                      <i style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%` }} />
-                    </span>
-                    <p className="mn-hero__cover">
-                      In the first year of freedom it covers {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}).{"\u00a0"}
-                      <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
-                        {DEFINITIONS.income}
-                      </DefineFigure>
-                    </p>
-                  </>
+                  <p className="mn-hero__cover">
+                    In the first year of freedom it covers {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}).{"\u00a0"}
+                    <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
+                      {DEFINITIONS.income}
+                    </DefineFigure>
+                  </p>
                 )}
                 {!blank && share === null && <p className="mn-hero__cover">Add goals to see how much of your spending income covers.</p>}
               </div>
@@ -466,6 +462,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                       mark={67}
                       onChange={(claimAge) => setIncome(s.id, { claimAge })}
                     />
+                    <DecidedNote plan={plan} decision="social-security" />
                   </div>
                   <p className="mn-claimed">
                     <b className="num">{estimate(claimed)}</b>

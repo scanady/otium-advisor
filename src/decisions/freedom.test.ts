@@ -8,6 +8,7 @@ import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecis
 import { meetsBars } from "./answer";
 import { market, metrics } from "./metrics.fixture";
 import { buildContext } from "./context";
+import { withStopAges } from "./freedom";
 import { MOST_TRIM } from "./reach";
 import { decisionsIn } from "./registry";
 import type { Evaluated, Option } from "./types";
@@ -260,5 +261,16 @@ describe("cutting every goal to meet the bars", () => {
     expect(offered(MOST_TRIM)?.label).toContain(`${MOST_TRIM}%`);
     expect(offered(MOST_TRIM + 1)).toBeUndefined();
     expect(offered(96)).toBeUndefined();
+  });
+});
+
+describe("withStopAges", () => {
+  it("names each person's new stop age when more than one date moves, and nothing extra when one does", () => {
+    const plan = samplePlan();
+    const both = { ...plan, people: plan.people.map((p, i) => ({ ...p, name: ["Alex", "Jordan"][i], retireAge: i === 0 ? 60 : 62 })) };
+    const moved = { ...both, people: both.people.map((p, i) => ({ ...p, retireAge: i === 0 ? 67 : 67.5 })) };
+    expect(withStopAges("3 years later", both, moved)).toBe("3 years later; Alex works until 67, Jordan works until 67½.");
+    const one = { ...both, people: both.people.map((p, i) => (i === 0 ? { ...p, retireAge: 61 } : p)) };
+    expect(withStopAges("A year later", both, one)).toBe("A year later.");
   });
 });

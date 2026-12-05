@@ -127,22 +127,6 @@
   color: var(--on-hero-3);
 }
 
-.mn-hero__meter {
-  display: block;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--hero-glass-strong);
-  overflow: hidden;
-}
-
-.mn-hero__meter i {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--hero-btn);
-  transition: width 500ms var(--ease);
-}
-
 .mn-hero__cover {
   font-size: var(--text-base);
   color: var(--on-hero-2);
