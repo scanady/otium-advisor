@@ -37,6 +37,8 @@ interface Props {
   before?: Plan;
   /** The projection of this plan, if the page already has one; otherwise it's worked out here. */
   result?: Result;
+  /** Setup: an asset a goal created starts folded and says where it came from. */
+  foldGoalAssets?: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ interface Props {
  * and owes, what it costs to keep and earns, and whether you'll keep it, sell it, or sell a
  * home and buy a smaller one. The projection shows what each sale or ending would bring.
  */
-export function AssetsEditor({ plan, update, before, result }: Props) {
+export function AssetsEditor({ plan, update, before, result, foldGoalAssets }: Props) {
   const today = useToday();
   const computed = useMemo(() => (result ? null : project(plan, { today, runs: 0, skipEarliest: true })), [plan, result, today]);
   const outlook = (result ?? computed)?.assets ?? [];
@@ -67,6 +69,7 @@ export function AssetsEditor({ plan, update, before, result }: Props) {
               owners={owners}
               patch={(change) => patch(a.id, change)}
               update={update}
+              fromGoals={!!foldGoalAssets && plan.goals.some((g) => g.asset === a.id)}
             />
           </li>
         ))}
@@ -87,6 +90,8 @@ interface CardProps {
   owners: { value: string; label: string }[];
   patch: (change: Partial<Asset>) => void;
   update: UpdatePlan;
+  /** Created by a goal on the setup's goals step: starts folded and says so. */
+  fromGoals?: boolean;
 }
 
 const wasLine = (now: number, was: number | undefined) =>
@@ -97,7 +102,7 @@ const wasLine = (now: number, was: number | undefined) =>
     </small>
   ) : null;
 
-function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: CardProps) {
+function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fromGoals }: CardProps) {
   const info = ASSET_KINDS[a.kind];
   const label = assetLabel(a, plan);
   const later = a.purchaseGoal !== null;
@@ -143,7 +148,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
   const setBorrow = (change: Partial<Borrowing>) => a.borrow && patch({ borrow: { ...a.borrow, ...change } });
   const hasIncome = a.kind !== "home";
   // New, empty assets open for entry; filled-in ones start as a one-line summary.
-  const [open, setOpen] = useState(() => !later && a.value === 0);
+  const [open, setOpen] = useState(() => !later && a.value === 0 && !fromGoals);
   const summary = [
     later ? (purchase ? `bought for ${money(purchase.amount * purchase.count)}` : "bought later") : money(a.value),
     a.loan && a.loan.balance > 0 ? `owes ${money(a.loan.balance)}` : null,
@@ -163,6 +168,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update }: C
           <small>
             {info.label}
             {replaces ? ` · bought when you sell ${assetLabel(replaces, plan)}` : ""}
+            {fromGoals ? " · From your goals" : ""}
             {!open && <span className="ast__summary num"> · {summary}</span>}
           </small>
         </span>

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { CharCount } from "../../components/fields";
 import { RadioCard, RadioGroup } from "../../components/RadioGroup";
 import { AnswerRing, DefineFigure, Sentence } from "../../components/answer";
@@ -6,9 +6,9 @@ import { DifferentPaths } from "../../components/DifferentPaths";
 import { URGENCY_LABEL } from "../../decide/agenda";
 import { decideAt, hrefTo } from "../../routes";
 import { nextDecision } from "../../decisions";
-import { ageAt, firstRetiree, retireMonth } from "../../engine";
-import { ageLabel, dateMonthLong, duration, estimate, monthLabelLong, points } from "../../format";
-import { assumptionsName, DEFINITIONS, movesTitle, onPlanSegments } from "../../narrative";
+import { ageAt, firstRetiree, project, retireMonth } from "../../engine";
+import { ageLabel, dateMonthLong, duration, estimate, fundedPercent, monthLabelLong, points } from "../../format";
+import { assumptionsName, DEFINITIONS, onPlanSegments } from "../../narrative";
 import { hasPricedGoal } from "../../plan";
 import type { PageProps } from "../types";
 
@@ -31,9 +31,10 @@ export function PlanStep({
   update,
   advisor,
   today,
+  openWhatIf,
   notes,
   setNotes,
-}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "advisor" | "today"> & { notes: string; setNotes: (s: string) => void }) {
+}: Pick<PageProps, "plan" | "result" | "levers" | "recs" | "update" | "advisor" | "today" | "openWhatIf"> & { notes: string; setNotes: (s: string) => void }) {
   const next = nextDecision(advisor);
   const t = r.timeline;
   const away = t.freedom - t.start;
@@ -41,7 +42,11 @@ export function PlanStep({
   const recommended: 3 | 6 | 12 = soon ? 3 : 6;
   const priced = hasPricedGoal(plan);
   const lead = firstRetiree(plan.people);
-  const topLevers = levers.slice(0, 3);
+  // The one move that helps most, priced on this plan: its core funded share before and after.
+  const start = priced && r.onPlan.coreCoverage < 1 ? levers.find((l) => l.dFunded >= 0.5) : undefined;
+  const startAfter = useMemo(() => (start ? project(start.lever.apply(plan), { today, runs: 0, skipEarliest: true }).onPlan.coreCoverage : null), [start, plan, today]);
+  const startRec = start ? recs.find((x) => x.leverId === start.lever.id) : undefined;
+  const topLevers = levers.filter((l) => l !== start).slice(0, 2);
   const topRecs = recs.slice(0, 3);
   const cadence = plan.reviews.cadenceMonths;
   // First setup: start on the recommended rhythm; the choice below still overrides it.
@@ -78,7 +83,7 @@ export function PlanStep({
             ) : (
               <p className="su-reveal__status">Add a priced goal to see whether freedom is funded and what it takes.</p>
             )}
-            {r.gap > 0 && <p className="su-reveal__status">Being short at the start is normal; the moves below show how to close it.</p>}
+            {r.gap > 0 && start && <p className="su-reveal__status">Being short at the start is normal. The first thing to look at is below.</p>}
           </div>
           <AnswerRing plan={plan} result={r} size={150} stroke={13} className="su-ring" pctClass="su-ring__pct su-ring__pct--lg" labelClass="su-ring__label" />
         </div>
@@ -93,6 +98,30 @@ export function PlanStep({
         </p>
       )}
 
+      {start && startAfter !== null && (
+        <section className="su-start" aria-labelledby="su-start-title">
+          <h3 className="su-h3" id="su-start-title">
+            Start here
+          </h3>
+          <p className="su-start__move">
+            <b>{start.lever.label}</b>: core funded {fundedPercent(r.onPlan.coreCoverage)} → {fundedPercent(startAfter)}
+          </p>
+          <p className="note">{start.lever.detail} Of the moves priced on your plan, this one helps most.</p>
+          <div className="su-start__actions">
+            <button type="button" className="btn btn--line btn--sm" onClick={() => openWhatIf(start.lever.apply(plan))}>
+              Try it in Explore
+            </button>
+            {startRec && (
+              <a className="link" href={hrefTo("decide", decideAt.item(startRec.id))}>
+                Decide it
+              </a>
+            )}
+          </div>
+        </section>
+      )}
+
+      <details className="su-more">
+        <summary>The figures behind it</summary>
       {priced && <DifferentPaths plan={plan} movePlan={plan} result={r} advisor={advisor} today={today} />}
 
       <div className="su-group">
@@ -120,7 +149,7 @@ export function PlanStep({
 
       {topLevers.length > 0 && (
         <div className="su-group">
-          <h3 className="su-h3">{movesTitle(topLevers.length)}</h3>
+          <h3 className="su-h3">{topLevers.length === 1 ? "Another move" : "Other moves"}</h3>
           <ol className="su-list">
             {topLevers.map((l) => (
               <li key={l.lever.id}>
@@ -160,6 +189,8 @@ export function PlanStep({
           </a>
         </p>
       )}
+
+      </details>
 
       <div className="su-group">
         <h3 className="su-h3">How often will you check in?</h3>

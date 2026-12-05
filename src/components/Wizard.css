@@ -203,7 +203,19 @@
   margin-top: 6px;
 }
 
+.wiz__count-title {
+  display: none;
+}
+
+.wiz__reason {
+  flex: 1 1 100%;
+  order: -1;
+  font-size: var(--text-sm);
+  color: var(--grey);
+}
+
 .wiz__nav {
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -287,5 +299,40 @@
 
   .wiz__nav .btn {
     min-height: 44px;
+  }
+}
+
+/* Phone: the step's first question is in the first screen, and Back/Next stay above the tab bar. */
+@media (max-width: 860px) {
+  .wiz {
+    gap: 10px;
+  }
+
+  .wiz__intro,
+  .wiz__progress,
+  .wiz__steps {
+    display: none;
+  }
+
+  .wiz__count-title {
+    display: inline;
+  }
+
+  .wiz__nav {
+    position: sticky;
+    bottom: var(--tabbar, 0px);
+    z-index: 5;
+    margin: 10px -16px -18px;
+    padding: 10px 16px;
+    background: var(--surface);
+    box-shadow: 0 -1px 0 var(--rule);
+  }
+
+  .wiz__nav .btn {
+    flex: 1;
+  }
+
+  html:has(.wiz) {
+    scroll-padding-bottom: calc(var(--tabbar, 0px) + 96px + var(--toast-h, 0px));
   }
 }

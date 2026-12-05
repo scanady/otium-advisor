@@ -3,13 +3,13 @@ import { Wizard, type WizardStep } from "../components/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "../engine";
 import { ageLabel, money, monthLabel, plural, rate } from "../format";
 import { nameOf } from "../people";
-import { placeholderBirthYear } from "../plan";
+import { hasPricedGoal, placeholderBirthYear } from "../plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import type { PageProps } from "./types";
 import { clearDraft } from "./decide/checkin/draft";
 import { useDraft } from "../drafts";
-import { AboutStep } from "./setup/AboutStep";
+import { AboutStep, missingWords } from "./setup/AboutStep";
 import { CautionStep } from "./setup/CautionStep";
 import { CostsStep } from "./setup/CostsStep";
 import { FreedomStep } from "./setup/FreedomStep";
@@ -27,7 +27,7 @@ const STEP_COUNT = SETUP_STEPS.length;
 
 /* ---------------------------------------------------------------- the page */
 
-export function SetupPage({ plan, result, update, levers, recs, go, advisor, today, section }: PageProps) {
+export function SetupPage({ plan, result, update, levers, recs, go, advisor, today, section, openWhatIf }: PageProps) {
   const [start] = useState(() => ({ plan: structuredClone(plan), rerun: plan.setupDone && !plan.synthetic }));
   // The step is in the address (`#/setup/about`), so Back and Forward move between steps. It opens where the address says, else where it was left.
   const requested = Math.max(0, setupStepIndex(section));
@@ -78,15 +78,24 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
     if (next === step) return;
     // The step list can jump ahead too; About holds the facts the timeline needs, so it can't be left without them.
     if (step === 1 && next > 1 && missing.length > 0) return;
+    if (step === 3 && next > 3 && !hasPricedGoal(plan)) return;
     if (step === 0 && next > 0) commitWelcome();
     go("setup", SETUP_STEPS[next].id);
   };
 
   const finish = () => {
-    update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today));
+    update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today), { undo: "Your plan is saved" });
     noteDraft.commit();
     rememberStep(null);
     go("overview");
+    // The page we were on is gone: focus Overview's first heading once it is there.
+    let tries = 0;
+    const focusHeading = () => {
+      const h = document.querySelector<HTMLElement>("#main h1");
+      if (h && !location.hash.startsWith("#/setup")) h.focus({ preventScroll: true });
+      else if (tries++ < 40) setTimeout(focusHeading, 50);
+    };
+    setTimeout(focusHeading, 0);
   };
 
   const income = plan.income.reduce((sum, s) => sum + (isSocialSecurity(s) ? s.amount * socialSecurityFactor(s.claimAge) : s.payout === "once" ? 0 : s.amount), 0);
@@ -99,8 +108,8 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
     people.map((p, i) => nameOf(p, i)).join(" & "),
     `${people.length > 1 ? "ages" : "age"} ${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}`,
     `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}`,
-    `${money(plan.savings.balance)} + ${money(plan.savings.monthlyContribution)}/mo`,
-    income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "None counted yet",
+    `${money(plan.savings.balance)} invested + ${money(plan.savings.monthlyContribution)}/mo${plan.assets.length > 0 ? ` · ${plan.assets.length} ${plural(plan.assets.length, "asset", "assets")} owned` : ""}`,
+    income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year in freedom`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "No freedom income yet",
     `${costsOn} of ${plan.baseline.length} included`,
     `${preset?.label ?? "Custom"} · ${rate(plan.assumptions.withdrawalTax)} tax`,
     undefined,
@@ -108,7 +117,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
   const steps: WizardStep[] = SETUP_STEPS.map((s, i) => ({ id: s.id, title: s.title, summary: summaries[i] }));
 
   const nextLabel = step < STEP_COUNT - 1 ? `Next: ${SETUP_STEPS[step + 1].title}` : "Finish setup";
-  const body: { heading: string; lead: ReactNode; content: ReactNode; next: string; disabled?: boolean } = (() => {
+  const body: { heading: string; lead: ReactNode; content: ReactNode; next: string; disabled?: boolean; reason?: string } = (() => {
     switch (step) {
       case 0:
         return {
@@ -121,9 +130,10 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
         return {
           heading: couple ? "About each of you" : "About you",
           lead: "Names and birthdays set the timeline: when freedom can start, when Medicare begins at 65, when Social Security can begin.",
-          content: <AboutStep plan={plan} update={update} today={today} yearText={yearText} setYearText={setYearText} yearOk={yearOk} missing={missing} />,
+          content: <AboutStep plan={plan} update={update} today={today} yearText={yearText} setYearText={setYearText} yearOk={yearOk} />,
           next: nextLabel,
           disabled: missing.length > 0,
+          reason: missing.length > 0 ? `To continue, ${missingWords(people, missing)}.` : undefined,
         };
       case 2:
         return {
@@ -136,8 +146,10 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
         return {
           heading: "What should freedom hold?",
           lead: "Pick what belongs in your freedom and give each a rough cost in today's dollars; you can refine any of it later.",
-          content: <GoalsStep plan={plan} update={update} />,
+          content: <GoalsStep plan={plan} update={update} spendingAtFreedom={result.spendingAtFreedom} />,
           next: nextLabel,
+          disabled: !hasPricedGoal(plan),
+          reason: "To continue, give at least one goal a cost: the plan can't tell what freedom costs without one.",
         };
       case 4:
         return {
@@ -171,7 +183,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
         return {
           heading: "Here's your plan",
           lead: couple ? "This is where the two of you stand today. Look it over together before you finish." : "This is where you stand today. Look it over before you finish.",
-          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} advisor={advisor} today={today} notes={notes} setNotes={noteDraft.set} />,
+          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} advisor={advisor} today={today} openWhatIf={openWhatIf} notes={notes} setNotes={noteDraft.set} />,
           next: "Finish setup",
         };
     }
@@ -189,7 +201,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
       exitLabel="Finish later"
       heading={body.heading}
       lead={body.lead}
-      next={{ label: body.next, onClick: () => (step === STEP_COUNT - 1 ? finish() : goStep(step + 1)), disabled: body.disabled }}
+      next={{ label: body.next, onClick: () => (step === STEP_COUNT - 1 ? finish() : goStep(step + 1)), disabled: body.disabled, reason: body.reason }}
     >
       {body.content}
     </Wizard>

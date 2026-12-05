@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect } from "react";
 import { ImportExport } from "../../components/ImportExport";
 import { SavingsEditor } from "../../components/SavingsEditor";
@@ -17,11 +18,15 @@ export function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   return (
     <>
       <ImportExport plan={plan} update={update} />
-      <SavingsEditor plan={plan} update={update} />
+      <SavingsEditor plan={plan} update={update} detailAfterFirst />
       <h3 className="su-h3">Your home and anything else you own</h3>
-      <AssetsEditor plan={plan} update={update} />
-      <h3 className="su-h3">Life insurance</h3>
-      <PoliciesEditor plan={plan} update={update} />
+      <AssetsEditor plan={plan} update={update} foldGoalAssets />
+      <details className="su-fold" open={plan.policies.length > 0}>
+        <summary>
+          Life cover, if you have it <ChevronDown size={16} strokeWidth={1.8} aria-hidden />
+        </summary>
+        <PoliciesEditor plan={plan} update={update} />
+      </details>
     </>
   );
 }

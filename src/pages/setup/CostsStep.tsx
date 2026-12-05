@@ -2,7 +2,7 @@ import { HandHeart, HeartPulse, Stethoscope, Umbrella, type LucideIcon } from "l
 import { AnnualAmount, Field, NumberField } from "../../components/fields";
 import { Switch } from "../../components/Switch";
 import { type Result } from "../../engine";
-import { estimate } from "../../format";
+import { estimate, money } from "../../format";
 import { BASELINE_INFO, BASELINE_ORDER, defaultBaseline, type BaselineCost, type BaselineId, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
 
@@ -33,7 +33,7 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
               <span className="su-cost__icon" aria-hidden>
                 <Icon size={20} strokeWidth={1.75} />
               </span>
-              <h4 className="su-cost__label">{info.label}</h4>
+              <h3 className="su-cost__label">{info.label}</h3>
               <Switch checked={b.enabled} onChange={(enabled) => patch(b.id, { enabled })} label={`Include ${info.label}`} />
             </div>
             <p className="su-cost__explain">{info.explain}</p>
@@ -63,7 +63,11 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
               <p className="su-cost__off">Left out. The plan won't count this.</p>
             )}
             <div className="su-cost__foot">
-              {b.enabled && avg > 0 && <span className="su-cost__avg">about {estimate(avg)} a year on average</span>}
+              {b.enabled && avg > 0 && (
+                <span className="su-cost__avg">
+                  {info.unit === "share" ? "" : `${money(b.amount)} a year${n > 1 ? " each" : ""} while it applies: `}about {estimate(avg)} a year averaged over freedom
+                </span>
+              )}
               <span className={`tag${changed ? " tag--soon" : ""}`}>{changed ? "Changed by you" : "Kept as suggested"}</span>
               {changed && (
                 <button type="button" className="link" onClick={() => patch(b.id, { enabled: d.enabled, amount: d.amount, startAge: d.startAge, years: d.years })}>

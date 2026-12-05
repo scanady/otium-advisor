@@ -29,6 +29,8 @@ interface Props {
   update: UpdatePlan;
   /** The plan before this session, to show "was" beside balances (check-in). */
   before?: Plan;
+  /** Setup: don't ask how much detail until the first account is added. */
+  detailAfterFirst?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * or each account with its type, owner, balance and monthly contribution. The projection
  * uses the totals; the types feed the tax mix, the tax estimate and the guidance.
  */
-export function SavingsEditor({ plan, update, before }: Props) {
+export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props) {
   const s = plan.savings;
   const set = (f: (s: Savings) => Savings) => update((p) => setSavings(p, f));
   const owners = [...plan.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
@@ -45,6 +47,7 @@ export function SavingsEditor({ plan, update, before }: Props) {
 
   return (
     <div className="sav">
+      {!(detailAfterFirst && s.detail === "accounts" && s.accounts.length === 0) && (
       <div className="sav__mode">
         <span className="sav__mode-label">How much detail?</span>
         <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={(d) => set((x) => switchDetail(x, d))} />
@@ -56,6 +59,7 @@ export function SavingsEditor({ plan, update, before }: Props) {
               : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
         </span>
       </div>
+      )}
 
       {s.detail === "total" && (
         <div className="sav__total">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "../../components/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
 import { AnnualField, Field } from "../../components/fields";
@@ -8,6 +8,20 @@ import { type Person, type Plan } from "../../plan";
 import type { UpdatePlan } from "../types";
 import { MONTHS, birthYearOk } from "./shared";
 
+/** What is still missing, named: "add Jordan's birth year and a name for the second person". */
+export function missingWords(people: Person[], missing: string[]): string {
+  const parts = missing.map((key) => {
+    const [what, at] = key.split(" ");
+    const i = Number(at);
+    const named = people[i]?.name.trim();
+    if (what === "name") return people.length > 1 ? `a name for the ${i === 0 ? "first" : "second"} person` : "your name";
+    const who = named ? `${named}'s` : people.length > 1 ? `the ${i === 0 ? "first" : "second"} person's` : "your";
+    return `${who} four-digit birth year`;
+  });
+  const last = parts.pop();
+  return `add ${parts.length ? `${parts.join(", ")} and ${last}` : last}`;
+}
+
 export function AboutStep({
   plan,
   update,
@@ -15,7 +29,6 @@ export function AboutStep({
   yearText,
   setYearText,
   yearOk,
-  missing,
 }: {
   plan: Plan;
   update: UpdatePlan;
@@ -23,8 +36,12 @@ export function AboutStep({
   yearText: string[];
   setYearText: (f: (t: string[]) => string[]) => void;
   yearOk: (i: number) => boolean;
-  missing: string[];
 }) {
+  // A new household starts as "Person 1" and "Person 2": not names. Clear them so the fields ask, and the gate and avatars know nobody is named yet.
+  useEffect(() => {
+    if (plan.setupDone || !plan.people.some((p) => /^Person [12]$/.test(p.name))) return;
+    update((p) => ({ ...p, people: p.people.map((x) => (/^Person [12]$/.test(x.name) ? { ...x, name: "" } : x)) }));
+  }, []);
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   const setPerson = (i: number, patch: Partial<Person>) => update((p) => ({ ...p, people: p.people.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
   const couple = plan.people.length > 1;
@@ -43,6 +60,7 @@ export function AboutStep({
               <input
                 className="text-input"
                 value={person.name}
+                placeholder={couple ? (i === 0 ? "For example, Alex" : "For example, Sam") : "For example, Alex"}
                 autoComplete="given-name"
                 maxLength={40}
                 aria-label={couple ? `First name, person ${i + 1}` : "First name"}
@@ -106,11 +124,6 @@ export function AboutStep({
           </fieldset>
         ))}
       </div>
-      {missing.length > 0 && (
-        <p className="su-need" role="status">
-          {couple ? "To continue, add a name and a four-digit birth year for each of you." : "To continue, add your name and a four-digit birth year."}
-        </p>
-      )}
     </>
   );
 }

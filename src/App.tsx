@@ -37,7 +37,7 @@ import { useProjection } from "./useProjection";
 const routeFromHash = (): Route & { missing: boolean } => {
   let { route, canonical } = parseHash(location.hash);
   // Set up always opens on a step: `#/setup` goes to where the household left off, as `#/setup/<step>`.
-  if (route.page === "setup" && setupStepIndex(route.section) < 0) {
+  if (route.page === "setup" && route.section === null) {
     const id = SETUP_STEPS[resumeStep()].id;
     route = { page: "setup", path: [id], section: id };
     canonical = `#/setup/${id}`;
@@ -45,7 +45,7 @@ const routeFromHash = (): Route & { missing: boolean } => {
   if (canonical) history.replaceState(history.state, "", canonical);
   const [first] = (canonical ?? location.hash).replace(/^#\/?/, "").split("/").filter(Boolean);
   const tabs = route.page === "goals" ? GOALS_TABS : route.page === "money" ? MONEY_TABS : route.page === "years" ? YEARS_TABS : route.page === "assumptions" ? ASSUMPTION_TABS : null;
-  const missing = (first !== undefined && !PAGES.some((p) => p.id === first)) || (tabs !== null && route.section !== null && !tabs.some((t) => t.id === route.section));
+  const missing = (first !== undefined && !PAGES.some((p) => p.id === first)) || (route.page === "setup" && route.section !== null && setupStepIndex(route.section) < 0) || (tabs !== null && route.section !== null && !tabs.some((t) => t.id === route.section));
   return { ...route, missing };
 };
 

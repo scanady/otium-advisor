@@ -233,7 +233,7 @@ function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
     return (
       <p className="ov-last">
         <a className="link" href="#/decide">
-          Last check-in {dateLong(new Date(last!.date))}: {last!.changes[0] ?? "nothing changed"}. Next around {dateLong(s.due)}.
+          {last!.kind === "setup" ? `Set up ${dateLong(new Date(last!.date))}` : `Last check-in ${dateLong(new Date(last!.date))}: ${last!.changes[0] ?? "nothing changed"}`}. Next check-in around {dateLong(s.due)}.
         </a>
       </p>
     );
@@ -316,7 +316,7 @@ export function OverviewPage(props: PageProps) {
   if (isBlankPlan(plan)) {
     return (
       <div className="stack ov">
-        <h1 className="sr-only">Overview</h1>
+        <h1 className="sr-only" tabIndex={-1}>Overview</h1>
         <section className="sec ov-empty" aria-labelledby="ov-empty-title">
           <h2 className="sec__title" id="ov-empty-title">
             Nothing to plan yet
@@ -337,7 +337,7 @@ export function OverviewPage(props: PageProps) {
 
   return (
     <div className="stack ov" data-settling={settling ? "" : undefined}>
-      <h1 className="sr-only">Overview</h1>
+      <h1 className="sr-only" tabIndex={-1}>Overview</h1>
       <SessionPrompt plan={plan} today={today} />
       <div className="grid ov-top">
         <Destination plan={plan} basis={dirty ? draft : plan} r={r} dirty={dirty} today={today} />
