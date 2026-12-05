@@ -30,8 +30,8 @@ export interface Route {
   section: string | null;
 }
 
-/** Steps of the old guided session that were set-up rather than decisions: now the session's header and the figures on its agenda. */
-const SETTINGS_STEPS = ["choose", "figures"];
+/** The old guided session's set-up step: now the session's header. (Its other one, `figures`, is an item on the agenda at the same address.) */
+const CHOOSE = "choose";
 
 /**
  * Addresses from before Decide became one session: they keep working, rewritten to where the same
@@ -47,10 +47,10 @@ export function legacyRedirect(segments: string[]): string | null {
   if (section === "session") {
     // `session/<stage>/<decision>`: the decision; `session/<stage>`: the stage, which opens on its first open decision.
     const [stage, key] = rest;
-    return key ? `decide/${key}` : stage && !SETTINGS_STEPS.includes(stage) ? `decide/${stage}` : "decide";
+    return key ? `decide/${key}` : stage && stage !== CHOOSE ? `decide/${stage}` : "decide";
   }
   // The tabs of the old page: the review and the check-in are on the agenda now, and `next` is the agenda.
-  if (section === "next" || section === "review" || section === "journal" || SETTINGS_STEPS.includes(section)) return "decide";
+  if (section === "next" || section === "review" || section === "journal" || section === CHOOSE) return "decide";
   return null;
 }
 

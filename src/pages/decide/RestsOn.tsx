@@ -19,13 +19,10 @@ export function RestsOn({ checks, plan, update, today, hrefOf }: { checks: Check
   const shown = checks.slice(0, SHOWN);
   const more = checks.length - shown.length;
   return (
-    <section className="gd-rests" aria-label="Figures this rests on">
-      <p>
-        <b>
-          This rests on {checks.length} {plural(checks.length, "figure", "figures")} you haven't checked.
-        </b>{" "}
-        If one is off, the suggestion may change.
-      </p>
+    <details className="gd-rests">
+      <summary>
+        It rests on {checks.length} {plural(checks.length, "figure", "figures")} you haven't checked. If one is off, the suggestion may change.
+      </summary>
       <ul>
         {shown.map((c) => {
           const fig = c.figure ? figures.get(c.figure) : undefined;
@@ -59,6 +56,6 @@ export function RestsOn({ checks, plan, update, today, hrefOf }: { checks: Check
           Check {more} more
         </a>
       )}
-    </section>
+    </details>
   );
 }

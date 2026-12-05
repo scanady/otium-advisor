@@ -43,6 +43,20 @@ describe("the end of a session", () => {
     expect(waiting[0].questions[0].answered).toBe(true);
   });
 
+  it("opens with a check-in recorded today, and not one from an earlier day", () => {
+    const plan = samplePlan();
+    const record = { id: "r9", date: today.toISOString(), kind: "check-in" as const, changes: ["Savings is now $10,000."], notes: "Ask about the roof.", snapshot: plan.reviews.history[0]?.snapshot as never };
+    const withToday = { ...plan, reviews: { ...plan.reviews, history: [...plan.reviews.history, record] } };
+    const s = buildSummary(withToday, agendaFor(withToday), NOTHING_PARKED, today, {});
+    expect(s.checkin?.changes).toEqual(["Savings is now $10,000."]);
+    expect(s.checkin?.notes).toBe("Ask about the roof.");
+    expect(s.checkin?.next).toBeInstanceOf(Date);
+    expect(isQuiet(s)).toBe(false);
+
+    const older = { ...withToday, reviews: { ...withToday.reviews, history: [...plan.reviews.history, { ...record, date: new Date(2026, 9, 1).toISOString() }] } };
+    expect(buildSummary(older, agendaFor(older), NOTHING_PARKED, today, {}).checkin).toBeNull();
+  });
+
   it("knows Now is empty only when nothing is in it", () => {
     expect(nowIsEmpty({ ...agendaFor(samplePlan()), now: [], checkin: [] })).toBe(true);
     expect(nowIsEmpty(agendaFor(samplePlan()))).toBe(false);

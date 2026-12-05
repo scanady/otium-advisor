@@ -32,7 +32,16 @@ export interface LookAgain {
   on: string;
 }
 
+/** The check-in recorded today: what it changed, the note left, and when the next one is. */
+export interface CheckinToday {
+  changes: string[];
+  notes: string;
+  next: Date | null;
+}
+
 export interface Summary {
+  /** The check-in recorded today, if there was one. */
+  checkin: CheckinToday | null;
   decided: DecidedToday[];
   /** Reminders dealt with today. */
   handled: AgendaItem[];
@@ -68,14 +77,19 @@ export function buildSummary(plan: Plan, agenda: Agenda, parked: Parked, today: 
   const lookAgain: LookAgain[] = [];
   for (const d of decided) if (d.item?.revisitOn) lookAgain.push({ what: d.item.label, on: d.item.revisitOn });
   const review = reviewState(plan, today);
-  if (review.state === "soon" || review.state === "ok") lookAgain.push({ what: "Check-in", on: isoDay(review.due) });
+  const done = plan.reviews.history.filter((r) => r.kind === "check-in").at(-1);
+  const checkedIn = !!done && isoDay(new Date(done.date)) === day;
+  // A check-in recorded today names the next one in the summary's first line; it isn't listed again here.
+  if (!checkedIn && (review.state === "soon" || review.state === "ok")) lookAgain.push({ what: "Check-in", on: isoDay(review.due) });
   lookAgain.sort((a, b) => a.on.localeCompare(b.on));
 
-  return { decided, handled, todos: standingActions(plan).filter((t) => !t.action.done || t.action.done === day), waiting, lookAgain };
+  const checkin: CheckinToday | null = checkedIn ? { changes: done.changes, notes: done.notes, next: review.state === "setup" ? null : review.due } : null;
+
+  return { checkin, decided, handled, todos: standingActions(plan).filter((t) => !t.action.done || t.action.done === day), waiting, lookAgain };
 }
 
 /** Whether there is nothing at all to say about the session. */
-export const isQuiet = (s: Summary) => !s.decided.length && !s.handled.length && !s.todos.length && !s.waiting.length && !s.lookAgain.length;
+export const isQuiet = (s: Summary) => !s.checkin && !s.decided.length && !s.handled.length && !s.todos.length && !s.waiting.length && !s.lookAgain.length;
 
 /** Whether nothing is left in Now (and no check-in step is waiting): the session has reached its end. */
 export const nowIsEmpty = (a: Agenda) => a.now.length === 0 && a.checkin.every((i) => i.state === "done");

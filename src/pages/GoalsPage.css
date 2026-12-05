@@ -25,6 +25,24 @@
   z-index: -1;
 }
 
+/* Two halves on a wide screen: what freedom costs, and what the plan funds of it. */
+.ge-hero {
+  display: grid;
+  gap: 22px 56px;
+}
+
+@media (min-width: 1100px) {
+  .ge-hero {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: end;
+  }
+}
+
+.ge-hero__tiers {
+  display: grid;
+  gap: 8px;
+}
+
 .ge-hero__figures {
   display: flex;
   flex-wrap: wrap;
@@ -158,6 +176,12 @@
   margin-top: 12px;
 }
 
+.ge-tierhead__why {
+  margin: 6px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
 /* ------------------------------------------------------------ tier widgets */
 
 .ge-tiers {
@@ -280,7 +304,7 @@
   flex: 1;
   height: 10px;
   border-radius: var(--radius-pill);
-  background: var(--tier-soft);
+  background: var(--wash-2);
   overflow: hidden;
 }
 
@@ -512,20 +536,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: 4px 14px;
   justify-self: start;
   margin-top: 6px;
-  padding: 5px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--amber-soft);
   font-size: var(--text-xs);
   line-height: var(--lh-body);
-  color: var(--amber);
 }
 
-.ge-goal__flag b {
+/* Each partner's view as their own initial, the same blue and pink as on In your own words. */
+.ge-goal__views {
+  display: inline-flex;
+  gap: 12px;
+}
+
+.ge-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+
+.ge-view b {
   color: var(--ink);
   font-weight: 650;
+}
+
+.ge-goal__flagacts {
+  display: inline-flex;
+  gap: 12px;
+}
+
+/* Where a pointer can hover, the ways to settle a difference show on the row you're on; a keyboard brings them with focus. */
+@media (hover: hover) {
+  .ge-goal:not(:hover, :focus-within, .is-open) .ge-goal__flagacts {
+    opacity: 0;
+  }
 }
 
 .ge-split {

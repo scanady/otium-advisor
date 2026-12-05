@@ -4,6 +4,7 @@ import type { Parking } from "../decide/parking";
 import type { Progress } from "../decide/useAgenda";
 import type { Recommendation } from "../guidance";
 import type { Plan } from "../plan";
+import type { SaveState } from "./decide/checkin/Recorded";
 import type { AdvisorState } from "../useAdvisor";
 
 export interface UpdateOptions {
@@ -56,6 +57,8 @@ export interface PageProps {
   progress: Progress;
   /** The date the model works from: one value for the whole app, refreshed when the day changes. */
   today: Date;
+  /** Whether the plan file is saved, so a moment that says "saved" tells the truth. */
+  save: SaveState;
 }
 
 export interface ExploreProps extends PageProps {

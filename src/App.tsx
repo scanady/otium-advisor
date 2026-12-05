@@ -18,7 +18,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/types";
 import { YEARS_TABS, YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
-import { reviewState } from "./review";
+import { checkedInToday, reviewState } from "./review";
 import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { DecidePage } from "./pages/DecidePage";
@@ -28,7 +28,7 @@ import { UndoToast, type Undoable } from "./components/UndoToast";
 import { useAdvisor } from "./useAdvisor";
 import { KeptDraftsNotice, LoadingPage, RecoveredNotice, StalledNotice, StalledPage } from "./components/Notices";
 import { useDraft } from "./drafts";
-import { dateMonth, dateMonthLong } from "./format";
+import { dateLong, dateMonth } from "./format";
 import { clearUnsaved, readUnsaved, stashUnsaved, type Unsaved } from "./unsaved";
 import { retryFailedWork, useWorkFailure } from "./usePlanJob";
 import { useProjection } from "./useProjection";
@@ -279,10 +279,12 @@ export function App() {
   const { agenda, parking, progress } = useAgenda({ plan, today, advisor, reminders, levers, ready: rankingsReady });
 
   // The sticky outcome bar compares against the plan as it was when the page opened.
-  const [baseline, setBaseline] = useState<{ page: PageId; result: NonNullable<typeof result> } | null>(null);
+  const checkins = plan?.reviews.history.length ?? 0;
+  const [baseline, setBaseline] = useState<{ page: PageId; checkins: number; result: NonNullable<typeof result> } | null>(null);
+  // A recorded check-in starts the comparison afresh: the figures it just took stock of are the new starting point.
   useEffect(() => {
-    if (result && !settling && baseline?.page !== page) setBaseline({ page, result });
-  }, [page, result, settling, baseline?.page]);
+    if (result && !settling && (baseline?.page !== page || baseline.checkins !== checkins)) setBaseline({ page, checkins, result });
+  }, [page, checkins, result, settling, baseline?.page, baseline?.checkins]);
 
   const stalled = useWorkFailure();
   // The plan itself couldn't be opened: nothing to show a frame around, so this one speaks alone.
@@ -303,7 +305,7 @@ export function App() {
 
   // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
   const live = plan && result && agenda ? { plan, result, agenda } : null;
-  const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today } : null;
+  const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save } : null;
   const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
   const review = reviewNow;
   // The one count: what is in Now on Decide. A quiet placeholder until every worker behind it has answered, so it never changes under you.
@@ -362,19 +364,22 @@ export function App() {
               <>
                 <b>Next check-in</b>
                 <span>
-                  {dateMonthLong(review.due)}
+                  {dateLong(review.due)}
                   {review.state === "soon" ? ", coming up" : ""}
                 </span>
-                <a
-                  className="link"
-                  href="#/decide"
-                  onClick={() => {
-                    // Starting one early is the same as one being due: its steps appear on the agenda.
-                    patchDraft(plan!, () => ({}));
-                  }}
-                >
-                  Check in early
-                </a>
+                <span>Last: {dateLong(new Date(review.last.date))}</span>
+                {!checkedInToday(plan!, today) && (
+                  <a
+                    className="link"
+                    href="#/decide"
+                    onClick={() => {
+                      // Starting one early is the same as one being due: its steps appear on the agenda.
+                      patchDraft(plan!, () => ({}));
+                    }}
+                  >
+                    Check in early
+                  </a>
+                )}
               </>
             )}
           </div>
@@ -444,7 +449,7 @@ export function App() {
                   .
                 </p>
               ) : (
-                <OutcomeBar plan={plan} result={result} today={today} baseline={baseline?.page === page ? baseline.result : undefined} />
+                <OutcomeBar plan={plan} result={result} today={today} baseline={baseline?.page === page && baseline.checkins === checkins ? baseline.result : undefined} />
               )}
             </div>
           </div>

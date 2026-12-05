@@ -16,6 +16,7 @@ import { TaxSettings, TaxYears } from "./Figures";
 import { Questions } from "./Questions";
 import { RestsOn } from "./RestsOn";
 import { AdvisorChip } from "./shared";
+import { Behind, BehindPart, Suggestion } from "./ItemParts";
 import type { PageProps } from "../types";
 
 /** The pros an item can be handed to, in the order they are offered. */
@@ -90,7 +91,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
       <div className="gd-dock__set">
         {item.kind === "reminder" && !settled && (
           <button type="button" className="btn" onClick={() => onMove("handled")}>
-            Mark as handled
+            {item.rec?.done ?? "We've dealt with this"}
           </button>
         )}
         {item.kind === "reminder" && settled && (
@@ -103,7 +104,12 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
             Not now
           </button>
         )}
-        {!settled && item.kind !== "figure" && <AskMenu item={item} onAsk={(who) => onMove("asked", who)} />}
+        {!settled && item.kind === "reminder" && item.advisor !== "you" && !item.asked && (
+          <button type="button" className="btn btn--quiet" onClick={() => onMove("asked", item.advisor)}>
+            We'll ask {PROS.find((p) => p.who === item.advisor)?.short ?? "a pro"}
+          </button>
+        )}
+        {!settled && item.kind !== "figure" && !(item.kind === "reminder" && item.advisor !== "you") && <AskMenu item={item} onAsk={(who) => onMove("asked", who)} />}
       </div>
     </>
   );
@@ -152,36 +158,37 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
             </p>
           </div>
         </header>
-        <div className="gd-rec">
-          <p className="gd-finding">{item.rec?.finding ?? item.why}</p>
-          {item.rec?.matters && <p className="comment">{item.rec.matters}</p>}
-          {item.rec?.action && (
-            <p className="gd-action">
-              <b>Recommended:</b> {item.rec.action}
-            </p>
-          )}
-          {item.lever?.lever.apply && (
-            <p>
-              <button type="button" className="btn btn--line btn--sm" onClick={() => onExplore(item.lever!.lever.apply)}>
-                Try it in Explore: {item.lever.lever.label}
-                {Math.abs(item.lever.dFunded) >= 0.5 && <span className="gd-action__fx">{points(item.lever.dFunded)} funded</span>}
-              </button>
-            </p>
-          )}
-        </div>
-        <RestsOn checks={reminderChecks} plan={plan} update={update} today={today} hrefOf={hrefOf} />
-        <Questions item={item} checked={checked} onToggle={onToggle} />
-        {(item.rec?.rule || item.rec?.unseen) && (
-          <details className="gd-caveats">
-            <summary>How sure: {item.rec?.rule ? "rule of thumb" : "priced on your plan"}{item.rec?.unseen ? " · What this can't see" : ""}</summary>
-            {item.rec?.rule && (
-              <p className="note">
-                {item.rec.rule} It isn't priced on your plan, so it says what to look at, not what to choose.
-              </p>
-            )}
-            {item.rec?.unseen && <p className="note">{item.rec.unseen}</p>}
-          </details>
+        <p className="gd-finding">{item.rec?.finding ?? item.why}</p>
+        {item.rec?.matters && <p className="gd-matters">{item.rec.matters}</p>}
+        {item.rec?.action && (
+          <Suggestion
+            sure={item.rec.rule ? { kind: "rule", label: "Rule of thumb", text: "It isn't priced on your plan: it says what to look at, not what to choose." } : null}
+            rests={<RestsOn checks={reminderChecks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}
+            action={
+              item.lever?.lever.apply && (
+                <button type="button" className="btn btn--line btn--sm gd-suggest__try" onClick={() => onExplore(item.lever!.lever.apply)}>
+                  Try it in Explore: {item.lever.lever.label}
+                  {Math.abs(item.lever.dFunded) >= 0.5 && <span className="gd-action__fx">{points(item.lever.dFunded)} funded</span>}
+                </button>
+              )
+            }
+          >
+            <b>Suggested:</b> {item.rec.action}
+          </Suggestion>
         )}
+        <Behind title={item.rec?.action ? "Behind this suggestion" : "Behind this"} open={item.state === "asked"}>
+          {item.rec?.rule && (
+            <BehindPart title="Why it came up">
+              <p className="note">{item.rec.rule}</p>
+            </BehindPart>
+          )}
+          {item.rec?.unseen && (
+            <BehindPart title="What this can't see">
+              <p className="note">{item.rec.unseen}</p>
+            </BehindPart>
+          )}
+          <Questions item={item} checked={checked} onToggle={onToggle} />
+        </Behind>
       </article>
     );
   }

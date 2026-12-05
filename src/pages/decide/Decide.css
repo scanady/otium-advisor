@@ -614,6 +614,12 @@
   padding: 18px 26px 24px;
 }
 
+/* A heading that took focus because the session moved on: a place for the screen reader and the next Tab, not a control, so no ring. */
+.gd-focus h2[tabindex="-1"]:focus,
+#gd-sum-h:focus {
+  outline: none;
+}
+
 .gd-lead {
   display: flex;
   align-items: flex-start;
@@ -686,10 +692,14 @@
   color: var(--grey);
 }
 
-/* The advice: what the plan shows as the headline, why it matters, then what to do, said outright. */
-.gd-rec {
-  display: grid;
-  gap: 8px;
+/* ---- One layout for every item: title, what was found, our suggestion, your choices, behind this, the dock */
+
+.gd-matters {
+  margin: -8px 0 0;
+  max-width: 70ch;
+  font-size: var(--text-md);
+  line-height: var(--lh-body);
+  color: var(--text);
 }
 
 .gd-finding {
@@ -702,18 +712,36 @@
   color: var(--ink);
 }
 
-.gd-action {
-  margin: 4px 0 0;
-  padding: 12px 14px;
+/* Our suggestion: the one tinted block on an item, before the choices it is about. */
+.gd-suggest {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--primary-soft);
   color: var(--ink);
-  font-size: var(--text-base);
+}
+
+.gd-suggest__what {
+  margin: 0;
+  max-width: 75ch;
+  font-size: var(--text-md);
   line-height: var(--lh-body);
 }
 
-.gd-action b {
+.gd-suggest__what b {
   color: var(--primary-ink);
+}
+
+.gd-suggest__sure {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.gd-suggest__try {
+  justify-self: start;
 }
 
 .gd-action__fx {
@@ -722,18 +750,43 @@
   font-weight: 650;
 }
 
-/* How sure it is and what it can't see: one quiet line, open on request. */
-.gd-caveats > summary {
+/* Behind this: one closed fold after the choices, holding everything that used to trail them as separate links. */
+.gd-behind {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.gd-behind > summary {
+  display: inline-flex;
+  align-items: center;
   width: fit-content;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  min-height: 32px;
+  font-size: var(--text-base);
+  font-weight: 650;
   color: var(--primary-ink);
   cursor: pointer;
 }
 
-.gd-caveats > p {
-  margin-top: 6px;
-  max-width: 70ch;
+.gd-behind__body {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.gd-behind__part {
+  display: grid;
+  gap: 4px;
+  max-width: 75ch;
+}
+
+.gd-behind__part h3 {
+  font-size: var(--text-base);
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.gd-behind__part p {
+  margin: 0;
 }
 
 /* A sentence, not a row of flex items: the closing ". You can still…" must wrap with the words before it. */
@@ -1071,46 +1124,13 @@
   color: var(--green-ink);
 }
 
-/* ---- The advisor's view */
-
-.gd-advice {
-  display: grid;
-  gap: 8px;
-}
-
-.gd-advice > p:first-child {
-  font-size: var(--text-md);
-  line-height: var(--lh-body);
-  color: var(--text);
-}
-
-.gd-advice b {
-  color: var(--ink);
-}
-
-/* How sure the suggestion is: one line under it, not a box. */
-.gd-sure-line {
-  margin: 0;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-  color: var(--text);
-}
-
 .gd-follow {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-  font-size: var(--text-base);
-}
-
-.gd-follow ul {
   display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--text-base);
 }
 
 .gd-follow li {
@@ -1131,9 +1151,6 @@
 .gd-help {
   display: grid;
   gap: 12px;
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .gd-help__who {
@@ -1178,6 +1195,7 @@
   align-items: start;
   gap: 12px;
   padding: 10px 12px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
   font-size: var(--text-base);
@@ -1279,15 +1297,12 @@
   color: var(--grey);
 }
 
-.gd-restson {
-  padding: 2px 2px 0;
-}
-
 /* The status line is only there when there is something to say. */
 .gd-live:empty {
   display: none;
 }
 
+/* The way back: on a phone to the agenda; everywhere outside the session (Explore, Questions to ask), where there is no agenda beside you. */
 .gd-back {
   display: none;
   align-items: center;
@@ -1298,6 +1313,10 @@
   font-weight: 600;
   color: var(--primary-ink);
   text-decoration: none;
+}
+
+.dc-hub .gd-back {
+  display: inline-flex;
 }
 
 .gd-progress {
@@ -1428,25 +1447,6 @@
   }
 }
 
-/* ---- Details folded under the advisor's view */
-
-.gd-more > summary {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 24px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
-.gd-more__body {
-  display: grid;
-  gap: 12px;
-  margin-top: 10px;
-}
-
 /* ---- The figures, one row each */
 
 .gd-figrows,
@@ -1525,12 +1525,14 @@
 
 /* ---- The goals, one conversation */
 
+/* White rows with a hairline, like the options: the choices on an item are never grey blocks. */
 .gd-goal {
   display: grid;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--wash);
+  background: var(--surface);
 }
 
 .gd-goal__what {
@@ -1546,57 +1548,78 @@
   color: var(--ink);
 }
 
-.gd-goal__opts {
-  display: flex;
+.gd-views {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  gap: 4px 14px;
 }
 
-.gd-pill {
+.gd-view {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  font-size: var(--text-sm);
+}
+
+.gd-view b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.gd-goal__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.gd-talk > summary {
+  width: fit-content;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
-}
-
-.gd-pill:hover {
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
-}
-
-.gd-pill.is-picked {
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1.5px var(--primary-edge-strong);
   color: var(--primary-ink);
+  cursor: pointer;
 }
 
-.gd-pill input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
+.gd-talk .comment {
+  margin: 6px 0 0;
+  max-width: 70ch;
 }
 
-.gd-pill:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.gd-pill__rec {
-  font-size: var(--text-xs);
+.gd-talk__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--grey);
+}
+
+.gd-agreed {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.gd-agreed p {
+  margin: 0;
+}
+
+.gd-agreed ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.gd-agreed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }
 
 /* ---- Phones: the agenda is the first screen; an item opens full screen */
@@ -1837,23 +1860,15 @@
   }
 }
 
-/* ---- How sure, what it can't see, what it rests on */
+/* ---- How sure, and what it rests on: lines inside the suggestion */
 
-.gd-sure,
-.gd-blind,
-.gd-rests {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+.gd-rests > summary {
+  width: fit-content;
   font-size: var(--text-base);
+  font-weight: 600;
   line-height: var(--lh-body);
-}
-
-.gd-sure p,
-.gd-rests p {
-  margin: 0;
+  color: var(--amber-ink);
+  cursor: pointer;
 }
 
 .gd-sure__tag {
@@ -1872,17 +1887,8 @@
   color: var(--amber-ink);
 }
 
-.gd-blind b,
 .gd-rests b {
   color: var(--ink);
-}
-
-.gd-blind ul {
-  display: grid;
-  gap: 3px;
-  margin: 0;
-  padding-left: 18px;
-  color: var(--text);
 }
 
 .gd-rests ul {
@@ -1917,21 +1923,6 @@
 
 .gd-rests .link {
   justify-self: start;
-}
-
-.gd-goal__sure summary {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 24px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
-.gd-goal__sure p {
-  margin: 4px 0 0;
 }
 
 /* ---- What a decision changed, and taking it back */
