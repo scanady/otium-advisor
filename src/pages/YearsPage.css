@@ -593,3 +593,20 @@ details.yr-foot summary {
 .yr-card.is-worse {
   background: var(--tier-want-soft);
 }
+
+/*
+ * Where the table fits the window it needs no sideways scroll, so its column headings can stick under the outcome
+ * strip (`--topbar-h`, measured in App.tsx) while some fifty rows scroll past. Narrower, the sideways scroll wins.
+ */
+@media (min-width: 1300px) {
+  .yr-scroll {
+    overflow-x: visible;
+  }
+
+  .yr-table thead th {
+    position: sticky;
+    top: var(--topbar-h, 0px);
+    z-index: 2;
+    background: var(--surface);
+  }
+}

@@ -1,4 +1,4 @@
-import { retireMonth, yearOfMonth } from "../engine";
+import { retireMonth, yearOfMonth, type LeverImpact } from "../engine";
 import { itemName } from "./answer";
 import { nowMonthOf } from "./helpers";
 import { decisionsFor } from "./registry";
@@ -109,8 +109,17 @@ const isMoveOption = (key: string, id: string) => !key.startsWith("goal-priority
  * Empty until the options are priced.
  */
 export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Date, limit = 3): Move[] {
+  return rankedMoves(plan, priced, today, limit).map(({ apply: _apply, ...move }) => move);
+}
+
+/** A move that can be tried: the change itself, to lay over any plan. */
+export interface TryMove extends Move {
+  apply: (plan: Plan) => Plan;
+}
+
+function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limit: number): TryMove[] {
   if (!priced) return [];
-  const found: { move: Move; worse: MarketFunds }[] = [];
+  const found: { move: TryMove; worse: MarketFunds }[] = [];
   for (const d of decisionsFor(plan, today)) {
     const at = priced[d.key];
     if (!at || !isMove(d.key)) continue;
@@ -121,10 +130,30 @@ export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Da
     const advice = d.advise(d.options.map((o) => ({ option: o, metrics: at[o.id] ?? null })), plan.objective);
     const pick = advice.recommended ?? advice.shortfall?.compromise ?? null;
     const best = eligible.find((o) => o.id === pick) ?? [...eligible].sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
-    if (best) found.push({ move: { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key }, worse: at[best.id].worse });
+    if (best) found.push({ move: { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! }, worse: at[best.id].worse });
   }
   return found
     .sort((a, b) => compareWorse(a.worse, b.worse))
     .slice(0, limit)
     .map((f) => f.move);
+}
+
+/** The engine levers a decision's moves already cover, so Explore doesn't list the same change twice. */
+const COVERED_LEVERS: Record<string, string[]> = {
+  "freedom-date": ["work-longer", "save-more"],
+  "purchase-timing": ["delay-purchase"],
+  legacy: ["legacy-half"],
+};
+/** Below this many points of core funded a lever changes too little to suggest. */
+const MIN_FUNDED_POINTS = 0.5;
+
+/**
+ * What Explore lists to try: the same moves as `whatYouCanDo` (Decide's own pick per decision, first), then the levers
+ * no decision's move stands for, by their effect on the core funded.
+ */
+export function exploreMoves(plan: Plan, priced: PricedOptions | null, today: Date, levers: LeverImpact[], limit: number): { picks: TryMove[]; more: LeverImpact[] } {
+  const picks = rankedMoves(plan, priced, today, limit);
+  const covered = new Set(picks.flatMap((m) => COVERED_LEVERS[m.key] ?? []));
+  const more = levers.filter((l) => Math.abs(l.dFunded) >= MIN_FUNDED_POINTS && !covered.has(l.lever.id)).slice(0, limit);
+  return { picks, more };
 }

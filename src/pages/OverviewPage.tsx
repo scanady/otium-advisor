@@ -283,7 +283,7 @@ function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | 
 /** The next facilitated session: setup if never done, otherwise the periodic check-in. */
 function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
   const s = reviewState(plan, today);
-  // A check-in that is due is the first row of "Next up", so it is not offered twice.
+  // A due check-in is time-bound and the sidebar card is hidden here, so it is said at the top, not only in "Next up" far below.
   // Nothing due: a quiet trace of the last check-in, which is also what a phone shows (the sidebar card is hidden there).
   if (s.state === "ok") {
     const last = lastReview(plan);
@@ -295,13 +295,14 @@ function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
       </p>
     );
   }
-  if (s.state === "due") return null;
   // On the sample plan the banner above every page already offers setup: one call to action per screen.
   if (s.state === "setup" && plan.synthetic) return null;
   const copy =
     s.state === "setup"
       ? { title: "Make this plan yours", body: "A 20-minute guided session for the two of you: your picture of freedom, your goals, your money and the costs most people forget.", cta: "Set up your plan", href: "#/setup" }
-      : { title: `Check-in coming up in ${dateMonthLong(s.due)}`, body: "Gather your latest balances and a rough total of the last year's spending before you sit down together.", cta: "Check in early", href: "#/decide" };
+      : s.state === "due"
+        ? { title: "Your check-in is due", body: "A short sitting together: update your balances, what changed and your spending, then see where you stand.", cta: "Start the check-in", href: "#/decide" }
+        : { title: `Check-in coming up in ${dateMonthLong(s.due)}`, body: "Gather your latest balances and a rough total of the last year's spending before you sit down together.", cta: "Check in early", href: "#/decide" };
   return (
     <section className={`ov-session ov-session--${s.state}`} aria-labelledby="ov-session-title">
       <div>

@@ -3,7 +3,7 @@ import { duration, estimate, money, monthLabel } from "../format";
 import { meetsBars } from "./answer";
 import { r2, roundDownShown, roundUpShown, withMonthlySaving } from "./helpers";
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
-import { trimGoals } from "./reach";
+import { MOST_TRIM, trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
 import type { Objective } from "../plan";
 
@@ -143,7 +143,7 @@ function decide(ctx: DecisionContext): Decision[] {
         reaches: true,
       });
     }
-    if (trim !== null) {
+    if (trim !== null && trim <= MOST_TRIM) {
       freedomOptions.push({
         id: "safe-trim",
         label: `Spend ${trim}% less on every goal, keep ${monthLabel(t.freedom)}`,

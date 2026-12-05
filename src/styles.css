@@ -3089,3 +3089,28 @@ a.btn {
   overflow: visible;
   white-space: normal;
 }
+
+.toast__short {
+  display: none;
+}
+
+/* Phones: what was left unkept is one slim row (short words, Keep editing, hide), never a block over the page. Discard is where the draft is. */
+@media (max-width: 860px) {
+  .toast--draft {
+    flex-wrap: nowrap;
+  }
+
+  .toast--draft .toast__text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .toast--draft .toast__long,
+  .toast--draft .toast__action:not(.toast__action--icon) {
+    display: none;
+  }
+
+  .toast--draft .toast__short {
+    display: inline;
+  }
+}

@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { samplePlan } from "../plan";
 import { market, metrics } from "./metrics.fixture";
 import { decisionsFor } from "./registry";
-import { effectOf, whatYouCanDo } from "./moves";
+import { effectOf, exploreMoves, whatYouCanDo } from "./moves";
 
 const today = new Date(2026, 11, 2);
 const month = (year: number) => year * 12 + 3;
 const item = (name: string) => ({ id: name, name, funded: 0 });
 
 describe("what you can do now", () => {
-  const plan = samplePlan();
+  // No pay entered, so the only ceiling is three times what is saved now.
+  const plan = { ...samplePlan(), people: samplePlan().people.map((x) => ({ ...x, workIncome: 0 })) };
   const date = decisionsFor(plan, today).find((d) => d.key === "freedom-date")!;
   const [keep, ...others] = [date.options.find((o) => o.current)!, ...date.options.filter((o) => o.apply && !o.current && !o.ruledOut)];
   const short = (year: number) => metrics({ worse: market({ needs: false, core: false, needsFrom: month(year), from: month(year) - 12, cuts: [item("Small trips")] }) });
@@ -51,5 +52,21 @@ describe("what you can do now", () => {
     expect(moves).toEqual([{ key: "freedom-date", option: best.id, label: best.label.replace(/, keep [A-Z][a-z]{2} \d{4}$/, ""), effect: "needs whole", itemId: "freedom-date" }]);
     // Not priced yet: nothing to say.
     expect(whatYouCanDo(plan, null, today)).toEqual([]);
+  });
+
+  it("lists in Explore the same moves in the same order as Overview, then the levers no decision stands for", () => {
+    const [better, best] = others;
+    const priced = { "freedom-date": { [keep.id]: short(2041), [better.id]: short(2044), [best.id]: metrics() } };
+    const roomy = { ...plan, objective: { ...plan.objective, maxMonthlySaving: 100_000 } };
+    const lever = (id: string, dFunded: number) => ({ lever: { id, label: id, detail: "", advisor: "you" as const, apply: (p: typeof plan) => p }, metrics: {} as never, dFunded, dRequiredMonthly: null, dEarliest: null });
+    const levers = [lever("work-longer", 9), lever("save-more", 8), lever("ss-70", 4), lever("lower-fees", 0.1), lever("trim-wants", 2)];
+    const { picks, more } = exploreMoves(roomy, priced, today, levers, 5);
+    const overview = whatYouCanDo(roomy, priced, today, 5);
+    expect(overview.length).toBeGreaterThan(0);
+    expect(picks.map(({ apply: _apply, ...m }) => m)).toEqual(overview);
+    expect(picks.every((m) => typeof m.apply === "function")).toBe(true);
+    // The freedom-date move stands for "work longer" and "save more"; tiny effects are left out.
+    expect(more.map((l) => l.lever.id)).toEqual(["ss-70", "trim-wants"]);
+    expect(exploreMoves(roomy, null, today, levers, 5).picks).toEqual([]);
   });
 });

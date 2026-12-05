@@ -256,7 +256,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     <small> a year</small>
                   </span>
                 </h2>
-                <p className="ge-hero__title ge-hero__title--second">
+                <div className="ge-hero__title ge-hero__title--second">
                   <span className="ge-hero__lead">
                     Nest egg needed{"\u00a0"}
                     <DefineFigure term="Nest egg needed" plan={plan} metric="needed" today={today} onHero>
@@ -264,7 +264,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     </DefineFigure>
                   </span>
                   <span className="ge-hero__figure ge-hero__figure--second num">{estimate(result.requirement.nestEgg)}</span>
-                </p>
+                </div>
               </div>
               <p className="ge-hero__sub">
                 Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}

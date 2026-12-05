@@ -27,11 +27,11 @@ export function ago(from: Date, to: Date): string {
   return `${Math.round(months / 12)} years ago`;
 }
 
-export type Figs = Pick<Snapshot, "coreCoverage" | "coreHolds" | "nestEgg" | "projectedAtFreedom" | "requiredMonthly" | "freedomMonth" | "averageAnnualCost">;
+export type Figs = Pick<Snapshot, "coreCoverage" | "needsHold" | "nestEgg" | "projectedAtFreedom" | "requiredMonthly" | "freedomMonth" | "averageAnnualCost">;
 
 export const figsOf = (r: Result): Figs => ({
   coreCoverage: r.onPlan.coreCoverage,
-  coreHolds: r.odds.markets?.coreHolds ?? null,
+  needsHold: r.odds.markets?.needsHold ?? null,
   nestEgg: r.requirement.nestEgg,
   projectedAtFreedom: r.projectedAtFreedom,
   requiredMonthly: r.requiredMonthly,
@@ -200,10 +200,11 @@ export function Stats({ now, then, thenWord, marketsKnown = true }: { now: Figs;
     },
     {
       id: "holds",
-      label: "Core lasts to the end, in market runs",
-      big: marketsKnown && now.coreHolds !== null ? chancePercent(now.coreHolds) : "",
-      was: then?.coreHolds != null ? chancePercent(then.coreHolds) : undefined,
-      delta: then?.coreHolds != null && marketsKnown && now.coreHolds !== null && <Delta value={(now.coreHolds - then.coreHolds) * 100} format={chanceChange} better="up" immaterial={1} />,
+      label: "Needs last to the end",
+      big: marketsKnown && now.needsHold != null ? chancePercent(now.needsHold) : "",
+      // A check-in made before this was recorded has no figure to compare with.
+      was: then ? (then.needsHold != null ? chancePercent(then.needsHold) : "—") : undefined,
+      delta: then?.needsHold != null && marketsKnown && now.needsHold != null && <Delta value={(now.needsHold - then.needsHold) * 100} format={chanceChange} better="up" immaterial={1} />,
     },
     {
       id: "nest",
