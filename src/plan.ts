@@ -625,6 +625,8 @@ export interface Snapshot {
   coreCoverage: number | null;
   /** 0–1: the share of market histories in which the core held. Null before the freedom answer, and when the histories hadn't run. */
   coreHolds: number | null;
+  /** 0–1: the share of market histories in which needs held to the end. Absent in a record made before it was kept; null when the histories hadn't run. */
+  needsHold?: number | null;
   nestEgg: number;
   projectedAtFreedom: number;
   requiredMonthly: number | null;
@@ -1121,6 +1123,7 @@ function cleanSnapshot(v: unknown, w: string): Snapshot {
     returnBefore: num(w, r, "returnBefore", 0),
     coreCoverage: num(w, r, "coreCoverage", null),
     coreHolds: num(w, r, "coreHolds", null),
+    ...(r.needsHold === undefined ? {} : { needsHold: num(w, r, "needsHold", null) }),
     nestEgg: num(w, r, "nestEgg", 0),
     projectedAtFreedom: num(w, r, "projectedAtFreedom", 0),
     requiredMonthly: num(w, r, "requiredMonthly", null),
@@ -1373,7 +1376,7 @@ export function samplePlan(): Plan {
     version: 3,
     synthetic: true,
     people: [
-      { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 0, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
+      { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 120_000, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
       { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, retireAge: 60, workIncome: 85_000, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
     savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },

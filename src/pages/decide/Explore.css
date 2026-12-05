@@ -532,6 +532,13 @@
   margin-bottom: 14px;
 }
 
+.wi-moves__more {
+  margin: 18px 0 10px;
+  font-size: inherit;
+  font-weight: 650;
+  color: var(--grey);
+}
+
 .wi-moves {
   display: grid;
   gap: 12px;

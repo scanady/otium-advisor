@@ -7,9 +7,18 @@ import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "../plan"
 import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
 import { meetsBars } from "./answer";
 import { market, metrics } from "./metrics.fixture";
+import { buildContext } from "./context";
+import { MOST_TRIM } from "./reach";
+import { decisionsIn } from "./registry";
 import type { Evaluated, Option } from "./types";
 
 const today = new Date(2026, 11, 1);
+
+/** The sample with no pay entered: what you could save is not known, so no limit is derived from it. */
+const unknownPay = (): Plan => {
+  const p = samplePlan();
+  return { ...p, people: p.people.map((x) => ({ ...x, workIncome: 0 })), objective: { ...p.objective, maxMonthlySaving: null, maxMonthlySavingAuto: true } };
+};
 
 /** The sample with a different balance: the saving that funds everything moves a little as saving moves, differently for each. */
 const withBalance = (balance: number) => (): Plan => {
@@ -102,9 +111,11 @@ describe("when nothing meets both bars", () => {
   });
 
   it("prices what would reach the bar, and each does reach it where one step less does not", () => {
-    expect(reach).toMatchObject({ shift: expect.any(Number), saving: expect.any(Number), trim: expect.any(Number) });
+    expect(reach).toMatchObject({ shift: expect.any(Number), saving: expect.any(Number) });
+    // Trimming every goal enough to meet the bars would take more than the cap on this plan, so it is not offered.
+    expect(reach!.trim).toBeNull();
     const ids = freedom.advice.shortfall!.reaches;
-    expect(ids.sort()).toEqual(["safe-date", "safe-saving", "safe-trim"]);
+    expect(ids.sort()).toEqual(["safe-date", "safe-saving"]);
     for (const id of ids) {
       const o = freedom.decision.options.find((x) => x.id === id)!;
       expect(meetsBars(at(id), plan.objective), id).toBe(true);
@@ -115,7 +126,6 @@ describe("when nothing meets both bars", () => {
     const date = freedom.decision.options.find((o) => o.id === "safe-date")!;
     expect(shorter(date.apply!(plan))).toBe(true);
     expect(shorter(shiftRetirement(plan, reach!.shift! - 1, today))).toBe(false);
-    expect(shorter(trimBy(plan, reach!.trim! - 1))).toBe(false);
   });
 
   it("does not call a derived figure something the household said", () => {
@@ -153,7 +163,6 @@ describe("when nothing meets both bars", () => {
   });
 });
 
-const trimBy = (plan: Plan, percent: number) => ({ ...plan, goals: plan.goals.map((g) => ({ ...g, amount: Math.round(g.amount * (1 - percent / 100)) })) });
 
 describe("the amount a saving option names is the amount it applies", () => {
   const fromLabel = (label: string) => Number(/\$([\d,]+) a month/.exec(label)![1].replace(/,/g, ""));
@@ -179,7 +188,7 @@ describe("the amount a saving option names is the amount it applies", () => {
 });
 
 describe("the freedom date, once the household already meets both bars", () => {
-  const plan = samplePlan();
+  const plan = unknownPay();
   const freedom = decisionsFor(plan, today).find((d) => d.key === "freedom-date")!;
   const obj = plan.objective;
   const fails = metrics({ coreOnPlan: 0.5, needsHold: 0.4 });
@@ -207,7 +216,7 @@ describe("the freedom date, once the household already meets both bars", () => {
 });
 
 describe("saving more when the most you could save is not known", () => {
-  const plan = samplePlan();
+  const plan = unknownPay();
   const option = (p: Plan, id: string) => decisionsFor(p, today).find((d) => d.key === "freedom-date")!.options.find((o) => o.id === id)!;
 
   it("marks an option that needs more saving than today as waiting on that, and never recommends it", () => {
@@ -237,5 +246,19 @@ describe("saving more when the most you could save is not known", () => {
     const high = option(set(1_000_000), "saving");
     expect(high.ruledOut).toBeUndefined();
     expect(high.needsCap).toBeFalsy();
+  });
+});
+
+describe("cutting every goal to meet the bars", () => {
+  const offered = (trim: number) => {
+    const plan = samplePlan();
+    const freedom = decisionsIn(buildContext(plan, today, { shift: null, saving: null, trim })).find((d) => d.key === "freedom-date")!;
+    return freedom.options.find((o) => o.id === "safe-trim");
+  };
+
+  it("is offered up to the cap and not past it", () => {
+    expect(offered(MOST_TRIM)?.label).toContain(`${MOST_TRIM}%`);
+    expect(offered(MOST_TRIM + 1)).toBeUndefined();
+    expect(offered(96)).toBeUndefined();
   });
 });

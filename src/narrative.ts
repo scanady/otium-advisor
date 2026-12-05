@@ -260,7 +260,10 @@ export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Resul
   const kinds = new Set(row.events.map((e) => e.kind));
   if (row.phase === "saving") {
     const growth = row.endBalance - (prev?.endBalance ?? row.endBalance - row.contributions);
-    parts.push(`Save ${estimate(row.contributions)}; balance ${growth >= 0 ? "grows" : "falls"} to ${estimate(row.endBalance)}.`);
+    // The plan starts this month, so its first row holds only the months left in this year: say so, or a small first saving reads as a mistake.
+    const left = prev ? 12 : 12 - (r.timeline.start % 12);
+    const lead = left < 12 ? `${left === 1 ? "One month" : `${left} months`} left this year: save` : "Save";
+    parts.push(`${lead} ${estimate(row.contributions)}; balance ${growth >= 0 ? "grows" : "falls"} to ${estimate(row.endBalance)}.`);
   } else if (row.phase === "transition") {
     parts.push(row.withdrawals < 0 ? `Freedom begins. Income covers every goal; ${estimate(-row.withdrawals)} goes back into savings.` : `Freedom begins. ${estimate(row.withdrawals)} withdrawn this year for ${estimate(row.goalSpending)} of goals.`);
   } else if (row.endBalance <= 0) {

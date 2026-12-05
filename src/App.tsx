@@ -10,7 +10,7 @@ import { patchDraft } from "./pages/decide/checkin/draft";
 import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
-import { createSaver, openPlan, putPlan, UNREACHABLE_SAVE } from "./persist";
+import { createSaver, fileRevision, openPlan, putPlan, UNREACHABLE_SAVE } from "./persist";
 import { ASSUMPTION_TABS, AssumptionsPage } from "./pages/AssumptionsPage";
 import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
 import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
@@ -29,7 +29,7 @@ import { useAdvisor } from "./useAdvisor";
 import { KeptDraftsNotice, LoadingPage, RecoveredNotice, StalledNotice, StalledPage } from "./components/Notices";
 import { useDraft } from "./drafts";
 import { dateLong, dateMonth } from "./format";
-import { clearUnsaved, readUnsaved, stashUnsaved, type Unsaved } from "./unsaved";
+import { clearOwnUnsaved, clearUnsaved, offerUnsaved, readUnsaved, stashUnsaved, type Based, type UnsavedOffer } from "./unsaved";
 import { retryFailedWork, useWorkFailure } from "./usePlanJob";
 import { useProjection } from "./useProjection";
 
@@ -85,7 +85,7 @@ export function App() {
   // What opening the file had to change; shown until dismissed. The repaired plan is not written until the person changes something (see `dirty`).
   const [repairs, setRepairs] = useState<Repair[]>([]);
   // Changes that couldn't be saved last time (the server stopped, the folder wasn't writable), kept in this browser and offered back.
-  const [recovered, setRecovered] = useState<Unsaved | null>(null);
+  const [recovered, setRecovered] = useState<UnsavedOffer | null>(null);
   // A What-if draft, and the plan as it was when the draft began: adopting copies only what the draft changed.
   // Kept in this browser, so a reload or another page doesn't lose it; the leave notice offers it back (see drafts.ts).
   const planRef = useRef<Plan | null>(null);
@@ -100,6 +100,21 @@ export function App() {
     [keepScenario, dropScenario],
   );
   const dirty = useRef(false);
+  // The outcome strip sticks to the top on wide screens: its height is `--topbar-h`, so a table's sticky header can sit just under it (Year by year).
+  const topbarRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--topbar-h", getComputedStyle(el).position === "sticky" ? `${Math.ceil(el.getBoundingClientRect().height)}px` : "0px");
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    addEventListener("resize", measure);
+    measure();
+    return () => {
+      watch.disconnect();
+      removeEventListener("resize", measure);
+      root.style.removeProperty("--topbar-h");
+    };
+  }, []);
   const routeFromHashPage = useRef(route);
   // Scroll position of each address, so Back returns to where you were rather than the top. Forward navigation starts at the top, as before.
   const scrolls = useRef(new Map<string, number>());
@@ -139,6 +154,8 @@ export function App() {
     step();
   }, [route]);
 
+  // The plan file as this window last saw it (opened or saved), kept with a copy that couldn't be saved so it can be told from newer saves.
+  const based = useRef<Based | null>(null);
   useEffect(() => {
     // StrictMode runs this twice in development: only the last run's answer is used.
     let current = true;
@@ -151,7 +168,9 @@ export function App() {
         setPlan(p);
         setRepairs(repairs);
         setSave("saved");
-        setRecovered(readUnsaved());
+        based.current = { plan: p, revision: fileRevision() };
+        const kept = readUnsaved();
+        setRecovered(kept && offerUnsaved(kept, p, fileRevision()));
       })
       .catch((err: Error) => {
         if (!current) return;
@@ -166,11 +185,17 @@ export function App() {
   const [retrying, setRetrying] = useState(false);
   const saver = useMemo(
     () =>
-      createSaver(putPlan, (r) => {
-        setSave(r.state);
-        setSaveError(r.state === "error" ? r.message : null);
-        if (r.state !== "saving") setRetrying(false);
-      }),
+      createSaver(
+        (body, sent) =>
+          putPlan(body).then(() => {
+            based.current = { plan: sent, revision: fileRevision() };
+          }),
+        (r) => {
+          setSave(r.state);
+          setSaveError(r.state === "error" ? r.message : null);
+          if (r.state !== "saving") setRetrying(false);
+        },
+      ),
     [],
   );
   const retrySave = () => {
@@ -186,8 +211,9 @@ export function App() {
   // While saving fails, the latest plan is also kept in this browser, so closing the tab or reloading doesn't lose what was typed.
   useEffect(() => {
     if (!plan || !dirty.current) return;
-    if (save === "error" || saver.failed) stashUnsaved(plan);
-    else if (save === "saved") clearUnsaved();
+    if (save === "error" || saver.failed) {
+      if (based.current) stashUnsaved(plan, based.current);
+    } else if (save === "saved") clearOwnUnsaved();
   }, [plan, save, saver]);
 
   // Closing or leaving the page doesn't wait out the delay; if the last save failed, the browser asks first.
@@ -406,9 +432,12 @@ export function App() {
       <div className="workspace">
         {recovered && plan && (
           <RecoveredNotice
-            time={recovered.time}
-            onRestore={() => {
-              update(() => recovered.plan, { undo: "Restored the changes that weren't saved" });
+            offer={recovered}
+            onApply={() => {
+              if (recovered.kind === "unsure") return;
+              const next = recovered.kind === "restore" ? () => recovered.plan : recovered.apply;
+              update(next, { undo: recovered.kind === "restore" ? "Restored the changes that weren't saved" : "Applied the changes that weren't saved" });
+              clearUnsaved();
               setRecovered(null);
             }}
             onDiscard={() => {
@@ -441,7 +470,7 @@ export function App() {
         )}
 
         {showBar && plan && result && (
-          <div className="topbar">
+          <div className="topbar" ref={topbarRef}>
             <div className="topbar__inner">
               {isBlankPlan(plan) ? (
                 <p className="note" role="note">
@@ -488,7 +517,9 @@ export function App() {
             <div className="toast__body">
               <b>Not saved</b>
               {saveError?.includes("has changed since") ? (
-                <span>{saveError}</span>
+                <span>
+                  {saveError} The change you made in this window is kept in this browser, and will be offered again after you reload.
+                </span>
               ) : (
                 <>
                   <span>

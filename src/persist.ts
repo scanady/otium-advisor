@@ -40,6 +40,9 @@ export const UNREACHABLE_SAVE = "Couldn't reach Otium to save. Is it still runni
 /** The revision of the file as this page last saw it; a save says it was based on that one. */
 let revision: string | null = null;
 
+/** The revision of the file as this page last saw it (opened or saved), or null when it has none to give. */
+export const fileRevision = (): string | null => revision;
+
 /** Opens the saved plan, or null when there isn't one yet. */
 export async function openPlan(): Promise<OpenedPlan | null> {
   let res: Response;
@@ -86,7 +89,7 @@ export interface Saver {
 }
 
 /** Sends plans one at a time, never a stale one after a newer one, and reports how it went. */
-export function createSaver(send: (body: string) => Promise<void>, report: (r: SaveReport) => void, delay = 500): Saver {
+export function createSaver(send: (body: string, plan: Plan) => Promise<void>, report: (r: SaveReport) => void, delay = 500): Saver {
   let waiting: Plan | null = null;
   let sending = false;
   let failed = false;
@@ -100,7 +103,7 @@ export function createSaver(send: (body: string) => Promise<void>, report: (r: S
       const plan = waiting;
       waiting = null;
       try {
-        await send(JSON.stringify(plan));
+        await send(JSON.stringify(plan), plan);
         failed = false;
         if (!waiting) report({ state: "saved" });
       } catch (err) {

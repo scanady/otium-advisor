@@ -27,6 +27,7 @@ import {
 } from "../../plan";
 import type { ExploreProps } from "../types";
 import { retireAgeMax } from "../../components/PlanThroughField";
+import { exploreMoves } from "../../decisions";
 import { withMonthlySaving } from "../../decisions/helpers";
 import "./Explore.css";
 import { describeChanges } from "../../changes";
@@ -260,9 +261,9 @@ const MOVES_SHOWN = 5;
 
 /* ------------------------------------------------------------ page */
 
-function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBase, setScenario }: ExploreProps) {
+function ExploreBody({ plan, result, update, levers, advisor, today, scenario, scenarioBase, setScenario }: ExploreProps) {
   // Compact: the whole ranked list, with what each does, lives on Next up.
-  const moves = levers.filter((l) => Math.abs(l.dFunded) >= 0.5).slice(0, MOVES_SHOWN);
+  const { picks, more } = useMemo(() => exploreMoves(plan, advisor && !advisor.updating ? advisor.priced : null, today, levers, MOVES_SHOWN), [plan, advisor, today, levers]);
   const draft = scenario ?? plan;
   const active = scenario !== null;
   const edit = (fn: (p: Plan) => Plan) => setScenario(fn(draft));
@@ -892,22 +893,42 @@ function ExploreBody({ plan, result, update, levers, today, scenario, scenarioBa
           <section className="sec wi-movesw" aria-labelledby="wi-moves">
             <div className="sec__head">
               <h2 className="sec__title" id="wi-moves">
-                Moves to try <small>the biggest first</small>
+                Moves to try <small>Decide's pick for each decision first</small>
               </h2>
               <a className="link" href="#/decide">
                 Everything worth acting on
               </a>
             </div>
-            {moves.length === 0 ? (
+            {picks.length === 0 && more.length === 0 ? (
               <p className="comment">No open decisions to suggest right now.</p>
             ) : (
               <>
                 <p className="note wi-moves__note">Each is measured against your plan. Try it adds it to this what-if on top of whatever you've already changed.</p>
-                <ul className="wi-moves">
-                  {moves.map((l) => (
-                    <Move key={l.lever.id} impact={l} onTry={() => setScenario(l.lever.apply(draft))} />
-                  ))}
-                </ul>
+                {picks.length > 0 && (
+                  <ul className="wi-moves">
+                    {picks.map((m) => (
+                      <li key={`${m.key}:${m.option}`} className="wi-move">
+                        <div className="wi-move__main">
+                          <b>{m.label}</b>
+                          <p className="note">In a worse market, {m.effect}.</p>
+                        </div>
+                        <button type="button" className="btn btn--line btn--sm" onClick={() => setScenario(m.apply(draft))} aria-label={`Try it: ${m.label}`}>
+                          Try it
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {more.length > 0 && (
+                  <>
+                    <h3 className="wi-moves__more">More to try, by effect on core funded</h3>
+                    <ul className="wi-moves">
+                      {more.map((l) => (
+                        <Move key={l.lever.id} impact={l} onTry={() => setScenario(l.lever.apply(draft))} />
+                      ))}
+                    </ul>
+                  </>
+                )}
               </>
             )}
           </section>

@@ -506,3 +506,9 @@
   font-size: var(--text-base);
   line-height: var(--lh-body);
 }
+
+/* A check-in that is due: time-bound, so it reads as the first thing on the page, in the same tint as setup. */
+.ov-session--due {
+  background: linear-gradient(90deg, var(--primary-soft), var(--surface) 70%);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--primary-edge);
+}

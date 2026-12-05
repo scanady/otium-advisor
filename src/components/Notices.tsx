@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { discardDrafts, isAt, setAsideDrafts, useLeftDrafts } from "../drafts";
 import { whenWritten } from "../format";
+import type { UnsavedOffer } from "../unsaved";
 
 /** The page while the plan opens: the frame is already there, and these blocks stand where the content will be. */
 export function LoadingPage() {
@@ -61,19 +62,43 @@ export function StalledNotice({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Changes that could not be saved were kept in this browser; offered on the next open, so a stopped server never costs typed work. */
-export function RecoveredNotice({ time, onRestore, onDiscard }: { time: number; onRestore: () => void; onDiscard: () => void }) {
+/**
+ * Changes that could not be saved were kept in this browser; offered on the next open, so a stopped server never costs typed work.
+ * A copy made from a plan file that has been saved since is older than it: it is never put back whole (that would undo the newer
+ * save), only what it changed is offered, in words.
+ */
+export function RecoveredNotice({ offer, onApply, onDiscard }: { offer: UnsavedOffer; onApply: () => void; onDiscard: () => void }) {
+  const when = whenWritten(offer.time);
+  const apply = offer.kind === "restore" ? "Restore them" : "Apply these changes";
+  const canApply = offer.kind === "restore" || (offer.kind === "older" && offer.changes.length > 0);
   return (
     <div className="sample" role="alert">
       <div className="sample__inner">
-        <p className="sample__body">
-          <b>Changes from {whenWritten(time)} weren't saved.</b>
-          <span>Otium couldn't write them to your plan file, so it kept a copy in this browser.</span>
-        </p>
+        <div className="sample__body">
+          <b>Changes from {when} weren't saved.</b>
+          {offer.kind === "restore" && <span>Otium couldn't write them to your plan file, so it kept a copy in this browser.</span>}
+          {offer.kind === "older" && (
+            <>
+              <span>This copy is older than your saved plan, which was saved again since. Putting it back would undo that{offer.changes.length > 0 ? ", so only what it changed would be applied:" : "."}</span>
+              {offer.changes.length > 0 ? (
+                <ul className="sample__list">
+                  {offer.changes.map((c, i) => (
+                    <li key={i}>{c}</li>
+                  ))}
+                </ul>
+              ) : (
+                <span>Everything in it is already in your saved plan, or was changed there since.</span>
+              )}
+            </>
+          )}
+          {offer.kind === "unsure" && <span>This copy is older than your saved plan, and it doesn't say which figures you changed, so it can't be put back without risking newer work.</span>}
+        </div>
         <span className="sample__actions">
-          <button type="button" className="btn btn--sm" onClick={onRestore}>
-            Restore them
-          </button>
+          {canApply && (
+            <button type="button" className="btn btn--sm" onClick={onApply}>
+              {apply}
+            </button>
+          )}
           <button type="button" className="btn btn--line btn--sm" onClick={onDiscard}>
             Discard
           </button>
@@ -97,7 +122,11 @@ export function KeptDraftsNotice({ path }: { path: string }) {
   const [first] = drafts;
   return (
     <div className="toast toast--draft" role="status">
-      <span className="toast__text">You haven't kept your changes in {list(places)}</span>
+      <span className="toast__text">
+        <span className="toast__long">You haven't kept your changes in {list(places)}</span>
+        {/* On a phone the notice is one slim row, so it never covers the item and the Decide bar beneath it. */}
+        <span className="toast__short">Not kept: {list(places)}</span>
+      </span>
       <button
         type="button"
         className="toast__undo"

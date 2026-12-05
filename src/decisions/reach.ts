@@ -18,6 +18,11 @@ import type { Reach } from "./types";
 const LATEST_AGE = 80;
 /** The most a month the search will ask the household to save, on top of what it saves now. */
 const MOST_EXTRA_SAVING = 50_000;
+/**
+ * The most the goals are asked to be cut across the board. Past this the plan is no longer the one the household
+ * made (a 96% cut leaves nothing of the life it priced), so it is not offered as a way to meet the bars.
+ */
+export const MOST_TRIM = 30;
 
 /** The smallest `n` in `lo..hi` for which `ok` holds, assuming it holds from there on; null when it doesn't hold at `hi`. */
 function first(lo: number, hi: number, ok: (n: number) => boolean): number | null {
@@ -48,6 +53,6 @@ export function solveReach(plan: Plan, today: Date): Reach {
     const k = first(1, MOST_EXTRA_SAVING / 50, (n) => reaches(withMonthlySaving(plan, roundUpShown(contribution + n * 50))));
     saving = k === null ? null : roundUpShown(contribution + k * 50);
   }
-  const trim = plan.goals.some((g) => g.amount > 0) ? first(1, 100, (n) => reaches(trimGoals(plan, n))) : null;
+  const trim = plan.goals.some((g) => g.amount > 0) ? first(1, MOST_TRIM, (n) => reaches(trimGoals(plan, n))) : null;
   return { shift, saving, trim };
 }

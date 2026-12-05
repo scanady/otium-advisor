@@ -9,6 +9,7 @@ export function snapshotOf(plan: Plan, r: Result): Snapshot {
     returnBefore: plan.assumptions.returnBefore - (plan.assumptions.fees ?? 0),
     coreCoverage: r.onPlan.coreCoverage,
     coreHolds: r.odds.markets?.coreHolds ?? null,
+    needsHold: r.odds.markets?.needsHold ?? null,
     nestEgg: r.requirement.nestEgg,
     projectedAtFreedom: r.projectedAtFreedom,
     requiredMonthly: r.requiredMonthly,
