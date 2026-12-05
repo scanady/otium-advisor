@@ -331,7 +331,8 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
         </span>
         {priced ? <span className="outcome__value">{begun ? "Not needed" : result.requiredMonthly === null ? "—" : estimate(result.requiredMonthly)}</span> : add}
         {priced && baseline && result.requiredMonthly !== null && baseline.requiredMonthly !== null && (
-          <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n, estimate)} better="down" />
+          // A change under 1% of what was needed (the $45 a step of rounding moves it) is said plainly, not as an alarm.
+          <Delta value={result.requiredMonthly - baseline.requiredMonthly} format={(n) => signed(n, estimate)} better="down" immaterial={Math.max(100, Math.abs(baseline.requiredMonthly) * 0.01)} />
         )}
       </div>
       <div className="outcome__item" data-markets>

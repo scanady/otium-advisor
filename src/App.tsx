@@ -205,9 +205,10 @@ export function App() {
     };
   }, [saver]);
 
-  // The last removal on offer, with the plan as it was just before it. The next change of any kind takes it away.
-  const [offer, setOffer] = useState<(Undoable & { before: Plan; onUndo?: () => void }) | null>(null);
-  const offers = useRef(0);
+  // The removals on offer, each with the plan as it was just before it, oldest first. Undoing one puts the plan back to that
+  // moment, so it also takes the later ones away; any other change takes them all away.
+  const [offers, setOffers] = useState<(Undoable & { before: Plan; onUndo?: () => void })[]>([]);
+  const offerIds = useRef(0);
   const update: UpdatePlan = useCallback(
     (fn, options) => {
       const before = planRef.current;
@@ -216,20 +217,25 @@ export function App() {
       const next = applyDerived(before, fn(before), today);
       planRef.current = next;
       setPlan(next);
-      setOffer(options?.undo ? { id: ++offers.current, text: options.undo, before, onUndo: options.onUndo } : null);
+      const undo = options?.undo;
+      setOffers((all) => (undo ? [...all, { id: ++offerIds.current, text: undo, before, onUndo: options.onUndo }] : []));
     },
     [today],
   );
-  const undo = useCallback(() => {
+  const undo = useCallback(
+    (id: number) => {
+    const offer = offers.find((o) => o.id === id);
     if (!offer) return;
     dirty.current = true;
     planRef.current = offer.before;
     setPlan(offer.before);
-    setOffer(null);
+    setOffers((all) => all.filter((o) => o.id < id));
     offer.onUndo?.();
     // The button that was pressed is gone: keep the place in the page rather than dropping to its start.
     document.getElementById("main")?.focus({ preventScroll: true });
-  }, [offer]);
+    },
+    [offers],
+  );
 
   useEffect(() => {
     document.title = titleFor(route);
@@ -507,7 +513,7 @@ export function App() {
             )}
           </div>
         )}
-        <UndoToast offer={offer} onUndo={undo} onDismiss={() => setOffer(null)} />
+        <UndoToast offers={offers} onUndo={undo} onDismiss={(id) => setOffers((all) => all.filter((o) => o.id !== id))} />
         <KeptDraftsNotice path={[page, ...route.path].join("/")} />
       </div>
     </div>

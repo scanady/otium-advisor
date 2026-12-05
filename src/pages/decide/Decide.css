@@ -947,6 +947,26 @@
   color: var(--amber-ink);
 }
 
+/* The one figure an option waits on, asked where the option is: beneath its reason, never a trip to another page. */
+.gd-opt__cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.gd-opt__cap > .note {
+  flex-basis: 100%;
+}
+
+.gd-opt__capfield {
+  display: grid;
+  gap: 4px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 /* The best of what falls short: named as a compromise, never styled as the advisor's answer. */
 .gd-tag--short {
   background: var(--amber-soft);

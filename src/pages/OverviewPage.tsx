@@ -1,4 +1,8 @@
 import { useMemo } from "react";
+import { firstSentence, URGENCY_LABEL } from "../decide/agenda";
+import { latestRecord, setActionDone, standingActions } from "../decisions";
+import { isoDay } from "../figures";
+import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
 import { AdvisorAvatar } from "../components/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
@@ -12,7 +16,6 @@ import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "..
 import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
 import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
-import { URGENCY_LABEL } from "../decide/agenda";
 import { patchDraft } from "./decide/checkin/draft";
 import { decideAt, hrefTo } from "../routes";
 import { useDraft } from "../drafts";
@@ -107,6 +110,8 @@ function PlanIt({
   onReset: () => void;
   openWhatIf: (p: Plan) => void;
 }) {
+  // The date and saving are a decision once made on Decide: keeping a slider change quietly reopens it, so say so before it happens.
+  const decided = latestRecord(plan, "freedom-date");
   // A date already passed can't be moved, and with everyone stopped there is no saving to change.
   const now = base.timeline.start;
   const working = plan.people.map((person, i) => ({ person, i })).filter(({ person }) => retireMonth(person) > now);
@@ -170,6 +175,11 @@ function PlanIt({
         {dirty ? (
           <>
             <Sentence segments={changeSegments(base, draftResult)} />
+            {decided && (
+              <p className="note">
+                {plan.people.length > 1 ? "You both" : "You"} decided the date and saving on {dateText(decided.date)}. Keeping this changes that decision, so Decide will ask you to look at it again.
+              </p>
+            )}
             <div className="ov-plan__actions">
               <button type="button" className="btn" onClick={onKeep}>
                 Keep these changes
@@ -187,14 +197,18 @@ function PlanIt({
   );
 }
 
-function Steps({ agenda, ready }: Pick<PageProps, "agenda"> & { ready: boolean }) {
-  // What the session would take up first: a due check-in as one row (its steps live on Decide), then Now.
+/**
+ * What to do next, from the one source every page uses: the agenda's first item (the item Decide opens on and Set up
+ * hands over to) as the one call to action, then the to-dos from what was decided, which happen outside the app and
+ * so need a place on the page that opens first, then the rest of Now.
+ */
+function Steps({ plan, agenda, ready, update, today }: Pick<PageProps, "plan" | "agenda" | "update" | "today"> & { ready: boolean }) {
   const steps = agenda.checkin;
   const left = steps.filter((i) => i.state !== "done");
-  const rows = [
-    ...(left.length > 0 ? [{ id: left[0].id, advisor: left[0].advisor, title: "Your check-in", sub: `${left.length} of ${steps.length} steps left`, tag: "Due", tone: "soon" }] : []),
-    ...agenda.now.map((r) => ({ id: r.id, advisor: r.advisor, title: r.title, sub: ADVISORS[r.advisor].title, tag: URGENCY_LABEL[r.urgency], tone: r.urgency })),
-  ].slice(0, 4);
+  const lead = agenda.first;
+  const day = isoDay(today);
+  const todos = standingActions(plan).filter((t) => !t.action.done);
+  const rest = agenda.now.filter((r) => r.id !== lead?.id).slice(0, 3);
   return (
     <section className="sec ov-steps" aria-labelledby="ov-steps-title">
       <div className="sec__head">
@@ -205,20 +219,63 @@ function Steps({ agenda, ready }: Pick<PageProps, "agenda"> & { ready: boolean }
           {ready ? `All ${agenda.count}` : "See all"}
         </a>
       </div>
-      <ul className="ov-steps__list">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <a className="ov-steps__row" href={hrefTo("decide", decideAt.item(r.id))}>
-              <AdvisorAvatar who={r.advisor} size={34} />
-              <span className="ov-steps__text">
-                <b>{r.title}</b>
-                <small>{r.sub}</small>
-              </span>
-              <span className={`tag tag--${r.tone}`}>{r.tag}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {!ready ? (
+        <p className="note" role="status">
+          Working out what to look at first…
+        </p>
+      ) : lead ? (
+        <div className="ov-next">
+          <AdvisorAvatar who={lead.advisor} size={34} />
+          <div className="ov-next__text">
+            <small>{left.length > 0 ? `Your check-in is due: ${left.length} of ${steps.length} steps left` : "Start with"}</small>
+            <b>{lead.title}</b>
+            {lead.why && <span>{firstSentence(lead.why)}</span>}
+          </div>
+          <a className="btn" href={hrefTo("decide", decideAt.item(lead.id))}>
+            Open it in Decide
+          </a>
+        </div>
+      ) : (
+        <p className="comment">{agenda.framing}</p>
+      )}
+
+      {todos.length > 0 && (
+        <>
+          <h3 className="ov-steps__h">To do</h3>
+          <ul className="ov-todos">
+            {todos.map(({ action: a, record }) => (
+              <li key={a.id} className={a.due && a.due < day ? "is-late" : undefined}>
+                <input type="checkbox" checked={false} aria-label={`Done: ${a.text}`} onChange={() => update((p) => setActionDone(p, a.id, true, today), { undo: `Done: ${a.text}` })} />
+                <AdvisorAvatar who={a.who} size={30} />
+                <a className="ov-todos__text" href={hrefTo("decide", decideAt.item(record.key))}>
+                  <b>{a.text}</b>
+                  <small>{a.due ? `${a.due < day ? "Was due" : "By"} ${dateText(a.due)}` : "No deadline"}</small>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {rest.length > 0 && (
+        <>
+          <h3 className="ov-steps__h">Also on the agenda</h3>
+          <ul className="ov-steps__list">
+            {rest.map((r) => (
+              <li key={r.id}>
+                <a className="ov-steps__row" href={hrefTo("decide", decideAt.item(r.id))}>
+                  <AdvisorAvatar who={r.advisor} size={34} />
+                  <span className="ov-steps__text">
+                    <b>{r.title}</b>
+                    <small>{ADVISORS[r.advisor].title}</small>
+                  </span>
+                  <span className={`tag tag--${r.urgency}`}>{URGENCY_LABEL[r.urgency]}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
@@ -394,7 +451,7 @@ export function OverviewPage(props: PageProps) {
 
       {priced && <DifferentPaths plan={dirty ? draft : plan} movePlan={plan} result={r} advisor={props.advisor} today={today} />}
 
-      <Steps agenda={props.agenda} ready={props.agendaReady} />
+      <Steps plan={plan} agenda={props.agenda} ready={props.agendaReady} update={update} today={today} />
 
       <p className="note ov-more">
         Where the money comes from and how the nest egg grows: <a href="#/years/picture">the picture, year by year</a>

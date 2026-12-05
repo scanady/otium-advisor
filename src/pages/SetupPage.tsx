@@ -6,6 +6,7 @@ import { nameOf } from "../people";
 import { hasPricedGoal, placeholderBirthYear } from "../plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
+import { decideAt } from "../routes";
 import type { PageProps } from "./types";
 import { clearDraft } from "./decide/checkin/draft";
 import { useDraft } from "../drafts";
@@ -27,7 +28,7 @@ const STEP_COUNT = SETUP_STEPS.length;
 
 /* ---------------------------------------------------------------- the page */
 
-export function SetupPage({ plan, result, update, levers, recs, go, advisor, today, section, openWhatIf }: PageProps) {
+export function SetupPage({ plan, result, update, agenda, agendaReady, go, advisor, today, section, openWhatIf }: PageProps) {
   const [start] = useState(() => ({ plan: structuredClone(plan), rerun: plan.setupDone && !plan.synthetic }));
   // The step is in the address (`#/setup/about`), so Back and Forward move between steps. It opens where the address says, else where it was left.
   const requested = Math.max(0, setupStepIndex(section));
@@ -87,8 +88,11 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
     update((p) => completeReview(p, project(p, { today }), { kind: "setup", changes: summaryLines(p, start), notes: notes.trim() }, today), { undo: "Your plan is saved" });
     noteDraft.commit();
     rememberStep(null);
-    go("overview");
-    // The page we were on is gone: focus Overview's first heading once it is there.
+    // Land on the one thing to look at first, the same one the reveal pointed to; Overview when there is none yet.
+    const first = agendaReady ? agenda.first : null;
+    if (first) go("decide", decideAt.item(first.id));
+    else go("overview");
+    // The page we were on is gone: focus the new page's first heading once it is there.
     let tries = 0;
     const focusHeading = () => {
       const h = document.querySelector<HTMLElement>("#main h1");
@@ -146,7 +150,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
         return {
           heading: "What should freedom hold?",
           lead: "Pick what belongs in your freedom and give each a rough cost in today's dollars; you can refine any of it later.",
-          content: <GoalsStep plan={plan} update={update} spendingAtFreedom={result.spendingAtFreedom} />,
+          content: <GoalsStep plan={plan} update={update} />,
           next: nextLabel,
           disabled: !hasPricedGoal(plan),
           reason: "To continue, give at least one goal a cost: the plan can't tell what freedom costs without one.",
@@ -183,7 +187,7 @@ export function SetupPage({ plan, result, update, levers, recs, go, advisor, tod
         return {
           heading: "Here's your plan",
           lead: couple ? "This is where the two of you stand today. Look it over together before you finish." : "This is where you stand today. Look it over before you finish.",
-          content: <PlanStep plan={plan} result={result} levers={levers} recs={recs} update={update} advisor={advisor} today={today} openWhatIf={openWhatIf} notes={notes} setNotes={noteDraft.set} />,
+          content: <PlanStep plan={plan} result={result} agenda={agenda} agendaReady={agendaReady} update={update} advisor={advisor} today={today} openWhatIf={openWhatIf} notes={notes} setNotes={noteDraft.set} />,
           next: "Finish setup",
         };
     }

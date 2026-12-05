@@ -1,7 +1,7 @@
 import { ChevronDown, ShieldCheck, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "../engine";
-import { money, monthLabelLong } from "../format";
+import { estimate, money, monthLabelLong } from "../format";
 import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "../plan";
 import type { UpdatePlan } from "../pages/types";
@@ -29,19 +29,42 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
   const couple = plan.people.length > 1;
 
   const patch = (id: string, change: Partial<Policy>) => update((p) => ({ ...p, policies: p.policies.map((x) => (x.id === id ? { ...x, ...change } : x)) }));
-  const add = (insured: Policy["insured"]) => update((p) => ({ ...p, policies: [...p.policies, newPolicy(insured)] }));
+  const root = useRef<HTMLDivElement>(null);
+  /** After an add or a removal the control that was pressed is gone or moved: land on the new benefit, or on the next policy (or the add row). */
+  const pending = useRef<{ add: string } | { next: string | null } | null>(null);
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const card = (id: string | null) => (id ? root.current?.querySelector<HTMLElement>(`[data-policy="${id}"]`) : null);
+    if ("add" in p) {
+      const input = card(p.add)?.querySelector<HTMLElement>('[data-ctl="benefit"] input');
+      input?.focus();
+      input?.scrollIntoView({ block: "center" });
+    } else {
+      (card(p.next)?.querySelector<HTMLElement>('[data-ctl="remove"]') ?? root.current?.querySelector<HTMLElement>(".addrow__btn"))?.focus();
+    }
+  }, [plan.policies]);
+
+  const add = (insured: Policy["insured"]) => {
+    const made = newPolicy(insured);
+    pending.current = { add: made.id };
+    update((p) => ({ ...p, policies: [...p.policies, made] }));
+  };
   const remove = (id: string) => {
-    const gone = plan.policies.find((x) => x.id === id);
+    const at = plan.policies.findIndex((x) => x.id === id);
+    const gone = plan.policies[at];
+    pending.current = { next: (plan.policies[at + 1] ?? plan.policies[at - 1])?.id ?? null };
     update((p) => ({ ...p, policies: p.policies.filter((x) => x.id !== id) }), { undo: gone ? `Removed ${policyLabel(gone, plan.people)}` : undefined });
   };
   const nameOf = (i: number) => plan.people[i]?.name?.trim() || `Person ${i + 1}`;
 
   return (
-    <div className="pol">
+    <div className="pol" ref={root}>
       {plan.policies.length === 0 && <p className="pol__empty">No life insurance in the plan. Add a policy if you have one, through work or on your own.</p>}
       <ul className="pol__list">
         {plan.policies.map((pol) => (
-          <li key={pol.id}>
+          <li key={pol.id} data-policy={pol.id}>
             <PolicyCard
               policy={pol}
               plan={plan}
@@ -93,7 +116,10 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   const gone = was && Math.abs(was.benefit - p.benefit) > 0.5 ? was.benefit : undefined;
   // New, empty policies open for entry; filled-in ones start as a one-line summary.
   const [open, setOpen] = useState(() => p.benefit === 0);
-  const summary = [money(p.benefit), p.premium ? `${money(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ");
+  const summary =
+    p.benefit > 0
+      ? [money(p.benefit), p.premium ? `${money(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ")
+      : "Not counted until it has a death benefit";
 
   return (
     <div className="pol__card">
@@ -108,7 +134,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
         <button type="button" className="icon-btn pol__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
           <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
         </button>
-        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={remove}>
+        <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={remove}>
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>
@@ -140,7 +166,7 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
           />
         </Field>
         <Field label="Death benefit" hint="Paid when they die, in dollars of the day: it isn't raised for inflation.">
-          <span className="pol__val">
+          <span className="pol__val" data-ctl="benefit">
             <NumberField label={`${label}: death benefit`} kind="money" min={0} value={p.benefit} onChange={(benefit) => patch({ benefit })} />
             {gone !== undefined && (
               <small className={p.benefit >= gone ? "pol__was is-up" : "pol__was is-down"}>
@@ -152,22 +178,20 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
         </Field>
         <AnnualField label="Premium" amountLabel={`${label}: premium`} hint="Fixed dollars of the day. Counted as a cost from freedom; your pay covers it before." value={p.premium} onChange={(premium) => patch({ premium })} />
         {p.kind === "term" && (
-          <Field label="Cover ends">
-            {p.ends ? (
-              <div className="pol__ends">
-                <WhenPicker label={`${label}: cover ends`} value={p.ends} people={plan.people} onChange={(ends) => patch({ ends })} />
-                <button type="button" className="btn btn--line btn--sm" onClick={() => patch({ ends: null })}>
-                  No end date
-                </button>
-              </div>
-            ) : (
-              <div className="pol__ends">
-                <span className="pol__none">No end date</span>
-                <button type="button" className="btn btn--line btn--sm" onClick={() => patch({ ends: newPolicy(p.insured === "both" ? 0 : p.insured).ends })}>
-                  Set an end
-                </button>
-              </div>
-            )}
+          <Field label="Cover ends" hint={p.ends ? undefined : "Pays whenever they die, however old."}>
+            <div className="pol__ends">
+              <Segmented
+                size="sm"
+                label={`${label}: does the cover end`}
+                value={p.ends ? "ends" : "none"}
+                options={[
+                  { value: "ends", label: "Ends" },
+                  { value: "none", label: "No end date" },
+                ]}
+                onChange={(v) => patch({ ends: v === "none" ? null : newPolicy(p.insured === "both" ? 0 : p.insured).ends })}
+              />
+              {p.ends && <WhenPicker label={`${label}: cover ends`} value={p.ends} people={plan.people} onChange={(ends) => patch({ ends })} />}
+            </div>
           </Field>
         )}
       </div>
@@ -178,25 +202,30 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   );
 }
 
-/** What the engine makes of the plan for this policy. */
+/** What the engine makes of the plan for this policy. The engine's figure is in today's dollars; the typed benefit is not raised for prices. */
 function Outlook({ policy, outlook }: { policy: Policy; outlook?: PolicyOutlook }) {
-  if (!outlook || policy.benefit <= 0) return null;
+  if (policy.benefit <= 0) return <p className="pol__outlook">Not counted in the plan until it has a death benefit.</p>;
+  if (!outlook) return null;
   if (outlook.pays === null) {
     return (
       <p className="pol__outlook">
-        Cover ends before it would pay in the plan as it stands; its job is protecting the other of you if one dies early (see Explore).
+        In the plan as it stands this cover ends before it would pay. It is there in case one of you dies early, which the plan doesn't assume; "If one of you died early" above shows that case.
       </p>
     );
   }
+  const when = outlook.toLegacy ? "at the second death" : `in ${monthLabelLong(outlook.pays)}`;
+  const same = Math.abs(outlook.benefit - policy.benefit) < policy.benefit * 0.01;
   return (
     <p className="pol__outlook">
-      {outlook.toLegacy ? (
+      {same ? (
         <>
-          Pays <b className="num">{money(outlook.benefit)}</b> at the second death, to your heirs.
+          Pays <b className="num">{money(policy.benefit)}</b> {when}
+          {outlook.toLegacy ? ", to your heirs" : " in the plan as it stands"}.
         </>
       ) : (
         <>
-          Pays <b className="num">{money(outlook.benefit)}</b> in {monthLabelLong(outlook.pays)} in the plan as it stands.
+          Worth about <b className="num">{estimate(outlook.benefit)}</b> in today's dollars {when}
+          {outlook.toLegacy ? ", to your heirs" : ""}: the <span className="num">{money(policy.benefit)}</span> doesn't rise with prices.
         </>
       )}
     </p>

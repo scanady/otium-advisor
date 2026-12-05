@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { ageLabel, axisMoney, chancePercent, count, csvNumber, csvRate, duration, estimate, fundedPercent, money, monthLabel, monthLabelLong, percent, points, rate, signed } from "./format";
 
 describe("money", () => {
-  it("always shows dollars and cents with grouping", () => {
+  it("shows dollars with grouping, and cents only when there are any", () => {
     expect(money(1_234_567.891)).toBe("$1,234,567.89");
-    expect(money(25_200)).toBe("$25,200.00");
+    expect(money(25_200)).toBe("$25,200");
     expect(money(0.5)).toBe("$0.50");
   });
 
-  it("uses a true minus for negatives and never shows −$0.00", () => {
+  it("uses a true minus for negatives and never shows −$0", () => {
     expect(money(-1_234.56)).toBe("−$1,234.56");
-    expect(money(-0.004)).toBe("$0.00");
-    expect(money(-0)).toBe("$0.00");
+    expect(money(-0.004)).toBe("$0");
+    expect(money(-0)).toBe("$0");
   });
 
   it("rounds half a cent away from zero the same both ways", () => {
@@ -75,9 +75,9 @@ describe("estimate", () => {
 
 describe("signed", () => {
   it("signs money, and leaves anything that rounds to zero unsigned", () => {
-    expect(signed(1_200)).toBe("+$1,200.00");
-    expect(signed(-1_200)).toBe("−$1,200.00");
-    expect(signed(0.001)).toBe("$0.00");
+    expect(signed(1_200)).toBe("+$1,200");
+    expect(signed(-1_200)).toBe("−$1,200");
+    expect(signed(0.001)).toBe("$0");
     expect(signed(-0.00001, rate)).toBe("0.00%");
   });
 });
@@ -162,7 +162,7 @@ describe("figures that aren't numbers", () => {
   });
 
   it("keeps a figure too large to multiply by 100 as itself", () => {
-    expect(money(1e307)).toMatch(/^\$10(,000)+\.00$/);
+    expect(money(1e307)).toMatch(/^\$10(,000)+$/);
   });
 });
 

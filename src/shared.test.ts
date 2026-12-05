@@ -62,7 +62,7 @@ describe("costWords", () => {
   it("says a recurring goal in one line", () => {
     const g: Goal = { ...samplePlan().goals[0], amount: 12_500, count: 2, frequency: "recurring", everyYears: 1, start: { type: "freedom" }, end: { type: "age", person: 0, age: 85 } };
     const people = [{ ...samplePlan().people[0], name: "Alex" }];
-    expect(costWords(g, people)).toBe("$12,500.00 × 2 a year from freedom until Alex is 85");
+    expect(costWords(g, people)).toBe("$12,500 × 2 a year from freedom until Alex is 85");
   });
 });
 

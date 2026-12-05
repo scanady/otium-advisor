@@ -2,29 +2,50 @@ import { project, shiftRetirement } from "../engine";
 import { duration, estimate, money, monthLabel } from "../format";
 import { meetsBars } from "./answer";
 import { r2, roundDownShown, roundUpShown, withMonthlySaving } from "./helpers";
-import { barsText, byObjective, closenessDiffers, compareMetrics, standingText } from "./objective";
+import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
 import type { Objective } from "../plan";
 
 /**
- * The freedom decision's advice. When nothing the household set meets both bars, it says so, offers
- * what would (each priced), and offers the best of what falls short as a compromise: there is no
+ * The freedom decision's advice. A household that already meets both bars keeps what it has, unless another option that
+ * meets them gets freedom sooner or asks less saving: it is satisficing, not ranking, so being told to work longer for a
+ * richer worse market is never the answer to "are we fine?". When nothing the household set meets both bars, it says
+ * so, offers what would (each priced), and offers the best of what falls short as a compromise: there is no
  * recommendation to follow, so none is made.
  */
 function advise(ev: Evaluated[], obj: Objective): Advice {
   const offered = ev.filter((e) => !e.option.reaches);
-  // An option that meets the bars but is ruled out (more than could be saved) is not an answer.
-  if (!offered.length || offered.some((e) => !e.metrics) || offered.some((e) => !e.option.ruledOut && meetsBars(e.metrics!, obj))) return byObjective(ev, obj);
+  if (!offered.length || offered.some((e) => !e.metrics)) return byObjective(ev, obj);
+  // What can be recommended: not ruled out, and not waiting on a saving limit nobody has given.
+  const eligible = (e: Evaluated) => !e.option.ruledOut && !e.option.needsCap;
   const current = offered.find((e) => e.option.current)!;
-  const best = offered.filter((e) => !e.option.ruledOut).sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj))[0];
-  const compromise = best && !best.option.current && closenessDiffers(best.metrics!, current.metrics!) && compareMetrics(best.metrics!, current.metrics!, obj) < 0 ? best : null;
+  const cur = current.metrics!;
+  if (meetsBars(cur, obj)) {
+    const alts = offered.filter((e) => eligible(e) && !e.option.current && meetsBars(e.metrics!, obj)).sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj));
+    const better = alts.filter((e) => e.metrics!.freedom < cur.freedom || (e.option.savesLess && e.metrics!.freedom <= cur.freedom)).sort((a, b) => a.metrics!.freedom - b.metrics!.freedom);
+    if (better.length) {
+      const best = better[0];
+      const m = best.metrics!;
+      const why = m.freedom < cur.freedom ? `It meets both bars with freedom ${duration(cur.freedom - m.freedom)} sooner, in ${monthLabel(m.freedom)}.` : `It meets both bars and asks you to save less.`;
+      const flip = explain(best, current, obj).flip;
+      return { recommended: best.option.id, reason: `${why} ${standingText(m)}`, flip: best.option.caveat ? `${best.option.caveat} ${flip ?? ""}`.trim() : flip };
+    }
+    return {
+      recommended: current.option.id,
+      reason: `It already meets both bars, so there's no need to change it. ${standingText(cur)}`,
+      flip: alts.length ? explain(current, alts[0], obj).flip : null,
+    };
+  }
+  if (offered.some((e) => eligible(e) && meetsBars(e.metrics!, obj))) return byObjective(ev, obj);
+  const best = offered.filter(eligible).sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj))[0];
+  const compromise = best && !best.option.current && closenessDiffers(best.metrics!, cur) && compareMetrics(best.metrics!, cur, obj) < 0 ? best : null;
   const reaches = ev.filter((e) => e.metrics && meetsBars(e.metrics, obj)).map((e) => e.option.id);
   return {
     recommended: null,
-    reason: `Nothing here meets both bars. ${barsText(obj)} The plan as it stands. ${standingText(current.metrics!)}${compromise ? ` The best compromise. ${standingText(compromise.metrics!)}` : ""}`,
+    reason: `Nothing here meets both bars. ${barsText(obj)} The plan as it stands. ${standingText(cur)}${compromise ? ` The best compromise. ${standingText(compromise.metrics!)}` : ""}`,
     flip: null,
-    shortfall: { core: current.metrics!.coreOnPlan, needs: current.metrics!.needsHold, bar: obj.needsHold, reaches, compromise: compromise?.option.id ?? null },
+    shortfall: { core: cur.coreOnPlan, needs: cur.needsHold, bar: obj.needsHold, reaches, compromise: compromise?.option.id ?? null },
   };
 }
 
@@ -74,8 +95,9 @@ function decide(ctx: DecisionContext): Decision[] {
       label: `Save ${estimate(need)} a month, keep ${monthLabel(t.freedom)}`,
       detail: more ? `${estimate(need - contribution)} more a month until you stop working.` : `${estimate(contribution - need)} less a month, and everything is still funded.`,
       apply: (p) => withMonthlySaving(p, need),
-      caveat: more && max === null ? `Only if you can find ${estimate(need - contribution)} more a month from pay without strain; set the most you could save under "What matters to us".` : undefined,
       ruledOut: savingRuledOut(need),
+      needsCap: more && max === null && !savingRuledOut(need),
+      savesLess: !more,
       actions: [savingAction(need)],
     });
   }
@@ -116,6 +138,7 @@ function decide(ctx: DecisionContext): Decision[] {
         detail: `${estimate(saving - contribution)} more a month until you stop working: the least that meets both your bars.`,
         apply: (p) => withMonthlySaving(p, saving),
         ruledOut: savingRuledOut(saving),
+        needsCap: max === null && saving > contribution && !savingRuledOut(saving),
         actions: [savingAction(saving)],
         reaches: true,
       });

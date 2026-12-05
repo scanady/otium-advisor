@@ -1,4 +1,4 @@
-export { betterCell, coreFunded, listNames, marketChange, meetsBars, needsHeld, planCell, worseCell, BETTER, WORSE } from "./answer";
+export { betterCell, coreFunded, listNames, marketChange, meetsBars, needsCell, needsHeld, planCell, worseCell, BETTER, WORSE } from "./answer";
 export type { Cell } from "./answer";
 export { buildContext } from "./context";
 export { GOALS_ID, whatYouCanDo } from "./moves";

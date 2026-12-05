@@ -123,9 +123,9 @@ export function explain(best: Evaluated, next: Evaluated | undefined, obj: Objec
   return { reason, flip };
 }
 
-/** Recommends the best option on the objective, among those not ruled out. */
+/** Recommends the best option on the objective, among those that can be: not ruled out, and not waiting on a saving limit nobody has given. */
 export function byObjective(ev: Evaluated[], obj: Objective): Advice {
-  const priced = ev.filter((e) => e.metrics && !e.option.ruledOut);
+  const priced = ev.filter((e) => e.metrics && !e.option.ruledOut && !e.option.needsCap);
   if (!priced.length) return { recommended: null, reason: "Working out the figures…", flip: null };
   const sorted = [...priced].sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj));
   const best = sorted[0];

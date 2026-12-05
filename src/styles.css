@@ -1533,11 +1533,13 @@ textarea:focus,
   gap: 10px;
 }
 
+/* The label on its own line, then the figure and its change: the change wraps beneath when the card is too narrow for both, never clipped. */
 .outcome__item {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 8px;
+  gap: 2px 8px;
+  min-width: 0;
   padding: 9px 14px 10px;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -1545,7 +1547,7 @@ textarea:focus,
 }
 
 .outcome__label {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   font-size: var(--text-xs);
   color: var(--text);
 }
@@ -2336,33 +2338,56 @@ details > summary::-webkit-details-marker {
 
 /* ------------------------------------------------------------ automatic names */
 
+/* The name is a button: it reads as a title, and a pencil appears where a pointer or focus is on it. */
 .autoname {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-}
-
-.autoname b {
-  font-size: var(--text-md);
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.autoname__btn {
+  max-width: 100%;
   padding: 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
+  text-align: left;
   cursor: pointer;
 }
 
-.autoname__btn:hover {
-  text-decoration: underline;
+.autoname b {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 650;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.autoname__icon {
+  flex: none;
+  color: var(--grey);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.autoname:hover .autoname__icon,
+.autoname:focus-visible .autoname__icon {
+  opacity: 1;
+}
+
+.autoname:hover b {
+  color: var(--primary-ink);
+}
+
+.autoname:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Without hover (touch), the pencil always shows: it is the only sign the name can be changed. */
+@media (hover: none) {
+  .autoname__icon {
+    opacity: 1;
+  }
 }
 
 .autoname--editing {
@@ -2688,6 +2713,7 @@ details > summary::-webkit-details-marker {
 .toast-region {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   align-items: flex-start;
   width: 100%;
 }
@@ -2911,15 +2937,9 @@ a.btn {
     min-height: 44px;
   }
 
-  /* Small text actions keep their look; the touch area reaches 44px around them. */
-  .autoname__btn {
-    position: relative;
-  }
-
-  .autoname__btn::after {
-    content: "";
-    position: absolute;
-    inset: -13px -4px;
+  /* The name you press to rename reaches 44px around it. */
+  .autoname {
+    min-height: 44px;
   }
 
   .slider {
@@ -2927,9 +2947,6 @@ a.btn {
   }
 }
 
-.autoname__btn {
-  text-align: left;
-}
 
 .toast__details summary {
   cursor: pointer;

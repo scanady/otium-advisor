@@ -715,6 +715,10 @@ label.su-h3 {
   color: var(--text);
 }
 
+.su-total__note {
+  color: var(--grey);
+}
+
 .su-total b {
   color: var(--ink);
 }

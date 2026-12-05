@@ -1,5 +1,5 @@
 import { Building2, ChevronDown, Home, Landmark, Package, Trash2, type LucideIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cancelSale, downsize, downsizeOf, removeAsset, setUpkeep, upkeepOf } from "../assets";
 import { assetWarnings, project, type AssetOutlook, type Result } from "../engine";
 import { estimate, money, monthLabelLong, rate } from "../format";
@@ -7,7 +7,7 @@ import { useToday } from "./today";
 import { ASSET_KINDS, ASSET_KIND_ORDER, assetLabel, newAsset, type Asset, type AssetKind, type Borrowing, type Loan, type Plan, type When } from "../plan";
 import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
-import { AnnualAmount, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "./fields";
 import { AddRow } from "./AddRow";
 import { STATE_CHOICES } from "../states";
 import "./AssetsEditor.css";
@@ -53,10 +53,45 @@ export function AssetsEditor({ plan, update, before, result, foldGoalAssets }: P
   const owners = [...plan.people.map((p, i) => ({ value: String(i), label: nameOf(p, i) })), ...(plan.people.length > 1 ? [{ value: "joint", label: "Joint" }] : [])];
 
   const patch = (id: string, change: Partial<Asset>) => update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === id ? { ...a, ...change } : a)) }));
-  const add = (kind: AssetKind) => update((p) => ({ ...p, assets: [...p.assets, { ...newAsset(kind), owner: p.people.length > 1 ? "joint" : 0 }] }));
+
+  const root = useRef<HTMLDivElement>(null);
+  /** Adding focuses the new asset's value; removing focuses the next asset's Remove (or the add row), never the page; downsizing scrolls the added home into view. */
+  const pending = useRef<{ add: string } | { remove: string[] } | { reveal: string } | null>(null);
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    const find = (css: string) => root.current?.querySelector<HTMLElement>(css) ?? null;
+    if ("reveal" in p) {
+      const added = plan.assets.find((x) => x.replaces === p.reveal);
+      if (!added) return;
+      pending.current = null;
+      find(`[data-asset="${added.id}"]`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+    pending.current = null;
+    if ("add" in p) {
+      const el = find(`[data-asset="${p.add}"] [data-ctl="value"] input`) ?? find(`[data-asset="${p.add}"] input`);
+      el?.focus();
+      el?.scrollIntoView({ block: "nearest" });
+    } else {
+      const next = p.remove.map((id) => find(`[data-asset="${id}"] [data-ctl="remove"]`)).find(Boolean) ?? find('[data-ctl="add"] button');
+      next?.focus();
+    }
+  }, [plan.assets]);
+  const remove = (a: Asset) => {
+    const ids = plan.assets.map((x) => x.id);
+    const i = ids.indexOf(a.id);
+    pending.current = { remove: [...ids.slice(i + 1), ...ids.slice(0, i).reverse()] };
+    update((p) => removeAsset(p, a.id), { undo: `Removed ${assetLabel(a, plan)}` });
+  };
+  const add = (kind: AssetKind) => {
+    const added = { ...newAsset(kind), owner: plan.people.length > 1 ? ("joint" as const) : (0 as const) };
+    pending.current = { add: added.id };
+    update((p) => ({ ...p, assets: [...p.assets, added] }));
+  };
 
   return (
-    <div className="ast">
+    <div className="ast" ref={root}>
       {plan.assets.length === 0 && <p className="ast__empty">Add what you own that has real value: the house you live in, a rental, a business. Sales and rent feed your savings; upkeep and loan payments are costs in the plan.</p>}
       <ul className="ast__list">
         {plan.assets.map((a) => (
@@ -70,14 +105,20 @@ export function AssetsEditor({ plan, update, before, result, foldGoalAssets }: P
               patch={(change) => patch(a.id, change)}
               update={update}
               fromGoals={!!foldGoalAssets && plan.goals.some((g) => g.asset === a.id)}
+              reveal={() => {
+                pending.current = { reveal: a.id };
+              }}
+              onRemove={() => remove(a)}
             />
           </li>
         ))}
       </ul>
-      <AddRow
-        label="Add an asset"
-        options={ASSET_KIND_ORDER.map((k) => ({ key: k, label: ASSET_KINDS[k].label, name: `Add ${ASSET_KINDS[k].label.toLowerCase()}`, title: ASSET_KINDS[k].hint, icon: KIND_ICON[k], onAdd: () => add(k) }))}
-      />
+      <div data-ctl="add">
+        <AddRow
+          label="Add an asset"
+          options={ASSET_KIND_ORDER.map((k) => ({ key: k, label: ASSET_KINDS[k].label, name: `Add ${ASSET_KINDS[k].label.toLowerCase()}`, title: ASSET_KINDS[k].hint, icon: KIND_ICON[k], onAdd: () => add(k) }))}
+        />
+      </div>
     </div>
   );
 }
@@ -92,6 +133,9 @@ interface CardProps {
   update: UpdatePlan;
   /** Created by a goal on the setup's goals step: starts folded and says so. */
   fromGoals?: boolean;
+  /** Scroll the home this one's downsize adds into view once it appears. */
+  reveal: () => void;
+  onRemove: () => void;
 }
 
 const wasLine = (now: number, was: number | undefined) =>
@@ -102,9 +146,10 @@ const wasLine = (now: number, was: number | undefined) =>
     </small>
   ) : null;
 
-function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fromGoals }: CardProps) {
+function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fromGoals, reveal, onRemove }: CardProps) {
   const info = ASSET_KINDS[a.kind];
   const label = assetLabel(a, plan);
+  const auto = assetLabel({ ...a, name: "" }, plan);
   const later = a.purchaseGoal !== null;
   const purchase = later ? plan.goals.find((g) => g.id === a.purchaseGoal) : undefined;
   const replaces = a.replaces ? plan.assets.find((x) => x.id === a.replaces) : undefined;
@@ -117,24 +162,31 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
 
   const setMode = (next: Mode) => {
     if (next === mode) return;
-    if (next === "keep") update((p) => cancelSale(p, a.id));
+    if (next === "keep") update((p) => cancelSale(p, a.id), { undo: mode === "downsize" ? `Keeping ${label}: removed the next home below` : `Keeping ${label}` });
     else if (next === "sell") {
       const when: When = a.sale?.when ?? { type: "freedom" };
-      update((p) => {
-        const kept = cancelSale(p, a.id);
-        return { ...kept, assets: kept.assets.map((x) => (x.id === a.id ? { ...x, sale: { when } } : x)) };
-      });
+      update(
+        (p) => {
+          const kept = cancelSale(p, a.id);
+          return { ...kept, assets: kept.assets.map((x) => (x.id === a.id ? { ...x, sale: { when } } : x)) };
+        },
+        { undo: mode === "downsize" ? `Selling ${label}: removed the next home below` : `Selling ${label}` },
+      );
     } else {
       const when: When = a.sale?.when ?? { type: "freedom" };
-      update((p) => {
-        const cur = p.assets.find((x) => x.id === a.id);
-        const keep = upkeepOf(p, a.id);
-        return downsize(p, a.id, {
-          when,
-          price: Math.round(((cur?.value ?? 0) * 0.6) / 1000) * 1000,
-          upkeep: Math.round(((keep ? keep.amount * keep.count : 0) * 0.6) / 100) * 100,
-        });
-      });
+      reveal();
+      update(
+        (p) => {
+          const cur = p.assets.find((x) => x.id === a.id);
+          const keep = upkeepOf(p, a.id);
+          return downsize(p, a.id, {
+            when,
+            price: Math.round(((cur?.value ?? 0) * 0.6) / 1000) * 1000,
+            upkeep: Math.round(((keep ? keep.amount * keep.count : 0) * 0.6) / 100) * 100,
+          });
+        },
+        { undo: `Downsizing ${label}: added Buy the next home below` },
+      );
     }
   };
 
@@ -149,22 +201,23 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
   const hasIncome = a.kind !== "home";
   // New, empty assets open for entry; filled-in ones start as a one-line summary.
   const [open, setOpen] = useState(() => !later && a.value === 0 && !fromGoals);
+  // One line in words: what it's worth (or when it's bought), what's owed on it, and what the plan does with it.
   const summary = [
-    later ? (purchase ? `bought for ${money(purchase.amount * purchase.count)}` : "bought later") : money(a.value),
+    later ? (purchase ? `bought later, for about ${estimate(purchase.amount * purchase.count)}` : "bought later") : `worth ${money(a.value)}`,
     a.loan && a.loan.balance > 0 ? `owes ${money(a.loan.balance)}` : null,
-    mode === "keep" ? "keep" : mode === "sell" ? "sell" : "downsize",
+    mode === "keep" ? "kept" : mode === "sell" ? "sold in the plan" : "downsized in the plan",
   ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <div className={`ast__card ast__card--${a.kind}`}>
+    <div className={`ast__card ast__card--${a.kind}`} data-asset={a.id}>
       <div className="ast__top">
         <span className="ast__icon" aria-hidden>
           <Icon size={18} strokeWidth={1.9} />
         </span>
         <span className="ast__name">
-          <AutoName thing="Asset" value={a.name} auto={assetLabel({ ...a, name: "" }, plan)} onChange={(name) => patch({ name })} />
+          <b className="ast__title">{label}</b>
           <small>
             {info.label}
             {replaces ? ` · bought when you sell ${assetLabel(replaces, plan)}` : ""}
@@ -175,7 +228,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
         <button type="button" className="icon-btn ast__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
           <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
         </button>
-        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => update((p) => removeAsset(p, a.id), { undo: `Removed ${label}` })}>
+        <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={onRemove}>
           <Trash2 size={16} strokeWidth={1.8} />
         </button>
       </div>
@@ -183,6 +236,9 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
       {open && (
       <>
       <div className="ast__grid">
+        <Field label="Name" hint={`Leave empty to use "${auto}"`}>
+          <input className="text-input" aria-label={`${label}: name`} placeholder={auto} value={a.name} onChange={(e) => patch({ name: e.target.value })} />
+        </Field>
         <Field label="Owner">
           <Segmented
             size="sm"
@@ -216,7 +272,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
         ) : (
           <>
             <Field label="Worth today" hint="Your best estimate of what it would sell for.">
-              <span className="ast__val">
+              <span className="ast__val" data-ctl="value">
                 <NumberField label={`${label}: worth today`} kind="money" min={0} value={a.value} onChange={(value) => patch({ value })} />
                 {wasLine(a.value, before?.value)}
               </span>

@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Person, PersonIndex, Until, When } from "../plan";
 import { count, money, rate } from "../format";
@@ -18,12 +19,13 @@ interface NumberFieldProps {
   unit?: string;
 }
 
-/** What a field shows when you're not typing in it: money to the cent (1,250,000.00), rates to two decimals. */
+/** What a field shows when you're not typing in it: money to the dollar when whole (1,250,000), to the cent when not (1,250.50); rates to two decimals. */
 const grouped = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const groupedWhole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 function display(value: number, kind: NumberFieldProps["kind"]): string {
   if (kind === "percent") return grouped.format(Math.round(value * 10000) / 100);
-  if (kind === "money") return grouped.format(value);
+  if (kind === "money") return Number.isInteger(Math.round(value * 100) / 100) ? groupedWhole.format(value) : grouped.format(value);
   return String(value);
 }
 
@@ -366,8 +368,9 @@ interface AutoNameProps {
 }
 
 /**
- * A name shown as a label, not a field, so nobody feels they must fill it in. "Rename"
- * opens a small input; clearing it, or "Use automatic name", goes back to the derived one.
+ * A name shown as a label, not a field, so nobody feels they must fill it in. The name itself is the
+ * control: pressing it opens a small input (a pencil says so on hover and focus); clearing it goes
+ * back to the derived name. No "Rename" or "Use …" links beside every name.
  */
 export function AutoName({ value, auto, onChange, thing }: AutoNameProps) {
   const [editing, setEditing] = useState(false);
@@ -391,18 +394,12 @@ export function AutoName({ value, auto, onChange, thing }: AutoNameProps) {
       </span>
     );
   }
+  const shown = custom ? value.trim() : auto;
   return (
-    <span className="autoname">
-      <b>{custom ? value.trim() : auto}</b>
-      <button type="button" className="autoname__btn" onClick={() => setEditing(true)} aria-label={`Rename ${custom ? value : auto}`}>
-        Rename
-      </button>
-      {custom && (
-        <button type="button" className="autoname__btn" onClick={() => onChange("")}>
-          Use "{auto}"
-        </button>
-      )}
-    </span>
+    <button type="button" className="autoname" onClick={() => setEditing(true)} aria-label={`Rename ${shown}`} title="Rename">
+      <b>{shown}</b>
+      <Pencil className="autoname__icon" size={13} strokeWidth={2} aria-hidden />
+    </button>
   );
 }
 
@@ -472,8 +469,8 @@ export function AnnualAmount({ value, onChange, label, width, maxYearly = MOST_Y
           label={`${label}: enter by the month or by the year`}
           value={period}
           options={[
-            { value: "month", label: "/mo" },
-            { value: "year", label: "/yr" },
+            { value: "month", label: <>/mo<span className="sr-only"> for {label}</span></> },
+            { value: "year", label: <>/yr<span className="sr-only"> for {label}</span></> },
           ]}
           onChange={setPeriod}
         />

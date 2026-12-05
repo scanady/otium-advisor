@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { yearOfMonth, type Result } from "../engine";
 import { chancePercent } from "../format";
@@ -80,12 +81,13 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
     moves.length === 0 ? (
       <p className="note">{advisor ? "Nothing you could change does better in a worse market." : "Working out what you could change…"}</p>
     ) : (
-      <ul className="dp__moves">
+      <ul className={`dp__moves${short ? " dp__moves--fix" : ""}`}>
         {moves.map((mv) => (
           <li key={`${mv.key}:${mv.option}`}>
             <a className="dp__move" href={hrefTo("decide", mv.itemId)}>
               <b>{mv.label}</b>
               <em>{mv.effect}</em>
+              <ChevronRight size={16} aria-hidden className="dp__go" />
             </a>
           </li>
         ))}
@@ -97,18 +99,18 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
       <p className="note">
         {short ? "Year-end nest egg in today's dollars." : "Year-end nest egg in today's dollars. The warning line is the balance a quarter of the market runs fall below that year."}
       </p>
-      {m && allOut ? (
+      {m && allOut && (
         <p className="dp__allout">
           <b>All three run out by {Math.max(...(outs as number[]))}.</b>
         </p>
-      ) : (
-        m && (
-          <ul className="dp__paths">
-            <Path tone="blue" name="Your plan" text={planPathText(result)} />
-            <Path tone="red" name="A worse market" text={marketPathText(m.worse, result.onPlan)} />
-            <Path tone="green" name="A better market" text={marketPathText(m.better, result.onPlan)} />
-          </ul>
-        )
+      )}
+      {/* The key to the three lines, always: without it a chart of three colours says nothing. */}
+      {m && (
+        <ul className="dp__paths">
+          <Path tone="blue" name="Your plan" text={planPathText(result)} />
+          <Path tone="red" name="A worse market" text={marketPathText(m.worse, result.onPlan)} />
+          <Path tone="green" name="A better market" text={marketPathText(m.better, result.onPlan)} />
+        </ul>
       )}
       {!short && <MarketTable result={result} />}
     </div>
@@ -129,9 +131,10 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
       ) : short ? (
         <>
           <p className="dp__intro">
-            <b>Your plan already runs short in {shortYear}, before markets come into it.</b> Fix that first:
+            <b>Your plan already runs short in {shortYear}, before markets come into it.</b> Fix that first: each of these closes some of the gap, and opens on Decide to weigh.
           </p>
           {movesList}
+          <h3 className="dp__h">Your nest egg, year by year</h3>
           {chart}
         </>
       ) : (

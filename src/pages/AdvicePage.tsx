@@ -13,6 +13,7 @@ import "./AdvicePage.css";
  * rest of what it has open as one line each. Deciding happens on Decide; every item opens there.
  */
 export function AdvicePage({ plan, result, agenda, agendaReady }: PageProps) {
+  const first = agendaReady ? agenda.first : null;
   const lenses = useMemo(() => reviewPlan(plan, result, agenda), [plan, result, agenda]);
 
   return (
@@ -20,6 +21,15 @@ export function AdvicePage({ plan, result, agenda, agendaReady }: PageProps) {
       <header className="page-head">
         <h1>Advice</h1>
         <p>What each person who can help makes of your plan, and what they would have you do first. Every finding comes from your own figures.</p>
+        {first && !isBlankPlan(plan) && (
+          <p>
+            This is your Decide agenda grouped by who can help. Your next step is the same as there:{" "}
+            <a className="link" href={hrefTo("decide", decideAt.item(first.id))}>
+              {first.title}
+            </a>
+            .
+          </p>
+        )}
       </header>
 
       {isBlankPlan(plan) ? (
