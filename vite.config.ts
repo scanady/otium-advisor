@@ -11,7 +11,6 @@ export default defineConfig({
     // Bound to this machine only; nothing on the network can reach it.
     host: "127.0.0.1",
     port: 5317,
-    open: true,
     watch: { ignored: ["**/data/**", "**/.sample/**"] },
   },
 });
