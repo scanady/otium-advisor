@@ -2,6 +2,7 @@ import { ACCOUNT_KINDS, type Plan, type TaxBucket } from "./plan";
 import { ageAt, deathMonth, monthOf, taxFlows, type Scenario } from "./engine";
 import { bracketTop, federalTax, irmaa, rmdAge, rmdDivisor, standardDeduction, type FilingStatus } from "./tax";
 import { stateAt, stateRules } from "./states";
+import { money, percent } from "./format";
 import { freedomMarkets } from "./investing";
 
 /*
@@ -23,8 +24,70 @@ import { freedomMarkets } from "./investing";
  * decision); take-home pay stands in for wages when filling brackets.
  */
 
-/** What heirs pay on inherited pre-tax accounts and HSAs by default (plan.tax.heirsRate overrides). */
-export const HEIRS_TAX = 0.2;
+/**
+ * Most heirs who aren't a spouse must empty an inherited pre-tax account by the end of the tenth year after the death
+ * (IRC §401(a)(9)(H); IRS Pub. 590-B, "Beneficiary" rules for deaths after 2019), which stacks the withdrawals on their own income.
+ */
+const HEIRS_YEARS = 10;
+
+/** The tax heirs pay on pre-tax accounts and HSAs, and what it rests on. */
+export interface HeirsTax {
+  /** The share of what's inherited, pre-tax and HSA, that goes to heirs' income tax: `worked` unless the household typed its own. */
+  rate: number;
+  /** The rate worked out from the plan (0 when nothing is inherited), whether or not it is the one used. */
+  worked: number;
+  /** True when `rate` is the worked-out one, false when the household typed its own. */
+  auto: boolean;
+  /** Pre-tax accounts and HSAs left at the last death, today's dollars: what the rate applies to. */
+  inherited: number;
+  /** How many heirs share it, and each one's own income a year before tax. */
+  heirs: number;
+  income: number;
+}
+
+/**
+ * The share of what the savings leave in pre-tax accounts and HSAs (`preTax`, `hsa`, as they stand at `lastMonth`, the month of
+ * the last death) that goes to heirs' income tax. Worked out: each of `heirCount` heirs takes an even share of the pre-tax
+ * balance out over ten years on top of their own taxable income (`heirIncome`), and an even share of the HSA, taxable in full to a
+ * non-spouse heir (IRC §223(f)(8)(B)), in the year of the death; federal tax at a single filer's brackets (today's, in today's
+ * dollars), plus the state tax of the home state at the last death. The balance is taken as it stands at the death, with no
+ * growth over the ten years. Roth money passes untaxed. The household's own rate (heirsRateAuto off) replaces it.
+ */
+export function heirsTax(plan: Plan, today: Date, preTax: number, hsa: number, lastMonth: number): HeirsTax {
+  const t = plan.tax;
+  const inherited = Math.max(0, preTax) + Math.max(0, hsa);
+  const heirs = Math.max(1, Math.round(t.heirCount));
+  const income = Math.max(0, t.heirIncome);
+  let worked = 0;
+  if (inherited > 0) {
+    const baseYear = today.getFullYear();
+    const inflation = plan.assumptions.inflation;
+    // Their own adjusted gross income is the taxable income plus the standard deduction, so the deduction is used up before the inheritance is added.
+    const wages = income + standardDeduction("single", 0, baseYear);
+    const federal = (extra: number) => federalTax({ status: "single", year: baseYear, baseYear, inflation, ordinary: wages + extra, socialSecurity: 0, gains: 0, aged: 0 }).tax;
+    const rules = stateRules(stateAt(plan, lastMonth), plan);
+    const died = Math.floor(lastMonth / 12);
+    const state = (year: number, extra: number) => rules.incomeTax({ year, baseYear, inflation, status: "single", agi: wages + extra, taxableSocialSecurity: 0, gains: 0, retirement: extra, pensions: 0, wages, ages: [] });
+    const spread = Math.max(0, preTax) / heirs / HEIRS_YEARS;
+    const lump = Math.max(0, hsa) / heirs;
+    // One heir's extra tax: the HSA in the year of death, then a tenth of the pre-tax balance in each of the ten years after.
+    let owed = federal(lump) - federal(0) + state(died, lump) - state(died, 0);
+    const federalYear = federal(spread) - federal(0);
+    for (let k = 1; k <= HEIRS_YEARS; k++) owed += federalYear + state(died + k, spread) - state(died + k, 0);
+    worked = Math.min(1, (owed * heirs) / inherited);
+  }
+  return { rate: t.heirsRateAuto ? worked : t.heirsRate, worked, auto: t.heirsRateAuto, inherited, heirs, income };
+}
+
+const HEIR_WORDS = ["", "One heir", "Two heirs", "Three heirs", "Four heirs", "Five heirs", "Six heirs"];
+
+/** What the worked-out rate rests on, in words: "Two heirs with about $100,000 of their own taxable income each, emptying it over ten years: about 24% goes to tax." */
+export function heirsTaxWords(h: HeirsTax): string {
+  if (h.inherited <= 0) return "Nothing is left in pre-tax accounts or an HSA at the end of the plan, so there is nothing for heirs to pay income tax on.";
+  const who = HEIR_WORDS[h.heirs] ?? `${h.heirs} heirs`;
+  return `${who} with about ${money(h.income)} of their own taxable income${h.heirs === 1 ? "" : " each"}, emptying it over ten years: about ${percent(h.worked)} goes to tax.`;
+}
+
 /** Brokerage withdrawals: the share that's gain, without a record of what you paid. */
 const GAIN_SHARE = 0.5;
 const EARLY_PENALTY = 0.1;
@@ -85,6 +148,8 @@ export interface TaxPlan {
   end: Balances;
   /** What the savings leave heirs after the tax they'd pay on pre-tax accounts and HSAs. */
   heirs: number;
+  /** The tax heirs pay on pre-tax accounts and HSAs, and what it rests on. */
+  heirsTax: HeirsTax;
   /** First month (months since year 0) of `taxCost`. */
   start: number;
   /**
@@ -254,7 +319,6 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
   const people = plan.people;
   const hsaOwners = hsaOwnersOf(plan);
   const { order, convertTo, taxableNow } = plan.tax;
-  const heirsRate = plan.tax.heirsRate ?? HEIRS_TAX;
   const marketplace = !!plan.baseline.find((x) => x.id === "health-before-medicare" && x.enabled && x.amount > 0);
   const rows: TaxYearRow[] = [];
   // Each past year's MAGI and filing status. Medicare's premium in year Y reads the Y-2 return, so the Y-2 status sets the thresholds
@@ -278,7 +342,7 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
       if (!alive[i] && b.preTax[i] > 0) {
         const heir = alive.findIndex(Boolean);
         if (heir >= 0) b.preTax[heir] += b.preTax[i];
-        else b.taxable += b.preTax[i] * (1 - heirsRate);
+        else b.taxable += b.preTax[i] * (1 - heirsTax(plan, today, b.preTax[i], 0, monthOf(y.year, 1)).rate);
         b.preTax[i] = 0;
       }
     });
@@ -590,13 +654,15 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
 
   const endBalances = { ...b, preTax: [...b.preTax] };
   const preTaxEnd = endBalances.preTax.reduce((s, x) => s + x, 0);
+  const heirs = heirsTax(plan, today, preTaxEnd, endBalances.hsa, end - 1);
   return {
     years: rows,
     lifetimeTax,
     effectiveRate: needPaid + lifetimeTax > 0 ? lifetimeTax / (needPaid + lifetimeTax) : 0,
     converted,
     end: endBalances,
-    heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * heirsRate,
+    heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * heirs.rate,
+    heirsTax: heirs,
     start,
     taxCost,
     conversionCost,

@@ -1,10 +1,12 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "../../components/Avatar";
+import { useToday } from "../../components/today";
 import { OtherIncomeFields } from "../../components/OtherIncomeFields";
 import { AutoName, Field, NumberField, Segmented, Slider } from "../../components/fields";
 import { monthAtAge, socialSecurityFactor } from "../../engine";
-import { ageLabel, estimate, monthLabel, percent } from "../../format";
+import { ageLabel, estimate, money, monthLabel, percent } from "../../format";
+import { limitsFor } from "../../limits";
 import { nameOf } from "../../people";
 import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "../../plan";
 import type { UpdatePlan } from "../types";
@@ -19,6 +21,8 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
   const { people } = plan;
   const [unit, setUnit] = useState<"month" | "year">("month");
   const others = plan.income.filter(isOther);
+  // The SSA's largest benefit at full retirement age this year (limits.ts), a month.
+  const most = limitsFor(useToday().getFullYear()).socialSecurityMaxAtFullAge;
 
   const setSS = (i: number, change: Partial<SocialSecurity>) =>
     update((p) => {
@@ -59,7 +63,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
           />
         </div>
         <p className="comment">
-          {people.length > 1 ? "Each of you has your own record." : "It is your own record."} Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars. About $2,000 a month is typical; the most anyone gets is a little over $4,000.
+          {people.length > 1 ? "Each of you has your own record." : "It is your own record."} Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars. About $2,000 a month is typical; the most anyone gets is {money(most)}.
         </p>
         <div className="su-people">
           {people.map((person, i) => {
@@ -88,6 +92,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                 <Q label="Start claiming at">
                   <Slider label={`${nameOf(person, i)}: claim age`} value={claimAge} min={62} max={70} step={0.25} mark={67} onChange={(a) => setSS(i, { claimAge: a })} format={(n) => `age ${ageLabel(n)}`} />
                 </Q>
+                {amount > most * 12 * 1.01 && <p className="note">That is more than the most anyone gets at 67 ({money(most)} a month). Check it against your statement.</p>}
                 {amount > 0 && (
                   <p className="su-ss__out">
                     <b className="num">{estimate(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}

@@ -57,6 +57,9 @@ export const LIMITS: YearLimits[] = [
   },
 ];
 
+/** The latest year of limits that ships, and its sources. */
+export const LIMITS_LAW: { year: number; sources: string[] } = { year: LIMITS[LIMITS.length - 1].year, sources: LIMITS[LIMITS.length - 1].sources };
+
 /** The limits for `year`, or the latest known with `stale` set when that year isn't here yet. */
 export function limitsFor(year: number): YearLimits & { stale: boolean } {
   const exact = LIMITS.find((l) => l.year === year);

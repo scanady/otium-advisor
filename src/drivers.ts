@@ -39,8 +39,8 @@ export function drivers(plan: Plan, today: Date): Driver[] {
   const base = snap(plan, today, true);
   const out: Driver[] = [];
   for (const fig of listFigures(plan)) {
-    // What a life policy pays out changes the early-death check, not these answers.
-    if (fig.kind === "policy" || fig.value <= 0) continue;
+    // What a life policy pays out changes the early-death check, not these answers; last year's tax return feeds nothing in the plan.
+    if (fig.kind === "policy" || fig.kind === "tax" || fig.value <= 0) continue;
     const costs = fig.kind === "spending";
     const scaled = fig.scale(plan, costs ? 1 + FIGURE_MISS : 1 - FIGURE_MISS);
     out.push({

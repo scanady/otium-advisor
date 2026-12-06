@@ -13,7 +13,8 @@ import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, 
 import type { PageProps } from "./types";
 import { decideAt, hrefTo } from "../routes";
 import { setSavings, switchDetail } from "../accounts";
-import { HomeStateField } from "../components/TaxBasics";
+import { HomeStateField, LastReturnFields } from "../components/TaxBasics";
+import { LawNote } from "../components/LawNote";
 import "../components/choice-cards.css";
 import { suggestedMaxSaving } from "../derive";
 import { BASE_STOCKS, freedomMarkets } from "../investing";
@@ -243,6 +244,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                 <div className="as-row__what">
                   <h3>{f.label}</h3>
                   <p className="comment">{explanation(f.key, a)}</p>
+                  {f.key === "withdrawalTax" && <LawNote plan={plan} today={today} />}
                   {f.key === "withdrawalTax" && (
                     <a className="link" href={hrefTo("decide", decideAt.item("drawdown"))}>
                       Choose how you draw and convert
@@ -374,6 +376,16 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
             </div>
             <div className="as-row__input">
               <HomeStateField plan={plan} update={update} />
+            </div>
+          </div>
+
+          <div className="as-row as-row--setting">
+            <div className="as-row__what">
+              <h3>Last year's tax return</h3>
+              <p className="comment">Two figures from last year's federal return let the plan check its tax against what you really paid. They change nothing in the plan.</p>
+            </div>
+            <div className="as-row__input">
+              <LastReturnFields plan={plan} update={update} />
             </div>
           </div>
 

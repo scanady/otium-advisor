@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets";
-import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, SURVIVOR_SPENDING, taxFlows, withContribution, type Result } from "./engine";
+import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine";
 import { newAsset, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan";
 
 const today = new Date(2026, 10, 1);
@@ -479,6 +479,76 @@ describe("spouse, survivor, mix and guardrail", () => {
     const f = taxFlows({ ...plan, people, income }, today);
     // Jordan turns 67 in August 2045.
     expect(f.socialSecurity[monthOf(2045, 9) - f.t.start] * 12).toBeCloseTo(36_000, 0);
+  });
+
+  it("pays a survivor's age-reduced share from 60 on, by their age when the benefit starts", () => {
+    // Both born June 1980, both stopped work at 50; Alex's $36,000 (claim at 67) is the only record. Alex dies at the age given.
+    const base = samplePlan();
+    const born = { birthYear: 1980, birthMonth: 6 };
+    const plan: Plan = {
+      ...base,
+      policies: [],
+      people: base.people.map((p) => ({ ...p, ...born, retireAge: 50, workIncome: 0 })),
+      income: base.income.filter((i) => i.kind !== "social-security" || i.person === 0).map((i) => (i.kind === "social-security" ? { ...i, amount: 36_000, claimAge: 67 } : i)),
+    };
+    const diesAt = (age: number) => {
+      const f = taxFlows(withEarlyDeath(plan, { person: 0, age }), today);
+      const jordan = withEarlyDeath(plan, { person: 0, age }).people[1];
+      return { yearly: (m: number) => f.socialSecurity[m - f.t.start] * 12, jordan, death: deathMonth(withEarlyDeath(plan, { person: 0, age }).people[0]) };
+    };
+    // 55 at the death: nothing on Alex's record until Jordan is 60, then 71.5%.
+    const at55 = diesAt(55);
+    expect(at55.yearly(monthAtAge(at55.jordan, 60) - 1)).toBe(0);
+    expect(at55.yearly(monthAtAge(at55.jordan, 60))).toBeCloseTo(36_000 * 0.715, 0);
+    // 63: paid at once, on the straight line from 71.5% at 60 to 100% at 67 (4 of the 7 years short: 1 − 28.5% × 4 ÷ 7).
+    const at63 = diesAt(63);
+    expect(at63.yearly(at63.death - 1)).toBe(0);
+    expect(at63.yearly(at63.death)).toBeCloseTo(36_000 * (1 - (0.285 * 4) / 7), 0);
+    // 67 and over: the whole benefit.
+    for (const age of [67, 72]) {
+      const at = diesAt(age);
+      expect(at.yearly(at.death)).toBeCloseTo(36_000, 0);
+    }
+  });
+
+  it("keeps the survivor's age reduction in the early-death check", () => {
+    // Alex (born 1976) dies at 56: Jordan (born 1978) is 54 then, so no survivor benefit until Jordan is 60.
+    const plan = { ...samplePlan(), policies: [], income: samplePlan().income.filter((i) => i.kind !== "social-security" || i.person === 0) };
+    const death = { person: 0 as const, age: 56, spending: 0.7, pay: 0 };
+    const f = taxFlows(withEarlyDeath(plan, death), today);
+    const jordan = plan.people[1];
+    expect(f.socialSecurity[monthAtAge(jordan, 60) - 1 - f.t.start]).toBe(0);
+    expect(f.socialSecurity[monthAtAge(jordan, 60) - f.t.start] * 12).toBeCloseTo(plan.income.find((i) => i.kind === "social-security")!.amount * 0.715, 0);
+  });
+
+  it("takes the survivor's full age from the SSA table by birth year", () => {
+    // POMS RS 00615.003 B: 65 through 1939, 65 and 2 months a year more to 65 and 10 for 1944, 66 for 1945–1956, 66 and 2 months a year more to 66 and 10 for 1961, 67 from 1962.
+    expect(survivorFullAge(1939)).toBe(65);
+    expect(survivorFullAge(1940)).toBeCloseTo(65 + 2 / 12, 9);
+    expect(survivorFullAge(1944)).toBeCloseTo(65 + 10 / 12, 9);
+    expect(survivorFullAge(1950)).toBe(66);
+    expect(survivorFullAge(1957)).toBeCloseTo(66 + 2 / 12, 9);
+    expect(survivorFullAge(1961)).toBeCloseTo(66 + 10 / 12, 9);
+    expect(survivorFullAge(1962)).toBe(67);
+    expect(survivorFullAge(1985)).toBe(67);
+    // The reduction is 28.5% at 60 whatever the full age, so each month early costs more when the span is shorter (POMS RS 00615.301 B).
+    const fra = survivorFullAge(1958);
+    expect(survivorFactor(60, fra)).toBeCloseTo(0.715, 9);
+    expect(survivorFactor(fra, fra)).toBe(1);
+    expect(survivorFactor(63, fra)).toBeCloseTo(1 - 0.285 * ((fra - 63) / (fra - 60)), 9);
+    expect(survivorFactor(64, 67)).toBeCloseTo(1 - 0.285 * (3 / 7), 9);
+  });
+
+  it("pays a survivor born in 1958 the whole benefit from 66 and 4 months", () => {
+    const base = samplePlan();
+    const people = base.people.map((p, i) => (i === 0 ? { ...p, birthYear: 1955, birthMonth: 6, lifeExpectancy: 64 } : { ...p, birthYear: 1958, birthMonth: 6, retireAge: 60 }));
+    const income = [{ id: "ss-0", kind: "social-security" as const, name: "", person: 0 as const, amount: 36_000, claimAge: 67 }];
+    const f = taxFlows({ ...base, people, income, policies: [] }, today);
+    const jordan = people[1];
+    // Alex dies at 65, Jordan is 62 and 4 months: reduced 28.5% × (66⅓ − 62⅓) ÷ (66⅓ − 60).
+    const died = deathMonth(people[0]);
+    const share = 1 - 0.285 * ((survivorFullAge(1958) - (died - monthAtAge(jordan, 0)) / 12) / (survivorFullAge(1958) - 60));
+    expect(f.socialSecurity[Math.max(died, f.t.freedom) - f.t.start] * 12).toBeCloseTo(36_000 * share, 0);
   });
 
   it("a guardrail makes the money last more often and never touches needs", () => {

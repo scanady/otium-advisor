@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { Segmented } from "../../components/fields";
 import type { AgendaItem } from "../../decide/agenda";
 import type { Parking } from "../../decide/parking";
-import { figureStatus, isoDay, listFigures, type Check, type Figure } from "../../figures";
+import { OPEN_WHERE, figureStatus, isoDay, listFigures, type Check, type Figure } from "../../figures";
 import { money, pointsEither } from "../../format";
 import type { Plan, SourceKind } from "../../plan";
 import type { PageProps } from "../types";
@@ -58,7 +58,8 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
   const settled = (c: Check) => {
     const fig = c.figure ? figures.get(c.figure) : undefined;
     if (deferred(c)) return true;
-    return fig ? figureStatus(plan.sources[fig.key], today) === "checked" : !liveIds.has(c.id);
+    // A check raised because a figure looks wrong stays until that is answered, however recently the figure was typed.
+    return fig && !c.verify && c.severity !== "fix" ? figureStatus(plan.sources[fig.key], today) === "checked" : !liveIds.has(c.id);
   };
   // After `c` is dealt with, is anything left?
   const finishIfLast = (c: Check) => {
@@ -91,9 +92,9 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
             return (
               <li key={c.id} className={`gd-figrow${done ? " is-done" : ""}`}>
                 <div className="gd-figrow__what">
-                  <b>{fig && c.severity !== "fix" ? plainLabel(fig) : c.title}</b>
-                  <span className="note">{fig && c.severity !== "fix" ? `Compare it with ${fig.statement}.` : c.detail}</span>
-                  {fig && c.severity !== "fix" && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ${pointsEither(pts)} if it's 10% off`}.</span>}
+                  <b>{fig && c.severity !== "fix" && !c.verify ? plainLabel(fig) : c.title}</b>
+                  <span className="note">{fig && c.severity !== "fix" && !c.verify ? `Compare it with ${fig.statement}.` : c.detail}</span>
+                  {fig && c.severity !== "fix" && fig.kind !== "tax" && pts !== undefined && <span className="note">{pts < 0.5 ? "Moves funding by less than a point" : `Moves funding by about ${pointsEither(pts)} if it's 10% off`}.</span>}
                 </div>
                 {fig && (
                   <span className="gd-figrow__value num">
@@ -123,7 +124,7 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                   )}
                   {!fig && !done && (
                     <a className="btn btn--line btn--sm" href={hrefTo(c.where.page, c.where.section)}>
-                      {c.where.page === "goals" ? "Open Goals" : "Open Money"}
+                      {OPEN_WHERE[c.where.page]}
                     </a>
                   )}
                   {done && !isDeferred && (
@@ -141,12 +142,17 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                   )}
                   {!done && (
                     <span className="gd-figrow__btns">
+                      {fig && c.verify && (
+                        <a className="btn btn--line btn--sm" href={hrefTo(c.where.page, c.where.section)}>
+                          {OPEN_WHERE[c.where.page]}
+                        </a>
+                      )}
                       {fig && (
                         <button
                           type="button"
                           className="btn btn--line btn--sm"
                           onClick={() => {
-                            confirm(fig, source?.kind ?? "estimate", isoDay(today));
+                            confirm(fig, c.verify ? "statement" : (source?.kind ?? "estimate"), isoDay(today));
                             finishIfLast(c);
                           }}
                         >

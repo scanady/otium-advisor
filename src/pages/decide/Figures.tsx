@@ -1,8 +1,8 @@
 import { Check as CheckIcon, CircleAlert, Info } from "lucide-react";
 import { useMemo } from "react";
 import { NumberField, Segmented, WhenPicker } from "../../components/fields";
-import { TaxableNowField } from "../../components/TaxBasics";
-import { FIGURE_KIND_LABEL, figureStatus, isoDay, type Check, type Figure } from "../../figures";
+import { LastReturnFields, TaxableNowField } from "../../components/TaxBasics";
+import { FIGURE_KIND_LABEL, OPEN_WHERE, figureStatus, isoDay, type Check, type Figure } from "../../figures";
 import { estimate, money, percent, pointsEither } from "../../format";
 import type { Plan, Residence, SourceKind } from "../../plan";
 import { STATES, stateRules } from "../../states";
@@ -28,7 +28,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
             <span>{c.detail}</span>
           </span>
           <a className="btn btn--line btn--sm" href={hrefTo(c.where.page, c.where.section)}>
-            {c.where.page === "goals" ? "Open Goals" : "Open Money"}
+            {OPEN_WHERE[c.where.page]}
           </a>
         </li>
       ))}
@@ -134,6 +134,7 @@ export function TaxSettings({ plan, update }: { plan: Plan; update: PageProps["u
       </div>
       <p className="note">Each year is taxed by the state that's home in the middle of it; part-year returns aren't split.</p>
       <TaxableNowField plan={plan} update={update} />
+      <LastReturnFields plan={plan} update={update} />
     </section>
   );
 }

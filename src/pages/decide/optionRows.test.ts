@@ -43,3 +43,14 @@ describe("the options as listed when nothing meets both bars", () => {
     expect(SHOWN_OPTIONS).toBe(3);
   });
 });
+
+describe("spending less stays in sight", () => {
+  it("lists one spending option beside the first three even when it ranks last", () => {
+    const pool = [ev("keep", short(), { current: true }), ev("a", short()), ev("b", short()), ev("c", short()), ev("trim", short(), { lever: "spending" }), ev("trim-2", short(), { lever: "spending" })];
+    const { groups, hidden } = layoutOptions({ pool, advice: advice(undefined, "a"), objective: obj, picked: "a", expanded: false });
+    const ids = groups.flatMap((g) => g.rows.map((r) => r.option.id));
+    expect(ids).toContain("trim");
+    expect(ids).not.toContain("trim-2");
+    expect(hidden).toBe(pool.length - ids.length);
+  });
+});

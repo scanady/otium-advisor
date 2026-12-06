@@ -17,6 +17,8 @@ export interface OptionAction {
 export interface Option {
   /** Short and stable: a recorded decision finds its option again by this id, so it never encodes figures that drift. */
   id: string;
+  /** Set on an option that spends less on goals: the list keeps one in sight, so spending is weighed beside date and saving. */
+  lever?: "spending";
   label: string;
   detail: string;
   /** The plan with this option taken; omitted when it changes no figure (only actions follow). */

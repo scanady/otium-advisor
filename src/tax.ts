@@ -75,6 +75,16 @@ const NIIT_RATE = 0.038;
 /** Senior deduction (P.L. 119-21): $6,000 per person 65 or older, 2025 to 2028, less 6% of MAGI above a threshold. Not indexed. */
 const SENIOR = { amount: 6_000, from: 2025, to: 2028, phaseOut: 0.06, threshold: { joint: 150_000, single: 75_000 } as Record<FilingStatus, number> };
 
+/**
+ * The latest tax year the shipped rules cover, and where its figures come from: read from the
+ * tables, so a new year added above moves it. Past this year the app holds the rules level in
+ * today's dollars and says they may be out of date (see `lawAge`).
+ */
+export const TAX_LAW: { year: number; sources: string[] } = { year: TAX_TABLES[TAX_TABLES.length - 1].year, sources: TAX_TABLES[TAX_TABLES.length - 1].sources };
+
+/** How many calendar years `today`'s year is past `lawYear` (the shipped federal rules by default); 0 while they cover it. */
+export const lawAge = (today: Date, lawYear: number = TAX_LAW.year) => Math.max(0, today.getFullYear() - lawYear);
+
 /** The table for `year`: the year itself, or the latest one before it (today's dollars carry it forward). */
 export function taxTable(year: number): TaxTable {
   const known = TAX_TABLES.filter((t) => t.year <= year);

@@ -3,12 +3,14 @@ import { syncTotals } from "../accounts";
 import { applyDerived } from "../derive";
 import { project, shiftRetirement } from "../engine";
 import { listFigures } from "../figures";
+import { HOUSEHOLDS } from "../fixtures/households";
 import { chancePercent, estimate, savingNeeded } from "../format";
 import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "../plan";
 import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
 import { meetsBars } from "./answer";
 import { market, metrics } from "./metrics.fixture";
 import { buildContext } from "./context";
+import { isSpendingOption, trimWants } from "./helpers";
 import { withStopAges } from "./freedom";
 import { MOST_TRIM } from "./reach";
 import { decisionsIn } from "./registry";
@@ -285,5 +287,157 @@ describe("withStopAges", () => {
     expect(withStopAges("3 years later", both, moved)).toBe("3 years later; Alex works until 67, Jordan works until 67½.");
     const one = { ...both, people: both.people.map((p, i) => (i === 0 ? { ...p, retireAge: 61 } : p)) };
     expect(withStopAges("A year later", both, one)).toBe("A year later.");
+  });
+});
+
+/** A household of the fixtures, set up as the app does. */
+const household = (id: string): Plan => {
+  const plan = HOUSEHOLDS.find((h) => h.id === id)!.plan(today);
+  return applyDerived(plan, plan, today);
+};
+
+/**
+ * The sample with this much saved, and no wishes: so "funds the core" and "funds everything" are the same thing, and
+ * what the purchase costs is most of what the wants cost when Big trips is small.
+ */
+const savedAndWishless = (balance: number, bigTrips = 12_500) => (): Plan => {
+  const p = samplePlan();
+  return applyDerived(p, { ...p, savings: { ...p.savings, balance }, goals: p.goals.filter((g) => g.priority !== "wish").map((g) => (g.id === "g-big" ? { ...g, amount: bigTrips } : g)) }, today);
+};
+
+const freedomOf = (plan: Plan) => decisionsFor(plan, today).find((d) => d.key === "freedom-date")!;
+const spendingOptions = (plan: Plan) => freedomOf(plan).options.filter((o) => isSpendingOption(o.id));
+const steady = (plan: Plan) => project(applyDerived(plan, plan, today), { today, runs: 0, skipEarliest: true });
+const needsOf = (plan: Plan) => plan.goals.filter((g) => g.priority === "need");
+
+describe("spending less, when the core is short", () => {
+  it("offers the least cut to wants that funds the core at the date and saving they have, and applying it funds the core without touching a need", () => {
+    const plan = savedAndWishless(2_300_000)();
+    const trim = spendingOptions(plan).find((o) => o.id === "trim-wants")!;
+    expect(trim).toBeDefined();
+    const pct = Number(/^Trim wants by (\d+)%, keep /.exec(trim.label)![1]);
+    expect(pct % 5).toBe(0);
+    const next = applyDerived(plan, trim.apply!(plan), today);
+    const r = steady(next);
+    expect(r.gap).toBeLessThanOrEqual(0);
+    expect(r.onPlan.coreCoverage).toBeGreaterThanOrEqual(1);
+    expect(needsOf(next)).toEqual(needsOf(plan));
+    // The date and the saving stay what they were.
+    expect(next.people).toEqual(plan.people);
+    expect(next.savings.monthlyContribution).toBe(plan.savings.monthlyContribution);
+    // One step less does not fund it.
+    expect(steady(trimWants(plan, pct - 5)).onPlan.coreCoverage).toBeLessThan(1);
+    // The goals it changes are named, with their new amounts.
+    expect(trim.detail).toContain("Big trips from $25,000 a year to");
+    expect(trim.detail).toContain("NC mountain retreat purchase from $650,000 to");
+  });
+
+  it("offers leaving the wants out only when no smaller cut funds the core, and says which goals go when there are only a few", () => {
+    const plan = savedAndWishless(1_600_000)();
+    const options = spendingOptions(plan);
+    expect(options.map((o) => o.id)).toEqual(["leave-wants"]);
+    const leave = options[0];
+    // Three wants (the purchase, its upkeep and trips): "the wants" rather than a list.
+    expect(leave.label).toMatch(/^Leave out the wants, keep /);
+    const next = applyDerived(plan, leave.apply!(plan), today);
+    expect(steady(next).gap).toBeLessThanOrEqual(0);
+    expect(needsOf(next)).toEqual(needsOf(plan));
+    expect(next.goals.some((g) => g.priority === "want")).toBe(false);
+    expect(leave.caveat).toContain("all of what you planned for wants");
+  });
+
+  it("names the one want that does it alone when it is most of what wants cost", () => {
+    const plan = savedAndWishless(2_100_000, 2_000)();
+    const options = spendingOptions(plan);
+    expect(options.map((o) => o.id)).toEqual(["trim-wants", "leave-goal"]);
+    const goal = options.find((o) => o.id === "leave-goal")!;
+    expect(goal.label).toMatch(/^Leave out NC mountain retreat purchase, keep /);
+    const next = applyDerived(plan, goal.apply!(plan), today);
+    expect(steady(next).onPlan.coreCoverage).toBeGreaterThanOrEqual(1);
+    expect(next.goals.some((g) => g.id === "g-big")).toBe(true);
+    expect(needsOf(next)).toEqual(needsOf(plan));
+  });
+
+  it("is no help to a need: with everything cut the core is short, the headline says what needs cost and what the plan can pay, and no cut is offered", () => {
+    const plan = household("underfunded");
+    const d = freedomOf(plan);
+    expect(spendingOptions(plan)).toEqual([]);
+    const said = /^Built-in costs and needs alone come to about \$([\d,]+) a year, and your plan can pay about \$([\d,]+) of that, even if the two of you kept working until the first of you is 80/.exec(d.why);
+    expect(said).not.toBeNull();
+    const [cost, pays] = [said![1], said![2]].map((n) => Number(n.replace(/,/g, "")));
+    expect(pays).toBeLessThan(cost);
+    expect(d.why).toContain("needs are never cut");
+    // A household whose needs can be paid is not told so.
+    expect(freedomOf(savedAndWishless(2_300_000)()).why).not.toContain("Built-in costs and needs alone");
+  });
+
+  it("offers a funded plan nothing to spend less on", () => {
+    for (const id of ["wellfunded", "retired", "legacy-core"]) {
+      const plan = household(id);
+      expect(steady(plan).onPlan.coreCoverage, id).toBeGreaterThanOrEqual(1);
+      expect(spendingOptions(plan), id).toEqual([]);
+    }
+  });
+
+  it("combines a moderate cut, the saving pay allows and the date that funds it, when that is clearly sooner than the date and the saving alone", () => {
+    // Here nothing short of cutting every want funds the core at today's date and saving.
+    const plan = household("sample");
+    const options = freedomOf(plan).options;
+    const combined = options.find((o) => o.id === "trim-stretch")!;
+    expect(combined).toBeDefined();
+    const pct = Number(/^Trim wants by (\d+)%, save \$([\d,]+) a month, freedom in /.exec(combined.label)![1]);
+    expect(pct).toBeLessThanOrEqual(50);
+    const next = applyDerived(plan, combined.apply!(plan), today);
+    expect(steady(next).gap).toBeLessThanOrEqual(0);
+    expect(needsOf(next)).toEqual(needsOf(plan));
+    // Clearly sooner than the saving alone: at least a year for each of you.
+    const stretch = applyDerived(plan, options.find((o) => o.id === "stretch")!.apply!(plan), today);
+    expect(stretch.people[0].retireAge - next.people[0].retireAge).toBeGreaterThanOrEqual(1);
+    expect(next.savings.monthlyContribution).toBe(stretch.savings.monthlyContribution);
+    // The goals it cuts are named in what it says.
+    expect(combined.detail).toContain("Big trips from");
+  });
+
+  it("does not combine when the saving alone keeps the date, or when the cut gains less than a year", () => {
+    const plan = household("sample");
+    const roomy = applyDerived(plan, { ...plan, people: plan.people.map((p) => ({ ...p, workIncome: 1_000_000 })), objective: { ...plan.objective, maxMonthlySaving: 1_000_000, maxMonthlySavingAuto: false } }, today);
+    expect(freedomOf(roomy).options.some((o) => o.id === "saving" && !o.ruledOut)).toBe(true);
+    expect(spendingOptions(roomy).some((o) => o.id === "trim-stretch")).toBe(false);
+    // One want of $4,000 a year: even leaving it out moves the date by months, and the headline says wants aren't the gap.
+    const small = household("single");
+    const single = applyDerived(small, { ...small, goals: small.goals.map((g) => (g.id === "g-big" ? { ...g, amount: 2_000 } : g)) }, today);
+    const d = freedomOf(single);
+    expect(spendingOptions(single)).toEqual([]);
+    expect(d.why).toMatch(/Wants are not where the gap is: leaving out every one would bring freedom only \d+ (yr|mo)/);
+  });
+
+  describe("the advisor", () => {
+    const plan = household("sample");
+    const d = freedomOf(plan);
+    const combined = d.options.find((o) => o.id === "trim-stretch")!;
+    const fails = metrics({ coreOnPlan: 0.5, needsHold: 0.4 });
+    const list = (at: Record<string, DecisionMetrics>): Evaluated[] => d.options.map((o) => ({ option: o, metrics: at[o.id] ?? fails }));
+
+    it("can suggest a spending option that meets both bars, and says what it costs in the household's own goals", () => {
+      const advice = d.advise(list({ "trim-stretch": metrics() }), plan.objective);
+      expect(combined.ruledOut).toBeUndefined();
+      expect(advice.recommended).toBe("trim-stretch");
+      expect(advice.reason).toContain("What it costs you in your goals: ");
+      expect(advice.reason).toContain("Big trips from $25,000 a year to");
+      expect(advice.reason).toContain("NC mountain retreat purchase from $650,000 to");
+    });
+
+    it("names the cost of the best compromise too when nothing meets both bars", () => {
+      const advice = d.advise(list({ "trim-stretch": metrics({ needsHold: 0.7 }) }), plan.objective);
+      expect(advice.recommended).toBeNull();
+      expect(advice.shortfall!.compromise).toBe("trim-stretch");
+      expect(advice.reason).toContain("The compromise costs you in your goals: NC mountain retreat purchase from");
+    });
+
+    it("says nothing of goals when the suggestion is not a spending option", () => {
+      const advice = d.advise(list({ stretch: metrics() }), plan.objective);
+      expect(advice.recommended).toBe("stretch");
+      expect(advice.reason).not.toContain("costs you in your goals");
+    });
   });
 });

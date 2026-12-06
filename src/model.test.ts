@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "./accounts";
-import { evaluateLevers, measure, project, withEarlyDeath, type Lever } from "./engine";
+import { evaluateLevers, measure, monthOf, project, withEarlyDeath, type Lever } from "./engine";
 import { decisionMetrics } from "./decisions";
-import { samplePlan, type Plan } from "./plan";
+import { normalizePlan, samplePlan, type Plan } from "./plan";
 import { irmaa } from "./tax";
-import { taxPlan } from "./taxplan";
+import { heirsTax, heirsTaxWords, taxPlan } from "./taxplan";
 
 /*
  * Invariants of the one money model: the projection charges the tax plan's tax, so the two must
@@ -192,7 +192,7 @@ describe("spending in proportion", () => {
 describe("which drawdown strategy leaves heirs more", () => {
   // Mostly pre-tax, no marketplace cover, spending its savings down.
   const base = noMarketplace(rich);
-  const heirs = (heirsRate: number, convertTo: number | null) => project({ ...base, tax: { ...base.tax, heirsRate, convertTo } }, { today, runs: 0, skipEarliest: true }).toHeirs;
+  const heirs = (heirsRate: number, convertTo: number | null) => project({ ...base, tax: { ...base.tax, heirsRate, heirsRateAuto: false, convertTo } }, { today, runs: 0, skipEarliest: true }).toHeirs;
 
   it("converting at 22% beats no conversions when heirs would pay 37%", () => {
     expect(heirs(0.37, 0.22)).toBeGreaterThan(heirs(0.37, null));
@@ -207,5 +207,72 @@ describe("which drawdown strategy leaves heirs more", () => {
     // Jordan, the younger, turns 65 in August 2043.
     for (const y of tp.years.filter((x) => x.year < 2043)) expect(y.converted).toBe(0);
     expect(tp.converted).toBeGreaterThan(0);
+  });
+});
+
+describe("what heirs pay on inherited pre-tax accounts", () => {
+  // 2070, the month of the last death.
+  const lastDeath = monthOf(2070, 1);
+  const home = (state: string, patch: Partial<Plan["tax"]> = {}): Plan => ({ ...sample, tax: { ...sample.tax, homes: [{ state, from: null }], homeSaid: true, ...patch } });
+  const rateOf = (plan: Plan, preTax: number, hsa = 0) => heirsTax(plan, today, preTax, hsa, lastDeath).rate;
+
+  it("spreads a pre-tax balance over ten years on top of each heir's income", () => {
+    // Two heirs each take $75,000 a year of $1.5M on $100,000 of their own taxable income (2026 single brackets): $17,886 more tax a year, ten years, two heirs.
+    const h = heirsTax(home("FL"), today, 1_500_000, 0, lastDeath);
+    expect(h.auto).toBe(true);
+    expect(h.rate).toBeCloseTo((17_886 * 10 * 2) / 1_500_000, 4);
+    expect(heirsTaxWords(h)).toBe("Two heirs with about $100,000 of their own taxable income each, emptying it over ten years: about 24% goes to tax.");
+  });
+
+  it("rises with what the heirs earn themselves and with the balance they inherit, and falls with more heirs sharing it", () => {
+    const fl = home("FL");
+    const byIncome = [30_000, 100_000, 200_000].map((heirIncome) => rateOf(home("FL", { heirIncome }), 1_500_000));
+    expect(byIncome[0]).toBeLessThan(byIncome[1]);
+    expect(byIncome[1]).toBeLessThan(byIncome[2]);
+    const byBalance = [300_000, 1_500_000, 6_000_000].map((balance) => rateOf(fl, balance));
+    expect(byBalance[0]).toBeLessThan(byBalance[1]);
+    expect(byBalance[1]).toBeLessThan(byBalance[2]);
+    expect(rateOf(home("FL", { heirCount: 4 }), 1_500_000)).toBeLessThan(rateOf(home("FL", { heirCount: 1 }), 1_500_000));
+  });
+
+  it("taxes an HSA in full in the year of the death, so it costs heirs more than the same pre-tax balance", () => {
+    expect(rateOf(home("FL"), 0, 400_000)).toBeGreaterThan(rateOf(home("FL"), 400_000, 0));
+  });
+
+  it("adds the home state's income tax at the last death: North Carolina's 2.99% from 2033, none in Florida", () => {
+    const nc = rateOf(home("NC"), 1_500_000);
+    expect(nc - rateOf(home("FL"), 1_500_000)).toBeCloseTo(0.0299, 4);
+  });
+
+  it("is the household's own rate once typed, and falls back to the worked-out one when it isn't", () => {
+    const typed = heirsTax(home("FL", { heirsRateAuto: false, heirsRate: 0.31 }), today, 1_500_000, 0, lastDeath);
+    expect(typed.rate).toBe(0.31);
+    expect(typed.auto).toBe(false);
+    expect(typed.worked).toBeCloseTo(rateOf(home("FL"), 1_500_000), 12);
+  });
+
+  it("reads a saved plan from before the worked-out rate: the old 20% follows the plan, another figure was typed", () => {
+    const saved = (tax: object) => normalizePlan({ ...JSON.parse(JSON.stringify(sample)), tax: { ...sample.tax, heirsRateAuto: undefined, heirCount: undefined, heirIncome: undefined, ...tax } }).tax;
+    expect(saved({ heirsRate: 0.2 })).toMatchObject({ heirsRateAuto: true, heirCount: 2, heirIncome: 100_000 });
+    expect(saved({ heirsRate: undefined })).toMatchObject({ heirsRateAuto: true });
+    expect(saved({ heirsRate: 0.27 })).toMatchObject({ heirsRateAuto: false, heirsRate: 0.27 });
+    expect(saved({ heirsRate: 0.2, heirsRateAuto: false })).toMatchObject({ heirsRateAuto: false });
+  });
+
+  it("is nothing when nothing pre-tax or in an HSA is left", () => {
+    expect(heirsTax(home("FL"), today, 0, 0, lastDeath).rate).toBe(0);
+    expect(heirsTaxWords(heirsTax(home("FL"), today, 0, 0, lastDeath))).toMatch(/Nothing is left/);
+  });
+
+  it("is what to heirs takes off: a typed rate moves it by the rate times what is inherited, and the worked-out rate gives the same as typing it", () => {
+    const left = { ...rich, legacy: { mode: "preserve" as const, target: 0, countAssets: true } };
+    const heirs = (tax: Partial<Plan["tax"]>) => project({ ...left, tax: { ...left.tax, ...tax } }, { today, runs: 0, skipEarliest: true });
+    const low = heirs({ heirsRateAuto: false, heirsRate: 0.1 });
+    const high = heirs({ heirsRateAuto: false, heirsRate: 0.3 });
+    expect(low.heirsTax.inherited).toBeGreaterThan(100_000);
+    expect(low.toHeirs - high.toHeirs).toBeCloseTo(0.2 * low.heirsTax.inherited, 2);
+    const auto = heirs({ heirsRateAuto: true });
+    expect(auto.heirsTax.rate).toBe(auto.heirsTax.worked);
+    expect(auto.toHeirs).toBeCloseTo(heirs({ heirsRateAuto: false, heirsRate: auto.heirsTax.worked }).toHeirs, 2);
   });
 });

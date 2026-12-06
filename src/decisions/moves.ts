@@ -1,9 +1,11 @@
 import { project, retireMonth, yearOfMonth, type LeverImpact } from "../engine";
+import { fundedPercent } from "../format";
 import { planShortYear } from "../narrative";
 import { itemName } from "./answer";
-import { nowMonthOf } from "./helpers";
+import { isSpendingOption, nowMonthOf } from "./helpers";
 import { decisionsFor } from "./registry";
 import type { DecisionMetrics, MarketFunds, Plan } from "../plan";
+import type { Option } from "./types";
 import type { PricedOptions } from "./view";
 
 /*
@@ -140,6 +142,8 @@ const isMoveOption = (key: string, id: string) => !key.startsWith("goal-priority
  * Up to `limit` moves, best first: for each decision, the option Decide itself puts forward (the advisor's suggestion,
  * or the best compromise when nothing meets both bars) when it does better in a worse market than the plan as it
  * stands, otherwise that decision's option that does best there. So Overview names the same move Decide opens on.
+ * A plan whose core is short also gets a way to spend less (a cut to wants, or a combination with one) among the moves:
+ * that is priced on your plan, where it funds the core, not only in a worse market.
  * Empty until the options are priced.
  */
 export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Date, limit = 3): Move[] {
@@ -163,27 +167,39 @@ function onPlanWords(plan: Plan, move: TryMove, today: Date): string | null {
 
 function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limit: number): TryMove[] {
   if (!priced) return [];
-  const found: { move: TryMove; worse: MarketFunds; planShort: boolean }[] = [];
+  const found: { move: TryMove; worse: MarketFunds; planShort: boolean; spending: boolean }[] = [];
   for (const d of decisionsFor(plan, today)) {
     const at = priced[d.key];
     if (!at || !isMove(d.key)) continue;
     const current = d.options.find((o) => o.current);
     const base = current && at[current.id];
     if (!base) continue;
-    const eligible = d.options.filter((o) => o.apply && !o.current && !o.ruledOut && !o.needsCap && isMoveOption(d.key, o.id) && at[o.id] && savesWithinReach(plan, o.apply(plan), today) && improves(at[o.id].worse, base.worse));
+    const usable = d.options.filter((o) => o.apply && !o.current && !o.ruledOut && !o.needsCap && isMoveOption(d.key, o.id) && at[o.id] && savesWithinReach(plan, o.apply(plan), today));
+    // Spending less is a move on its own: it funds the core on your plan, which a worse market's first cut may not show.
+    const spends = (o: Option) => isSpendingOption(o.id);
+    const eligible = usable.filter((o) => !spends(o) && improves(at[o.id].worse, base.worse));
+    const lessSpending = usable.filter((o) => spends(o) && (improves(at[o.id].worse, base.worse) || (at[o.id].coreOnPlan - base.coreOnPlan) * 100 >= MEANINGFUL_POINTS));
     const advice = d.advise(d.options.map((o) => ({ option: o, metrics: at[o.id] ?? null })), plan.objective);
     const pick = advice.recommended ?? advice.shortfall?.compromise ?? null;
-    const best = eligible.find((o) => o.id === pick) ?? [...eligible].sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
-    if (best) {
-      const move: TryMove = { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), onPlan: null, gain: gainOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! };
-      found.push({ move, worse: at[best.id].worse, planShort: base.needsOnPlan < 0.995 });
+    // The decision's own pick, else its best option in a worse market: once among the ways to move the date and the saving, once among the ways to spend less.
+    for (const list of [eligible, lessSpending]) {
+      const best = list.find((o) => o.id === pick) ?? [...list].sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
+      if (!best) continue;
+      const spending = list === lessSpending;
+      const [was, now] = [base.coreOnPlan, at[best.id].coreOnPlan];
+      // What a cut to wants does is on your plan: a worse market's first cut may not move, so the effect says both.
+      const effect = effectOf(base, at[best.id]) + (spending && (now - was) * 100 >= MEANINGFUL_POINTS ? `; on your plan the core goes from ${fundedPercent(was)} to ${fundedPercent(now)} funded` : "");
+      const move: TryMove = { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect, onPlan: null, gain: gainOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! };
+      found.push({ move, worse: at[best.id].worse, planShort: base.needsOnPlan < 0.995, spending });
     }
   }
+  // A plan that is short has spending on the table among its moves, however the worse market ranks it.
+  const ranked = found.sort((a, b) => compareWorse(a.worse, b.worse));
+  const shown = ranked.slice(0, limit);
+  const spend = ranked.find((f) => f.spending);
+  if (spend && !shown.includes(spend) && limit > 1) shown[limit - 1] = spend;
   // The steady projections for "on your plan" are worked out only for the moves that are shown, and only when the plan runs short.
-  return found
-    .sort((a, b) => compareWorse(a.worse, b.worse))
-    .slice(0, limit)
-    .map((f) => (f.planShort ? { ...f.move, onPlan: onPlanWords(plan, f.move, today) } : f.move));
+  return shown.map((f) => (f.planShort ? { ...f.move, onPlan: onPlanWords(plan, f.move, today) } : f.move));
 }
 
 /** The engine levers a decision's moves already cover, so Explore doesn't list the same change twice. */

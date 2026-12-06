@@ -1,0 +1,41 @@
+.law {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+  color: var(--grey);
+}
+
+.law p {
+  max-width: 72ch;
+}
+
+/* A line that is out of date: amber, never red (red is for money running out), and nothing waits on it. */
+.law p.law--stale {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+.law__sources {
+  font-size: var(--text-sm);
+}
+
+.law__sources ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.law__sources > summary {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  width: fit-content;
+}
+
+@media (max-width: 860px) {
+  .law__sources > summary {
+    min-height: 44px;
+  }
+}

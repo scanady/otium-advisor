@@ -20,7 +20,7 @@ import {
 } from "./plan";
 import { downsize, tiedGoals } from "./assets";
 import { freedomMarkets } from "./investing";
-import { HEIRS_TAX, taxPlan, type TaxPlan } from "./taxplan";
+import { heirsTax, taxPlan, type HeirsTax, type TaxPlan } from "./taxplan";
 import { stateAt, stateRules } from "./states";
 import { estimate, money, monthLabel, percent, rate } from "./format";
 import { nameOf } from "./people";
@@ -496,16 +496,33 @@ export function spousalFactor(age: number): number {
 
 /** Floor on a survivor benefit when the one who died had claimed early (the "RIB-LIM"). */
 const SURVIVOR_FLOOR = 0.825;
-/** Earliest age for a survivor benefit (not disabled): 60. */
+/** Earliest age for a survivor benefit (not disabled): 60 (POMS RS 00615.301). */
 const SURVIVOR_EARLIEST = 60;
+/** The most a survivor benefit is reduced for age: 28.5%, whatever the full age (POMS RS 00615.301 B.1.b). */
+const SURVIVOR_MAX_REDUCTION = 0.285;
 
 /**
- * Share of the survivor benefit paid when taken at `age`: 71.5% at 60 rising evenly to 100% at
- * full retirement age, 67 for survivors born 1962 on (SSA, ssa.gov/benefits/survivors/1962s.html).
+ * Full retirement age for a widow's or widower's benefit, which differs from the age for your own benefit: 65 for births through
+ * 1939, rising two months a year to 65 and 10 months for 1944, 66 for 1945–1956, two months a year more to 66 and 10 months for
+ * 1961, and 67 for 1962 on (POMS RS 00615.003 B; 20 CFR 404.409(b)). The table runs on birth dates from the 2nd of January, so
+ * someone born on 1 January is a year off; the plan keeps no birth day.
  */
-export function survivorFactor(age: number): number {
-  const a = Math.min(SS_FULL_AGE, Math.max(SURVIVOR_EARLIEST, age));
-  return 1 - 0.285 * ((SS_FULL_AGE - a) / (SS_FULL_AGE - SURVIVOR_EARLIEST));
+export function survivorFullAge(birthYear: number): number {
+  if (birthYear <= 1939) return 65;
+  if (birthYear <= 1944) return 65 + ((birthYear - 1939) * 2) / 12;
+  if (birthYear <= 1956) return 66;
+  if (birthYear <= 1961) return 66 + ((birthYear - 1956) * 2) / 12;
+  return SS_FULL_AGE;
+}
+
+/**
+ * Share of the survivor benefit paid when taken at `age`: 71.5% at 60 rising evenly, month by month, to 100% at the survivor's
+ * full age `fullAge` (67 for births from 1962; see survivorFullAge). The reduction is at most 28.5% however many months
+ * that spans (POMS RS 00615.301 B.1.d: benefit × months early × 28.5% ÷ months from 60 to full age).
+ */
+export function survivorFactor(age: number, fullAge = SS_FULL_AGE): number {
+  const a = Math.min(fullAge, Math.max(SURVIVOR_EARLIEST, age));
+  return 1 - SURVIVOR_MAX_REDUCTION * ((fullAge - a) / (fullAge - SURVIVOR_EARLIEST));
 }
 
 /**
@@ -515,10 +532,13 @@ export function survivorFactor(age: number): number {
  *   67): up to half the other's full-age benefit less your own, reduced by your age at
  *   entitlement (when the later of you claims).
  * - After the first death: the larger of the survivor's own benefit and a survivor benefit taken
- *   from the later of the death and the survivor's claiming age (kept between 60 and 67). That is
- *   the deceased's benefit as paid (or as it stood at death, delayed credits included), reduced
- *   for the survivor's age; if the deceased claimed early, it's capped at the larger of what they
- *   were paid and 82.5% of their full-age benefit (POMS RS 00615.320).
+ *   from the later of the death and the survivor's claiming age (kept between 60 and their full
+ *   age for survivor benefits, 67 from birth year 1962): the plan never searches for a better
+ *   start. That is the deceased's benefit as paid (or as it stood at death, delayed credits
+ *   included), reduced for the survivor's age at that start (survivorFactor; none before 60,
+ *   child-in-care and disabled-widow benefits aren't modelled). If the deceased claimed early,
+ *   the reduced amount is capped at the larger of what they were paid and 82.5% of their
+ *   full-age benefit (POMS RS 00615.320: the limit applies to the benefit after the age reduction).
  * Benefits are counted from freedom: claimed while still working, the earnings test withholds
  * most of them (see the claiming decision).
  */
@@ -572,9 +592,10 @@ function socialSecurityFlows(plan: Plan, t: Timeline): Float64Array[] {
   // Survivors claim separately from their own benefit and gain nothing by waiting past full age.
   const own = ss.find((i) => i.person === survivor);
   const myClaim = own ? clampClaim(own.claimAge) : SURVIVOR_EARLIEST;
-  const entitled = Math.max(died, monthAtAge(left, Math.min(SS_FULL_AGE, Math.max(SURVIVOR_EARLIEST, myClaim))));
+  const fullAge = survivorFullAge(left.birthYear);
+  const entitled = Math.max(died, monthAtAge(left, Math.min(fullAge, Math.max(SURVIVOR_EARLIEST, myClaim))));
   const from = Math.max(entitled, t.freedom, t.start);
-  const reduce = survivorFactor(ageAt(left, entitled));
+  const reduce = survivorFactor(ageAt(left, entitled), fullAge);
   let annual: number;
   if (!claimed) {
     // Never claimed: the benefit as it stood at death, delayed credits included, reduced for the survivor's age.
@@ -1900,21 +1921,24 @@ export interface Result {
    * The one "to heirs" figure every page shows.
    */
   toHeirs: number;
+  /** The tax heirs pay on pre-tax accounts and HSAs behind `toHeirs`: the rate, whether worked out or typed, and what it rests on. */
+  heirsTax: HeirsTax;
   /** Of every dollar withdrawn over the plan, the share that goes to tax (the year-by-year tax plan). */
   taxRate: number;
 }
 
-function toHeirs(plan: Plan, today: Date, t: Timeline, years: YearRow[], f: Flows, ledger: TaxPlan): number {
+function toHeirs(plan: Plan, today: Date, t: Timeline, years: YearRow[], f: Flows, ledger: TaxPlan): { amount: number; tax: HeirsTax } {
   const end = Math.max(0, years.at(-1)?.endBalance ?? 0);
   const e = ledger.end;
-  const taxed = e.preTax.reduce((a, x) => a + x, 0) + e.hsa;
-  const all = taxed + e.roth + e.taxable + e.cash;
-  // The ledger's mix of account kinds, applied to the projection's balance (the same when the plan is funded).
-  const taxedShare = all > 0 ? taxed / all : 1;
+  const preTax = e.preTax.reduce((a, x) => a + x, 0);
+  const all = preTax + e.hsa + e.roth + e.taxable + e.cash;
+  // The ledger's mix of account kinds, applied to the projection's balance (the same when the plan is funded); with none, all pre-tax.
+  const [preTaxEnd, hsaEnd] = all > 0 ? [(end * preTax) / all, (end * e.hsa) / all] : [end, 0];
   const estate = end + f.assetsLeft + f.insuranceLeft;
   const last = t.end - 1;
   const death = stateRules(stateAt(plan, last), plan).estateTax(estate, Math.floor(last / 12), today.getFullYear(), plan.assumptions.inflation);
-  return end * (1 - taxedShare * (plan.tax.heirsRate ?? HEIRS_TAX)) + f.assetsLeft + f.insuranceLeft - death;
+  const tax = heirsTax(plan, today, preTaxEnd, hsaEnd, last);
+  return { amount: end - tax.rate * tax.inherited + f.assetsLeft + f.insuranceLeft - death, tax };
 }
 
 /**
@@ -2435,6 +2459,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
       ? odds(plan, f, req, runs, true, cut, onPlanOf())
       : { runs: 0, needsLast: NaN, cutShare: NaN, p10: [], p50: [], p90: [], markets: null };
 
+  const heirs = toHeirs(plan, today, t, years, f, ledger);
   return {
     timeline: t,
     requirement: req,
@@ -2473,7 +2498,8 @@ export function project(input: Plan, options: ProjectOptions): Result {
     savingsLegacyTarget: savingsLegacyTarget(plan, f),
     policies: f.policies,
     insuranceLeft: f.insuranceLeft,
-    toHeirs: toHeirs(plan, today, t, years, f, ledger),
+    toHeirs: heirs.amount,
+    heirsTax: heirs.tax,
     taxRate: ledger.effectiveRate,
   };
 }

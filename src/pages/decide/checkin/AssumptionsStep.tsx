@@ -75,7 +75,7 @@ export function AssumptionsStep({ plan, before, result, update }: Ctx) {
         </div>
         <div className="ci-ask ci-ask--stack">
           <span className="ci-ask__label">Tax on money you take out</span>
-          <WithdrawalTax plan={plan} update={update} />
+          <WithdrawalTax plan={plan} update={update} lawOnlyIfStale />
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "./accounts";
 import { samplePlan, type Plan } from "./plan";
-import { federalTax, irmaa, rmdDivisor } from "./tax";
+import { TAX_LAW, TAX_TABLES, federalTax, irmaa, lawAge, rmdDivisor } from "./tax";
 import { taxPlan } from "./taxplan";
 
 const today = new Date(2026, 10, 30);
@@ -145,5 +145,18 @@ describe("the tax plan", () => {
     const yearly = (202.9 + 37.5) * 12;
     expect(years.find((y) => y.year === 2028)!.irmaa).toBeCloseTo(yearly / 2, 0);
     expect(years.find((y) => y.year === 2029)!.irmaa).toBeCloseTo(yearly, 0);
+  });
+});
+
+describe("the tax year the rules cover", () => {
+  it("is the latest table's year, with that table's sources", () => {
+    const latest = TAX_TABLES[TAX_TABLES.length - 1];
+    expect(TAX_LAW).toEqual({ year: latest.year, sources: latest.sources });
+  });
+
+  it("counts the calendar years past it, never below zero", () => {
+    expect(lawAge(new Date(TAX_LAW.year - 1, 5, 1))).toBe(0);
+    expect(lawAge(new Date(TAX_LAW.year, 11, 31))).toBe(0);
+    expect(lawAge(new Date(TAX_LAW.year + 2, 0, 1))).toBe(2);
   });
 });

@@ -287,6 +287,11 @@ export interface Account {
   monthlyContribution: number;
   /** Employer match each month. */
   employerMatch: number;
+  /**
+   * Whether the beneficiary form on this account is named and current: "yes", or "unsure". Absent: not asked yet.
+   * Asked only of retirement accounts and HSAs; a beneficiary form overrides a will for them.
+   */
+  beneficiary?: "yes" | "unsure";
 }
 
 export interface Savings {
@@ -494,6 +499,9 @@ export interface TaxSettings {
   homeSaid: boolean;
   /** Taxable income this year (Form 1040, line 15, last year as a guide); null when not given. */
   taxableNow: number | null;
+  /** Total tax on last year's federal return (Form 1040, line 24) and its total income (line 9), to check the plan against; null when not given. */
+  lastYearTax: number | null;
+  lastYearIncome: number | null;
   order: DrawOrder;
   /** Convert pre-tax savings to Roth each year in freedom up to the top of this federal bracket; null for none. */
   convertTo: number | null;
@@ -502,9 +510,22 @@ export interface TaxSettings {
    * within 10 years. Their bracket, not yours: it decides whether Roth conversions help them.
    */
   heirsRate: number;
+  /**
+   * True while the rate follows the plan: worked out from what heirs inherit, how many share it
+   * and their own income (see heirsTax in taxplan.ts). Typing a rate turns it off; it is the way back.
+   */
+  heirsRateAuto: boolean;
+  /** How many heirs share what's left in pre-tax accounts and HSAs, for the worked-out rate. */
+  heirCount: number;
+  /**
+   * Each heir's own taxable income a year (Form 1040, line 15), for the worked-out rate. The default is an assumption, not a statistic:
+   * a working adult child in a household with two incomes, above the US median household income (about $84,000 in 2024, Census Bureau).
+   * One figure stands for every heir.
+   */
+  heirIncome: number;
 }
 
-export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, homeSaid: false, taxableNow: null, order: "conventional", convertTo: null, heirsRate: 0.2 };
+export const DEFAULT_TAX: TaxSettings = { homes: [{ state: "other", from: null }], stateRate: 0, homeSaid: false, taxableNow: null, lastYearTax: null, lastYearIncome: null, order: "conventional", convertTo: null, heirsRate: 0.2, heirsRateAuto: true, heirCount: 2, heirIncome: 100_000 };
 
 /**
  * A spending guardrail: in a year that starts with savings more than `behind` short of where the
@@ -942,8 +963,9 @@ function cleanAccount(r: Raw, n: number): Account {
   const w = `Account "${text(r.name) || text(r.provider) || "unnamed"}"`;
   const kind = pick(w, r, "kind", Object.keys(ACCOUNT_KINDS) as AccountKind[], "retirement-other");
   const name = text(r.name);
+  const { beneficiary, ...rest } = r;
   return {
-    ...r,
+    ...rest,
     id: text(r.id),
     // A name that only repeats the type is cleared, so it follows the type and owner as they change.
     name: name === ACCOUNT_KINDS[kind].label || name === "Retirement accounts" ? "" : name,
@@ -953,6 +975,8 @@ function cleanAccount(r: Raw, n: number): Account {
     balance: num(w, r, "balance", 0),
     monthlyContribution: num(w, r, "monthlyContribution", 0),
     employerMatch: num(w, r, "employerMatch", 0),
+    // Not asked yet is simply absent; anything else the file holds there is not an answer.
+    ...(beneficiary === "yes" || beneficiary === "unsure" ? { beneficiary } : {}),
   };
 }
 
@@ -1060,9 +1084,15 @@ function cleanTax(v: unknown, n: number): TaxSettings {
     // Before version 3 nobody said whether the home state was given: a named state or a rate counts as an answer.
     homeSaid: typeof r.homeSaid === "boolean" ? r.homeSaid : (homes[0]?.state ?? "other") !== "other" || stateRate > 0,
     taxableNow: num(w, r, "taxableNow", null),
+    lastYearTax: num(w, r, "lastYearTax", null),
+    lastYearIncome: num(w, r, "lastYearIncome", null),
     order: pick(w, r, "order", ["conventional", "proportional"], DEFAULT_TAX.order),
     convertTo: num(w, r, "convertTo", null),
     heirsRate: num(w, r, "heirsRate", DEFAULT_TAX.heirsRate, RATES),
+    // Before this was asked the rate was one figure, 20% unless typed: a saved 20% (or none) is the old starting point, so it now follows the plan.
+    heirsRateAuto: typeof r.heirsRateAuto === "boolean" ? r.heirsRateAuto : r.heirsRate === undefined || r.heirsRate === DEFAULT_TAX.heirsRate,
+    heirCount: Math.round(num(w, r, "heirCount", DEFAULT_TAX.heirCount, [1, 12])),
+    heirIncome: num(w, r, "heirIncome", DEFAULT_TAX.heirIncome, [0, 100_000_000]),
   };
 }
 
