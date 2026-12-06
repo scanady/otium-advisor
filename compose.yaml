@@ -1,0 +1,13 @@
+# `docker compose up -d`, then open http://localhost:5317. See "Run it with Docker" in the README.
+services:
+  otium:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      # This computer only. The plan store refuses requests addressed to any other host.
+      - "127.0.0.1:5317:5317"
+    volumes:
+      # Your plan and its backups: data/ in this folder, the same plan `npm start` uses. Set OTIUM_DATA
+      # to keep it elsewhere. Created on first start if missing; the app writes as the folder's owner.
+      - ${OTIUM_DATA:-./data}:/app/data

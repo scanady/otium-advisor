@@ -40,7 +40,7 @@ For changing Otium itself. To use it, the [README quick start](../README.md#quic
 | Decide: decisions, advisor, check-ins | `src/decisions/`, `src/decide/`, `src/pages/decide/`, `src/review.ts` |
 | Pages and guided setup | `src/pages/`, `src/pages/setup/` |
 | Spreadsheet import and export | `src/transfer.ts`, `src/components/ImportExport.tsx` |
-| Saving the plan file and backups (dev-server plugin) | `server/planStore.ts` |
+| Saving the plan file and backups (Vite plugin, in the dev server and `vite preview`) | `server/planStore.ts` |
 | Money formatting | `src/format.ts` |
 
 ## Reviewing the interface

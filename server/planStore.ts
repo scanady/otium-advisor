@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 
 export const MAX_BODY_BYTES = 1_000_000;
 const LOCAL_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "[::1]": true };
@@ -157,7 +157,7 @@ function isPlan(value: unknown): boolean {
 /**
  * Serves /api/plan from a JSON file in the project folder: GET and PUT the plan, GET /info (where the file is and
  * its backups) and POST /restore (put a backup back as the plan).
- * Dev-server only; the file never leaves the machine.
+ * Runs in the dev server and in `vite preview` (what the Docker image serves); the file never leaves the machine.
  *
  * Every response carries the file's revision (ETag). A save says which revision it was based on
  * (If-Match); if the file has changed since (another window, a restored backup), the save is
@@ -180,101 +180,99 @@ export function planStore(file: string): Plugin {
     saving = run.catch(() => undefined);
     return run;
   };
-  return {
-    name: "otium-plan-store",
-    configureServer(server) {
-      // Snapshot what the last session left, before anything can replace it. A failure is logged, never fatal;
-      // saves queue behind it so the backup always sees the file as it was at start.
-      saving = backUpPlan(target).catch((err) => {
-        const message = `Plan backup failed: ${(err as Error).message}`;
-        if (server.config?.logger) server.config.logger.warn(message);
-        else console.warn(message);
-      });
-      server.middlewares.use("/api/plan", async (req, res) => {
-        if (!isLocalRequest(req)) return fail(res, 403, "Local requests only.");
-        try {
-          const route = new URL(req.url ?? "/", "http://localhost").pathname;
-          const allow = (methods: string) => {
-            res.setHeader("Allow", methods);
-            return fail(res, 405, "Method not allowed.");
-          };
-          if (route === "/info") {
-            if (req.method !== "GET") return allow("GET");
-            const root = server.config?.root ?? process.cwd();
-            return send(res, 200, JSON.stringify({ file: path.relative(root, target).split(path.sep).join("/"), backups: await listBackups(target) }));
-          }
-          if (route === "/restore") {
-            if (req.method !== "POST") return allow("POST");
-            if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
-            const body = await readBody(req);
-            if (body === null) return fail(res, 413, "Request is too large.");
-            let name: unknown;
-            try {
-              name = (JSON.parse(body) as { name?: unknown }).name;
-            } catch {
-              return fail(res, 400, "Not valid JSON.");
-            }
-            // Only a backup's own name: no folders, no other file.
-            if (typeof name !== "string" || !BACKUP_NAME.test(name)) return fail(res, 400, "Not the name of a backup.");
-            const basedOn = req.headers["if-match"];
-            return await queued(async () => {
-              let text: string;
-              try {
-                text = await readFile(path.join(path.dirname(target), "backups", name), "utf8");
-              } catch (err) {
-                if ((err as NodeJS.ErrnoException).code === "ENOENT") return fail(res, 404, "That backup is gone.");
-                throw err;
-              }
-              let parsed: unknown = null;
-              try {
-                parsed = JSON.parse(text);
-              } catch {
-                // Falls through to the same refusal as a file that isn't a plan.
-              }
-              if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Otium can open.");
-              const current = await read();
-              if (basedOn !== undefined && basedOn !== revisionOf(current)) {
-                return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; restoring from here would overwrite it.", { ETag: revisionOf(current) });
-              }
-              // What is there now is kept first, so a restore can itself be undone by restoring that.
-              await backUpPlan(target);
-              await writeAtomically(target, text);
-              return send(res, 204, "", { ETag: revisionOf(text) });
-            });
-          }
-          if (route !== "/") return fail(res, 404, "Not found.");
-          if (req.method === "GET") {
-            const text = await read();
-            if (text === null) return fail(res, 404, "No saved plan yet.", { ETag: revisionOf(null) });
-            return send(res, 200, text, { ETag: revisionOf(text) });
-          }
-          if (req.method === "PUT") {
-            if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
-            const body = await readBody(req);
-            if (body === null) return fail(res, 413, "Plan is too large to save.");
-            let parsed: unknown;
-            try {
-              parsed = JSON.parse(body);
-            } catch {
-              return fail(res, 400, "Not valid JSON.");
-            }
-            if (!isPlan(parsed)) return fail(res, 400, "Not a plan file.");
-            const text = `${JSON.stringify(parsed, null, 2)}\n`;
-            const basedOn = req.headers["if-match"];
-            return await queued(async () => {
-              const current = await read();
-              if (basedOn !== undefined && basedOn !== revisionOf(current)) {
-                return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; saving here would overwrite it.", { ETag: revisionOf(current) });
-              }
-              await writeAtomically(target, text);
-              return send(res, 204, "", { ETag: revisionOf(text) });
-            });
-          }
-          return allow("GET, PUT");
-        } catch (err) {
-          return fail(res, 500, (err as Error).message);
+  const serve = (server: ViteDevServer | PreviewServer) => {
+    // Snapshot what the last session left, before anything can replace it. A failure is logged, never fatal;
+    // saves queue behind it so the backup always sees the file as it was at start.
+    saving = backUpPlan(target).catch((err) => {
+      const message = `Plan backup failed: ${(err as Error).message}`;
+      if (server.config?.logger) server.config.logger.warn(message);
+      else console.warn(message);
+    });
+    server.middlewares.use("/api/plan", async (req, res) => {
+      if (!isLocalRequest(req)) return fail(res, 403, "Local requests only.");
+      try {
+        const route = new URL(req.url ?? "/", "http://localhost").pathname;
+        const allow = (methods: string) => {
+          res.setHeader("Allow", methods);
+          return fail(res, 405, "Method not allowed.");
+        };
+        if (route === "/info") {
+          if (req.method !== "GET") return allow("GET");
+          const root = server.config?.root ?? process.cwd();
+          return send(res, 200, JSON.stringify({ file: path.relative(root, target).split(path.sep).join("/"), backups: await listBackups(target) }));
         }
-      });
-    },
+        if (route === "/restore") {
+          if (req.method !== "POST") return allow("POST");
+          if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
+          const body = await readBody(req);
+          if (body === null) return fail(res, 413, "Request is too large.");
+          let name: unknown;
+          try {
+            name = (JSON.parse(body) as { name?: unknown }).name;
+          } catch {
+            return fail(res, 400, "Not valid JSON.");
+          }
+          // Only a backup's own name: no folders, no other file.
+          if (typeof name !== "string" || !BACKUP_NAME.test(name)) return fail(res, 400, "Not the name of a backup.");
+          const basedOn = req.headers["if-match"];
+          return await queued(async () => {
+            let text: string;
+            try {
+              text = await readFile(path.join(path.dirname(target), "backups", name), "utf8");
+            } catch (err) {
+              if ((err as NodeJS.ErrnoException).code === "ENOENT") return fail(res, 404, "That backup is gone.");
+              throw err;
+            }
+            let parsed: unknown = null;
+            try {
+              parsed = JSON.parse(text);
+            } catch {
+              // Falls through to the same refusal as a file that isn't a plan.
+            }
+            if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Otium can open.");
+            const current = await read();
+            if (basedOn !== undefined && basedOn !== revisionOf(current)) {
+              return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; restoring from here would overwrite it.", { ETag: revisionOf(current) });
+            }
+            // What is there now is kept first, so a restore can itself be undone by restoring that.
+            await backUpPlan(target);
+            await writeAtomically(target, text);
+            return send(res, 204, "", { ETag: revisionOf(text) });
+          });
+        }
+        if (route !== "/") return fail(res, 404, "Not found.");
+        if (req.method === "GET") {
+          const text = await read();
+          if (text === null) return fail(res, 404, "No saved plan yet.", { ETag: revisionOf(null) });
+          return send(res, 200, text, { ETag: revisionOf(text) });
+        }
+        if (req.method === "PUT") {
+          if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");
+          const body = await readBody(req);
+          if (body === null) return fail(res, 413, "Plan is too large to save.");
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(body);
+          } catch {
+            return fail(res, 400, "Not valid JSON.");
+          }
+          if (!isPlan(parsed)) return fail(res, 400, "Not a plan file.");
+          const text = `${JSON.stringify(parsed, null, 2)}\n`;
+          const basedOn = req.headers["if-match"];
+          return await queued(async () => {
+            const current = await read();
+            if (basedOn !== undefined && basedOn !== revisionOf(current)) {
+              return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; saving here would overwrite it.", { ETag: revisionOf(current) });
+            }
+            await writeAtomically(target, text);
+            return send(res, 204, "", { ETag: revisionOf(text) });
+          });
+        }
+        return allow("GET, PUT");
+      } catch (err) {
+        return fail(res, 500, (err as Error).message);
+      }
+    });
   };
+  return { name: "otium-plan-store", configureServer: serve, configurePreviewServer: serve };
 }
