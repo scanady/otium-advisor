@@ -471,6 +471,28 @@ input {
   box-shadow: var(--shadow-accent);
 }
 
+.brand__track,
+.brand__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.brand__track {
+  stroke-opacity: 0.3;
+}
+
+.brand__ring {
+  stroke-linecap: round;
+}
+
+/* The sun takes the colour of wants; its edge is the tile's blue, so it sits on the ring rather than in it. */
+.brand__sun {
+  fill: var(--tier-want);
+  stroke: var(--primary);
+  stroke-width: 1;
+}
+
 .nav-groups {
   display: grid;
   gap: 18px;

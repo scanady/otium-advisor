@@ -456,9 +456,12 @@ export function App() {
       <aside className="sidebar">
         <a className="brand" href="#/overview">
           <span className="brand__mark" aria-hidden>
-            <svg viewBox="0 0 20 20" width="18" height="18">
-              <path d="M1.5 16.5 7 7.5l3 4.6 2.4-3.4 6.1 7.8Z" fill="currentColor" />
-              <circle cx="14.6" cy="4.6" r="1.8" fill="currentColor" />
+            {/* The funded ring with the sun where it is heading: the same drawing as public/favicon.svg. */}
+            <svg viewBox="0 0 32 32" width="34" height="34">
+              <circle className="brand__track" cx="16" cy="16" r="9.6" />
+              <circle className="brand__ring" cx="16" cy="16" r="9.6" strokeDasharray="45.05 60.32" transform="rotate(-90 16 16)" />
+              <path d="M10.6 20.2 14.6 13.6l2.1 3.1 1.6-2.1 3.3 5.6Z" fill="currentColor" />
+              <circle className="brand__sun" cx="6.57" cy="14.2" r="3" />
             </svg>
           </span>
           <span className="brand__name">
