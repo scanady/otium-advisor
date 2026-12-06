@@ -2,7 +2,7 @@ import { nameOf } from "../people";
 import { monthAtAge, type Advisor } from "../engine";
 import { ageLabel, estimate, fundedPercent, percent } from "../format";
 import { rmdAge } from "../tax";
-import { startingBalances, taxPlan } from "../taxplan";
+import { heirsStanding, startingBalances, taxPlan } from "../taxplan";
 import { STATES, stateName, stateRules } from "../states";
 import { type Residence, type Plan } from "../plan";
 import { r2 } from "./helpers";
@@ -30,13 +30,30 @@ function decide(ctx: DecisionContext): Decision[] {
       { id: "proportional", label: "A little from every account each year", detail: "Keeps taxable income steady from year to year.", tax: { ...plan.tax, order: "proportional", convertTo: null } },
     ];
     const rmdStart = plan.people.map((p, i) => `${nameOf(p, i)} at ${rmdAge(p.birthYear)}`).join(", ");
+    // What heirs would pay on the pre-tax money left to them, and whether converting it in a lower bracket would cost less.
+    const heirs = heirsStanding(r.heirsTax);
+    const gives = plan.goals.some((g) => g.category === "giving" && g.amount > 0);
+    const questions = [
+      ...(windowYears >= 2
+        ? [
+            "How much should we convert to Roth each year, and in which bracket should we stop?",
+            "How do conversions interact with Medicare's income-related premiums two years later, and with health-insurance help before 65?",
+          ]
+        : []),
+      ...(heirs.worth ? ["Which accounts should we convert from, and which money pays the tax on a conversion?"] : []),
+      ...(gives && heirs.material ? ["From age 70½, should our giving go straight from an IRA to the charity instead of from other money?"] : []),
+    ];
     out.push({
       key: "drawdown",
       stage: "withdrawals",
       question: "In what order will you draw on your accounts, and will you convert to Roth?",
       why:
         `As the plan stands, about ${percent(ledgerNow.effectiveRate)} of each dollar you withdraw goes to tax. ` +
-        `Required withdrawals start for ${rmdStart} and count as income whether you need them or not; heirs pay tax on pre-tax money they inherit.`,
+        `Required withdrawals start for ${rmdStart} and count as income whether you need them or not; heirs pay tax on pre-tax money they inherit.` +
+        (heirs.material
+          ? ` On today's path about ${estimate(r.heirsTax.inherited)} of pre-tax money is left to them, and about ${estimate(heirs.tax)} of it would go to their tax (${percent(r.heirsTax.rate)}).` +
+            (heirs.bracket !== null ? ` Converting in the ${percent(heirs.bracket)} federal bracket or lower would cost less.` : "")
+          : ""),
       advisor: "tax",
       needs: ["savings", "social-security", "income", "spending"],
       after: ["freedom-date", "social-security"],
@@ -78,14 +95,9 @@ function decide(ctx: DecisionContext): Decision[] {
         const flip = `If your heirs would pay a rate far from ${heirs} (how many there are and what they earn are on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
         return { recommended: best.option.id, reason, flip };
       },
-      urgency: windowYears >= 2 ? "later" : undefined,
-      questions:
-        windowYears >= 2
-          ? [
-              "How much should we convert to Roth each year, and in which bracket should we stop?",
-              "How do conversions interact with Medicare's income-related premiums two years later, and with health-insurance help before 65?",
-            ]
-          : undefined,
+      // Worth settling before freedom when heirs would pay clearly more than a conversion costs: the years to convert in start then.
+      urgency: heirs.worth ? "soon" : windowYears >= 2 ? "later" : undefined,
+      questions: questions.length ? questions : undefined,
       basisOf: ({ plan: p }) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, p.tax.heirsRate, p.tax.heirsRateAuto, p.tax.heirCount, p.tax.heirIncome, p.tax.taxableNow, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
       revisitMonths: 12,
     });

@@ -4,7 +4,7 @@ import { ageAt, monthOf, retireMonth } from "../engine";
 import { estimate, money, percent } from "../format";
 import { limitsFor } from "../limits";
 import { federalTax, standardDeduction, type FilingStatus } from "../tax";
-import { taxPlan } from "../taxplan";
+import { heirsStanding, taxPlan } from "../taxplan";
 import { stateAt, stateMarginal } from "../states";
 import { ACCOUNT_KINDS } from "../plan";
 import { r2 } from "./helpers";
@@ -118,13 +118,22 @@ function decide(ctx: DecisionContext): Decision[] {
         if (now === null) return { recommended: null, reason: "Enter this year's taxable income on the figures step (last year's Form 1040, line 15, is a good guide) to compare your bracket now with later.", flip: null };
         const gap = now - later;
         const extra = over50 ? " From 2026, catch-up contributions must be Roth if last year's wages from that employer were over $150,000." : "";
+        // Pre-tax money the plan never spends is taxed at the heirs' rate, not at the household's rate in freedom.
+        const heirs = heirsStanding(r.heirsTax);
+        const heirsRate = r.heirsTax.rate;
+        if (heirs.material && heirsRate >= now + 0.02) {
+          const left = `On today's path about ${estimate(r.heirsTax.inherited)} of pre-tax money is never spent and passes to heirs, who would pay about ${percent(heirsRate)} on it; you pay ${percent(now)} now.`;
+          const flipHeirs = "If the plan comes to spend its pre-tax money, or your heirs' incomes are lower than assumed (on Goals, under what you want left at the end), compare your own rate now and later instead.";
+          if (gap >= 0.03) return { recommended: "split", reason: `${left} Against that, what you do spend would be taxed at about ${percent(later)} later, less than now, so splitting covers both.${extra}`, flip: flipHeirs };
+          return { recommended: "roth", reason: `${left} Roth money passes to them untaxed.${extra}`, flip: flipHeirs };
+        }
         if (gap >= 0.03) return { recommended: "traditional", reason: `You'd save ${percent(now)} now on money taxed at about ${percent(later)} later.${extra}`, flip: "If you expect tax rates to rise, or want tax-free money for heirs, some Roth still hedges." };
         if (gap <= -0.01) return { recommended: "roth", reason: `Your bracket now (${percent(now)}) is at or below what you'd pay later (about ${percent(later)}), so paying the tax now costs less.${extra}`, flip: "If your income drops before freedom, traditional may win again." };
         return { recommended: "split", reason: `Your bracket now (${percent(now)}) and later (about ${percent(later)}) are close; splitting keeps choices open in freedom.${extra}`, flip: "A big change in income or tax law tips it one way." };
       },
       urgency: preTaxHeavy ? "later" : undefined,
       questions: preTaxHeavy ? ["Should new contributions go to Roth instead of traditional?", "How much should we convert to Roth before required withdrawals start?"] : undefined,
-      basisOf: ({ plan: p }) => JSON.stringify([p.tax.taxableNow === null ? null : r2(p.tax.taxableNow), p.tax.homes, p.tax.stateRate, p.savings.accounts.map((x) => [x.kind, r2(x.monthlyContribution)])]),
+      basisOf: ({ plan: p }) => JSON.stringify([p.tax.taxableNow === null ? null : r2(p.tax.taxableNow), p.tax.homes, p.tax.stateRate, p.savings.accounts.map((x) => [x.kind, r2(x.monthlyContribution)]), p.tax.heirsRateAuto ? [p.tax.heirCount, p.tax.heirIncome] : p.tax.heirsRate]),
       revisitMonths: 12,
     });
   }

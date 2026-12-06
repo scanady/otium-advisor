@@ -8,7 +8,7 @@ import { AssetWarnings } from "./AssetsEditor";
 import { DecidedNote } from "./DecidedNote";
 import { Field, NumberField } from "./fields";
 import { RadioCard, RadioGroup } from "./RadioGroup";
-import { heirsTaxWords, type HeirsTax } from "../taxplan";
+import { heirsStanding, heirsTaxWords, type HeirsTax } from "../taxplan";
 import { useToday } from "./today";
 import "./choice-cards.css";
 import "./LegacyGoal.css";
@@ -76,6 +76,27 @@ function HeirsTaxField({ plan, h, update }: { plan: Plan; h: HeirsTax; update: U
   );
 }
 
+/** What the heirs' rate means in dollars on today's path, and whether moving the money yourself would cost less: shown only when the bill matters. */
+function HeirsTaxMeans({ h }: { h: HeirsTax }) {
+  const s = heirsStanding(h);
+  if (!s.material) return null;
+  return (
+    <p className="comment as-heirs__means">
+      On today's path about <b>{estimate(h.inherited)}</b> is left in pre-tax accounts and HSAs, so about <b>{estimate(s.tax)}</b> of it would go to their tax.{" "}
+      {s.bracket !== null ? (
+        <>
+          Converting some of it to Roth while you are in the {percent(s.bracket)} federal bracket or lower would cost less than that.{" "}
+          <a className="link" href={hrefTo("decide", "drawdown")}>
+            Weigh the order you draw on your accounts
+          </a>
+        </>
+      ) : (
+        <>That is close to what you would pay to move it out yourself, so converting to Roth gains little.</>
+      )}
+    </p>
+  );
+}
+
 /**
  * What you want left at the end: a goal like any other, priced by the nest egg each choice needs,
  * with what heirs would actually receive on today's path, after their tax.
@@ -128,6 +149,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
           </label>
         )}
         <HeirsTaxField plan={plan} h={result.heirsTax} update={update} />
+        <HeirsTaxMeans h={result.heirsTax} />
       </div>
       {blank ? (
         <p className="comment as-legacy-comment">Price a goal and add what you have saved to see what each choice asks of the nest egg and what your heirs would receive.</p>
