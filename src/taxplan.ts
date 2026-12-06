@@ -123,24 +123,30 @@ export function startingBalances(plan: Plan): Balances {
   return b;
 }
 
-/** Each month's saving by where it goes: shares of the total that land in each kind of account. */
+/**
+ * Each month's saving by where it goes: shares of the total that land in each kind of account. The shares are of what
+ * the accounts take in now, so they always add to one: a plan asked to save more than its accounts show (the saving
+ * needed, a what-if) sends the extra where saving goes today, or to the first account when nothing goes anywhere yet,
+ * the same rule `withMonthlySaving` applies. Counting them against the plan's total instead let a bigger total vanish
+ * from the tax plan's balances.
+ */
 function savingMix(plan: Plan): { preTax: number[]; roth: number; taxable: number; cash: number; hsa: number } {
   const n = Math.max(1, plan.people.length);
   const s = plan.savings;
   const mix = { preTax: plan.people.map(() => 0), roth: 0, taxable: 0, cash: 0, hsa: 0 };
-  const totalIn = s.monthlyContribution || 1;
   if (s.detail !== "accounts") {
     mix.preTax = mix.preTax.map(() => 1 / n);
     return mix;
   }
-  for (const a of s.accounts) {
-    const share = (a.monthlyContribution + a.employerMatch) / totalIn;
+  const taken = s.accounts.reduce((sum, a) => sum + a.monthlyContribution + a.employerMatch, 0);
+  s.accounts.forEach((a, i) => {
+    const share = taken > 0 ? (a.monthlyContribution + a.employerMatch) / taken : i === 0 ? 1 : 0;
     const bucket = ACCOUNT_KINDS[a.kind].bucket;
     if (bucket === "pre-tax") {
       if (a.owner === "joint") mix.preTax = mix.preTax.map((x) => x + share / n);
       else mix.preTax[Math.min(a.owner, n - 1)] += share;
     } else mix[bucket] += share;
-  }
+  });
   return mix;
 }
 
@@ -198,7 +204,7 @@ function yearsOf(plan: Plan, today: Date, scenario: Scenario): { years: Year[]; 
       lumpPreTax: f.lumpPreTax[k],
       lumpAfterTax: f.lumpAfterTax[k],
       // Saving that stops at a death before freedom never goes in; it isn't a withdrawal.
-      contribution: Math.max(0, plan.savings.monthlyContribution * (before ? 1 : f.carry[k]) - f.lostSaving[k]),
+      contribution: Math.max(0, plan.savings.monthlyContribution * (before ? 1 : f.carry[k]) - f.lostSaving[k]) * (scenario.fund ?? 1),
     };
     const year = Math.floor(m / 12);
     const y = out.get(year) ?? { year, months: [] };
@@ -240,6 +246,11 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
   const baseYear = today.getFullYear();
   const mix = savingMix(plan);
   const b = startingBalances(plan);
+  const fund = scenario.fund ?? 1;
+  if (fund !== 1) {
+    b.preTax = b.preTax.map((x) => x * fund);
+    for (const key of ["roth", "taxable", "basis", "cash", "hsa"] as const) b[key] *= fund;
+  }
   const people = plan.people;
   const hsaOwners = hsaOwnersOf(plan);
   const { order, convertTo, taxableNow } = plan.tax;

@@ -1,5 +1,5 @@
 import { describeChanges } from "../../changes";
-import { ageLabel, money, plural, rate } from "../../format";
+import { ageLabel, money, percent, plural } from "../../format";
 import { nameOf } from "../../people";
 import { blankPlan, type Goal, type Person, type Plan, type PersonIndex, type Until, type When } from "../../plan";
 import { matchingPreset } from "../../presets";
@@ -75,7 +75,7 @@ export function summaryLines(p: Plan, start: { plan: Plan; rerun: boolean }): st
   if (other > 0) lines.push(`${other} other ${plural(other, "income", "incomes")}`);
   const on = p.baseline.filter((b) => b.enabled).length;
   lines.push(`${on} of ${p.baseline.length} built-in costs included`);
-  lines.push(`${matchingPreset(p.assumptions)?.label ?? "Custom"} assumptions, ${rate(p.assumptions.withdrawalTax)} tax on withdrawals`);
+  lines.push(`${matchingPreset(p.assumptions)?.label ?? "Custom"} assumptions, ${percent(p.assumptions.withdrawalTax)} tax on withdrawals`);
   lines.push(p.tax.homeSaid ? `Home state: ${stateName(p.tax.homes[0]?.state ?? "other")}` : "Home state not chosen yet");
   return lines;
 }

@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { deathMonth, firstRetiree, incomeStart, monthOf, resolveUntil, retireMonth, socialSecurityFactor } from "../engine";
+import { ageAt, deathMonth, firstRetiree, incomeStart, monthOf, resolveUntil, retireMonth, socialSecurityFactor } from "../engine";
 import { ageLabel, estimate, monthLabelLong, percent } from "../format";
 import { DEFINITIONS } from "../narrative";
 import { useDrivers } from "../useDrivers";
@@ -17,7 +17,7 @@ import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { PlanThroughField } from "../components/PlanThroughField";
 import { AnnualAmount, AnnualField, AutoName, Field, NumberField, Slider } from "../components/fields";
-import { INCOME_SOURCES, LUMP_SUM_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "../plan";
+import { INCOME_SOURCES, LUMP_SUM_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, newIncome, placeholderBirthYear, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "../plan";
 import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
 import { PageTabs } from "../components/PageTabs";
@@ -74,6 +74,8 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const tab: MoneyTab = MONEY_TABS.find((t) => t.id === section)?.id ?? "people";
   const { people } = plan;
   const couple = people.length > 1;
+  /** People whose Social Security claim age is open to change although the benefit is already in pay. */
+  const [claimEdit, setClaimEdit] = useState<number[]>([]);
   // What the figures at the top of each tab rest on is worked out in the background from the moment the page opens.
   useDrivers(plan, today);
 
@@ -172,6 +174,22 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     { amount: 0, from: freedom },
   );
   const startWords = (start: number) => (start <= freedom ? (start <= nowMonth ? "already paying" : "from freedom") : `from ${monthLabelLong(start)}`);
+  // The birth year a blank plan fills in so the page has something to work on: not a fact anybody entered.
+  const standIn = (p: Person) => blank && p.birthYear === placeholderBirthYear(today) && p.birthMonth === 1;
+  const anyWorking = people.some((p) => retireMonth(p) > nowMonth);
+  const ssWaiting = !plan.income.some((x) => x.kind === "social-security") || plan.income.some((x) => x.kind === "social-security" && incomeStart(x, people, freedom).start > nowMonth);
+  /** What the age rules mean for the household, in the words of where it stands: before freedom, in it, or past 65. Nothing once it no longer applies. */
+  const retirementNote = (() => {
+    if (blank) return null;
+    const age = Math.min(...people.map((p) => ageAt(p, begun ? nowMonth : freedom)));
+    if (age < 59.5)
+      return `Before 59½, most retirement accounts charge a 10% penalty on withdrawals, so the early years usually run on money outside them. Health insurance until Medicare at 65 is also yours to pay${couple && begun ? " for each of you" : ""}.`;
+    if (age < 65)
+      return begun
+        ? `Until Medicare starts at 65, health insurance is yours to pay${couple ? " for each of you" : ""}.`
+        : `From 59½ you can use most retirement accounts without the 10% early-withdrawal penalty. Until Medicare starts at 65, health insurance is yours to pay${couple ? " for each of you" : ""} once you stop working.`;
+    return begun ? null : "Medicare covers health care from 65, and Social Security can already be claimed.";
+  })();
 
   return (
     <div className="stack money" ref={root}>
@@ -201,7 +219,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 <h2 id="mn-hero-title" className="mn-hero__title">
                   <span className="mn-hero__lead">Savings and what you own</span>
                   <span className="sr-only">: </span>
-                  <span className="mn-hero__figure num">{estimate(plan.savings.balance + owned)}</span>
+                  <span className="mn-hero__figure num">{plan.savings.balance + owned > 0 ? estimate(plan.savings.balance + owned) : "Nothing yet"}</span>
                 </h2>
                 {plan.assets.length > 0 && <p className="mn-hero__cover">Savings, and your home and other assets after loans.</p>}
               </div>
@@ -235,7 +253,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 {sources.length > 1 && <p className="mn-hero__cover">At its most, {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}, when those sources overlap.</p>}
                 {!blank && share !== null && (
                   <p className="mn-hero__cover">
-                    In the first year of freedom it covers {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}).{"\u00a0"}
+                    {begun ? "This year" : "In the first year of freedom"} it covers {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}).{"\u00a0"}
                     <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
                       {DEFINITIONS.income}
                     </DefineFigure>
@@ -280,10 +298,16 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               {couple && (
                 <div className="mn-hero__in">
                   <span className="mn-hero__lead">If one of you died early</span>
-                  <p className="mn-hero__cover">See how the other would manage, and how much cover would close any gap.</p>
-                  <a className="btn btn--line btn--sm mn-hero__btn" href={hrefTo("decide", decideAt.explore)}>
-                    Try it in Explore
-                  </a>
+                  {hasPricedGoal(plan) ? (
+                    <>
+                      <p className="mn-hero__cover">See how the other would manage, and how much cover would close any gap.</p>
+                      <a className="btn btn--line btn--sm mn-hero__btn" href={hrefTo("decide", decideAt.explore)}>
+                        Try it in Explore
+                      </a>
+                    </>
+                  ) : (
+                    <p className="mn-hero__cover">Once a goal has a cost, you can see how the other would manage, and how much cover would close any gap.</p>
+                  )}
                 </div>
               )}
             </>
@@ -310,7 +334,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <div className="mn-person__who">
                     <span className="mn-person__name">{nameOf(person, i)}</span>
                     <span className="mn-person__meta">
-                      Born {MONTHS[person.birthMonth - 1]} {person.birthYear} · plans through {person.lifeExpectancy}
+                      {standIn(person) ? "Birth date and age not entered yet" : `Born ${MONTHS[person.birthMonth - 1]} ${person.birthYear} · plans through ${person.lifeExpectancy}`}
                     </span>
                   </div>
                 </div>
@@ -337,7 +361,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 <AnnualField
                   label="Take-home pay"
                   amountLabel={`${nameOf(person, i)} take-home pay`}
-                  hint="After tax and after what you save. Used if one of you stops working before the other, and to check life cover."
+                  hint={couple && anyWorking ? "After tax and after what you save. Used if one of you stops working before the other, and to check life cover." : "After tax and after what you save. Used to check life cover."}
                   value={person.workIncome}
                   onChange={(workIncome) => setPerson(i, { workIncome })}
                 />
@@ -358,13 +382,14 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
           </div>
         </section>
 
-        <section className="sec mn-span-12" aria-labelledby="m-freedom">
+        <section className={`sec mn-span-12${blank ? " mn-blank" : ""}`} aria-labelledby="m-freedom">
           <div className="sec__head">
             <h2 className="sec__title" id="m-freedom">
               {people.length > 1 ? "When each of you stops working" : "When you stop working"}
             </h2>
           </div>
-          <RetirementDates plan={plan} update={update} showSummary={false} />
+          <RetirementDates plan={plan} update={update} showSummary={false} showNote={false} />
+          {retirementNote && <p className="note">{retirementNote}</p>}
         </section>
         </>
         )}
@@ -387,7 +412,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               Home and other assets
             </h2>
           </div>
-          <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward what you leave.</p>
+          {plan.assets.length > 0 && <p className="comment mn-note">Sales and rent feed your savings; upkeep and loan payments are costs in the plan. What's left at the end can count toward what you leave.</p>}
           <AssetsEditor plan={plan} update={update} result={result} />
         </section>
         </>
@@ -401,7 +426,9 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             </h2>
           </div>
           <p className="comment mn-note">
-            Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward the amount you plan to leave.
+            {couple
+              ? "Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward the amount you plan to leave."
+              : "Premiums are a cost from freedom. A payout goes to your heirs and counts toward the amount you plan to leave."}
           </p>
           <PoliciesEditor plan={plan} update={update} result={result} />
         </section>
@@ -414,7 +441,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             <h2 className="sec__title" id="m-ss">
               Social Security
             </h2>
-            <span className="sec__aside">Each person's own record</span>
+            <span className="sec__aside">{couple ? "Each person's own record" : "Your own record"}</span>
           </div>
           <div className="mn-ss">
             {people.map((person, i) => {
@@ -436,6 +463,9 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               const factor = socialSecurityFactor(s.claimAge);
               const claimed = s.amount * factor;
               const tone = factor > 1.0005 ? "up" : factor < 0.9995 ? "down" : "same";
+              // A benefit already being paid is shown as paid; the claim age only comes back on asking.
+              const paying = incomeStart(s, people, freedom).start <= nowMonth;
+              const changing = claimEdit.includes(i);
               return (
                 <div key={i} className="mn-ss-item" data-ss={i}>
                   <div className="mn-ss-head">
@@ -448,35 +478,62 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <Field label="Benefit at 67, before tax" hint="From your Social Security statement, in today's dollars: the line for full retirement age. Tax and Medicare premiums come off it in the plan.">
                     <AnnualAmount label={`${nameOf(person, i)} benefit at 67`} maxYearly={MOST_SOCIAL_SECURITY} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
-                  <div className="field">
-                    <span className="field__label">
-                      <span id={`claim-${i}`}>Start claiming at</span>
-                    </span>
-                    <Slider
-                      label={`${nameOf(person, i)} claim age`}
-                      value={s.claimAge}
-                      min={62}
-                      max={70}
-                      step={0.25}
-                      format={(n) => `Age ${ageLabel(n)}`}
-                      mark={67}
-                      onChange={(claimAge) => setIncome(s.id, { claimAge })}
-                    />
-                    <DecidedNote plan={plan} decision="social-security" />
-                  </div>
-                  <p className="mn-claimed">
-                    <b className="num">{estimate(claimed)}</b>
-                    <span>a year</span>
-                    <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>
-                  </p>
-                  <ClaimBars amount={s.amount} claimAge={s.claimAge} name={nameOf(person, i)} />
+                  {paying && !changing ? (
+                    <>
+                      <p className="mn-claimed mn-claimed--paying">
+                        <b className="num">{estimate(claimed)}</b>
+                        <span>a year, in pay since {monthLabelLong(incomeStart(s, people, freedom).start)}</span>
+                        <span className="tag mn-claimed__pill mn-claimed__pill--same">Claimed at {ageLabel(s.claimAge)}</span>
+                      </p>
+                      <button type="button" className="link" onClick={() => setClaimEdit((c) => [...c, i])}>
+                        Change when it started
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="field">
+                        <span className="field__label">
+                          <span id={`claim-${i}`}>{paying ? "Claimed at" : "Start claiming at"}</span>
+                        </span>
+                        <Slider
+                          label={`${nameOf(person, i)} claim age`}
+                          value={s.claimAge}
+                          min={62}
+                          max={70}
+                          step={0.25}
+                          format={(n) => `Age ${ageLabel(n)}`}
+                          mark={67}
+                          onChange={(claimAge) => setIncome(s.id, { claimAge })}
+                        />
+                        <DecidedNote plan={plan} decision="social-security" />
+                      </div>
+                      <p className="mn-claimed">
+                        <b className="num">{estimate(claimed)}</b>
+                        <span>a year</span>
+                        <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>
+                      </p>
+                      <ClaimBars amount={s.amount} claimAge={s.claimAge} name={nameOf(person, i)} />
+                    </>
+                  )}
                 </div>
               );
             })}
           </div>
-          <p className="comment mn-ss-note">
-            Each year you wait past 67, up to 70, raises the benefit by about <b>8%</b> and it is adjusted for inflation for life. Claiming at 62 cuts it by about 30%. When one of you dies, the survivor keeps the <b>larger</b> of the two benefits, so the higher earner waiting often protects the one who lives longer.
-          </p>
+          {(ssWaiting || couple) && (
+            <p className="comment mn-ss-note">
+              {ssWaiting && (
+                <>
+                  Each year you wait past 67, up to 70, raises the benefit by about <b>8%</b> and it is adjusted for inflation for life. Claiming at 62 cuts it by about 30%.{" "}
+                </>
+              )}
+              {couple && (
+                <>
+                  When one of you dies, the survivor keeps the <b>larger</b> of the two benefits
+                  {ssWaiting ? ", so the higher earner waiting often protects the one who lives longer" : ""}.
+                </>
+              )}
+            </p>
+          )}
         </section>
 
         <section className="sec mn-span-12" aria-labelledby="m-other">

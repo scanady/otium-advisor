@@ -1,4 +1,5 @@
 import type { Result } from "./engine";
+import { dateLong, duration, plural } from "./format";
 import { newId, type Plan, type ReviewRecord, type Snapshot } from "./plan";
 
 /** The figures worth comparing next time. */
@@ -111,4 +112,36 @@ export function completeReview(plan: Plan, r: Result, entry: { kind: ReviewRecor
 export function checkedInToday(plan: Plan, today: Date): boolean {
   const last = lastReview(plan);
   return !!last && new Date(last.date).toDateString() === today.toDateString();
+}
+
+/** Starts each line of a record's `changes` that is what the household told each other, not something the plan now holds. */
+export const SAID = "You said: ";
+/** Starts the line that stands for "no value in the plan changed", so a screen can tell it from a change. */
+export const NO_CHANGE = "No changes to the plan today";
+
+/** Whole percent as shown, so the points quoted are the difference between the two percentages on screen. */
+const shownPercent = (ratio: number) => Math.round(Math.max(0, Math.min(ratio, 1)) * 100);
+
+/** What moved between two check-ins' figures with nothing changed in the plan: only time passed. Empty when nothing moved. */
+function drift(now: Snapshot, then: Snapshot): string[] {
+  const out: string[] = [];
+  if (now.coreCoverage !== null && then.coreCoverage !== null) {
+    const points = shownPercent(now.coreCoverage) - shownPercent(then.coreCoverage);
+    if (points !== 0) out.push(`core funded is ${Math.abs(points)} ${plural(Math.abs(points), "point", "points")} ${points < 0 ? "lower" : "higher"}`);
+  }
+  const months = now.freedomMonth - then.freedomMonth;
+  if (Math.round(months) !== 0) out.push(`freedom is ${duration(months)} ${months > 0 ? "later" : "earlier"}`);
+  return out;
+}
+
+/**
+ * The `changes` a check-in records: what changed in the plan, or one line saying nothing did (with what time alone moved,
+ * against the check-in before), then what the household said. Overview reads the first line, so it never says
+ * "nothing changed" over a figure that moved.
+ */
+export function checkinChanges(o: { planChanges: string[]; said: string[]; now: Snapshot; then: ReviewRecord | undefined }): string[] {
+  if (o.planChanges.length > 0) return [...o.planChanges, ...o.said];
+  const moved = o.then ? drift(o.now, o.then.snapshot) : [];
+  const line = moved.length > 0 ? `${NO_CHANGE}; ${moved.join(" and ")} than ${dateLong(new Date(o.then!.date))} because time has passed` : NO_CHANGE;
+  return [line, ...o.said];
 }

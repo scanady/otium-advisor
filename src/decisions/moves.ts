@@ -1,4 +1,5 @@
-import { retireMonth, yearOfMonth, type LeverImpact } from "../engine";
+import { project, retireMonth, yearOfMonth, type LeverImpact } from "../engine";
+import { planShortYear } from "../narrative";
 import { itemName } from "./answer";
 import { nowMonthOf } from "./helpers";
 import { decisionsFor } from "./registry";
@@ -18,14 +19,38 @@ export const GOALS_ID = "goals";
 
 const isMove = (key: string) => MOVE_KEYS.includes(key) || key.startsWith("goal-priority:");
 
+/** A shift of fewer years than this in when a worse market first falls short is not worth calling an improvement. */
+export const MEANINGFUL_YEARS = 2;
+/** Fewer points of the core funded on your plan than this is not worth calling an improvement. */
+export const MEANINGFUL_POINTS = 1;
+
+/** How much better a move does than the plan as it stands: what a caller weighs before it colours the move as good news. */
+export interface Gain {
+  /** How many years later a worse market first falls short (of needs, else of the first cut); `Infinity` when it no longer does. */
+  years: number;
+  /** Points more of the core funded on your plan; negative when less. */
+  points: number;
+}
+
+/** Whether a gain is big enough to say so. Under it a move still shows what it changes, never as a gain. */
+export const isGain = (g: Gain) => g.years >= MEANINGFUL_YEARS || g.points >= MEANINGFUL_POINTS;
+
 export interface Move {
   /** The decision it belongs to. */
   key: string;
   /** The option, by id. */
   option: string;
   label: string;
-  /** What it does in a worse market: "needs short 2041 → 2047", "needs whole". */
+  /** What it does in a worse market, in plain words that follow "In a worse market, ": "the money runs out in 2047, not 2041", "needs last to the end". */
   effect: string;
+  /**
+   * When the plan itself already runs short, the same move on your plan in the year the page states the plan runs out
+   * ("the money runs out in 2062, not 2039"), which is the effect to show then: a worse market's year is another event.
+   * Null when the plan holds.
+   */
+  onPlan: string | null;
+  /** How much better it does than the plan as it stands. */
+  gain: Gain;
   /** Where it is decided: the Decide item (`#/decide/<itemId>`); "goals" for the goal priorities. */
   itemId: string;
 }
@@ -39,33 +64,42 @@ function labelOf(plan: Plan, key: string, label: string): string {
   return label.replace(/, keep [A-Z][a-z]{2} \d{4}$/, "");
 }
 
-/** The first thing a worse market cuts, with the year it bites: "Small trips cut 2039", "what you leave short 2040". */
-function cutWords(w: MarketFunds): string | null {
+/** When the money runs out, said as the change it is: "the money runs out in 2047, not 2041"; a shift too small to matter says so. */
+function runsOutWords(from: number | null, to: number | null): string {
+  if (to === null) return from === null ? "the money lasts to the end" : `the money lasts to the end, not out in ${from}`;
+  if (from === null) return `the money runs out in ${to}`;
+  if (to - from >= MEANINGFUL_YEARS) return `the money runs out in ${to}, not ${from}`;
+  return to === from ? `the money still runs out in ${to}` : `the money barely changes: out in ${to}, not ${from}`;
+}
+
+/** The first thing a worse market cuts and the year it bites; null when it cuts nothing. */
+function firstCut(w: MarketFunds): { name: string; year: number } | null {
   const first = w.cuts[0];
-  if (!first || w.from === null) return null;
-  return first.id === "@leave" ? `${itemName(first)} short ${yearOfMonth(w.from)}` : `${itemName(first)} cut ${yearOfMonth(w.from)}`;
+  return first && w.from !== null ? { name: itemName(first), year: yearOfMonth(w.from) } : null;
 }
 
-/** Where a worse market stands, as the state its effect is told in: needs short from a year, or what is cut first and from when. */
-function stateOf(w: MarketFunds): string {
-  if (!w.needs) return w.needsFrom === null ? "needs short" : `needs short ${yearOfMonth(w.needsFrom)}`;
-  return cutWords(w) ?? "needs whole";
-}
-
-/** What a move does in a worse market against the plan as it stands. */
+/** What a move does in a worse market against the plan as it stands, in words that follow "In a worse market, ". */
 export function effectOf(base: DecisionMetrics, move: DecisionMetrics): string {
   const [was, now] = [base.worse, move.worse];
-  if (!was.needs && !now.needs) return `${stateOf(was)} → ${now.needsFrom === null ? "later" : yearOfMonth(now.needsFrom)}`;
-  if (!was.needs) return cutWords(now) ? `needs whole, ${cutWords(now)}` : "needs whole";
-  const [a, b] = [cutWords(was), cutWords(now)];
-  if (!b) return "nothing cut";
-  const [nameA, nameB] = [a?.replace(/ (cut|short) \d+$/, ""), b.replace(/ (cut|short) \d+$/, "")];
-  return nameA === nameB ? `${a} → ${yearOfMonth(now.from!)}` : `${a} → ${b}`;
+  const year = (m: number | null) => (m === null ? null : yearOfMonth(m));
+  if (!was.needs && !now.needs) return runsOutWords(year(was.needsFrom), year(now.needsFrom));
+  const b = firstCut(now);
+  if (!was.needs) return b ? `needs last to the end, and cuts start with ${b.name} in ${b.year}` : "needs last to the end";
+  const a = firstCut(was);
+  if (!b) return "nothing is cut";
+  if (!a || a.name !== b.name) return a ? `cuts start with ${b.name} in ${b.year}, not ${a.name} in ${a.year}` : `cuts start with ${b.name} in ${b.year}`;
+  return b.year - a.year >= MEANINGFUL_YEARS ? `cuts start with ${a.name} in ${b.year}, not ${a.year}` : `cuts still start with ${a.name} in ${b.year}`;
 }
 
 /** The month a market first falls short: of needs, when they are the ones short, else of the first cut. Never, when nothing is. */
 const firstShort = (w: MarketFunds) => (w.needs ? w.from : w.needsFrom) ?? Infinity;
 const yearOf = (m: number) => (m === Infinity ? Infinity : yearOfMonth(m));
+
+/** How much better `move` does than `base` in a worse market and on the plan's own steady path. */
+export function gainOf(base: DecisionMetrics, move: DecisionMetrics): Gain {
+  const [was, now] = [yearOf(firstShort(base.worse)), yearOf(firstShort(move.worse))];
+  return { years: was === now ? 0 : now - was, points: (move.coreOnPlan - base.coreOnPlan) * 100 };
+}
 
 /** Negative when `a` does better in a worse market than `b`: needs met, then the core, then the later the first cut bites, then the more it funds. */
 export function compareWorse(a: MarketFunds, b: MarketFunds): number {
@@ -117,9 +151,19 @@ export interface TryMove extends Move {
   apply: (plan: Plan) => Plan;
 }
 
+/**
+ * The move on your plan, when the plan itself runs short: the year the plan runs out (the one the page states, from the
+ * steady path) and the year it does with the move laid over it.
+ */
+function onPlanWords(plan: Plan, move: TryMove, today: Date): string | null {
+  const steady = (p: Plan) => planShortYear(project(p, { today, runs: 0, skipEarliest: true }));
+  const was = steady(plan);
+  return was === null ? null : runsOutWords(was, steady(move.apply(plan)));
+}
+
 function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limit: number): TryMove[] {
   if (!priced) return [];
-  const found: { move: TryMove; worse: MarketFunds }[] = [];
+  const found: { move: TryMove; worse: MarketFunds; planShort: boolean }[] = [];
   for (const d of decisionsFor(plan, today)) {
     const at = priced[d.key];
     if (!at || !isMove(d.key)) continue;
@@ -130,12 +174,16 @@ function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limi
     const advice = d.advise(d.options.map((o) => ({ option: o, metrics: at[o.id] ?? null })), plan.objective);
     const pick = advice.recommended ?? advice.shortfall?.compromise ?? null;
     const best = eligible.find((o) => o.id === pick) ?? [...eligible].sort((x, y) => compareWorse(at[x.id].worse, at[y.id].worse))[0];
-    if (best) found.push({ move: { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! }, worse: at[best.id].worse });
+    if (best) {
+      const move: TryMove = { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect: effectOf(base, at[best.id]), onPlan: null, gain: gainOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! };
+      found.push({ move, worse: at[best.id].worse, planShort: base.needsOnPlan < 0.995 });
+    }
   }
+  // The steady projections for "on your plan" are worked out only for the moves that are shown, and only when the plan runs short.
   return found
     .sort((a, b) => compareWorse(a.worse, b.worse))
     .slice(0, limit)
-    .map((f) => f.move);
+    .map((f) => (f.planShort ? { ...f.move, onPlan: onPlanWords(plan, f.move, today) } : f.move));
 }
 
 /** The engine levers a decision's moves already cover, so Explore doesn't list the same change twice. */

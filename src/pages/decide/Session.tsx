@@ -2,6 +2,7 @@ import { ChevronLeft, ClipboardCheck, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveOn, nextAfter, resolveItem, whyNext, type Agenda as AgendaModel, type AgendaItem, type MovedOn } from "../../decide/agenda";
 import type { Advisor } from "../../engine";
+import { plural } from "../../format";
 import { ADVISORS } from "../../guidance";
 import { isBlankPlan, type Plan } from "../../plan";
 import { checkedInToday, lastReview, reviewState } from "../../review";
@@ -11,7 +12,7 @@ import { nowIsEmpty, SUMMARY_ID } from "../../decide/summary";
 import type { ExploreProps, UpdatePlan } from "../types";
 import { Agenda } from "./Agenda";
 import { patchDraft } from "./checkin/draft";
-import { CHECKIN_FINISH } from "./checkin/items";
+import { CHECKIN_FINISH, CHECKIN_SUMMARY } from "./checkin/items";
 import { Recorded } from "./checkin/Recorded";
 import { Focus } from "./Focus";
 import { Summary } from "./Summary";
@@ -159,6 +160,7 @@ export function Session(props: ExploreProps) {
     }
   }, [summing, lead, recorded]);
 
+  const checkinLeft = agenda.checkin.filter((i) => i.state !== "done");
   // A check-in is on the agenda when one is due; otherwise one can be started early from here.
   const review = reviewState(plan, props.today);
   const recordedToday = checkedInToday(plan, props.today);
@@ -204,7 +206,18 @@ export function Session(props: ExploreProps) {
             </p>
           )}
           {/* The review below says where things stand; a due check-in still says so here, because it comes before everything. */}
-          {!summing && agendaReady && agenda.checkin.some((i) => i.state !== "done") && <p className="gd-frame">{agenda.framing}</p>}
+          {!summing && agendaReady && checkinLeft.length > 0 && (
+            <>
+              <p className="gd-frame">
+                Your check-in is due. {CHECKIN_SUMMARY}
+                {agenda.now.length > 0 && ` After it, ${agenda.now.length} ${plural(agenda.now.length, "thing", "things")} matter most.`}
+              </p>
+              {/* On a phone the step list is the whole first screen with nothing open: say where to begin. */}
+              <a className="btn btn--primary gd-start" href={hrefOf(checkinLeft[0].id)}>
+                {checkinLeft.length < agenda.checkin.length ? "Resume" : "Start"}: {checkinLeft[0].label}
+              </a>
+            </>
+          )}
         </div>
         <nav className="gd-links" aria-label="More ways to work">
           <button type="button" className="btn btn--line btn--sm" aria-expanded={choosing} aria-controls="gd-choose" onClick={() => setChoosing((v) => !v)}>
@@ -237,7 +250,7 @@ export function Session(props: ExploreProps) {
         {choosing ? (
           <section className="sec gd-choose no-print" id="gd-choose" aria-labelledby="gd-choose-title">
             <div className="sec__head">
-              <h2 className="sec__title" id="gd-choose-title">
+              <h2 className="sec__title" id="gd-choose-title" tabIndex={-1}>
                 What matters to us
               </h2>
               <button type="button" className="btn btn--line btn--sm" onClick={() => setChoosing(false)}>
@@ -245,7 +258,7 @@ export function Session(props: ExploreProps) {
               </button>
             </div>
             <p className="comment">Every suggestion follows these. Change them any time; the suggestions follow.</p>
-            <WhatMatters plan={plan} update={update} result={result} />
+            <WhatMatters plan={plan} update={update} result={result} onClose={() => setChoosing(false)} />
           </section>
         ) : recorded ? (
           <section className="gd-focus sec" aria-label="Check-in recorded">
@@ -271,6 +284,9 @@ export function Session(props: ExploreProps) {
             onUndone={progress.unfinish}
             onRedone={progress.finish}
             onExplore={(change: (p: Plan) => Plan) => openWhatIf(change(scenario ?? plan), item.id)}
+            onMatters={() => setChoosing(true)}
+            scenario={scenario}
+            onDraftUsed={() => props.setScenario(null)}
           />
         ) : waiting ? (
           <section className="gd-focus sec" aria-busy="true" data-settling="">

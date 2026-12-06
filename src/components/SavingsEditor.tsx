@@ -1,5 +1,5 @@
 import { Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "../accounts";
 import { taxPlan } from "../taxplan";
 import { money, percent } from "../format";
@@ -9,7 +9,11 @@ import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
 import { AddRow } from "./AddRow";
+import { FindField, matchesFind } from "./FindField";
 import "./SavingsEditor.css";
+
+/** An account list longer than this is searched by name. */
+const FIND_FROM = 8;
 
 const QUICK: AccountKind[] = ["401k", "roth-ira", "traditional-ira", "roth-401k", "brokerage", "cash", "hsa"];
 const KIND_GROUPS: { label: string; kinds: AccountKind[] }[] = [
@@ -49,6 +53,10 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
 
   const owner: Account["owner"] = plan.people.length > 1 ? "joint" : 0;
   const switchTo = (to: SavingsDetail) => update((p) => setSavings(p, (x) => switchDetail(x, to, owner)), { undo: SWITCHED[to] });
+  const [query, setQuery] = useState("");
+  // A long list is searched by name or where it's held; a short one is read whole.
+  const searching = s.accounts.length > FIND_FROM && query.trim() !== "";
+  const shown = searching ? s.accounts.filter((a) => matchesFind(`${accountLabel(a, plan.people, s.accounts)} ${a.provider}`, query)) : s.accounts;
   const root = useRef<HTMLDivElement>(null);
   /** After adding, focus the new account's balance; after removing, the next account's Remove (or the add row), never the page. */
   const pending = useRef<{ add: string } | { remove: string[] } | null>(null);
@@ -151,6 +159,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
 
       {s.detail === "accounts" && (
         <div className="sav__accounts">
+          {s.accounts.length > FIND_FROM && <FindField label="Find an account" nouns="accounts" value={query} onChange={setQuery} none={searching && shown.length === 0} />}
           {s.accounts.length > 0 && (
             <div className="sav__head" aria-hidden>
               <span>Held at</span>
@@ -164,12 +173,12 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
           )}
           {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start, then say where it's held (Schwab, Fidelity, your bank) and the name fills in for you.</p>}
           <ul className="sav__list">
-            {s.accounts.map((a) => {
+            {shown.map((a) => {
               const bucket = ACCOUNT_KINDS[a.kind].bucket;
               const was = wasBalance(a.id);
               const label = accountLabel(a, plan.people, s.accounts);
               return (
-                <li key={a.id} className={`sav__acct sav__acct--${bucket}`} data-acct={a.id}>
+                <li key={a.id} className={`sav__acct sav__acct--${bucket}`} id={a.id} data-acct={a.id}>
                   <span className="sav__name">
                     <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people, s.accounts.map((x) => (x.id === a.id ? { ...x, name: "" } : x)))} onChange={(name) => patchAccount(a.id, { name })} />
                   </span>
@@ -180,7 +189,8 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                     <input
                       className="text-input sav__held"
                       aria-label={`${label}: where it's held`}
-                      placeholder="Schwab, Fidelity…"
+                      placeholder="Schwab"
+                      title={a.provider || undefined}
                       value={a.provider}
                       onChange={(e) => patchAccount(a.id, { provider: e.target.value })}
                     />
@@ -205,7 +215,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                     <span className="sav__cap" aria-hidden>
                       Owner
                     </span>
-                    <select aria-label={`${label} owner`} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+                    <select aria-label={`${label} owner`} title={owners.find((o) => o.value === String(a.owner))?.label} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
                       {owners.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -258,14 +268,17 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
               }))}
             />
           </div>
-          <p className="sav__totals">
-            <span>
-              Total <b>{money(s.balance)}</b>
-            </span>
-            <span>
-              Adding <b>{money(s.monthlyContribution)}</b> a month with matches
-            </span>
-          </p>
+          {s.accounts.length > 0 && (
+            <p className="sav__totals">
+              <span>
+                Total <b>{s.balance > 0 ? money(s.balance) : "nothing yet"}</b>
+              </span>
+              <span>
+                Adding <b>{s.monthlyContribution > 0 ? money(s.monthlyContribution) : "nothing yet"}</b>
+                {s.monthlyContribution > 0 ? " a month with matches" : ""}
+              </span>
+            </p>
+          )}
         </div>
       )}
 

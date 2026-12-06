@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { CutOrderField } from "../../components/CutOrderField";
 import { NumberField, Slider } from "../../components/fields";
 import { answerOf, type Result } from "../../engine";
@@ -9,9 +10,23 @@ import type { PageProps } from "../types";
  * What matters to us: the two bars every option is held to, what goes first when money runs short,
  * and the most the household could save. Every suggestion on Decide follows these.
  */
-export function WhatMatters({ plan, update, result }: { plan: Plan; update: PageProps["update"]; result: Result }) {
+export function WhatMatters({ plan, update, result, onClose }: { plan: Plan; update: PageProps["update"]; result: Result; onClose: () => void }) {
   const obj = plan.objective;
   const setObj = (patch: Partial<Plan["objective"]>) => update((p) => ({ ...p, objective: { ...p.objective, ...patch } }));
+  // It opens in place of what you were reading: focus goes to its heading, and Escape goes back to the button that opened it.
+  const closing = useRef(onClose);
+  closing.current = onClose;
+  useEffect(() => {
+    document.getElementById("gd-choose-title")?.focus({ preventScroll: true });
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      closing.current();
+      // The button stays on the page while this is open.
+      document.querySelector<HTMLElement>('[aria-controls="gd-choose"]')?.focus();
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, []);
   const { onPlan, markets } = answerOf(result);
   const funded = onPlan.coreCoverage >= 1 - 1e-9;
   return (
@@ -46,7 +61,7 @@ export function WhatMatters({ plan, update, result }: { plan: Plan; update: Page
           How often must needs last to the end?
         </h3>
         <div className="dc-ask">
-          <Slider label="Needs last to the end in this share of market runs" value={obj.needsHold} min={0.7} max={0.95} step={0.05} onChange={(v) => setObj({ needsHold: Math.round(v * 100) / 100 })} format={chancePercent} />
+          <Slider label="Needs last to the end in this share of market runs" value={obj.needsHold} min={0.7} max={0.95} step={0.05} onChange={(v) => setObj({ needsHold: Math.round(v * 100) / 100, needsHoldSet: true })} format={chancePercent} />
           <p className="note">85% is a common bar: high enough to sleep at night, without working years longer for the last few bad markets, where you'd cut back anyway.</p>
         </div>
       </section>

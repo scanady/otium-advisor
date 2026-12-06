@@ -28,6 +28,7 @@ import {
 import type { ExploreProps } from "../types";
 import { retireAgeMax } from "../../components/PlanThroughField";
 import { exploreMoves } from "../../decisions";
+import { hrefTo } from "../../routes";
 import { withMonthlySaving } from "../../decisions/helpers";
 import "./Explore.css";
 import { describeChanges } from "../../changes";
@@ -149,7 +150,7 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   if (!active) {
     return (
       <p className="comment">
-        Nothing has changed yet. Move a control, or try one of the ranked moves below, and this page follows. Your plan itself doesn't change until you choose <b>Make this the plan</b>.
+        Nothing has changed yet. Move a control, or try one of the ranked moves below, and this page follows. Your plan itself doesn't change until you choose <b>Make this the plan</b>; a new date or saving is settled in Decide, by both of you.
       </p>
     );
   }
@@ -273,6 +274,9 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
   const out = projection.result ?? result;
   const outPlan = active ? draft : plan;
   const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
+  // When you stop working and what you save are agreed by both of you in Decide, never made the plan from here.
+  const against = scenarioBase ?? plan;
+  const datesChanged = !!scenario && (scenario.people.some((p, i) => p.retireAge !== against.people[i]?.retireAge) || scenario.savings.monthlyContribution !== against.savings.monthlyContribution);
 
 
   /* Early-death check: a stress test of the draft, not a decision. */
@@ -443,20 +447,27 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
       <div className="grid wi-grid">
         <aside className="wi-side" aria-label="Outcome of this what-if">
           <div className="wi-side__inner">
-            <section className="wi-hero" aria-label="Headline for this what-if">
-              <div className="wi-hero__bar">
-                <p className="wi-hero__status" aria-live="polite">
-                  {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
-                </p>
-                <div className="wi-hero__actions">
-                  <button type="button" className="btn btn--line btn--sm" disabled={!active} onClick={() => setScenario(null)}>
-                    Reset
-                  </button>
+            {/* Only this row stays in view while the controls are used; the rest of the headline scrolls. */}
+            <div className="wi-hero__bar">
+              <p className="wi-hero__status" aria-live="polite">
+                {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
+              </p>
+              <div className="wi-hero__actions">
+                <button type="button" className="btn btn--line btn--sm" disabled={!active} onClick={() => setScenario(null)}>
+                  Reset
+                </button>
+                {datesChanged ? (
+                  <a className="btn btn--sm" href={hrefTo("decide", "freedom-date")}>
+                    Decide this{plan.people.length > 1 ? " together" : ""}
+                  </a>
+                ) : (
                   <button type="button" className="btn btn--sm" disabled={!active} onClick={adopt}>
                     Make this the plan
                   </button>
-                </div>
+                )}
               </div>
+            </div>
+            <section className="wi-hero" aria-label="Headline for this what-if">
               {changes.length > 0 && (
                 <div className="wi-hero__changes">
                   <ul aria-label="What making this the plan changes">

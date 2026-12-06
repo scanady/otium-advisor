@@ -1,6 +1,7 @@
 import type { Advisor, Result } from "../engine";
 import { chancePercent } from "../format";
 import { ADVISOR_ORDER } from "../guidance";
+import { planHasRoomToSpare } from "../narrative";
 import { alignment } from "../votes";
 import { hasPricedGoal, type Plan } from "../plan";
 import type { Urgency } from "../decisions";
@@ -42,7 +43,7 @@ function strengthOf(who: Advisor, plan: Plan, r: Result): string | null {
   const markets = r.odds.markets;
   switch (who) {
     case "planner":
-      if (r.onPlan.coreCoverage >= 1) return "The core is fully funded on your plan, with room to spare.";
+      if (r.onPlan.coreCoverage >= 1) return planHasRoomToSpare(r) ? "The core is fully funded on your plan, with room to spare." : "The core is fully funded on your plan.";
       if (markets && markets.needsHold >= plan.objective.needsHold) return `Needs last to the end in ${chancePercent(markets.needsHold)} of market runs, above your bar.`;
       return null;
     case "tax":

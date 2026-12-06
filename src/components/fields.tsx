@@ -74,6 +74,8 @@ export function explainNumber(raw: string, kind: NumberFieldProps["kind"] = "pla
   const example = EXAMPLE[kind];
   const cleaned = raw.replace(/[$%\s]/g, "").toLowerCase();
   if (cleaned === "") return `Enter a number, like ${example}.`;
+  // Letters or symbols among the digits ("6,5oo") are not a comma slip: say what a number looks like.
+  if (!/^[\d,.\-km]*$/.test(cleaned) || /[km]./.test(cleaned)) return `Use digits, like ${example}.`;
   if (cleaned.includes(",") && !/^-?\d{1,3}(,\d{3})+(\.\d*)?[km]?$/.test(cleaned)) return "Commas group thousands, like 85,000.";
   if (!/^-?(?:\d+\.?\d*|\.\d+)[km]?$/.test(cleaned.replace(/,/g, ""))) return `Use digits, like ${example}.`;
   if (parseNumber(raw, kind) === null) return "That is too large to plan with.";

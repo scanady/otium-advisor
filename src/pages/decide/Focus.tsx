@@ -6,6 +6,7 @@ import { blocking, checkFigures } from "../../figures";
 import type { Parking } from "../../decide/parking";
 import type { Advisor } from "../../engine";
 import { ADVISORS } from "../../guidance";
+import { youAll } from "../../people";
 import { VERDICT_LABEL } from "../../decide/review";
 import { points } from "../../format";
 import { checkinItems } from "./checkin/items";
@@ -30,9 +31,29 @@ const PROS: { who: Advisor; short: string }[] = [
 /** Marks an item for someone who can help: the one it is for first, then the others. */
 function AskMenu({ item, onAsk }: { item: AgendaItem; onAsk: (who: Advisor) => void }) {
   const [shut, setShut] = useState(0);
+  const box = useRef<HTMLDetailsElement>(null);
+  // Escape or a click elsewhere closes it, as an info popover does: with Escape, focus stays on the summary.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const close = (e: Event) => {
+      if (!el.open) return;
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== "Escape") return;
+        el.querySelector("summary")?.focus();
+      } else if (e.target instanceof Node && el.contains(e.target)) return;
+      el.open = false;
+    };
+    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, [shut]);
   const pros = [...PROS].sort((a, b) => Number(b.who === item.advisor) - Number(a.who === item.advisor));
   return (
-    <details className="gd-ask" key={shut}>
+    <details className="gd-ask" key={shut} ref={box}>
       <summary className="btn btn--quiet">Ask a pro</summary>
       <ul className="gd-ask__list">
         {pros.map((p) => (
@@ -71,13 +92,19 @@ interface Props {
   /** Set it down and move on to the next: the item was decided, put off, handed on, handled or finished. */
   onMove: (how: "decided" | "later" | "asked" | "handled" | "done", asked?: Advisor, chose?: string) => void;
   onExplore: (change: (plan: PageProps["plan"]) => PageProps["plan"]) => void;
+  /** Open What matters to us, where the bars are set. */
+  onMatters: () => void;
+  /** The what-if being tried, offered on the freedom date. */
+  scenario: PageProps["plan"] | null;
+  /** Its date and saving were decided. */
+  onDraftUsed: () => void;
   /** A decision recorded here was taken back: it no longer counts as done. */
   onUndone: (item: AgendaItem) => void;
   onRedone: (item: AgendaItem) => void;
 }
 
 /** One item of the agenda in front of you, whatever it is, with the ways to set it down and move on. */
-export function Focus({ page, parking, item, next, lead, checked, onToggle, hrefOf, onMove, onExplore, onUndone, onRedone }: Props) {
+export function Focus({ page, parking, item, next, lead, checked, onToggle, hrefOf, onMove, onExplore, onMatters, scenario, onDraftUsed, onUndone, onRedone }: Props) {
   const { plan, result, update, today, advisor } = page;
   const material = useMemo(() => (advisor ? new Map(advisor.material) : null), [advisor]);
   const Checkin = useMemo(() => (item.checkin ? checkinItems(plan, today).find((c) => c.id === item.id)?.Pane : undefined), [item.checkin, item.id, plan, today]);
@@ -147,6 +174,9 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
         onRedone={() => onRedone(item)}
         onDecided={(chose) => onMove("decided", undefined, chose)}
         onExplore={onExplore}
+        onMatters={onMatters}
+        scenario={scenario}
+        onDraftUsed={onDraftUsed}
         hrefOf={hrefOf}
         extra={key === "home-state" ? <TaxSettings plan={plan} update={update} /> : key === "drawdown" ? <TaxYears plan={plan} today={today} /> : undefined}
         actions={actions}
@@ -162,7 +192,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
           <div>
             <h2 id="gd-reminder-h">{item.title}</h2>
             <p className="gd-head__tags">
-              <span>{item.advisor === "you" ? "For the two of you" : `${ADVISORS[item.advisor].title}'s view`}</span>
+              <span>{item.advisor === "you" ? `For ${youAll(plan.people)}` : `${ADVISORS[item.advisor].title}'s view`}</span>
               {item.state === "decided" ? <span className="tag">Handled</span> : <span className={`tag tag--${item.urgency}`}>{VERDICT_LABEL[item.urgency]}</span>}
             </p>
           </div>
@@ -196,7 +226,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
               <p className="note">{item.rec.unseen}</p>
             </BehindPart>
           )}
-          <Questions item={item} checked={checked} onToggle={onToggle} />
+          <Questions item={item} checked={checked} onToggle={onToggle} people={plan.people} />
         </Behind>
       </article>
     );

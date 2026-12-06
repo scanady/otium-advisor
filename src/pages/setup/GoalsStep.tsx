@@ -283,7 +283,7 @@ function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, on
   const label = g.name.trim() ? shown : "this goal";
   const editorId = `su-edit-${g.id}`;
   return (
-    <li className={`su-goal su-goal--${g.priority}${open ? " is-open" : ""}`}>
+    <li id={g.id} className={`su-goal su-goal--${g.priority}${open ? " is-open" : ""}`}>
       <div className="su-goal__line">
         <span className="su-goal__icon" aria-hidden>
           <Icon size={16} strokeWidth={1.75} />
@@ -331,7 +331,7 @@ function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, on
           )}
           {tpl?.goal.name === "Everyday living" && <p className="su-goal__says">A normal year now, without work costs or what you save, in today's dollars.</p>}
           <div className="su-goal__fields">
-            <Q label="How many" hint="Several at once: 2 trips at the same cost.">
+            <Q label="How many">
               <NumberField label={`${label}: how many`} min={1} max={999} width="5rem" value={g.count} onChange={(count) => onPatch({ count })} />
             </Q>
             <Q label="How often">

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Wizard, type WizardStep } from "../components/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "../engine";
-import { ageLabel, money, monthLabel, plural, rate } from "../format";
+import { ageLabel, money, monthLabel, percent, plural } from "../format";
 import { nameOf } from "../people";
 import { hasPricedGoal, placeholderBirthYear } from "../plan";
 import { matchingPreset } from "../presets";
@@ -115,7 +115,7 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
     `${money(plan.savings.balance)} invested + ${money(plan.savings.monthlyContribution)}/mo${plan.assets.length > 0 ? ` · ${plan.assets.length} ${plural(plan.assets.length, "asset", "assets")} owned` : ""}`,
     income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year in freedom`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "No freedom income yet",
     `${costsOn} of ${plan.baseline.length} included`,
-    `${preset?.label ?? "Custom"} · ${rate(plan.assumptions.withdrawalTax)} tax`,
+    `${preset?.label ?? "Custom"} · ${percent(plan.assumptions.withdrawalTax)} tax`,
     undefined,
   ];
   const steps: WizardStep[] = SETUP_STEPS.map((s, i) => ({ id: s.id, title: s.title, summary: summaries[i] }));

@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { yearOfMonth, type Result } from "../engine";
 import { chancePercent } from "../format";
-import { whatYouCanDo } from "../decisions";
+import { isGain, whatYouCanDo } from "../decisions";
 import { DEFINITIONS, marketPathText, pathRunsOut, planPathText, planRunsOut, planShortYear, warningSentence, worseCuts } from "../narrative";
 import type { Plan } from "../plan";
 import { hrefTo } from "../routes";
@@ -71,27 +71,44 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
     () => [{ year: freedomYear, label: "Freedom", tone: "ink" as const }, ...pathMarkers(result).filter((k) => !short || k.tone !== "amber")].filter((k) => k.year <= endYear),
     [result, freedomYear, short, endYear],
   );
-  const moves = useMemo(() => whatYouCanDo(movePlan, advisor && !advisor.updating ? advisor.priced : null, today), [movePlan, advisor, today]);
+  const priced = advisor && !advisor.updating ? advisor.priced : null;
+  const moves = useMemo(() => whatYouCanDo(movePlan, priced, today), [movePlan, priced, today]);
+  // When the plan itself runs short, a move is good news only if it gains meaningfully: one that shifts a year says nothing worth green.
+  const noneClose = short && !moves.some((mv) => isGain(mv.gain));
   const warning = warningSentence(result);
   const says = m
     ? `Nest egg year by year in today's dollars: your plan, a worse market and a better market${short ? "" : " and the warning line"}.`
     : "Nest egg year by year in today's dollars, on your plan.";
 
+  const none = (
+    <p className="note">
+      None of these closes much of the gap on its own: <a href={hrefTo("decide")}>weigh them together in Decide</a>.
+    </p>
+  );
   const movesList =
     moves.length === 0 ? (
-      <p className="note">{advisor ? "Nothing you could change does better in a worse market." : "Working out what you could change…"}</p>
+      short && advisor ? (
+        <p className="note">
+          No single move closes that gap: <a href={hrefTo("decide")}>weigh the date, saving and goals together in Decide</a>.
+        </p>
+      ) : (
+        <p className="note">{advisor ? "Nothing you could change does better in a worse market." : "Working out what you could change…"}</p>
+      )
     ) : (
-      <ul className={`dp__moves${short ? " dp__moves--fix" : ""}`}>
-        {moves.map((mv) => (
-          <li key={`${mv.key}:${mv.option}`}>
-            <a className="dp__move" href={hrefTo("decide", mv.itemId)}>
-              <b>{mv.label}</b>
-              <em>{mv.effect}</em>
-              <ChevronRight size={16} aria-hidden className="dp__go" />
-            </a>
-          </li>
-        ))}
-      </ul>
+      <>
+        {noneClose && none}
+        <ul className={`dp__moves${short ? " dp__moves--fix" : ""}`}>
+          {moves.map((mv) => (
+            <li key={`${mv.key}:${mv.option}`}>
+              <a className="dp__move" href={hrefTo("decide", mv.itemId)}>
+                <b>{mv.label}</b>
+                <em className={short && !isGain(mv.gain) ? "dp__effect--small" : undefined}>{short && mv.onPlan ? mv.onPlan : `In a worse market, ${mv.effect}`}</em>
+                <ChevronRight size={16} aria-hidden className="dp__go" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </>
     );
   const chart = (
     <div className="dp__chart" data-markets>
@@ -108,8 +125,8 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
       {m && (
         <ul className="dp__paths">
           <Path tone="blue" name="Your plan" text={planPathText(result)} />
-          <Path tone="red" name="A worse market" text={marketPathText(m.worse, result.onPlan)} />
-          <Path tone="green" name="A better market" text={marketPathText(m.better, result.onPlan)} />
+          <Path tone="red" name="A worse market" text={marketPathText(m.worse, result)} />
+          <Path tone="green" name="A better market" text={marketPathText(m.better, result)} />
         </ul>
       )}
       {!short && <MarketTable result={result} />}
@@ -131,8 +148,9 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
       ) : short ? (
         <>
           <p className="dp__intro">
-            <b>Your plan already runs short in {shortYear}, before markets come into it.</b> Fix that first: each of these closes some of the gap, and opens on Decide to weigh.
+            <b>Your plan already runs short in {shortYear}, before markets come into it.</b>
           </p>
+          <h3 className="dp__h">What you can do now</h3>
           {movesList}
           <h3 className="dp__h">Your nest egg, year by year</h3>
           {chart}

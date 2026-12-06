@@ -133,6 +133,23 @@ export function planShortYear(r: Result): number | null {
   return needs && needs.funded < 0.995 ? yearOfMonth(r.timeline.freedom) : null;
 }
 
+/**
+ * How far above what the core costs the plan has to hold before it is called "room to spare": a tenth. Inside it the
+ * core is funded, but costs a tenth higher or a poor few years use the margin up, so "funded" is all that is honest
+ * ("$1.96M of $1.94M needed" is funded, not roomy). One threshold for the strip, the flow, the review and the safety nets.
+ */
+export const ROOM_TO_SPARE = 0.1;
+
+/** Whether what the plan holds (`have`) clears what it has to (`needed`) by enough to say "room to spare". */
+export const hasRoomToSpare = (have: number, needed: number) => (needed > 0 ? have >= needed * (1 + ROOM_TO_SPARE) : have > 0);
+
+/**
+ * Whether the plan has room to spare over everything it is asked for, not just the core: measured against the larger of
+ * the core's cost and the whole nest egg needed (wishes included), the figure the page states beside it
+ * ("$1.96M of $1.94M needed"), so "room to spare" never sits beside a razor-thin margin on that line.
+ */
+export const planHasRoomToSpare = (r: Result) => hasRoomToSpare(r.projectedAtFreedom, Math.max(r.onPlan.coreNestEgg, r.requirement.nestEgg));
+
 /** What the planned path adds to the hero sentence, for the line under its curve: where it ends, or the year it runs out. */
 export function planPathText(r: Result): string {
   const out = planRunsOut(r);
@@ -140,7 +157,7 @@ export function planPathText(r: Result): string {
   const o = r.onPlan;
   const end = Math.max(0, o.path.at(-1) ?? 0);
   // With an aim to leave that the plan meets, the curve adds only whether there is room beyond it.
-  if (o.leave > 0 && end >= o.leave * 0.995) return end > o.leave * 1.1 ? "Meets the aim to leave, with room to spare." : "Meets the aim to leave.";
+  if (o.leave > 0 && end >= o.leave * 0.995) return hasRoomToSpare(end, o.leave) ? "Meets the aim to leave, with room to spare." : "Meets the aim to leave.";
   return `Ends with ${estimate(end)} left.`;
 }
 
@@ -151,7 +168,7 @@ export function marketsSegments(r: Result): Segment[] {
   return [{ text: "Needs last to the end in ", markets: true }, { text: chancePercent(m.needsHold), tone: "strong", markets: true }, { text: " of market runs.", markets: true }];
 }
 
-/** What a market changes from your plan, by name: what it cuts, what it adds; nothing when it is the same. */
+/** What a market changes from your plan, by name: what it cuts, what it adds; empty when it changes nothing by name. */
 function changes(pick: MarketPick, o: OnPlan): string {
   const planned = new Map(o.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
   // Only what differs from the planned path: a goal the plan already cuts isn't news.
@@ -164,34 +181,49 @@ function changes(pick: MarketPick, o: OnPlan): string {
   if (leave) parts.push(parts.length ? leave : `${leave.charAt(0).toUpperCase()}${leave.slice(1)}`);
   const adds = pick.adds.filter((f) => f.kind === "goal").map(nameOfFunding);
   if (adds.length) parts.push(`Also: ${named(adds, 3)}`);
-  if (parts.length) return `${parts.join("; ")}.`;
-  return "Same as your plan.";
+  return parts.length ? `${parts.join("; ")}.` : "";
 }
 
-/** What one market does on its path, for the line under its curve and for the lines elsewhere; the year it runs short when needs do. */
-export function marketPathText(pick: MarketPick, o: OnPlan): string {
-  // When the plan itself leaves needs short, a market that does too changes nothing.
-  const needsShort = (o.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995;
-  if (pick.needs) return changes(pick, o);
-  if (needsShort) return "Same as your plan.";
-  const from = pick.needsFrom ?? pick.cutsFrom;
-  return `Built-in costs and needs run short${from === null ? "" : ` from ${yearOfMonth(from)}`}, and everything beyond them is cut.`;
+/** The year a market's money runs out, the one its curve reaches zero; null when built-in costs and needs last to the end. */
+function marketRunsOut(pick: MarketPick, r: Result): number | null {
+  if (pick.needs) return null;
+  return pathRunsOut(r, pick.path) ?? (pick.needsFrom === null ? null : yearOfMonth(pick.needsFrom));
 }
 
-function marketLine(label: string, pick: MarketPick, o: OnPlan): Segment[] {
-  return [{ text: `${label}: `, tone: "strong", markets: true }, { text: marketPathText(pick, o), markets: true }];
+/**
+ * What one market does on its path, for the line under its curve and for the lines elsewhere. One event is told for
+ * every path: the year the money runs out, the year the chart's curve reaches zero and the sentence above it names. A
+ * path says "the same year as your plan" only when it is the same year; when its needs last it says what it cuts or
+ * adds, and "Funds everything your plan does" when it changes nothing by name (its balance still differs). Null while the market runs are being worked out.
+ */
+export function marketPathText(pick: MarketPick | null, r: Result): string {
+  if (!pick) return "Working out what this market does…";
+  const planOut = planRunsOut(r);
+  if (!pick.needs) {
+    const year = marketRunsOut(pick, r);
+    if (year === null) return "Built-in costs and needs run short.";
+    return year === planOut ? `The money runs out in ${year}, the same year as your plan.` : `The money runs out in ${year}.`;
+  }
+  const diff = changes(pick, r.onPlan);
+  // Built-in costs and needs last here: news only when the plan itself runs out.
+  if (planOut !== null) return diff ? `Built-in costs and needs last to the end. ${diff}` : "Built-in costs and needs last to the end.";
+  return diff || "Funds everything your plan does.";
+}
+
+function marketLine(label: string, pick: MarketPick, r: Result): Segment[] {
+  return [{ text: `${label}: `, tone: "strong", markets: true }, { text: marketPathText(pick, r), markets: true }];
 }
 
 /** "A worse market: Cut: Small trips, Car every 8 years; leave $1.4M instead of $2M." */
 export function worseSegments(r: Result): Segment[] {
   const m = r.odds.markets;
-  return m ? marketLine("A worse market", m.worse, r.onPlan) : [{ text: "Working out a worse market…", markets: true }];
+  return m ? marketLine("A worse market", m.worse, r) : [{ text: "Working out a worse market…", markets: true }];
 }
 
 /** "A better market: Also: Big trips, Second home." */
 export function betterSegments(r: Result): Segment[] {
   const m = r.odds.markets;
-  return m ? marketLine("A better market", m.better, r.onPlan) : [{ text: "Working out a better market…", markets: true }];
+  return m ? marketLine("A better market", m.better, r) : [{ text: "Working out a better market…", markets: true }];
 }
 
 /**
@@ -202,7 +234,7 @@ export function worseCuts(r: Result): { month: Month; line: string } | null {
   const m = r.odds.markets;
   if (!m || m.worse.cutsFrom === null) return null;
   const when = `In a worse market, cutting starts in ${monthLabelLong(m.worse.cutsFrom)}.`;
-  if (m.worse.needs || m.worse.needsFrom === null) return { month: m.worse.cutsFrom, line: `${when} ${changes(m.worse, r.onPlan)}` };
+  if (m.worse.needs || m.worse.needsFrom === null) return { month: m.worse.cutsFrom, line: `${when} ${changes(m.worse, r.onPlan)}`.trim() };
   const needsFrom = m.worse.needsFrom === m.worse.cutsFrom ? " Built-in costs and needs fall short from then." : ` Everything beyond built-in costs and needs goes, and those fall short from ${monthLabelLong(m.worse.needsFrom)}.`;
   return { month: m.worse.cutsFrom, line: `${when}${needsFrom}` };
 }

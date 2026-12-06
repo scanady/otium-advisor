@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { dateLong, fundedPercent, monthLabel } from "../../../format";
-import { lastReview, reviewState } from "../../../review";
+import { lastReview, NO_CHANGE, reviewState, SAID } from "../../../review";
 import type { Plan, Snapshot } from "../../../plan";
 import { fundedPct } from "./shared";
 
@@ -30,6 +30,10 @@ export function Recorded({ plan, today, hasNow, save, onGoOn, onDone }: { plan: 
   const record = lastReview(plan);
   const before = plan.reviews.history.at(-2)?.snapshot;
   const state = reviewState(plan, today);
+  const lines = record?.changes ?? [];
+  const said = lines.filter((c) => c.startsWith(SAID));
+  const nothing = lines.find((c) => c.startsWith(NO_CHANGE));
+  const changed = lines.filter((c) => !c.startsWith(SAID) && c !== nothing);
   const next = state.state === "setup" ? null : state.due;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -44,35 +48,23 @@ export function Recorded({ plan, today, hasNow, save, onGoOn, onDone }: { plan: 
           {lead}
         </p>
       </header>
-      {record && (
-        <>
-          <p className="ci-recorded__answer">{answer(record.snapshot, before)}</p>
-          <ul className="ci-stats">
-            {record.snapshot.coreCoverage !== null && (
-              <li className="ci-stat">
-                <span className="ci-stat__label">Core funded on your plan</span>
-                <b className="ci-stat__big num">{fundedPercent(record.snapshot.coreCoverage)}</b>
-                {before?.coreCoverage != null && <span className="ci-stat__then">Last time {fundedPercent(before.coreCoverage)}</span>}
-              </li>
-            )}
-            <li className="ci-stat">
-              <span className="ci-stat__label">Freedom date</span>
-              <b className="ci-stat__big num">{monthLabel(record.snapshot.freedomMonth)}</b>
-              {before && <span className="ci-stat__then">Last time {monthLabel(before.freedomMonth)}</span>}
-            </li>
-          </ul>
-        </>
-      )}
+      {record && <p className="ci-recorded__answer">{answer(record.snapshot, before)}</p>}
       <section className="ci-group" aria-label="What changed">
         <h3 className="ci-group__title">What changed in this check-in</h3>
-        {record && record.changes.length > 0 ? (
+        {changed.length > 0 && (
           <ul className="ci-bullets">
-            {record.changes.map((c, i) => (
+            {changed.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
           </ul>
-        ) : (
-          <p className="comment">Nothing changed in the plan. That's a perfectly good result: the plan still fits your life.</p>
+        )}
+        {(nothing || changed.length === 0) && <p className="comment">{nothing ?? "Nothing changed in the plan"}.</p>}
+        {said.length > 0 && (
+          <ul className="ci-bullets ci-noted">
+            {said.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
         )}
         {record && record.notes.trim() && (
           <>

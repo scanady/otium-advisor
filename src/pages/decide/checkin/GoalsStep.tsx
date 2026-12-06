@@ -11,7 +11,7 @@ import { Chips, type Ctx, NewGoalFields, addGoalFrom, patchGoalIn, removeGoalFro
 export function GoalsStep({ plan, before, update }: Ctx) {
   const people = plan.people;
   const paired = people.length >= 2;
-  const [mode, setMode] = useState<"together" | "each">(paired ? "each" : "together");
+  const [mode, setMode] = useState<"together" | "each">("together");
   const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
   const showEach = paired && mode === "each";
 
@@ -23,6 +23,13 @@ export function GoalsStep({ plan, before, update }: Ctx) {
   /** Settle a goal on one priority: the plan uses it and both of you have said it. */
   const agree = (g: Goal, priority: Priority) =>
     update((p) => ({ ...p, goals: p.goals.map((x) => (x.id === g.id ? { ...x, priority, votes: p.people.map(() => priority) } : x)) }));
+
+  // A kind already on the list isn't offered again; "Something else" always is.
+  // These kinds have one home on the list however the household named it ("Tampa residence: tax, insurance, upkeep" is home upkeep); trips, family gifts and the like are told apart by name.
+  const have = new Set(plan.goals.map((g) => g.name.trim().toLowerCase()));
+  const haveKind = new Set(plan.goals.map((g) => g.category));
+  const ONE_OF_A_KIND = new Set(["living", "home", "property", "giving"]);
+  const offered = GOAL_TEMPLATES.filter((t) => t.label === "Something else" || !(have.has(t.goal.name.toLowerCase()) || (ONE_OF_A_KIND.has(t.goal.category) && haveKind.has(t.goal.category)))).map((t) => t.label);
 
   const counts = { agree: 0, differ: 0, open: 0 };
   for (const g of plan.goals) counts[alignment(g, paired)]++;
@@ -99,7 +106,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
                             <Segmented size="sm" label={`Agreed priority for ${label}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={(p) => patchGoalIn(update, g.id, { priority: p })} />
                           )}
                         </div>
-                        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => removeGoalFrom(update, g.id)}>
+                        <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => removeGoalFrom(update, g.id, g.name)}>
                           <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                         </button>
                       </div>
@@ -138,8 +145,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
       })}
 
       <div className="ci-group">
-        <h3 className="ci-group__title">Add a goal</h3>
-        <Chips label="Add a goal" templates={GOAL_TEMPLATES.map((t) => t.label)} onAdd={(t) => addGoalFrom(update, t)} />
+        <Chips label="Add a goal" templates={offered} onAdd={(t) => addGoalFrom(update, t)} />
       </div>
     </>
   );

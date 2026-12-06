@@ -33,6 +33,8 @@ interface Props {
   ages?: { name: string; ages: number[] }[];
   /** Notes shown in the hover readout, by year. */
   notes?: Record<number, string[]>;
+  /** Where the vertical axis tops out, when the page knows better than "the largest value": paths above it run off the top. */
+  scaleTo?: number;
   height?: number;
   ariaLabel: string;
 }
@@ -57,7 +59,7 @@ function niceStep(max: number, count: number): number {
 }
 
 /** Year-indexed balance chart with a keyboard- and pointer-driven readout. */
-export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, height = 320, ariaLabel }: Props) {
+export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, scaleTo, height = 320, ariaLabel }: Props) {
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -75,18 +77,20 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
   const plotH = height - M.top - bottom;
 
   const { yMax, ticks } = useMemo(() => {
-    let max = target?.value ?? 0;
-    for (const s of series) for (const v of s.values) if (v !== null && Number.isFinite(v) && v > max) max = v;
-    // The band's optimistic edge can dwarf everything; let it clip past 140% of the paths.
-    const cap = max * 1.4;
-    if (band) for (const v of band.high) if (Number.isFinite(v) && v > max) max = Math.min(v, cap);
+    let max = scaleTo ?? target?.value ?? 0;
+    if (scaleTo === undefined) {
+      for (const s of series) for (const v of s.values) if (v !== null && Number.isFinite(v) && v > max) max = v;
+      // The band's optimistic edge can dwarf everything; let it clip past 140% of the paths.
+      const cap = max * 1.4;
+      if (band) for (const v of band.high) if (Number.isFinite(v) && v > max) max = Math.min(v, cap);
+    }
     max = Math.max(max, 1);
     const step = niceStep(max, 4);
     const top = Math.ceil(max / step) * step;
     const t: number[] = [];
     for (let v = 0; v <= top + 1e-6; v += step) t.push(v);
     return { yMax: top, ticks: t };
-  }, [series, band, target]);
+  }, [series, band, target, scaleTo]);
 
   const n = years.length;
   const x = (i: number) => M.left + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
@@ -134,6 +138,25 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
     } else if (e.key === "Escape") setHover(null);
   };
 
+  // Each label takes the first line where it doesn't overlap one already placed; near the right edge it sits left of its line.
+  const markerLayout = (() => {
+    const placed: { from: number; to: number; row: number }[] = [];
+    return markers
+      .map((mk) => ({ mk, i: indexOfYear(mk.year) }))
+      .filter(({ i }) => i >= 0)
+      .sort((a, b) => a.i - b.i)
+      .map(({ mk, i }) => {
+        const w = mk.label.length * 7;
+        const flip = x(i) + 5 + w > width - M.right;
+        const from = flip ? x(i) - 5 - w : x(i) - 2;
+        const to = flip ? x(i) - 2 : x(i) + 5 + w;
+        let row = 0;
+        while (placed.some((p) => p.row === row && p.from < to && from < p.to)) row++;
+        placed.push({ from, to, row });
+        return { mk, i, flip, row };
+      });
+  })();
+
   const hx = hover !== null ? x(hover) : 0;
   const readoutLeft = hover !== null && hx > width - 260;
 
@@ -171,31 +194,11 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
           .map((s) => (
             <path key={`${s.id}-a`} d={areaPath(s.values)} className={`bchart__area bchart__area--${s.tone}`} />
           ))}
-        {(() => {
-          // Each label takes the first line where it doesn't overlap one already placed; near the right edge it sits left of its line.
-          const placed: { from: number; to: number; row: number }[] = [];
-          return markers
-            .map((mk) => ({ mk, i: indexOfYear(mk.year) }))
-            .filter(({ i }) => i >= 0)
-            .sort((a, b) => a.i - b.i)
-            .map(({ mk, i }) => {
-              const w = mk.label.length * 7;
-              const flip = x(i) + 5 + w > width - M.right;
-              const from = flip ? x(i) - 5 - w : x(i) - 2;
-              const to = flip ? x(i) - 2 : x(i) + 5 + w;
-              let row = 0;
-              while (placed.some((p) => p.row === row && p.from < to && from < p.to)) row++;
-              placed.push({ from, to, row });
-              return (
-                <g key={`${mk.year}-${mk.label}`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
-                  <line x1={x(i)} x2={x(i)} y1={M.top - 4} y2={M.top + plotH} />
-                  <text x={flip ? x(i) - 5 : x(i) + 5} y={M.top + 6 + row * 14} textAnchor={flip ? "end" : undefined}>
-                    {mk.label}
-                  </text>
-                </g>
-              );
-            });
-        })()}
+        {markerLayout.map(({ mk, i }) => (
+          <g key={`${mk.year}-${mk.label}`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
+            <line x1={x(i)} x2={x(i)} y1={M.top - 4} y2={M.top + plotH} />
+          </g>
+        ))}
         {series.map((s) => (
           <path
             key={s.id}
@@ -224,6 +227,14 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
             </text>
           </g>
         )}
+        {/* Labels come last so they sit over the lines, each with its halo. */}
+        {markerLayout.map(({ mk, i, flip, row }) => (
+          <g key={`${mk.year}-${mk.label}-text`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
+            <text x={flip ? x(i) - 5 : x(i) + 5} y={M.top + 6 + row * 14} textAnchor={flip ? "end" : undefined}>
+              {mk.label}
+            </text>
+          </g>
+        ))}
         {hover !== null && (
           <g className="bchart__hover" pointerEvents="none">
             <line x1={hx} x2={hx} y1={M.top} y2={M.top + plotH} />

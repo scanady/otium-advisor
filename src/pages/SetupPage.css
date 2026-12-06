@@ -61,6 +61,12 @@ label.su-h3 {
   color: var(--amber);
 }
 
+/* Helper sentences said once for the step, under the people they are about. */
+.su-notes {
+  display: grid;
+  gap: 6px;
+}
+
 .su-hint {
   margin-top: -6px;
   font-size: var(--text-sm);

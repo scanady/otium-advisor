@@ -106,7 +106,7 @@
 .sav__head,
 .sav__acct {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 1.2fr) minmax(12.5rem, 1.8fr) minmax(5rem, 0.8fr) minmax(7rem, 1.1fr) minmax(6rem, 1fr) minmax(5.5rem, 0.9fr) 34px;
+  grid-template-columns: minmax(10rem, 1.7fr) minmax(10.5rem, 1.5fr) minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(6rem, 0.9fr) minmax(5.5rem, 0.8fr) 34px;
   gap: 8px;
   align-items: start;
 }
@@ -152,6 +152,8 @@
 .sav__acct select {
   width: 100%;
   min-width: 0;
+  /* What doesn't fit ends in an ellipsis; the whole text is the control's title. */
+  text-overflow: ellipsis;
 }
 
 
@@ -279,7 +281,7 @@
 }
 
 /* Breakpoints follow the editor's own width, so it adapts inside a wizard step as well as on a page. */
-@container sav (max-width: 54rem) {
+@container sav (max-width: 58rem) {
   .sav__head {
     display: none;
   }

@@ -107,6 +107,14 @@ export function Dock({
   // The note is optional: out of the way until asked for.
   const [noting, setNoting] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
+  const noteField = useRef<HTMLInputElement>(null);
+  const noteButton = useRef<HTMLButtonElement>(null);
+  // Swapping the button for the field (and back) would drop focus to the page: it goes where the person was working.
+  const moveFocus = useRef<"field" | "button" | null>(null);
+  useEffect(() => {
+    if (moveFocus.current) (moveFocus.current === "field" ? noteField : noteButton).current?.focus();
+    moveFocus.current = null;
+  }, [noting]);
   const decide = useRef<HTMLSpanElement>(null);
   const phone = usePhone();
   useClearance([dock, decide], signing);
@@ -136,8 +144,15 @@ export function Dock({
               className="text-input gd-dock__note"
               placeholder="Why you chose it, in your words"
               aria-label="Note"
+              ref={noteField}
               value={note}
               onChange={(e) => onNote(e.target.value)}
+              onKeyDown={(e) => {
+                // Escape puts the button back, when there is nothing written to lose.
+                if (e.key !== "Escape" || note) return;
+                moveFocus.current = "button";
+                setNoting(false);
+              }}
             />
           )}
           <span className="gd-dock__decide" ref={decide}>
@@ -164,7 +179,15 @@ export function Dock({
       )}
       <div className="gd-dock__go">
         {signing && !noting && !note && (
-          <button type="button" className="btn btn--quiet gd-dock__addnote" onClick={() => setNoting(true)}>
+          <button
+            type="button"
+            className="btn btn--quiet gd-dock__addnote"
+            ref={noteButton}
+            onClick={() => {
+              moveFocus.current = "field";
+              setNoting(true);
+            }}
+          >
             Add a note
           </button>
         )}

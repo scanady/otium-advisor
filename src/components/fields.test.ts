@@ -45,6 +45,8 @@ describe("explainNumber", () => {
     expect(explainNumber("abc", "percent")).toBe("Use digits, like 7.5.");
     expect(explainNumber("", "plain")).toBe("Enter a number, like 62.");
     expect(explainNumber("1,5", "money")).toBe("Commas group thousands, like 85,000.");
+    // Letters among the digits are a typo in the digits, not a comma slip.
+    expect(explainNumber("6,5oo", "money")).toBe("Use digits, like 85,000 or 85k.");
   });
 
   it("names the range when a number is outside it", () => {

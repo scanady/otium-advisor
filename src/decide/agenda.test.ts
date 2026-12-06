@@ -1,22 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { advisorView, decisionsFor, priceDecisions, recordDecision } from "../decisions";
+import { advisorView, decisionMetrics, decisionsFor, priceDecisions, recordDecision } from "../decisions";
 import { applyDerived } from "../derive";
 import { project } from "../engine";
 import { listFigures, materiality } from "../figures";
 import { advise } from "../guidance";
-import { blankPlan, samplePlan, type Plan } from "../plan";
+import { HOUSEHOLDS } from "../fixtures/households";
+import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "../plan";
 import { GOALS_ID } from "../decisions";
-import { buildAgenda, FIGURES_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
+import { buildAgenda, FIGURES_ID, moveOn, MAX_NOW, nextAfter, NOTHING_PARKED, resolveItem, URGENCY_LABEL, type Agenda, type CheckinStep, type Finished, type Parked } from "./agenda";
 import { putAsked, putHandled, putLater } from "./parking";
 import { stableView } from "./stableView";
 
 const today = new Date(2026, 11, 1);
 
-function agendaOf(plan: Plan, extra: { parked?: Parked; checkin?: CheckinStep[]; held?: string[]; finished?: Finished[]; raised?: Record<string, string> } = {}) {
+function agendaOf(plan: Plan, extra: { parked?: Parked; checkin?: CheckinStep[]; held?: string[]; finished?: Finished[]; raised?: Record<string, string>; standing?: DecisionMetrics; runs?: number } = {}) {
   const view = advisorView(plan, null, materiality(plan, listFigures(plan), today), today);
-  const reminders = advise(plan, project(plan, { today, runs: 0 }), today);
-  return { view, agenda: buildAgenda({ plan, view, reminders, levers: [], checkin: extra.checkin ?? [], parked: extra.parked ?? NOTHING_PARKED, held: extra.held, finished: extra.finished, raised: extra.raised }) };
+  const reminders = advise(plan, project(plan, { today, runs: extra.runs ?? 0 }), today);
+  return { view, agenda: buildAgenda({ plan, view, reminders, levers: [], checkin: extra.checkin ?? [], parked: extra.parked ?? NOTHING_PARKED, held: extra.held, finished: extra.finished, raised: extra.raised, today, standing: extra.standing }) };
 }
+
+const household = (id: string) => HOUSEHOLDS.find((h) => h.id === id)!.plan(today);
 
 describe("agenda", () => {
   const plan = samplePlan();
@@ -280,5 +283,105 @@ describe("a decision just recorded", () => {
     expect(after.status.revisit).toEqual([]);
     const a = buildAgenda({ plan, view: { checks: [], items: view(plan).items }, reminders: [], levers: [], checkin: [], parked: NOTHING_PARKED });
     expect(a.byId.get("freedom-date")).toMatchObject({ group: "decided", state: "decided" });
+  });
+});
+
+describe("what comes first", () => {
+  const plan = samplePlan();
+  // How the sample stands as it is: 53% of the core funded on the plan, which is below the bar.
+  const short = decisionMetrics(plan, today, 100);
+  const meets: DecisionMetrics = { ...short, coreOnPlan: 1, needsHold: 1 };
+  const ids = (a: Agenda) => a.now.map((i) => i.id);
+
+  it("leads Now with the freedom date and saving while the core isn't funded, whatever else is tagged urgent", () => {
+    expect(short.coreOnPlan).toBeLessThan(1);
+    const unpriced = agendaOf(plan).agenda;
+    expect(unpriced.now[0].id).not.toBe("freedom-date");
+    const a = agendaOf(plan, { standing: short }).agenda;
+    expect(a.now[0]).toMatchObject({ id: "freedom-date", urgency: "now" });
+    expect(a.first).toBe(a.now[0]);
+    expect(a.now.length).toBeLessThanOrEqual(MAX_NOW + 2);
+    expect(a.framing).toMatch(/^\w+ things? matters? most right now\. Start with your freedom date: your core is \d+% funded on your plan, and the date and saving are what close the gap\.$/);
+    // Whatever order Now was kept in before.
+    expect(agendaOf(plan, { standing: short, held: ["life-cover:1", "estate-documents", GOALS_ID] }).agenda.first!.id).toBe("freedom-date");
+  });
+
+  it("keeps today's order when the plan is funded and meets the household's bar", () => {
+    const a = agendaOf(plan, { standing: meets }).agenda;
+    expect(ids(a)).toEqual(ids(agendaOf(plan).agenda));
+    expect(a.framing).not.toContain("close the gap");
+  });
+
+  it("leads with it when needs miss the household's bar, though the core is funded", () => {
+    const a = agendaOf(plan, { standing: { ...short, coreOnPlan: 1, needsHold: 0.5 } }).agenda;
+    expect(a.first!.id).toBe("freedom-date");
+    expect(a.framing).toContain("Start with your freedom date: needs last to the end in 50% of market runs, short of your bar of 85%, and the date and saving are what close the gap.");
+  });
+
+  it("does not bring it back to Now when it was set aside on purpose", () => {
+    const a = agendaOf(plan, { standing: short, parked: putLater(NOTHING_PARKED, "freedom-date", today) }).agenda;
+    expect(a.byId.get("freedom-date")!.group).toBe("later");
+    expect(a.first!.id).not.toBe("freedom-date");
+  });
+});
+
+describe("urgency once freedom has begun", () => {
+  const sampleMetrics = decisionMetrics(samplePlan(), today, 100);
+
+  it("is never 'before freedom': now where the plan is short, else worth doing", () => {
+    const retired = household("retired");
+    expect(agendaOf(samplePlan()).agenda.items.some((i) => URGENCY_LABEL[i.urgency] === "Act before freedom")).toBe(true);
+    for (const [standing, tag] of [[{ ...sampleMetrics, coreOnPlan: 1, needsHold: 1 }, "later"], [sampleMetrics, "now"]] as const) {
+      const a = agendaOf(retired, { standing }).agenda;
+      const all = [...a.items, ...a.decided];
+      expect(all.length).toBeGreaterThan(0);
+      expect(all.map((i) => URGENCY_LABEL[i.urgency])).not.toContain("Act before freedom");
+      expect(all.filter((i) => i.urgency !== "now" && i.urgency !== "later")).toEqual([]);
+      // What was tagged "before freedom" takes the tag that is true.
+      expect(all.some((i) => i.urgency === tag)).toBe(true);
+    }
+  });
+});
+
+describe("one person, not two", () => {
+  const said = (a: Agenda) =>
+    [a.framing, ...[...a.items, ...a.decided].flatMap((i) => [i.title, i.label, i.lead, i.question, i.who, ...i.questions])].filter(Boolean);
+
+  it("never says 'the two of you' to a household of one, and names the role 'You'", () => {
+    const alone = household("single");
+    expect(alone.people).toHaveLength(1);
+    const a = agendaOf(alone, { runs: 100 }).agenda;
+    expect(said(a).filter((s) => /two of you|both of you/i.test(s))).toEqual([]);
+    expect(a.items.filter((i) => i.advisor === "you").map((i) => i.who)).toSatisfy((who: string[]) => who.length > 0 && who.every((w) => w === "You"));
+    // Two people still get the couple's wording.
+    expect(agendaOf(samplePlan()).agenda.items.find((i) => i.advisor === "you")!.who).toBe("The two of you");
+  });
+
+  it("asks a household of one what happens if it moves into care or dies, not 'the other'", () => {
+    const alone = household("single");
+    // Borrowing against the home brings the reverse-mortgage reminder, whose last question assumed a second person.
+    const withAssets: Plan = { ...alone, assets: alone.assets.map((a) => ({ ...a, borrow: { when: { type: "age", person: 0, age: 75 }, amount: 40_000, payout: "yearly", years: 10, rate: 0.06 } })) };
+    const recs = advise(withAssets, project(withAssets, { today, runs: 0 }), today);
+    const texts = recs.flatMap((r) => [r.finding, r.matters, r.action, r.unseen, r.rule, ...r.questions]).filter(Boolean) as string[];
+    expect(recs.some((r) => r.id === "reverse-mortgage")).toBe(true);
+    expect(texts.filter((t) => /one of you|one of us|the other dies|two of you/i.test(t))).toEqual([]);
+  });
+});
+
+describe("the bad-markets reminder", () => {
+  it("is said with the product's chance, against the household's bar, and is not urgent when the core is funded and needs meet the bar", () => {
+    const plan = household("wellfunded");
+    const r = project(plan, { today, runs: 200 });
+    const sequence = advise(plan, r, today).find((x) => x.id === "sequence");
+    expect(sequence).toBeDefined();
+    expect(r.onPlan.coreCoverage).toBeGreaterThanOrEqual(1);
+    expect(sequence!.finding).toMatch(/^Needs last to the end in \d+% of market runs, which meets your bar of 85%\./);
+    expect(sequence!.finding).not.toMatch(/core lasts/i);
+    expect(sequence!.urgency).toBe("later");
+
+    // Short of the bar: said as short, and urgent.
+    const raised = advise({ ...plan, objective: { ...plan.objective, needsHold: 0.999 } }, r, today).find((x) => x.id === "sequence")!;
+    expect(raised.finding).toMatch(/^Needs last to the end in only \d+% of market runs, short of your bar of 100%\.$/);
+    expect(raised.urgency).toBe("now");
   });
 });

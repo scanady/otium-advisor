@@ -22,7 +22,7 @@ function meta(i: AgendaItem): string {
   if (i.state === "later") return "Not now";
   if (i.bestAfter.length) return `Best after: ${i.bestAfter[0].title}`;
   if (i.kind === "figure") return "Quick: one click each";
-  return i.advisor === "you" ? "The two of you" : ADVISORS[i.advisor].title;
+  return i.who;
 }
 
 const MARK = { done: Check, decided: Check, revisit: RotateCcw, later: Clock, asked: UserRound, open: Circle } as const;

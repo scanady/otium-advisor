@@ -11,7 +11,7 @@ import type { Plan } from "../../plan";
 /*
  * "Something between": some decisions have a natural dial (the freedom date and what you save,
  * when to claim Social Security, the stock mix, how hard to trim after a bad run). The options
- * priced beside it are points on that dial; this lets the two of you stop anywhere else on it and
+ * priced beside it are points on that dial; this lets you stop anywhere else on it and
  * see the plan answer, in place. The dial's position becomes an option like any other when you decide.
  */
 

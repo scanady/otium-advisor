@@ -45,6 +45,14 @@ export function money(n: number): string {
   return c < 0 ? `${MINUS}${fmt.format(-c)}` : fmt.format(c);
 }
 
+/** The step `estimate` rounds to for an amount of this size: what reads $17,200 is exactly $17,200. */
+const shownStep = (n: number) => (n < 1_000 ? 1 : n < 10_000 ? 10 : 100);
+
+/** Up to the precision `estimate` shows, never down: an amount a label states and the plan applies (a saving, a cushion) is the figure read, and it still does what it was worked out to do. */
+export const roundUpShown = (n: number) => Math.ceil(n / shownStep(n)) * shownStep(n);
+/** Down to the precision `estimate` shows, for a limit that must not be passed. */
+export const roundDownShown = (n: number) => Math.floor(n / shownStep(n)) * shownStep(n);
+
 /**
  * A figure the model works out, without cents: $842; $2,580; $256,500; $3.02M; −$12.5M. Rounds first and then picks the
  * form, so $999,960 reads $1.00M rather than $1,000,000 and $9,996 reads $10,000.
@@ -52,7 +60,7 @@ export function money(n: number): string {
 export function estimate(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const a = Math.abs(n);
-  const step = a < 1_000 ? 1 : a < 10_000 ? 10 : 100;
+  const step = shownStep(a);
   const r = Math.round(a / step) * step;
   let body: string;
   if (r < 1_000_000) body = usdWhole.format(r);
@@ -62,6 +70,13 @@ export function estimate(n: number): string {
   }
   return n < 0 && r > 0 ? `${MINUS}${body}` : body;
 }
+
+/**
+ * The saving needed a month, as it is said everywhere it appears (the outcome strip, the slider's note, the option that
+ * saves it): up to the precision it is shown, never down, so the figure read is one that funds the core and every place
+ * that states it states the same number.
+ */
+export const savingNeeded = (n: number) => estimate(roundUpShown(n));
 
 /** Chart axis ticks only: $0, $250K, $2M, $1.5M. */
 export function axisMoney(n: number): string {

@@ -1,0 +1,50 @@
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+
+.find__field {
+  display: grid;
+  gap: 6px;
+  flex: 0 1 22rem;
+  min-width: 0;
+}
+
+.find__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.find__input {
+  width: 100%;
+}
+
+.find__clear {
+  align-self: end;
+  min-height: 36px;
+}
+
+.find__none {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-note);
+  color: var(--text);
+}
+
+.find__none:empty {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .find__field {
+    flex-basis: 100%;
+  }
+
+  .find__clear {
+    min-height: 44px;
+  }
+}

@@ -65,17 +65,19 @@ export function StalledNotice({ onRetry }: { onRetry: () => void }) {
 /**
  * Changes that could not be saved were kept in this browser; offered on the next open, so a stopped server never costs typed work.
  * A copy made from a plan file that has been saved since is older than it: it is never put back whole (that would undo the newer
- * save), only what it changed is offered, in words.
+ * save), only what it changed is offered, in words. With no saved plan at all (the file is gone, or holds nothing but the sample or
+ * an empty plan) there is nothing newer to undo, so the whole copy is offered.
  */
 export function RecoveredNotice({ offer, onApply, onDiscard }: { offer: UnsavedOffer; onApply: () => void; onDiscard: () => void }) {
   const when = whenWritten(offer.time);
-  const apply = offer.kind === "restore" ? "Restore them" : "Apply these changes";
-  const canApply = offer.kind === "restore" || (offer.kind === "older" && offer.changes.length > 0);
+  const apply = offer.kind === "restore" ? "Restore them" : offer.kind === "whole" ? "Put it back" : "Apply these changes";
+  const canApply = offer.kind !== "unsure" && (offer.kind !== "older" || offer.changes.length > 0);
   return (
     <div className="sample" role="alert">
       <div className="sample__inner">
         <div className="sample__body">
           <b>Changes from {when} weren't saved.</b>
+          {offer.kind === "whole" && <span>There is no saved plan to undo, so this copy, which holds your whole plan, can go back as it is.</span>}
           {offer.kind === "restore" && <span>Otium couldn't write them to your plan file, so it kept a copy in this browser.</span>}
           {offer.kind === "older" && (
             <>

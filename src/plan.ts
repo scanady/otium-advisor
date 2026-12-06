@@ -457,11 +457,16 @@ export interface Objective {
   needsHold: number;
   /** The most you could save a month until you stop working; null when unknown. */
   maxMonthlySaving: number | null;
+  /** True once the household has moved the bar themselves in What matters to us; until then 85% is Otium's starting point, not their word. */
+  needsHoldSet?: boolean;
   /** True while the figure follows take-home pay (see derive.ts); typing your own turns it off. */
   maxMonthlySavingAuto: boolean;
 }
 
 export const DEFAULT_OBJECTIVE: Objective = { needsHold: 0.85, maxMonthlySaving: null, maxMonthlySavingAuto: true };
+
+/** Whether the household has set the bars themselves rather than left Otium's starting point. */
+export const barsSet = (o: Objective) => o.needsHoldSet === true || o.needsHold !== DEFAULT_OBJECTIVE.needsHold;
 
 /**
  * conventional: cash, then brokerage, then pre-tax accounts, then Roth, then HSA.

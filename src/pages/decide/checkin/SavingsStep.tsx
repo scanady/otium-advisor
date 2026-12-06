@@ -14,11 +14,11 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
   const h = health(plan, last, today);
   const then = last?.snapshot;
   const track = trackingOf(plan, today);
+  const ownChanged = JSON.stringify([plan.assets, plan.policies]) !== JSON.stringify([before.assets, before.policies]);
   const needsEntry = h !== null && h.months >= 1 && h.untouched && !sameOk;
   const scale = h ? Math.max(h.expected, h.actual, 1) : 1;
   return (
     <>
-      <ImportExport plan={plan} update={update} />
       {plan.savings.detail === "total" ? (
         <section className="ci-group" aria-label="Invested total">
           <div className="ci-ask">
@@ -43,28 +43,37 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
         </section>
       )}
 
-      <section className="ci-group" aria-label="Your home and anything else you own">
-        <h3 className="ci-group__title">Your home and anything else you own</h3>
-        <p className="note">Update what each is worth today, what you still owe, and any plans to sell.</p>
-        <AssetsEditor plan={plan} update={update} before={before} />
+      {plan.savings.detail !== "accounts" && (
+        <section className="ci-group" aria-label="Saving a month">
+        <div className="ci-ask">
+          <span className="ci-ask__label">
+            Still saving {money(plan.savings.monthlyContribution)} a month?
+            <small>
+              Count what you both put in: contributions, employer match, automatic transfers.
+              {then && <> Last time you planned {money(then.monthlyContribution)}.</>}
+            </small>
+          </span>
+          <span className="ci-ask__control">
+            <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))} />
+            <small>a month</small>
+            {then && <Delta value={plan.savings.monthlyContribution - then.monthlyContribution} format={(n) => signed(n)} better="up" immaterial={small(then.monthlyContribution)} />}
+          </span>
+        </div>
       </section>
-
-      <section className="ci-group" aria-label="Life insurance">
-        <h3 className="ci-group__title">Life insurance</h3>
-        <p className="note">Update each policy's death benefit and premium, and add or remove any that changed.</p>
-        <PoliciesEditor plan={plan} update={update} before={before} />
-      </section>
+      )}
 
       {h && (
         <section className="ci-group ci-health" aria-label="Portfolio health" aria-live="polite">
           <h3 className="ci-group__title">How your savings are doing</h3>
           {needsEntry ? (
-            <p className="comment">
-              Enter today's total above and you'll see whether you're ahead of or behind what last time's plan expected.{" "}
-              <button type="button" className="link" onClick={() => setSameOk(true)}>
-                The balances are the same as last time
+            <>
+              <p className="comment">
+                The total above is last time's figure. Change it only if your statements differ; then you'll see whether you're ahead of or behind what the plan expected.
+              </p>
+              <button type="button" className="btn btn--line btn--sm" onClick={() => setSameOk(true)}>
+                Keep last time's balance
               </button>
-            </p>
+            </>
           ) : (
             <>
               <div className="ci-health__top">
@@ -123,24 +132,21 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
         </section>
       )}
 
-      {plan.savings.detail !== "accounts" && (
-      <section className="ci-group" aria-label="Saving a month">
-        <div className="ci-ask">
-          <span className="ci-ask__label">
-            Still saving {money(plan.savings.monthlyContribution)} a month?
-            <small>
-              Count what you both put in: contributions, employer match, automatic transfers.
-              {then && <> Last time you planned {money(then.monthlyContribution)}.</>}
-            </small>
-          </span>
-          <span className="ci-ask__control">
-            <NumberField kind="money" label="Saving a month" min={0} width="10rem" value={plan.savings.monthlyContribution} onChange={(monthlyContribution) => update((p) => ({ ...p, savings: { ...p.savings, monthlyContribution } }))} />
-            <small>a month</small>
-            {then && <Delta value={plan.savings.monthlyContribution - then.monthlyContribution} format={(n) => signed(n)} better="up" immaterial={small(then.monthlyContribution)} />}
-          </span>
-        </div>
-      </section>
-      )}
+      <details className="ci-expand" open={ownChanged}>
+        <summary>Anything changed with what you own or your cover?</summary>
+        <section className="ci-group" aria-label="Your home and anything else you own">
+          <h3 className="ci-group__title">Your home and anything else you own</h3>
+          <p className="note">Update what each is worth today, what you still owe, and any plans to sell.</p>
+          <AssetsEditor plan={plan} update={update} before={before} />
+        </section>
+        <section className="ci-group" aria-label="Life insurance">
+          <h3 className="ci-group__title">Life insurance</h3>
+          <p className="note">Update each policy's death benefit and premium, and add or remove any that changed.</p>
+          <PoliciesEditor plan={plan} update={update} before={before} />
+        </section>
+      </details>
+
+      <ImportExport plan={plan} update={update} />
     </>
   );
 }

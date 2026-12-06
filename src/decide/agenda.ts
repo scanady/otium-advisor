@@ -1,9 +1,10 @@
-import type { Advisor, LeverImpact } from "../engine";
+import { freedomMonth, monthOf, type Advisor, type LeverImpact } from "../engine";
 import type { Check } from "../figures";
-import { ADVISORS, type Recommendation } from "../guidance";
-import { nameOf } from "../people";
-import { isBlankPlan, type Plan } from "../plan";
-import { GOALS_ID, isOpen, type DecisionView, type StageId, type Urgency } from "../decisions";
+import { ADVISORS, advisorTitle, type Recommendation } from "../guidance";
+import { chancePercent, fundedPercent } from "../format";
+import { nameOf, oneOfYou } from "../people";
+import { isBlankPlan, type DecisionMetrics, type Plan } from "../plan";
+import { coreFunded, GOALS_ID, isOpen, meetsBars, type DecisionView, type StageId, type Urgency } from "../decisions";
 
 /*
  * What an advisor would put on the table, as one agenda: the decisions still open, the figures
@@ -81,6 +82,8 @@ export interface AgendaItem {
   why: string;
   /** Who can help. */
   advisor: Advisor;
+  /** Who it is from, as this household says it: the role's name, with "The two of you" for a couple and "You" for one person. */
+  who: string;
   urgency: Urgency;
   group: AgendaGroup;
   state: AgendaState;
@@ -155,6 +158,10 @@ export interface AgendaInput {
    * They go in Now, and one already decided is open again.
    */
   raised?: Record<string, string>;
+  /** Today, to tell whether freedom has begun: once it has, nothing is "before freedom". Absent: nothing is treated as past. */
+  today?: Date;
+  /** Where the plan stands on the household's two bars (see `standingOf`); absent: as the freedom decision has priced it in `view`. */
+  standing?: DecisionMetrics | null;
 }
 
 /** How many decisions and reminders make up Now when it is first drawn: few enough to hold in your head. */
@@ -163,6 +170,14 @@ export const MAX_NOW = 4;
 export const MAX_PER_FAMILY = 1;
 
 const URGENCY_RANK: Record<Urgency, number> = { now: 0, soon: 1, later: 2 };
+
+/** The decision about the date freedom starts and what is saved until then: what closes a gap in the plan. */
+const FREEDOM_DATE = "freedom-date";
+
+/** How the plan as it stands meets the household's two bars, from the freedom decision's own pricing of it; null until that is priced. */
+export function standingOf(view: { items: DecisionView[] }): DecisionMetrics | null {
+  return view.items.find((v) => v.decision.key === FREEDOM_DATE)?.evaluated.find((e) => e.option.current)?.metrics ?? null;
+}
 
 /* The names decisions go by in a list, and as the thing to start with. */
 const TITLES: Record<string, string> = {
@@ -223,7 +238,7 @@ function decisionLead(plan: Plan, key: string, title: string): string {
   const [base, subject] = key.split(":");
   if (base === "life-cover") {
     const p = plan.people[Number(subject)];
-    return `life cover on ${p ? nameOf(p, Number(subject)) : "one of you"}`;
+    return `life cover on ${p ? nameOf(p, Number(subject)) : oneOfYou(plan.people)}`;
   }
   return LEADS[base] ?? lowerFirst(title);
 }
@@ -246,15 +261,23 @@ const addMonths = (iso: string, months: number): string => {
 
 const GOAL_PREFIX = "goal-priority:";
 
-type Draft = Omit<AgendaItem, "group" | "state" | "asked" | "holdsUp" | "bestAfter" | "checkin"> & { prereqs: string[]; urgencyRank: number; order: number };
+type Draft = Omit<AgendaItem, "group" | "state" | "asked" | "holdsUp" | "bestAfter" | "checkin" | "who"> & { prereqs: string[]; urgencyRank: number; order: number };
 
 /** Builds the agenda: see the file comment. */
 export function buildAgenda(input: AgendaInput): Agenda {
-  const { plan, view, reminders, levers, checkin, parked, held = [], finished = [] } = input;
+  const { plan, view, reminders, levers, checkin, parked, held = [], finished = [], today } = input;
   // Nothing entered yet: any advice would be built from nothing, so nothing is put on the table.
   if (isBlankPlan(plan)) return { items: [], checkin: [], now: [], later: [], decided: [], count: 0, framing: "", first: null, byId: new Map() };
   const leverOf = (id: string | undefined) => (id ? levers.find((l) => l.lever.id === id) : undefined);
   const isParked = (id: string) => id in parked.later || id in parked.asked;
+
+  // Where the plan stands. While the core isn't funded on the plan, or needs miss the household's bar, the decision that closes the gap comes first.
+  const standing = input.standing !== undefined ? input.standing : standingOf(view);
+  const behind = !!standing && !meetsBars(standing, plan.objective);
+  const shortBy = standing ? (coreFunded(standing) ? `needs last to the end in ${chancePercent(standing.needsHold)} of market runs, short of your bar of ${chancePercent(plan.objective.needsHold)}` : `your core is ${fundedPercent(standing.coreOnPlan)} funded on your plan`) : "";
+  // Nothing is "before freedom" once it has begun: what the plan still calls for is "now" when the plan is short, else it is worth doing.
+  const begun = !!today && freedomMonth(plan) <= monthOf(today.getFullYear(), today.getMonth() + 1);
+  const asOf = (u: Urgency): Urgency => (u === "soon" && begun ? (behind ? "now" : "later") : u);
 
   const drafts: Draft[] = [];
   const decided: AgendaItem[] = [];
@@ -262,6 +285,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
 
   const asItem = (d: Draft, group: AgendaGroup, state: AgendaState): AgendaItem => ({
     ...d,
+    who: advisorTitle(d.advisor, plan.people),
     group,
     state,
     checkin: false,
@@ -273,7 +297,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
   /* figures: every check that needs confirming or fixing, as one item */
   const checks = view.checks.filter((c) => c.severity !== "note" && !(c.id in parked.later));
   const figuresPending = checks.length > 0;
-  const mustFix = checks.some((c) => c.severity === "fix");
+  const fixes = checks.filter((c) => c.severity === "fix");
+  const mustFix = fixes.length > 0;
   const checkIds = new Set(checks.map((c) => c.id));
   // What an item rests on that isn't a decision: the figures, once, however many checks it names.
   const restsOnFigures = (cs: Check[]) => cs.some((c) => checkIds.has(c.id));
@@ -290,7 +315,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
     const title = decisionTitle(plan, d.key, d.question);
     const raisedWhy = input.raised?.[d.key];
     const revisit = status.revisit[0] ?? raisedWhy ?? null;
-    const urgency: Urgency = raisedWhy ? "now" : revisit ? "soon" : (d.urgency ?? "later");
+    const urgency: Urgency = raisedWhy || (behind && d.key === FREEDOM_DATE) ? "now" : asOf(revisit ? "soon" : (d.urgency ?? "later"));
     const base: Draft = {
       id: d.key,
       kind: "decision",
@@ -311,7 +336,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       revisitOn: rec && d.revisitMonths !== null ? addMonths(rec.date, d.revisitMonths) : null,
       todos: rec ? rec.actions.filter((a) => !a.done).length : 0,
       prereqs: [...new Set([...status.waitingOn.map((w) => groupOf(w.key)), ...(restsOnFigures(status.checks) ? [FIGURES_ID] : [])])],
-      urgencyRank: URGENCY_RANK[urgency],
+      urgencyRank: behind && d.key === FREEDOM_DATE ? -1 : revisit ? Math.min(URGENCY_RANK[urgency], URGENCY_RANK.soon) : URGENCY_RANK[urgency],
       order: order++,
     };
     if (isOpen(status) || raisedWhy) drafts.push(base);
@@ -321,7 +346,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
     }
   }
 
-  /* the goals the two of you see differently: one conversation */
+  /* the goals you see differently: one conversation */
   if (goalViews.length) {
     const open = goalViews.filter((v) => isOpen(v.status));
     const dates = goalViews.flatMap((v) => (v.status.record ? [v.status.record.date] : [])).sort();
@@ -336,7 +361,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: "What is each goal to the plan: a need, a want or a wish?",
       why: "You see these goals differently, and the plan uses one priority for each. A need is funded before anything else, so this moves every figure after it.",
       advisor: "you",
-      urgency: raisedWhy ? "now" : "soon",
+      urgency: raisedWhy ? "now" : asOf("soon"),
       stage: "goals",
       view: goalViews[0],
       views: open.length ? open : goalViews,
@@ -348,7 +373,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       revisitOn: null,
       todos: 0,
       prereqs: restsOnFigures(open.flatMap((v) => v.status.checks)) ? [FIGURES_ID] : [],
-      urgencyRank: raisedWhy ? URGENCY_RANK.now : URGENCY_RANK.soon,
+      urgencyRank: raisedWhy ? URGENCY_RANK.now : URGENCY_RANK[asOf("soon")],
       order: order++,
     };
     if (open.length || raisedWhy) drafts.push(base);
@@ -370,10 +395,12 @@ export function buildAgenda(input: AgendaInput): Agenda {
       lead: "the figures the plan rests on",
       question: title,
       why: mustFix
-        ? "Something doesn't add up, and decisions that rest on it can't be trusted until it does."
+        ? fixes.length === 1
+          ? `${fixes[0].title}. Decisions that rest on it can't be trusted until it's fixed.`
+          : `${fixes.length} entries can't be right, starting with: ${fixes[0].title}. Decisions that rest on them can't be trusted until they're fixed.`
         : `${n === 1 ? "One figure moves" : `${n} figures move`} the answer and ${n === 1 ? "hasn't" : "haven't"} been checked against a statement in the last year. Each decision that rests on one is only as good as it is.`,
       advisor: "you",
-      urgency: mustFix ? "now" : "soon",
+      urgency: mustFix ? "now" : asOf("soon"),
       checks,
       questions: [],
       recommended: null,
@@ -382,7 +409,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       revisitOn: null,
       todos: 0,
       prereqs: [],
-      urgencyRank: mustFix ? 0 : 1,
+      urgencyRank: URGENCY_RANK[mustFix ? "now" : asOf("soon")],
       order: order++,
     });
   }
@@ -400,7 +427,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: r.title,
       why: [r.finding, r.matters].filter(Boolean).join(" "),
       advisor: r.advisor,
-      urgency: r.urgency,
+      urgency: asOf(r.urgency),
       rec: r,
       lever: leverOf(r.leverId),
       questions: r.questions,
@@ -410,7 +437,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       revisitOn: null,
       todos: 0,
       prereqs: [],
-      urgencyRank: URGENCY_RANK[r.urgency],
+      urgencyRank: URGENCY_RANK[asOf(r.urgency)],
       order: order++,
     };
     if (handled) decided.push(asItem(base, "decided", "decided"));
@@ -464,6 +491,9 @@ export function buildAgenda(input: AgendaInput): Agenda {
     if (before >= 0) nowOrder.splice(before, 0, id);
     else nowOrder.push(id);
   }
+  // The decision that closes the gap leads Now, whatever else is there and however it is tagged.
+  const gap = behind ? byId.get(FREEDOM_DATE) : undefined;
+  if (gap && nowIds.has(gap.id)) nowOrder.splice(0, nowOrder.length, gap.id, ...nowOrder.filter((id) => id !== gap.id));
 
   const labelOf = new Map<string, string>([...sequence.map((d): [string, string] => [d.id, d.label]), ...decided.map((d): [string, string] => [d.id, d.label])]);
   const heldUp = new Map<string, number>();
@@ -491,7 +521,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: s.title,
       why: s.why,
       advisor: "you",
-      urgency: "soon",
+      who: advisorTitle("you", plan.people),
+      urgency: asOf("soon"),
       group: "now",
       state: s.done ? "done" : "open",
       checkin: true,
@@ -520,7 +551,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: f.title,
       why: "",
       advisor: "you",
-      urgency: "soon",
+      who: advisorTitle("you", plan.people),
+      urgency: asOf("soon"),
       group: "decided",
       state: "done",
       checkin: false,
@@ -550,7 +582,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
     first,
     byId: new Map(all.map((i) => [i.id, i])),
   };
-  agenda.framing = frame(agenda);
+  agenda.framing = frame(agenda, gap && agenda.now[0]?.id === gap.id ? shortBy : null);
   return agenda;
 }
 
@@ -567,8 +599,8 @@ function reasonFor(a: Agenda, lead: AgendaItem): string {
   return "it's the soonest thing the plan calls for";
 }
 
-/** The advisor's opening: where they stand, and what to look at first. It counts what Now holds, and names its first item. */
-function frame(a: Agenda): string {
+/** The advisor's opening: where they stand, and what to look at first. It counts what Now holds, and names its first item. `gap` says how the plan falls short, when the freedom decision leads because of it. */
+function frame(a: Agenda, gap: string | null): string {
   const undone = a.checkin.filter((i) => i.state !== "done");
   const n = a.now.length;
   if (undone.length) {
@@ -580,7 +612,7 @@ function frame(a: Agenda): string {
     if (a.later[0]) return "Nothing is pressing right now. Take up whatever you like from the agenda.";
     return a.decided.length ? "Everything the plan calls for is decided. Open any of it to look again, or explore freely." : "Nothing stands out right now.";
   }
-  return `${n === 1 ? "One thing matters" : `${word(n)} things matter`} most right now. Start with ${lead.lead}: ${reasonFor(a, lead)}.`;
+  return `${n === 1 ? "One thing matters" : `${word(n)} things matter`} most right now. Start with ${lead.lead}: ${gap ? `${gap}, and the date and saving are what close the gap` : reasonFor(a, lead)}.`;
 }
 
 /** What an address names: an item by id (or by one of the decisions it gathers), or a stage (the first of its items still open, else the first). */

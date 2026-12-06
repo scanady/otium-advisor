@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { project } from "./engine";
 import { samplePlan, type Plan } from "./plan";
-import { completeReview, expectedBalance, reviewState, trackingOf, warningToday } from "./review";
+import { checkinChanges, completeReview, expectedBalance, NO_CHANGE, SAID, reviewState, trackingOf, warningToday } from "./review";
 
 const today = new Date(2026, 10, 15);
 const done = (cadence: 3 | 6 | 12, date: Date): Plan => {
@@ -88,5 +88,25 @@ describe("the warning line at a check-in", () => {
     expect(trackingOf(withLine(1_050_000), day)).toMatchObject({ under: true, line: 1_100_000 });
     expect(trackingOf(withLine(1_100_000), day)!.under).toBe(false);
     expect(trackingOf(samplePlan(), day)).toBeNull();
+  });
+});
+
+describe("what a check-in records as changed", () => {
+  const snap = (coreCoverage: number, freedomMonth: number) => ({ coreCoverage, freedomMonth }) as never;
+  const then = { id: "r", date: new Date(2026, 2, 5).toISOString(), kind: "check-in" as const, changes: [], notes: "", snapshot: snap(0.563, 24_320) };
+
+  it("says nothing changed in the plan, and what time alone moved, when only figures drifted", () => {
+    const [line] = checkinChanges({ planChanges: [], said: [], now: snap(0.534, 24_320), then });
+    expect(line).toBe(`${NO_CHANGE}; core funded is 3 points lower than March 5, 2026 because time has passed`);
+  });
+
+  it("says plainly that nothing moved when nothing did", () => {
+    expect(checkinChanges({ planChanges: [], said: [], now: snap(0.563, 24_320), then })).toEqual([NO_CHANGE]);
+  });
+
+  it("keeps what the household said as its own lines after the plan's changes, never in place of them", () => {
+    const said = [`${SAID}work or income changed`];
+    expect(checkinChanges({ planChanges: ["Saving $500 a month more"], said, now: snap(0.6, 24_320), then })).toEqual(["Saving $500 a month more", ...said]);
+    expect(checkinChanges({ planChanges: [], said, now: snap(0.563, 24_320), then })).toEqual([NO_CHANGE, ...said]);
   });
 });

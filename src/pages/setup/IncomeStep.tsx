@@ -59,7 +59,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
           />
         </div>
         <p className="comment">
-          Each of you has your own record. Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars.
+          {people.length > 1 ? "Each of you has your own record." : "It is your own record."} Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars. About $2,000 a month is typical; the most anyone gets is a little over $4,000.
         </p>
         <div className="su-people">
           {people.map((person, i) => {
@@ -74,7 +74,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                   <Avatar index={i} name={person.name} size={40} />
                   <b>{nameOf(person, i)}</b>
                 </div>
-                <Field label={unit === "month" ? "Benefit at 67 a month" : "Benefit at 67 a year"} hint="From your statement, at full retirement age. About $2,000 a month is typical; the most anyone gets is a little over $4,000.">
+                <Field label={unit === "month" ? "Benefit at 67 a month" : "Benefit at 67 a year"}>
                   <NumberField
                     label={`${nameOf(person, i)}: benefit at 67`}
                     kind="money"
@@ -88,21 +88,26 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                 <Q label="Start claiming at">
                   <Slider label={`${nameOf(person, i)}: claim age`} value={claimAge} min={62} max={70} step={0.25} mark={67} onChange={(a) => setSS(i, { claimAge: a })} format={(n) => `age ${ageLabel(n)}`} />
                 </Q>
-                {amount > 0 ? (
+                {amount > 0 && (
                   <p className="su-ss__out">
                     <b className="num">{estimate(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
                     <span className="tag">{percent(factor)} of the age-67 benefit</span>
                   </p>
-                ) : (
-                  <p className="note">Nothing counted yet. No statement handy? Leave it at $0; the plan then counts no Social Security, the cautious choice. Add it at a later check-in.</p>
                 )}
               </div>
             );
           })}
         </div>
-        <p className="note">
-          Each year you wait past 67, up to 70, raises the benefit by about 8%, and it is adjusted for inflation for life. Claiming at 62 cuts it by roughly 30%. When one of you dies, the survivor keeps the larger of the two benefits.
-        </p>
+        {people.some((_, i) => !plan.income.some((x) => isSocialSecurity(x) && x.person === i && x.amount > 0)) && (
+          <p className="note">No statement handy? Leave a benefit at $0: the plan then counts no Social Security for that person, the cautious choice. Add it at a later check-in.</p>
+        )}
+        <details className="su-why">
+          <summary>How the claiming age changes the benefit</summary>
+          <p>
+            Each year you wait past 67, up to 70, raises the benefit by about 8%, and it is adjusted for inflation for life. Claiming at 62 cuts it by roughly 30%.
+            {people.length > 1 ? " When one of you dies, the survivor keeps the larger of the two benefits." : ""}
+          </p>
+        </details>
       </div>
 
       <div className="su-group">
@@ -111,7 +116,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
         {others.length > 0 && (
           <ul className="su-others">
             {others.map((s) => (
-              <li key={s.id} className="su-other">
+              <li key={s.id} id={s.id} className="su-other">
                 <span className="income-name">
                   <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setOther(s.id, { name })} />
                 </span>

@@ -9,7 +9,7 @@ import { RadioCard, RadioGroup } from "../components/RadioGroup";
 import { MAX_RUNS } from "../engine";
 import { count, estimate, chanceChange, money, percent, points, rate, signed } from "../format";
 import { reach } from "../drivers";
-import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, type Assumptions, type GoalCategory } from "../plan";
+import { ASSUMPTION_PRESETS, CATEGORY_LABEL, DEFAULT_COST_GROWTH, DEFAULT_FEES, DEFAULT_GAINS_TAX, DEFAULT_INVESTING, isBlankPlan, type Assumptions, type GoalCategory } from "../plan";
 import type { PageProps } from "./types";
 import { decideAt, hrefTo } from "../routes";
 import { setSavings, switchDetail } from "../accounts";
@@ -147,6 +147,12 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
   // The biggest swing in funding, so each row's meter reads against the others.
   const scale = Math.max(1, ...Object.values(sens).map(reach));
 
+  // A sensitivity is what a change does to results worked out from the plan: with nothing entered there are none, and a
+  // number that only matters while saving matters to nobody once freedom has begun.
+  const blank = isBlankPlan(plan);
+  const begun = result.timeline.freedom <= result.timeline.start;
+  const unavailable = (key: Key) => (blank ? "Needs savings and goals" : begun && (key === "returnBefore" || key === "volatilityBefore") ? "Not used: freedom has already begun" : null);
+
   const setAssumption = (key: Key, value: number) => update((p) => ({ ...p, assumptions: { ...p.assumptions, [key]: value } }));
 
   const rowOf = (v: Pick<Assumptions, "returnBefore" | "returnAfter" | "volatilityBefore" | "volatilityAfter" | "inflation">) => (
@@ -264,11 +270,17 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                   )}
                 </div>
                 <div className="as-row__sens">
-                  <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
-                  {f.key === "fees" && feeCost !== undefined && (
-                    <p className="as-fees-cost">
-                      At {rate(a.fees)}, fees cost you about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
-                    </p>
+                  {unavailable(f.key) ? (
+                    <p className="as-sens__none">{unavailable(f.key)}</p>
+                  ) : (
+                    <>
+                      <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
+                      {f.key === "fees" && feeCost !== undefined && (
+                        <p className="as-fees-cost">
+                          At {rate(a.fees)}, fees cost you about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

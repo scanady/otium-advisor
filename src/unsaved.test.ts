@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { samplePlan, type Plan } from "./plan";
+import { blankPlan, samplePlan, type Plan } from "./plan";
 import { clearOwnUnsaved, clearUnsaved, mergeChanges, offerUnsaved, readUnsaved, stashUnsaved, type Based } from "./unsaved";
 
 const memory = () => {
@@ -60,6 +60,25 @@ describe("offering a copy that couldn't be saved", () => {
     expect(offerUnsaved({ plan: typed, time: 5, base: based(start) }, saved, '"v2"').kind).toBe("older");
     expect(offerUnsaved({ plan: typed, time: 5, base: based(start, null) }, start, null).kind).toBe("older");
     expect(offerUnsaved({ plan: typed, time: 5, base: null }, saved, '"v2"').kind).toBe("unsure");
+  });
+
+  it("puts the whole copy back when no saved plan exists, or the one on disk is the untouched sample or empty", () => {
+    const start = base();
+    const typed = withSavings(start, start.savings.balance, 9_000);
+    // The file is gone: the page opened the sample, the file has no revision, the copy is of a plan that had one.
+    const gone = offerUnsaved({ plan: typed, time: 5, base: based(start, '"v1"') }, samplePlan(), null);
+    expect(gone).toMatchObject({ kind: "whole", plan: typed });
+    // Also without the record of what the copy was made from.
+    expect(offerUnsaved({ plan: typed, time: 5, base: null }, samplePlan(), null).kind).toBe("whole");
+    // The file was reset to an empty plan.
+    expect(offerUnsaved({ plan: typed, time: 5, base: based(start, '"v1"') }, blankPlan(new Date(2026, 5, 1)), '"v9"').kind).toBe("whole");
+  });
+
+  it("never offers the whole copy over a saved plan that has figures in it, or a copy that is itself empty", () => {
+    const start = base();
+    const saved = withSavings(start, 1_450_000);
+    expect(offerUnsaved({ plan: start, time: 5, base: based(start, '"v1"') }, saved, '"v2"').kind).toBe("older");
+    expect(offerUnsaved({ plan: blankPlan(new Date(2026, 5, 1)), time: 5, base: based(start, '"v1"') }, samplePlan(), null).kind).toBe("older");
   });
 
   it("a stale copy never reverts the fields it didn't change", () => {

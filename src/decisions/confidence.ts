@@ -1,5 +1,6 @@
 import { chanceChange, chancePercent, duration, estimate, plural } from "../format";
 import type { DecisionMetrics, Objective } from "../plan";
+import { youAll } from "../people";
 import { addsOf, BETTER, coreFunded, listNames, meetsBars, needsHeld, WORSE, worseGap } from "./answer";
 import { band, closenessDiffers, compareMetrics } from "./objective";
 import type { Advice, Decision, Evaluated } from "./types";
@@ -59,7 +60,9 @@ function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolea
  * How sure the suggestion is, or null while the figures are still coming in. `priced` is whether
  * the decision's options are priced by the projection at all.
  */
-export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, priced: boolean): Confidence | null {
+export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, priced: boolean, people: readonly unknown[]): Confidence | null {
+  // Until every option is priced the advisor has not answered: saying "your call" now would read as a verdict.
+  if (priced && ev.some((e) => !e.metrics)) return null;
   if (!advice.recommended) {
     return {
       kind: "yours",
@@ -67,8 +70,8 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
       text: advice.shortfall
         ? "Nothing offered meets both bars, so nothing is recommended; the best compromise is marked."
         : priced
-          ? "The figures don't separate these options, so it's for the two of you to answer."
-          : "The figures can't answer this one, so it's for the two of you.",
+          ? `The figures don't separate these options, so it's for ${youAll(people)} to answer.`
+          : `The figures can't answer this one, so it's for ${youAll(people)}.`,
       flip: advice.flip,
     };
   }

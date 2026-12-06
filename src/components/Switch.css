@@ -48,7 +48,8 @@
 }
 
 .switch input:focus-visible + .switch__track {
-  box-shadow: 0 0 0 3px var(--halo-strong);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

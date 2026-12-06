@@ -64,7 +64,7 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
       {plan.policies.length === 0 && <p className="pol__empty">No life insurance in the plan. Add a policy if you have one, through work or on your own.</p>}
       <ul className="pol__list">
         {plan.policies.map((pol) => (
-          <li key={pol.id} data-policy={pol.id}>
+          <li key={pol.id} id={pol.id} data-policy={pol.id}>
             <PolicyCard
               policy={pol}
               plan={plan}

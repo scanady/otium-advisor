@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LeverImpact } from "../engine";
 import type { Recommendation } from "../guidance";
 import { whatYouCanDo } from "../decisions";
-import type { Plan } from "../plan";
+import type { DecisionMetrics, Plan } from "../plan";
 import { trackingOf } from "../review";
 import { checkinItems } from "../pages/decide/checkin/items";
 import { useDraftVersion } from "../pages/decide/checkin/draft";
 import type { AdvisorState } from "../useAdvisor";
-import { buildAgenda, type Agenda, type AgendaItem, type Finished } from "./agenda";
+import { buildAgenda, standingOf, type Agenda, type AgendaItem, type Finished } from "./agenda";
 import { markDone, unmarkDone } from "./progress";
 import { stableView, type Said } from "./stableView";
 import { useParking, type Parking } from "./parking";
@@ -91,6 +91,15 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   const [heldVersion, setHeldVersion] = useState(0);
   const [finished, setFinished] = useState<Finished[]>([]);
   const [doneIds, setDoneIds] = useState<string[]>([]);
+  // Where each item stood in Now when it left, so taking back what sent it away puts it in the same place, not after the others.
+  const places = useRef(new Map<string, string[]>());
+  // How the plan stood on the household's two bars the last time the figures were worked out: the prices go for a moment after every edit, and the order of Now must not move with them.
+  const lastStanding = useRef<DecisionMetrics | null>(null);
+  const standing = useMemo(() => {
+    const now = view ? standingOf(view) : null;
+    if (now) lastStanding.current = now;
+    return now ?? lastStanding.current;
+  }, [view]);
   // A check-in that finds the invested total under the warning line puts the moves that help in a worse market in Now.
   const raised = useMemo(() => {
     if (!steady || !advisor || advisor.updating || steps.length === 0 || !trackingOf(steady, today)?.under) return undefined;
@@ -101,13 +110,15 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
   const agenda = useMemo(
     () =>
       steady && view
-        ? buildAgenda({ plan: steady, view, reminders, levers, checkin: steps.map(({ id, title, why, done: d }) => ({ id, title, why, done: d })), parked: parking.parked, held: held.current, finished, raised })
+        ? buildAgenda({ plan: steady, view, reminders, levers, checkin: steps.map(({ id, title, why, done: d }) => ({ id, title, why, done: d })), parked: parking.parked, held: held.current, finished, raised, today, standing })
         : null,
-    [steady, view, reminders, levers, steps, parking.parked, finished, heldVersion, raised],
+    [steady, view, reminders, levers, steps, parking.parked, finished, heldVersion, raised, today, standing],
   );
   useEffect(() => {
     if (!agenda || !ready) return;
-    held.current = agenda.now.filter((i) => !i.checkin).map((i) => i.id);
+    const next = agenda.now.filter((i) => !i.checkin).map((i) => i.id);
+    for (const id of held.current) if (!next.includes(id)) places.current.set(id, held.current);
+    held.current = next;
     try {
       localStorage.setItem(HELD_KEY, JSON.stringify(held.current));
     } catch {
@@ -126,6 +137,15 @@ export function useAgenda({ plan, today, advisor, reminders, levers, ready }: Ag
     if (item.checkin) return;
     setDoneIds((d) => unmarkDone(d, item.id));
     if (item.kind === "figure") setFinished((f) => f.filter((x) => x.id !== item.id));
+    // Back in Now where it was: ahead of whatever stood after it, if that is still there.
+    const was = places.current.get(item.id);
+    if (was && !held.current.includes(item.id)) {
+      const after = was.slice(was.indexOf(item.id) + 1).find((id) => held.current.includes(id));
+      const at = after ? held.current.indexOf(after) : held.current.length;
+      held.current = [...held.current.slice(0, at), item.id, ...held.current.slice(at)];
+      setHeldVersion((v) => v + 1);
+    }
+    places.current.delete(item.id);
   }, []);
   const nowHeld = useCallback(() => [...held.current], []);
   const restoreNow = useCallback((ids: string[]) => {

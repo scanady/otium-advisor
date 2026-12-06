@@ -211,7 +211,7 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
     .join(" · ");
 
   return (
-    <div className={`ast__card ast__card--${a.kind}`} data-asset={a.id}>
+    <div className={`ast__card ast__card--${a.kind}`} id={a.id} data-asset={a.id}>
       <div className="ast__top">
         <span className="ast__icon" aria-hidden>
           <Icon size={18} strokeWidth={1.9} />
@@ -240,13 +240,29 @@ function AssetCard({ asset: a, plan, before, outlook, owners, patch, update, fro
           <input className="text-input" aria-label={`${label}: name`} placeholder={auto} value={a.name} onChange={(e) => patch({ name: e.target.value })} />
         </Field>
         <Field label="Owner">
-          <Segmented
-            size="sm"
-            label={`${label} owner`}
-            value={String(a.owner)}
-            options={owners.map((o) => ({ value: o.value, label: o.label }))}
-            onChange={(v) => patch({ owner: v === "joint" ? "joint" : (Number(v) as 0 | 1) })}
-          />
+          {owners.some((o) => o.label.length > 12) ? (
+            // Two long names side by side don't fit a pill track: a list takes any length, cut with the full name in its title.
+            <select
+              aria-label={`${label} owner`}
+              title={owners.find((o) => o.value === String(a.owner))?.label}
+              value={String(a.owner)}
+              onChange={(e) => patch({ owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}
+            >
+              {owners.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Segmented
+              size="sm"
+              label={`${label} owner`}
+              value={String(a.owner)}
+              options={owners.map((o) => ({ value: o.value, label: o.label }))}
+              onChange={(v) => patch({ owner: v === "joint" ? "joint" : (Number(v) as 0 | 1) })}
+            />
+          )}
         </Field>
         {a.kind === "home" && !later && (
           <Field label="State" hint={a.state ? "Where you live for tax follows this." : "Say which state, and the plan uses it for state tax."}>

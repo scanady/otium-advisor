@@ -7,6 +7,7 @@ import { TodayProvider } from "./components/today";
 import { advise, nextSteps } from "./guidance";
 import { useAgenda } from "./decide/useAgenda";
 import { patchDraft } from "./pages/decide/checkin/draft";
+import { CHECKIN_SUMMARY } from "./pages/decide/checkin/items";
 import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "./plan";
@@ -57,6 +58,18 @@ const titleFor = ({ page, path, missing }: Route & { missing: boolean }): string
   if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Otium`;
   return `${label} · Otium`;
 };
+
+/** Every `id` string in a value, at any depth: the things (goals, accounts, assets) a plan holds. */
+function idsIn(value: unknown, found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const v of value) idsIn(v, found);
+  else if (typeof value === "object" && value !== null) {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === "id" && typeof v === "string") found.add(v);
+      else idsIn(v, found);
+    }
+  }
+  return found;
+}
 
 /** An address that names nothing here (a mistyped or old link): say so and offer the way home, instead of showing some other page. */
 function NotFound() {
@@ -248,21 +261,39 @@ export function App() {
     },
     [today],
   );
+  // After an undo, focus goes to the item that came back (an element carrying its id), else stays where it is; it is moved to the page
+  // only when what had it is gone (the Undo button just pressed), without a ring and without scrolling.
+  const restored = useRef<string[] | null>(null);
   const undo = useCallback(
     (id: number) => {
-    const offer = offers.find((o) => o.id === id);
-    if (!offer) return;
-    dirty.current = true;
-    planRef.current = offer.before;
-    setPlan(offer.before);
-    // Going back to before this change also takes back every later one: each of those gets its own undo step too, newest first.
-    for (const o of offers.filter((o) => o.id >= id).sort((a, b) => b.id - a.id)) o.onUndo?.();
-    setOffers((all) => all.filter((o) => o.id < id));
-    // The button that was pressed is gone: keep the place in the page rather than dropping to its start.
-    document.getElementById("main")?.focus({ preventScroll: true });
+      const offer = offers.find((o) => o.id === id);
+      if (!offer) return;
+      dirty.current = true;
+      // What this removal took out: the ids the plan had before it and doesn't have after it.
+      const after = offers.find((o) => o.id > id)?.before ?? planRef.current;
+      const kept = idsIn(after);
+      restored.current = [...idsIn(offer.before)].filter((x) => !kept.has(x));
+      planRef.current = offer.before;
+      setPlan(offer.before);
+      // Going back to before this change also takes back every later one: each of those gets its own undo step too, newest first.
+      for (const o of offers.filter((o) => o.id >= id).sort((a, b) => b.id - a.id)) o.onUndo?.();
+      setOffers((all) => all.filter((o) => o.id < id));
     },
     [offers],
   );
+  useEffect(() => {
+    const ids = restored.current;
+    if (!ids) return;
+    restored.current = null;
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (!el.matches("a[href], button, input, select, textarea, [tabindex]")) el.tabIndex = -1;
+      el.focus();
+      return;
+    }
+    if (!document.activeElement || document.activeElement === document.body) document.getElementById("main")?.focus({ preventScroll: true });
+  }, [plan]);
 
   // An earlier copy of the plan file put back as the plan. What this page was still saving goes first, so it can't land on top
   // of the copy; the notice's Undo brings back the plan as it was here, kept changes and all.
@@ -280,6 +311,31 @@ export function App() {
   useEffect(() => {
     document.title = titleFor(route);
   }, [route]);
+
+  // A page change by link leaves nothing focused (the link is gone) and a screen reader hears nothing: once the new page's
+  // heading is there, focus goes to it, without a ring and without moving the scroll. Focus that is anywhere else (a navigation
+  // link, a Set up step's heading) is left alone.
+  const headingDue = useRef(false);
+  const firstRoute = useRef(true);
+  useEffect(() => {
+    // Opening the app is not a page change: focus stays at the top, so the first Tab reaches the skip link.
+    if (firstRoute.current) firstRoute.current = false;
+    else headingDue.current = true;
+  }, [route]);
+  useEffect(() => {
+    if (!headingDue.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      headingDue.current = false;
+      return;
+    }
+    const h1 = document.querySelector<HTMLElement>("#main h1");
+    if (!h1) return;
+    headingDue.current = false;
+    h1.tabIndex = -1;
+    h1.focus({ preventScroll: true });
+  });
+
 
   // The notices at the foot of the page keep what is focused out from under them: scroll-padding follows their height.
   const watchToasts = useCallback((el: HTMLDivElement | null) => {
@@ -324,6 +380,24 @@ export function App() {
   // Everything on the table, in the order to take it: decisions, figures to confirm, reminders and a check-in when one is due.
   const { agenda, parking, progress } = useAgenda({ plan, today, advisor, reminders, levers, ready: rankingsReady });
 
+  // Explore keeps its headline row in view: its height (and its offset) is added to the scroll padding, like the outcome strip's.
+  const stuckKey = `${page}/${section}/${result !== null && agenda !== null}`;
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>(".wi-hero__bar");
+    if (!bar) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--stick-h", getComputedStyle(bar).position === "sticky" ? `${Math.ceil(bar.getBoundingClientRect().height) + 12}px` : "0px");
+    const watch = new ResizeObserver(measure);
+    watch.observe(bar);
+    addEventListener("resize", measure);
+    measure();
+    return () => {
+      watch.disconnect();
+      removeEventListener("resize", measure);
+      root.style.removeProperty("--stick-h");
+    };
+  }, [stuckKey]);
+
   // The sticky outcome bar compares against the plan as it was when the page opened.
   const checkins = plan?.reviews.history.length ?? 0;
   const [baseline, setBaseline] = useState<{ page: PageId; checkins: number; result: NonNullable<typeof result> } | null>(null);
@@ -354,6 +428,11 @@ export function App() {
   const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save } : null;
   const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
   const review = reviewNow;
+  // A check-in with some steps done is resumed, not started: the sidebar card says so and how far it is.
+  const checkinSteps = agenda?.checkin ?? [];
+  const checkinDone = checkinSteps.filter((i) => i.state === "done").length;
+  const checkinBegun = checkinDone > 0;
+  const checkinProgress = checkinBegun ? `${checkinDone} of ${checkinSteps.length} done` : null;
   // The one count: what is in Now on Decide. A quiet placeholder until every worker behind it has answered, so it never changes under you.
   const countable = plan !== null && hasPricedGoal(plan) && (plan.savings.balance > 0 || plan.savings.monthlyContribution > 0);
   const decideCount = !countable ? 0 : rankingsReady && agenda ? agenda.count : stalled ? 0 : "working";
@@ -401,9 +480,11 @@ export function App() {
             ) : review.state === "due" ? (
               <>
                 <b>Check-in due</b>
-                <span>{review.last ? `Last one ${dateMonth(new Date(review.last.date))}.` : "Your first check-in."} Update balances, spending and goals.</span>
+                <span>{review.last ? `Last one ${dateMonth(new Date(review.last.date))}.` : "Your first check-in."}</span>
+                <span>{CHECKIN_SUMMARY}</span>
+                {checkinProgress && <span>{checkinProgress}</span>}
                 <a className="btn btn--sm" href="#/decide">
-                  Start the check-in
+                  {checkinBegun ? "Resume the check-in" : "Start the check-in"}
                 </a>
               </>
             ) : (
@@ -414,6 +495,7 @@ export function App() {
                   {review.state === "soon" ? ", coming up" : ""}
                 </span>
                 <span>Last: {dateLong(new Date(review.last.date))}</span>
+                {checkinProgress && <span>{checkinProgress}</span>}
                 {!checkedInToday(plan!, today) && (
                   <a
                     className="link"
@@ -423,7 +505,7 @@ export function App() {
                       patchDraft(plan!, () => ({}));
                     }}
                   >
-                    Check in early
+                    {checkinBegun ? "Resume the check-in" : "Check in early"}
                   </a>
                 )}
               </>
@@ -448,8 +530,8 @@ export function App() {
             offer={recovered}
             onApply={() => {
               if (recovered.kind === "unsure") return;
-              const next = recovered.kind === "restore" ? () => recovered.plan : recovered.apply;
-              update(next, { undo: recovered.kind === "restore" ? "Restored the changes that weren't saved" : "Applied the changes that weren't saved" });
+              const next = recovered.kind === "older" ? recovered.apply : () => recovered.plan;
+              update(next, { undo: recovered.kind === "older" ? "Applied the changes that weren't saved" : recovered.kind === "whole" ? "Put back the plan that wasn't saved" : "Restored the changes that weren't saved" });
               clearUnsaved();
               setRecovered(null);
             }}

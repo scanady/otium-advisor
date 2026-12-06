@@ -70,6 +70,19 @@ const kindsOf = (events: PlanEvent[]): Kind[] => {
 
 const dash = (n: number, format: (n: number) => string = estimate) => (Math.round(n) === 0 ? "—" : format(n));
 
+/**
+ * What a year could not pay. The engine keeps counting below zero once the money has run out, so a later year's
+ * balance is the shortfall added up; the year itself falls short by what it needed to draw, and the year the money
+ * runs out by the part the last of the balance could not cover. Never more than the balance owed.
+ */
+const shortBy = (row: YearRow) => (row.endBalance < -0.5 ? (row.withdrawals > 0 ? Math.min(row.withdrawals, -row.endBalance) : -row.endBalance) : 0);
+
+/** The year as it reads: a balance is money you have, so zero once it has run out and never the shortfall below it, and "withdrawn" is only what savings really paid. */
+const asHeld = (row: YearRow): YearRow => {
+  const short = shortBy(row);
+  return short === 0 && row.endBalance >= 0 ? row : { ...row, endBalance: Math.max(0, row.endBalance), endBalanceNominal: Math.max(0, row.endBalanceNominal), withdrawals: row.withdrawals - short };
+};
+
 type Group = "saving" | "freedom";
 const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
 
@@ -84,14 +97,32 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
   // The path with every goal funded is another projection, drawn once the picture is open.
   const priced = hasPricedGoal(plan);
   const funded = useMemo(
-    () => (priced && required !== null && Math.abs(required - plan.savings.monthlyContribution) >= 1 ? project(withContribution(plan, required), { runs: 0, skipEarliest: true, today }) : null),
+    () => (priced && required !== null && required - plan.savings.monthlyContribution >= 1 ? project(withContribution(plan, required), { runs: 0, skipEarliest: true, today }) : null),
     [plan, priced, required, today],
   );
   const chart = useMemo(() => {
     const years = result.years.map((y) => y.year);
     const series: ChartSeries[] = pathSeries(result);
+    const peakOf = (values: readonly number[] | undefined) => Math.max(0, ...(values ?? []));
+    const peak = (id: string) => peakOf(series.find((s) => s.id === id)?.values as number[] | undefined);
+    // The picture is the plan's: its path, a worse market and a better one up to twice the plan's own peak. What would
+    // flatten them against the floor (the nest egg needed, the path with every goal funded) is drawn only when it fits.
+    const planPeak = peak("plan");
+    let scaleTo = Math.max(1, planPeak, peak("worse"), peak("warning"), Math.min(peak("better"), planPeak > 0 ? 2 * planPeak : Infinity));
+    const fits = (v: number) => v <= scaleTo * 1.6;
+    const beyond: string[] = [];
+    if (peak("better") > scaleTo * 1.001) beyond.push(`A better market reaches ${estimate(peak("better"))}, above the top of the chart.`);
+    const needed = priced ? result.requirement.nestEgg : null;
+    const target = needed !== null && fits(needed) ? { year: freedomYear, value: needed, label: `Needed ${estimate(needed)}` } : undefined;
+    if (target) scaleTo = Math.max(scaleTo, target.value);
+    else if (needed !== null) beyond.push(`Freedom needs ${estimate(needed)} at the freedom date, above the top of the chart.`);
     if (funded && required !== null && funded.years.length === years.length) {
-      series.push({ id: "funded", label: `Every goal funded (${estimate(required)} a month)`, values: funded.years.map((y) => Math.max(0, y.endBalance)), kind: "dashed", tone: "grey" });
+      const values = funded.years.map((y) => Math.max(0, y.endBalance));
+      const reach = peakOf(values);
+      if (fits(reach)) {
+        series.push({ id: "funded", label: `Every goal funded (${estimate(required)} a month)`, values, kind: "dashed", tone: "grey" });
+        scaleTo = Math.max(scaleTo, reach);
+      } else beyond.push(`Saving ${estimate(required)} a month to fund every goal would reach ${estimate(reach)}, above the top of the chart.`);
     }
     const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }, ...pathMarkers(result)];
     const out = planRunsOut(result);
@@ -99,8 +130,8 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
     const notes: Record<number, string[]> = {};
     for (const y of result.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
     const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.map((y) => y.ages[i]) }));
-    return { years, series, markers, notes, ages };
-  }, [result, funded, required, plan.people, freedomYear]);
+    return { years, series, markers, notes, ages, scaleTo, target, beyond };
+  }, [result, funded, required, priced, plan.people, freedomYear]);
   const says = `${balanceChartSays(result)} ${worseCuts(result)?.line ?? ""}`.trim();
 
   return (
@@ -117,13 +148,19 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
           years={chart.years}
           series={chart.series}
           markers={chart.markers}
-          target={priced ? { year: freedomYear, value: result.requirement.nestEgg, label: `Needed ${estimate(result.requirement.nestEgg)}` } : undefined}
+          target={chart.target}
+          scaleTo={chart.scaleTo}
           reached={{ year: freedomYear, value: result.projectedAtFreedom, label: `${estimate(result.projectedAtFreedom)} at freedom` }}
           ages={chart.ages}
           notes={chart.notes}
           height={300}
           ariaLabel={says}
         />
+        {chart.beyond.map((line) => (
+          <p className="note" key={line}>
+            {line}
+          </p>
+        ))}
         <p className="note">Hover or use the arrow keys to read any year; the table has the same years, with the reason for each figure.</p>
       </section>
 
@@ -175,7 +212,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
   const outAt = result.years.findIndex((row) => row.events.some((e) => e.kind === "depletion"));
   const { rows, folded } = useMemo(() => {
     const listed = result.years
-      .map((row, i) => ({ row, i, prev: result.years[i - 1] }))
+      .map((raw, i) => ({ row: asHeld(raw), short: shortBy(raw), i, prev: result.years[i - 1] && asHeld(result.years[i - 1]) }))
       .filter(({ row }) => filter === "all" || row.events.length > 0 || row.year === cutYear);
     if (afterOut || outAt < 0) return { rows: listed, folded: 0 };
     const kept = listed.filter(({ row, i }) => i <= outAt || row.events.length > 0 || row.year === cutYear);
@@ -289,8 +326,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                   Year
                 </th>
                 {plan.people.map((p, i) => (
-                  <th scope="col" className="num yr-age" key={i}>
-                    {nameOf(p, i)}
+                  <th scope="col" className="num yr-age" key={i} title={nameOf(p, i)}>
+                    <span className="yr-age__name">{nameOf(p, i)}</span>
                     <span className="yr-sub">age</span>
                   </th>
                 ))}
@@ -344,7 +381,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ row, i, prev }, k) => {
+              {rows.map(({ row, short, i, prev }, k) => {
                 const group = groupOf(row);
                 const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
                 const red = row.events.some((e) => e.kind === "depletion");
@@ -395,6 +432,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                           </ul>
                         )}
                         {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
+                        {short > 0 && <span className="yr-short">Short by {estimate(short)} this year.</span>}
                         <span className="yr-comment">{commentary}</span>
                       </td>
                     </tr>
@@ -436,7 +474,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
 }
 
 interface CardsProps {
-  rows: { row: YearRow; i: number; prev: YearRow | undefined }[];
+  rows: { row: YearRow; short: number; i: number; prev: YearRow | undefined }[];
   plan: PageProps["plan"];
   result: PageProps["result"];
   shown: Set<Column>;
@@ -452,7 +490,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
   const cutYear = cuts ? yearOfMonth(cuts.month) : null;
   return (
     <ol className="yr-cards" aria-label="Every year of the plan, one card each">
-      {rows.map(({ row, i, prev }, k) => {
+      {rows.map(({ row, short, i, prev }, k) => {
         const group = groupOf(row);
         const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
         const red = row.events.some((e) => e.kind === "depletion");
@@ -510,6 +548,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
                   </ul>
                 )}
                 {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
+                {short > 0 && <span className="yr-short">Short by {estimate(short)} this year.</span>}
                 <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
               </div>
             </li>

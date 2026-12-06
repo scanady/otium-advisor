@@ -790,34 +790,8 @@
   background: var(--wash);
 }
 
-.ci-wrapstats__ring {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.ci-wrapstats__ring .note {
-  max-width: 24ch;
-}
-
 .ci-wrapstats .ci-stat {
   background: var(--surface);
-}
-
-.ci-wrapstats .ring__track {
-  stroke: var(--wash-2);
-}
-
-.ci-ring__pct {
-  font-size: var(--text-display-s);
-  font-weight: 700;
-  letter-spacing: var(--track-display);
-  color: var(--ink);
-}
-
-.ci-ring__label {
-  font-size: var(--text-xs);
-  color: var(--grey);
 }
 
 .ci-recs {
@@ -1115,4 +1089,93 @@
 .ci-recorded__answer {
   margin: 0;
   font-weight: 600;
+}
+
+/* ---- A part of a step held back until it is needed */
+
+.ci-expand {
+  display: grid;
+  gap: 12px;
+}
+
+.ci-expand > summary {
+  font-size: var(--text-md);
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.ci-expand[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* ---- Last year's spending, typed beside the everyday living amount it checks */
+
+.ci-row__extra {
+  grid-column: 1 / -1;
+}
+
+.ci-actual {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.ci-actual__label {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ci-actual__label small {
+  font-size: var(--text-note);
+  font-weight: 450;
+  color: var(--grey);
+}
+
+.ci-actual__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ci-actual__field .text-input {
+  width: 12rem;
+}
+
+.ci-actual__field small {
+  font-size: var(--text-sm);
+  color: var(--grey);
+}
+
+.ci-builtin__amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-top: 8px;
+}
+
+/* ---- Starting the check-in from the first screen on a phone, where the step list has no step open */
+
+.gd-start {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .gd[data-view="agenda"] .gd-start {
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 12px;
+  }
+
+  /* With nothing open, no row is the current one. */
+  .gd[data-view="agenda"] .gd-row[aria-current="true"] {
+    background: none;
+    box-shadow: none;
+  }
 }

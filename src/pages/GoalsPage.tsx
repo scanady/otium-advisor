@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, ChevronDown, HandHeart, HeartPulse, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "../engine";
 import { estimate, money, percent, plural, rate } from "../format";
-import { nameOf } from "../people";
+import { nameOf, youAll } from "../people";
 import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "../components/Switch";
@@ -10,6 +10,8 @@ import { Define, DefineFigure, TierBar } from "../components/answer";
 import { CutOrderField } from "../components/CutOrderField";
 import { DEFINITIONS } from "../narrative";
 import { hasPricedGoal } from "../plan";
+import { buildFlow } from "../components/PlanFlow";
+import { FindField, matchesFind } from "../components/FindField";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
 import { costWords } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
@@ -37,6 +39,7 @@ import {
   type Vote,
 } from "../plan";
 import { addFromTemplate, removeGoal as removeGoalAndAsset } from "../assets";
+import { hrefTo } from "../routes";
 import type { PageProps, UpdatePlan } from "./types";
 import "./GoalsPage.css";
 
@@ -92,6 +95,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   const [onlyDiffer, setOnlyDiffer] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [focusNew, setFocusNew] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
   /** After a goal moves between groups its control is remounted; put focus back on it (or, if it's gone, on the first of `or` still there). */
   const pendingFocus = useRef<{ id: string; ctl: string; or?: { id: string; ctl: string }[] } | null>(null);
@@ -109,7 +113,13 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   }, [plan.goals]);
 
   const impacts = new Map<string, GoalImpact>(result.goals.map((g) => [g.id, g]));
-  const totalShare = result.goals.reduce((s, g) => s + g.nestEggShare, 0);
+  // What each goal costs over freedom is the figure the picture on Year by year draws for it (`buildFlow`): its cost from
+  // freedom onward, in today's dollars at the freedom date, with its share of the tax paid to withdraw it. One basis on both pages.
+  const costOf = useMemo(() => {
+    const nodes = hasPricedGoal(plan) ? buildFlow(plan, result).nodes : [];
+    return new Map(nodes.filter((n) => n.id.startsWith("i-")).map((n) => [n.id.slice(2), n.value]));
+  }, [plan, result]);
+  const totalShare = plan.goals.reduce((s, g) => s + (costOf.get(g.id) ?? 0), 0);
 
   /** What the plan funds of each goal, and of each layer, in cut order. */
   const fundedGoal = new Map(result.onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
@@ -188,10 +198,15 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   for (const g of plan.goals) counts[alignment(g, paired)]++;
   const total = plan.goals.length;
   const filtering = paired && onlyDiffer && counts.differ > 0;
+  // A long list is searched by name; a short one is read whole.
+  const searchable = total > 8;
+  const searching = searchable && query.trim() !== "";
+  const narrowed = filtering || searching;
+  const noMatch = searching && !plan.goals.some((g) => matchesFind(g.name, query));
   const showEach = paired && mode === "each";
   const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
 
-  const visible = (g: Goal) => !filtering || alignment(g, paired) === "differ" || g.id === openId;
+  const visible = (g: Goal) => (!filtering || alignment(g, paired) === "differ" || g.id === openId) && (!searching || matchesFind(g.name, query) || g.id === openId);
 
   const summary = (): ReactNode => {
     if (total === 0) return null;
@@ -242,7 +257,14 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
               Nothing priced yet
             </h2>
             <p>
-              Freedom costs nothing until your goals have amounts. Pick a goal and set its cost, or use "Set up your plan" at the top for a guided pass.
+              What freedom costs shows here once a goal has an amount.{" "}
+              {tab === "goals" ? (
+                "Pick a goal below and set its cost."
+              ) : (
+                <a className="link" href={hrefTo("goals", "goals")}>
+                  Set a goal's cost first
+                </a>
+              )}
             </p>
           </section>
         ) : (
@@ -348,13 +370,14 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             </div>
           )}
 
+          {searchable && <FindField label="Find a goal" nouns="goals" value={query} onChange={setQuery} none={noMatch} />}
           <div className="ge-tiers">
             {PRIORITIES.map((priority) => {
               const all = plan.goals.filter((g) => g.priority === priority);
               const shown = all.filter(visible);
               if (filtering && shown.length === 0) return null;
               const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
-              const share = all.reduce((s, g) => s + (impacts.get(g.id)?.nestEggShare ?? 0), 0);
+              const share = all.reduce((s, g) => s + (costOf.get(g.id) ?? 0), 0);
               const covered = fundedLayer(priority);
               const ordered = priority !== "need" && all.length > 1;
               return (
@@ -375,11 +398,11 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                         </span>
                         <span className="ge-stat">
                           <b className="num">{estimate(share)}</b>
-                          <small>over freedom</small>
+                          <small>over freedom, tax included</small>
                         </span>
                       </div>
                     ) : (
-                      <span className="sec__aside">{all.length > 0 ? "Not priced yet" : "No goals"}</span>
+                      all.length === 0 && <span className="sec__aside">No goals</span>
                     )}
                   </div>
                   {share > 0 && (
@@ -417,6 +440,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                           costGrowth={plan.assumptions.costGrowth}
                           impact={impacts.get(g.id)}
                           funded={g.amount > 0 && coverWords(fundedGoal.get(g.id) ?? 0) !== coverWords(covered) ? fundedGoal.get(g.id) : undefined}
+                          cost={costOf.get(g.id) ?? 0}
                           totalShare={totalShare}
                           paired={paired}
                           showEach={showEach}
@@ -434,7 +458,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                           onVote={(person, v) => setVote(g.id, person, v)}
                           onAgree={(p) => agree(g, p)}
                           onDelete={() => removeGoal(g.id)}
-                          order={ordered && !filtering ? { up: at > 0, down: at < shown.length - 1 } : null}
+                          order={ordered && !narrowed ? { up: at > 0, down: at < shown.length - 1 } : null}
                           onMove={(by) => moveGoal(g, by)}
                         />
                       ))}
@@ -459,8 +483,10 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
           </div>
           {!blank && (
             <p className="note ge-reconcile">
-              Each tier's "a year" is what its goals cost in the first year of freedom. The {estimate(result.averageAnnualCost)} at the top also counts the built-in costs
-              and tax, averaged over every year of freedom.{" "}
+              Each tier's "a year" is what its goals cost in the first year of freedom. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
+              freedom date, with its share of the tax paid to draw it from savings. Tax is only paid on what savings cover after income, so a goal's total moves a
+              little when you add or remove another. The same figures are drawn on Year by year. The {estimate(result.averageAnnualCost)} at the top also counts the
+              built-in costs and tax, averaged over every year of freedom.{" "}
               <a className="link" href="#/goals/built-in">
                 See the built-in costs
               </a>
@@ -483,7 +509,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
         </>
       )}
 
-      {tab === "built-in" && <BuiltInCosts plan={plan} result={result} update={update} />}
+      {tab === "built-in" && <BuiltInCosts plan={plan} result={result} update={update} costOf={costOf} blank={blank} />}
       {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} />}
     </div>
   );
@@ -503,6 +529,8 @@ interface RowProps {
   impact: GoalImpact | undefined;
   /** What your plan funds of this goal, 0–1; undefined while it has no price. */
   funded: number | undefined;
+  /** What the goal costs over freedom, with its share of the tax: the figure Year by year draws for it. */
+  cost: number;
   totalShare: number;
   paired: boolean;
   showEach: boolean;
@@ -523,7 +551,7 @@ interface RowProps {
   onMove: (by: -1 | 1) => void;
 }
 
-function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete, order, onMove }: RowProps) {
+function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete, order, onMove }: RowProps) {
   const editorId = useId();
   const label = g.name.trim() || "this goal";
   const votes = votesOf(g, people.length);
@@ -539,7 +567,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
   };
 
   return (
-    <li className={`ge-goal${open ? " is-open" : ""}`} data-goal={g.id}>
+    <li className={`ge-goal${open ? " is-open" : ""}`} id={g.id} data-goal={g.id}>
       <div
         className="ge-goal__main"
         onClick={(e) => {
@@ -548,25 +576,32 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
         }}
       >
         <div className="ge-goal__name">
-          <input
-            className="ge-name"
-            aria-label="Goal name"
-            placeholder="Name this goal"
-            value={g.name}
-            onChange={(e) => onPatch({ name: e.target.value })}
-          />
-          <p className={`ge-goal__cost${g.amount > 0 ? "" : " is-empty"}`}>
-            {g.amount > 0 ? (
-              costWords(g, people)
-            ) : (
-              <>
-                Not priced yet, so the plan isn't counting it.{" "}
-                <button type="button" className="link" onClick={onToggle}>
-                  {open ? "Close the editor" : "Set the cost"}
-                </button>
-              </>
-            )}
-          </p>
+          {/* The name is a field, so it can't wrap: the text under it is what is read, cut to two lines with the whole name in its title, and the field sits over it. */}
+          <div className="ge-name-box">
+            <span className="ge-name__text" aria-hidden>
+              {g.name.trim() || "\u00a0"}
+            </span>
+            <input
+              className="ge-name"
+              aria-label="Goal name"
+              title={g.name.trim() || undefined}
+              placeholder="Name this goal"
+              value={g.name}
+              onChange={(e) => onPatch({ name: e.target.value })}
+            />
+          </div>
+          {g.amount > 0 ? (
+            <p className="ge-goal__cost">{costWords(g, people)}</p>
+          ) : (
+            <p className="ge-goal__cost is-empty">
+              <span className="ge-goal__enter" title="The plan isn't counting this goal until it has a cost.">
+                Not priced yet
+              </span>{" "}
+              <button type="button" className="link" onClick={onToggle}>
+                {open ? "Close the editor" : "Set the cost"}
+              </button>
+            </p>
+          )}
           {g.note.trim() && <p className="ge-goal__note">{g.note}</p>}
           {tie && (
             <p className="ge-goal__tie">
@@ -623,16 +658,24 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
 
         <div className="ge-goal__share">
           {g.amount > 0 && impact ? (
-            <span title="What this goal adds to the nest egg you need at freedom: its cost from freedom onward, discounted at your return after freedom and grossed up for tax.">
-              <b className="num">{estimate(impact.nestEggShare)}</b>
-              <small>{totalShare > 0 ? `${percent(impact.nestEggShare / totalShare)} of goal cost` : "over freedom"}</small>
+            <span title="What this goal costs from freedom onward, in today's dollars at the freedom date, with its share of the tax paid to draw it from savings. The picture on Year by year shows the same figure.">
+              {cost > 0 ? (
+                <>
+                  <b className="num">{estimate(cost)}</b>
+                  <small>with its share of the tax</small>
+                  {totalShare > 0 && <small>{percent(cost / totalShare)} of all goals</small>}
+                </>
+              ) : (
+                <>
+                  <b className="num">—</b>
+                  <small>{impact.beforeFreedom > 0 ? "paid before freedom" : "nothing from freedom on"}</small>
+                </>
+              )}
               {funded !== undefined && <small className="ge-goal__funded" data-state={funded >= 0.995 ? "funded" : "short"}>{coverWords(funded)}</small>}
             </span>
           ) : g.amount > 0 ? (
             <span className="grey">Working it out</span>
-          ) : (
-            <span className="ge-goal__enter">Enter an amount</span>
-          )}
+          ) : null}
         </div>
 
         <div className="ge-goal__ctl">
@@ -694,7 +737,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, totalShare, pair
           <p className="ge-split__stake">
             {impact && g.amount > 0 ? (
               <>
-                <b className="num">{estimate(impact.nestEggShare)}</b> over freedom is at stake.
+                <b className="num">{estimate(cost)}</b> over freedom, with tax, is at stake.
               </>
             ) : (
               "Enter an amount to see what is at stake."
@@ -841,7 +884,7 @@ function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPrio
           </Group>
         )}
 
-        <Field label="Note for the two of you">
+        <Field label={`Note for ${youAll(people)}`}>
           <textarea
             rows={2}
             aria-label="Note"
@@ -868,6 +911,10 @@ interface BuiltInProps {
   plan: Plan;
   result: Result;
   update: UpdatePlan;
+  /** What each built-in cost comes to over freedom, with its share of the tax: the same figures as the picture on Year by year. */
+  costOf: Map<string, number>;
+  /** No goal has a cost yet: the figures would be worked out on a plan nobody has entered. */
+  blank: boolean;
 }
 
 const BASELINE_ICON: Record<BaselineId, LucideIcon> = {
@@ -878,14 +925,14 @@ const BASELINE_ICON: Record<BaselineId, LucideIcon> = {
 };
 
 /** Costs beyond the goals that nearly every household has; shown with what they add to the nest egg. */
-function BuiltInCosts({ plan, result, update }: BuiltInProps) {
+function BuiltInCosts({ plan, result, update, costOf, blank }: BuiltInProps) {
   const [openId, setOpenId] = useState<BaselineId | null>(null);
   const editorId = useId();
   const n = plan.people.length;
   const lines = new Map(result.costs.map((c) => [c.id, c]));
   const base = result.costs.filter((c) => c.group === "base");
   const yearly = base.reduce((s, c) => s + c.averageAnnual, 0);
-  const share = base.reduce((s, c) => s + c.nestEggShare, 0);
+  const share = base.reduce((s, c) => s + (costOf.get(c.id) ?? 0), 0);
   const items = BASELINE_ORDER.map((id) => plan.baseline.find((b) => b.id === id)).filter((b): b is BaselineCost => b !== undefined);
   const anyOn = items.some((b) => b.enabled);
   const open = items.find((b) => b.id === openId);
@@ -904,7 +951,9 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
           <p className="ge-tierhead__hint">Beyond your goals, in today's dollars.</p>
         </div>
         <div className="ge-tierhead__sum" aria-live="polite">
-          {anyOn ? (
+          {blank ? (
+            <span className="ge-tierhead__state">Nothing yet</span>
+          ) : anyOn ? (
             <>
               <span className="ge-stat">
                 <b className="num">{estimate(yearly)}</b>
@@ -912,7 +961,7 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
               </span>
               <span className="ge-stat">
                 <b className="num">{estimate(share)}</b>
-                <small>over freedom</small>
+                <small>over freedom, tax included</small>
               </span>
             </>
           ) : (
@@ -930,6 +979,8 @@ function BuiltInCosts({ plan, result, update }: BuiltInProps) {
             cost={b}
             people={n}
             line={lines.get(b.id)}
+            total={costOf.get(b.id) ?? 0}
+            blank={blank}
             open={openId === b.id}
             editorId={editorId}
             onToggle={() => setOpenId((o) => (o === b.id ? null : b.id))}
@@ -946,16 +997,18 @@ interface BaselineCardProps {
   cost: BaselineCost;
   people: number;
   line: CostLine | undefined;
+  /** Over freedom with its share of the tax, as Year by year draws it. */
+  total: number;
+  blank: boolean;
   open: boolean;
   editorId: string;
   onToggle: () => void;
   onPatch: (change: Partial<BaselineCost>) => void;
 }
 
-function BaselineCard({ cost: b, people, line, open, editorId, onToggle, onPatch }: BaselineCardProps) {
+function BaselineCard({ cost: b, people, line, total, blank, open, editorId, onToggle, onPatch }: BaselineCardProps) {
   const info = BASELINE_INFO[b.id];
   const Icon = BASELINE_ICON[b.id];
-  const share = line?.nestEggShare ?? 0;
   const applies = (line?.averageAnnual ?? 0) > 0;
   return (
     <li className={`ge-bl${b.enabled ? "" : " is-off"}${open ? " is-open" : ""}`}>
@@ -969,13 +1022,11 @@ function BaselineCard({ cost: b, people, line, open, editorId, onToggle, onPatch
       <div className="ge-bl__fig">
         {!b.enabled ? (
           <span className="ge-bl__off">Off: not counted</span>
-        ) : applies && line ? (
+        ) : blank ? null : applies && line ? (
           <>
             <b className="num">{estimate(line.averageAnnual)}</b>
             <small>a year on average</small>
-            <span className="ge-bl__pill">
-              {estimate(share)} over freedom
-            </span>
+            <span className="ge-bl__pill">{estimate(total)} over freedom, with tax</span>
           </>
         ) : (
           <span className="ge-bl__off">Doesn't fall in your plan years</span>
