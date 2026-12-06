@@ -61,7 +61,7 @@ When you're ready, click **Set up your plan** to enter your own figures. Full st
 - **Handles the details that change the answer.** Federal and state tax year by year, required withdrawals and Roth conversions, spousal and survivor Social Security, your home and other assets, life insurance, and costs people forget (health care before and on Medicare, long-term care).
 - **Keeps the plan current.** Check-ins every 3, 6 or 12 months walk you through what changed, like an advisor's review.
 
-![A decision on Decide: options for freedom date and saving, priced on your plan, a worse and a better market, and freedom date, with the advisor's suggestion and a tick box for each partner](docs/images/decision.png)
+![A decision on Decide: choices for freedom date and saving, each priced on your plan, on whether needs last to the end, and on freedom date, with the advisor's suggestion and a tick box for each partner](docs/images/decision.png)
 
 More screens, page by page: [A tour of Otium](docs/tour.md).
 

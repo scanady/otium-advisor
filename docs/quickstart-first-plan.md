@@ -66,7 +66,7 @@ Open **Decide**. It works like a sitting with an advisor:
 3. Pick an option to see its effect on the plan right there. Where there's a natural dial (freedom date and saving, Social Security ages, stock mix, spending guardrail), **Something between** gives you a live control.
 4. Act on it: each of you ticks to agree, then **Decide** records the option (nothing is recorded until you both agree). Or choose **Not now**, or **Ask a pro** to hand it to a planner, tax advisor or other professional. The session moves on and says why.
 
-![A decision with four priced options, the advisor's suggestion, and a tick box for each partner](images/decision.png)
+![A decision with its priced choices, the advisor's suggestion, and a tick box for each partner](images/decision.png)
 
 Want to try things without committing? **Explore freely** holds what-ifs; **Make this the plan** keeps one. **Questions to ask** collects every question to bring to your professionals, ready to print.
 
