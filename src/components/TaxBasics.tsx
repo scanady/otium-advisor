@@ -1,10 +1,13 @@
 import { estimateTaxableNow, homeAsset, setHomeState } from "../derive";
-import { money, percent } from "../format";
-import { DEFAULT_TAX, type Plan } from "../plan";
+import { compareReturn, returnSentence } from "../figures";
+import { money } from "../format";
+import type { Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { STATES, STATE_CHOICES, stateRules } from "../states";
 import { Field, NumberField } from "./fields";
+import "./LawNote.css";
 import { useToday } from "./today";
+import { useMemo } from "react";
 
 type Props = { plan: Plan; update: UpdatePlan };
 
@@ -89,14 +92,28 @@ export function TaxableNowField({ plan, update }: Props) {
   );
 }
 
-/** The income tax rate heirs pay on inherited pre-tax accounts. */
-export function HeirsRateField({ plan, update }: Props) {
+/**
+ * Last year's return, asked once to check the plan's tax against what was really paid. Both are optional and feed
+ * nothing: with both, the two rates are shown side by side, and a clear contradiction is said in amber.
+ */
+export function LastReturnFields({ plan, update }: Props) {
+  const t = plan.tax;
+  const today = useToday();
+  const cmp = useMemo(() => compareReturn(plan, today), [plan, today]);
   return (
-    <Field
-      label="Your heirs' income tax rate"
-      hint={`On inherited pre-tax accounts and HSAs, which they must empty within 10 years at their own bracket; Roth money passes tax-free. ${percent(DEFAULT_TAX.heirsRate)} is the starting point for heirs in their working years; use less if they'll have stopped working or earn little.`}
-    >
-      <NumberField kind="percent" label="Heirs' tax rate" value={plan.tax.heirsRate} min={0} max={0.5} width="8rem" onChange={(heirsRate) => set(update, { heirsRate })} />
-    </Field>
+    <>
+      <Field label="Total tax on last year's federal return (Form 1040, line 24)" hint="Optional. The plan compares it with the tax it works out.">
+        <NumberField kind="money" label="Total tax on last year's return" value={t.lastYearTax ?? 0} min={0} width="9rem" onChange={(lastYearTax) => set(update, { lastYearTax })} />
+      </Field>
+      <Field label="Total income (line 9)" hint="From the same return, before deductions.">
+        <NumberField kind="money" label="Total income on last year's return" value={t.lastYearIncome ?? 0} min={0} width="9rem" onChange={(lastYearIncome) => set(update, { lastYearIncome })} />
+      </Field>
+      {cmp && t.lastYearTax !== null && t.lastYearIncome !== null && (
+        <div className="law">
+          <p>{returnSentence(cmp, t.lastYearTax, t.lastYearIncome)}</p>
+          {cmp.flag && <p className="law--stale">{cmp.flag}</p>}
+        </div>
+      )}
+    </>
   );
 }

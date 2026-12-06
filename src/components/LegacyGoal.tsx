@@ -6,11 +6,12 @@ import type { UpdatePlan } from "../pages/types";
 import { hrefTo } from "../routes";
 import { AssetWarnings } from "./AssetsEditor";
 import { DecidedNote } from "./DecidedNote";
-import { NumberField } from "./fields";
+import { Field, NumberField } from "./fields";
 import { RadioCard, RadioGroup } from "./RadioGroup";
-import { HeirsRateField } from "./TaxBasics";
+import { heirsTaxWords, type HeirsTax } from "../taxplan";
 import { useToday } from "./today";
 import "./choice-cards.css";
+import "./LegacyGoal.css";
 
 const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
   {
@@ -29,6 +30,51 @@ const LEGACY: { mode: LegacyMode; title: string; text: string }[] = [
     text: "Plan to end at zero by the last age in the plan. The smallest nest egg needed, with no cushion if you live longer or markets disappoint.",
   },
 ];
+
+/**
+ * The income tax heirs pay on pre-tax accounts and HSAs: worked out from the plan, with what it rests on said in words and the two
+ * inputs beside it, or your own rate, with the way back. Typing a rate is the only thing that turns the worked-out one off.
+ */
+function HeirsTaxField({ plan, h, update }: { plan: Plan; h: HeirsTax; update: UpdatePlan }) {
+  const set = (patch: Partial<Plan["tax"]>) => update((p) => ({ ...p, tax: { ...p.tax, ...patch } }));
+  if (!h.auto) {
+    return (
+      <div className="as-heirs">
+        <Field
+          label="Your heirs' income tax rate"
+          hint={`On inherited pre-tax accounts and HSAs. Most heirs must empty them within 10 years, on top of their own income; Roth money passes tax-free. ${h.inherited > 0 ? `Worked out from your plan it would be about ${percent(h.worked)}.` : "Nothing is left in either at the end of the plan as it stands, so the rate changes nothing yet."}`}
+        >
+          <NumberField kind="percent" label="Heirs' tax rate" value={plan.tax.heirsRate} min={0} max={0.5} width="8rem" onChange={(heirsRate) => set({ heirsRate })} />
+        </Field>
+        <p className="comment">
+          <button type="button" className="link" onClick={() => set({ heirsRateAuto: true })}>
+            Use the worked-out rate
+          </button>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="as-heirs">
+      <p className="comment">
+        <b>Your heirs' income tax.</b> {heirsTaxWords(h)} Most heirs must empty an inherited pre-tax account or HSA within 10 years; Roth money passes tax-free.{" "}
+        <button type="button" className="link" onClick={() => set({ heirsRateAuto: false, heirsRate: h.inherited > 0 ? Math.round(h.worked * 100) / 100 : plan.tax.heirsRate })}>
+          Use my own rate
+        </button>
+      </p>
+      <div className="as-heirs__fields">
+        <label className="as-heirs__field">
+          <span>Heirs sharing it</span>
+          <NumberField label="Heirs sharing it" value={plan.tax.heirCount} min={1} max={12} width="6rem" onChange={(n) => set({ heirCount: Math.round(n) })} />
+        </label>
+        <label className="as-heirs__field">
+          <span>Each heir's own taxable income a year</span>
+          <NumberField label="Each heir's own taxable income a year" kind="money" value={plan.tax.heirIncome} min={0} max={10_000_000} width="10rem" onChange={(heirIncome) => set({ heirIncome })} />
+        </label>
+      </div>
+    </div>
+  );
+}
 
 /**
  * What you want left at the end: a goal like any other, priced by the nest egg each choice needs,
@@ -81,7 +127,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
             <NumberField kind="money" label="Amount to leave" value={plan.legacy.target} min={0} onChange={(n) => update((p) => ({ ...p, legacy: { ...p.legacy, target: n } }))} />
           </label>
         )}
-        <HeirsRateField plan={plan} update={update} />
+        <HeirsTaxField plan={plan} h={result.heirsTax} update={update} />
       </div>
       {blank ? (
         <p className="comment as-legacy-comment">Price a goal and add what you have saved to see what each choice asks of the nest egg and what your heirs would receive.</p>

@@ -896,7 +896,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                 <p className="wi-death__result" data-markets>The plan holds up for {survivorName}.</p>
               )}
               <p className="note">
-                Assumes their pay and saving stop, {survivorName} gets the larger Social Security benefit, living and travel costs drop to the share chosen, and their built-in health costs end.
+                Assumes their pay and saving stop, {survivorName} gets the larger Social Security benefit (reduced if it starts before their full age), living and travel costs drop to the share chosen, and their built-in health costs end.
               </p>
             </Group>
           )}

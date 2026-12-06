@@ -3,6 +3,7 @@ import { advisorView, setActionDone, standingActions } from "../../../decisions"
 import { isBlankPlan } from "../../../plan";
 import { nameOf } from "../../../people";
 import { dateLong } from "../../../format";
+import { LawNote } from "../../../components/LawNote";
 import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
 
 /** Open to-dos from recorded decisions, and decisions worth another look. */
@@ -81,6 +82,8 @@ export function SinceStep({ plan, result, last, today, update }: Ctx) {
           </p>
         </section>
       )}
+
+      <LawNote plan={plan} today={today} quiet />
 
       <DecisionsSince plan={plan} update={update} today={today} />
 

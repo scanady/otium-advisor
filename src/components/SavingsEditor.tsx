@@ -9,6 +9,7 @@ import { nameOf } from "../people";
 import type { UpdatePlan } from "../pages/types";
 import { AutoName, NumberField, Segmented } from "./fields";
 import { AddRow } from "./AddRow";
+import { hasBeneficiaryForm } from "../decisions/basics";
 import { FindField, matchesFind } from "./FindField";
 import "./SavingsEditor.css";
 
@@ -250,6 +251,16 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                   <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={() => remove(a, label)}>
                     <Trash2 size={16} strokeWidth={1.8} />
                   </button>
+                  {hasBeneficiaryForm(a) && (
+                    <label className="sav__ben">
+                      <span>Beneficiary named and current?</span>
+                      <select aria-label={`${label}: beneficiary named and current`} value={a.beneficiary ?? ""} onChange={(e) => patchAccount(a.id, { beneficiary: e.target.value === "" ? undefined : (e.target.value as NonNullable<Account["beneficiary"]>) })}>
+                        <option value="">Not answered</option>
+                        <option value="yes">Yes</option>
+                        <option value="unsure">Not sure</option>
+                      </select>
+                    </label>
+                  )}
                 </li>
               );
             })}

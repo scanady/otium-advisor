@@ -6,6 +6,7 @@ import { Avatar } from "../../components/Avatar";
 import { costWords } from "../../goaltext";
 import { estimate } from "../../format";
 import { goalsCost, takeHomePay } from "./plan-edits";
+import { realityLine } from "../../decisions/helpers";
 import { GOAL_TEMPLATES, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "../../plan";
 import { nameOf } from "../../people";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, votePrompt, votesDiffer } from "../../votes";
@@ -128,6 +129,8 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   const filtering = onlyDiffer && differing > 0;
   const priced = plan.goals.some((g) => g.amount > 0);
   const cost = goalsCost(plan.goals);
+  /** Said once, beside the total: when the goals come to more than the pay they live on now. */
+  const reality = realityLine(plan);
   /** Take-home pay is a fair first guess at a normal year's living, so Everyday living never starts as a sum to work out. */
   const livingGuess = takeHomePay(people);
   /** Chosen shapes in the order they are offered, then the household's own goals. */
@@ -197,6 +200,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               .<span className="su-total__note"> Built-in costs and tax come later.</span>
             </p>
           )}
+          {reality && <p className="note">{reality}</p>}
         </>
       )}
 

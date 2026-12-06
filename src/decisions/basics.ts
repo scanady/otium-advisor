@@ -1,9 +1,9 @@
-import { bucketTotals } from "../accounts";
+import { accountLabel, bucketTotals } from "../accounts";
 import { ageAt, retireMonth, SURVIVOR_SPENDING } from "../engine";
 import { earlyDeath } from "./memo";
 import { hasRoomToSpare } from "../narrative";
-import { ageLabel, estimate, fundedPercent, money, roundUpShown } from "../format";
-import { newId, type PersonIndex, type Plan } from "../plan";
+import { ageLabel, count, estimate, fundedPercent, money, plural, roundUpShown } from "../format";
+import { ACCOUNT_KINDS, newId, type Account, type PersonIndex, type Plan } from "../plan";
 import { nameOf, oneOfYou } from "../people";
 import { r2, setBaseline } from "./helpers";
 import { meetsBars } from "./answer";
@@ -15,6 +15,13 @@ const cushionOf = (plan: Plan) => {
   const living = plan.goals.filter((g) => g.category === "living" && g.frequency === "recurring").reduce((a, g) => a + (g.amount * g.count) / Math.max(1, g.everyYears), 0);
   return Math.round(living / 2 / 1_000) * 1_000;
 };
+
+/** Accounts with a beneficiary form, which overrides a will: retirement accounts (Roth too) and HSAs; brokerage and cash have none unless titled transfer-on-death. */
+export const hasBeneficiaryForm = (a: Account) => ACCOUNT_KINDS[a.kind].bucket !== "taxable" && ACCOUNT_KINDS[a.kind].bucket !== "cash";
+
+/** Accounts holding money whose beneficiary the household hasn't said is named and current. None when savings aren't kept as accounts: there is nothing to ask about. */
+export const beneficiariesToConfirm = (plan: Plan): Account[] =>
+  plan.savings.detail === "accounts" ? plan.savings.accounts.filter((a) => hasBeneficiaryForm(a) && a.balance > 0 && a.beneficiary !== "yes") : [];
 
 function decide(ctx: DecisionContext): Decision[] {
   const { plan, today, nowMonth: nowM, couple, working, latest } = ctx;
@@ -138,27 +145,35 @@ function decide(ctx: DecisionContext): Decision[] {
     });
   }
 
+  // A beneficiary form overrides a will, so the accounts that have one are named until the household says each is named and current.
+  const unconfirmed = beneficiariesToConfirm(plan);
+  const names = unconfirmed.map((a) => accountLabel(a, plan.people, plan.savings.accounts));
+  const named = names.length > 6 ? `${names.slice(0, 5).join(", ")} and ${count(names.length - 5)} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
   out.push({
     key: "estate-documents",
     stage: "basics",
     question: "Are your wills, powers of attorney and beneficiaries up to date?",
     why:
       `Without them, state law and old beneficiary forms decide who inherits, and who makes decisions if ${oneOfYou(plan.people)} can't.` +
-      (plan.legacy.mode !== "spend" ? " Your plan intends to leave money, which makes this matter more." : ""),
+      (plan.legacy.mode !== "spend" ? " Your plan intends to leave money, which makes this matter more." : "") +
+      (unconfirmed.length > 0
+        ? ` ${count(unconfirmed.length)} ${plural(unconfirmed.length, "account has", "accounts have")} no beneficiary confirmed: ${named}. A beneficiary form overrides a will; say on Money, under savings, which ones are named and current.`
+        : ""),
     advisor: "estate",
     needs: [],
     after: [],
     provisional: null,
     priced: false,
     options: [
-      { id: "current", label: "Done, and reviewed in the last five years", detail: "Wills or a trust, financial and health-care powers of attorney, and every account's beneficiary." },
+      // Not offered while an account's beneficiary is unconfirmed: the item isn't done until each is.
+      ...(unconfirmed.length === 0 ? [{ id: "current", label: "Done, and reviewed in the last five years", detail: "Wills or a trust, financial and health-care powers of attorney, and every account's beneficiary." }] : []),
       {
         id: "update",
         label: "Make them, or bring them up to date",
         detail: "Missing, older than five years, or written before a move, a marriage, a birth or a death.",
         actions: [
           { text: "Book an estate planning attorney in your home state: wills or a trust, powers of attorney, health-care directives", who: "estate", dueDays: 90 },
-          { text: "Check the beneficiary on every retirement account and life insurance policy", who: "you", dueDays: 30 },
+          { text: unconfirmed.length > 0 ? `Check the beneficiary on ${named}, and on every life insurance policy` : "Check the beneficiary on every retirement account and life insurance policy", who: "you", dueDays: 30 },
         ],
       },
     ],
@@ -170,7 +185,11 @@ function decide(ctx: DecisionContext): Decision[] {
       "Most heirs must empty an inherited retirement account within 10 years. Which accounts are best to leave, and which to spend?",
       "Powers of attorney and health care directives for both of us: are they done?",
     ],
-    basisOf: ({ plan: p }) => JSON.stringify([p.people.length, p.legacy.mode]),
+    // The unconfirmed accounts join the basis only while there are any, so a household without them keeps the records it made.
+    basisOf: ({ plan: p }) => {
+      const left = beneficiariesToConfirm(p).map((a) => a.id);
+      return JSON.stringify(left.length > 0 ? [p.people.length, p.legacy.mode, left] : [p.people.length, p.legacy.mode]);
+    },
     revisitMonths: 60,
   });
 

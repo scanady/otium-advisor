@@ -4,13 +4,14 @@ import type { Plan } from "../plan";
 import type { UpdatePlan } from "../pages/types";
 import { taxPlan } from "../taxplan";
 import { NumberField } from "./fields";
+import { LawNote } from "./LawNote";
 import { useToday } from "./today";
 
 /**
  * The tax on withdrawals: worked out year by year by default, with your own rate as an override
  * and a way back. Typing a rate is the only thing that turns the worked-out rate off.
  */
-export function WithdrawalTax({ plan, update }: { plan: Plan; update: UpdatePlan }) {
+export function WithdrawalTax({ plan, update, lawOnlyIfStale = false }: { plan: Plan; update: UpdatePlan; /** Say which year's law is used only when it is out of date (the check-in). */ lawOnlyIfStale?: boolean }) {
   const a = plan.assumptions;
   const today = useToday();
   const worked = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
@@ -33,6 +34,7 @@ export function WithdrawalTax({ plan, update }: { plan: Plan; update: UpdatePlan
           </button>
         </p>
       )}
+      <LawNote plan={plan} today={today} quiet={lawOnlyIfStale} />
       {!a.withdrawalTaxAuto && (
         <NumberField label="Your own tax rate on withdrawals, percent" kind="percent" min={0} max={0.6} width="6rem" value={a.withdrawalTax} onChange={(withdrawalTax) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTax } }))} />
       )}

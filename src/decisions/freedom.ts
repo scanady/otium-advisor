@@ -1,8 +1,8 @@
-import { project, shiftRetirement } from "../engine";
+import { firstRetiree, monthAtAge, project, shiftRetirement } from "../engine";
 import { ageLabel, duration, estimate, money, monthLabel, roundDownShown, roundUpShown } from "../format";
 import { nameOf } from "../people";
 import { meetsBars } from "./answer";
-import { r2, withMonthlySaving } from "./helpers";
+import { goalChanges, leaveOut, r2, trimWants, withMonthlySaving } from "./helpers";
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { MOST_TRIM, trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
@@ -51,6 +51,20 @@ function advise(ev: Evaluated[], obj: Objective): Advice {
 }
 
 /**
+ * What an option that spends less says it costs, in the household's own goals. For the suggestion it leads the reason, so it
+ * is the first thing said beside the option; for the best compromise (when nothing is suggested) it follows what the reason
+ * says about the bars.
+ */
+function withCosts(advice: Advice, costs: Record<string, string>): Advice {
+  const id = advice.recommended ?? advice.shortfall?.compromise;
+  const cost = id ? costs[id] : undefined;
+  if (!cost) return advice;
+  return advice.recommended
+    ? { ...advice, reason: `What it costs you in your goals: ${cost}. ${advice.reason}` }
+    : { ...advice, reason: `${advice.reason} The compromise costs you in your goals: ${cost}.` };
+}
+
+/**
  * An option's detail, ending in each person's new stop age when moving the date moves more than one person's: the
  * option's label names one date, so without this the second person's change shows only in "What changes".
  */
@@ -58,6 +72,126 @@ export function withStopAges(detail: string, plan: Plan, moved: Plan): string {
   const changed = moved.people.map((p, i) => ({ p, i })).filter(({ p, i }) => p.retireAge !== plan.people[i].retireAge);
   if (changed.length < 2) return `${detail}.`;
   return `${detail}; ${changed.map(({ p, i }) => `${nameOf(p, i)} works until ${ageLabel(p.retireAge)}`).join(", ")}.`;
+}
+
+/* --- spending: what the goals cost is a lever beside the date and the saving */
+
+/** Wants are cut in steps of this many percent: a figure a person can say aloud. */
+const WANT_STEP = 5;
+/** The cuts to wants a combined option tries, least first: a fifth is what most households can live with, and never more than half. */
+const COMBINED_TRIMS = [20, 30, 40, 50];
+/** A combination is offered only when it gets freedom this many months sooner than the date and the saving alone. */
+const MATERIAL_MONTHS = 12;
+/** The latest date a search looks to, as the age of the first of you to stop: where `earliestFreedom` stops. */
+const LATEST_AGE = 80;
+
+const EPS = 1e-9;
+
+/** Whether the steady path funds the whole core: the first bar. */
+const fundsCore = (plan: Plan, today: Date) => project(plan, { today, runs: 0, skipEarliest: true }).onPlan.coreCoverage >= 1 - EPS;
+
+/** The smallest `n` in `1..hi` for which `ok` holds, assuming it holds from there on; null when it doesn't hold at `hi`. */
+function leastStep(hi: number, ok: (n: number) => boolean): number | null {
+  if (!ok(hi)) return null;
+  let [lo, top] = [1, hi];
+  while (lo < top) {
+    const mid = Math.floor((lo + top) / 2);
+    if (ok(mid)) top = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** What spending less could do for a plan whose core is short. */
+export interface Spending {
+  /** The least cut to wants, in whole percents, that funds the core at the planned date and today's saving; 100 when only leaving every want out does; null when no cut to wants does. */
+  trim: number | null;
+  /** The one want that, left out alone, funds the core (when cutting wants does and no one cut would have to take them all). */
+  goal: { id: string; name: string } | null;
+  /** A cut to wants (the least of `COMBINED_TRIMS` that helps), the saving pay allows and the date that then funds everything; null when none gets freedom clearly sooner than the date and the saving alone. */
+  combined: { trim: number; saving: number; at: number } | null;
+  /** What leaving out every want would do for the date, at the saving pay allows (the months sooner everything would fund); null when a cut to wants already funds the core, or no date is found to compare. */
+  bare: { months: number; saving: number } | null;
+  /** When built-in costs and needs alone are beyond the plan at any date, said in plain words with the figures. */
+  needs: string | null;
+}
+
+const solved = new WeakMap<Plan, { day: string; spending: Spending }>();
+
+/**
+ * Works out what spending less could do, with the projection on a few variations of the plan: kept for the plan it was
+ * worked out for, since every page that lists the decisions asks again.
+ */
+export function solveSpending(ctx: DecisionContext): Spending {
+  const { plan, today, result: r, timeline: t, working, couple } = ctx;
+  const day = today.toDateString();
+  const kept = solved.get(plan);
+  if (kept?.day === day) return kept.spending;
+
+  const contribution = plan.savings.monthlyContribution;
+  const max = plan.objective.maxMonthlySaving;
+  // The saving pay allows, as the stretch option reads it; today's when there is no room or no limit is known.
+  const top = max !== null && max >= contribution + 50 ? roundDownShown(max) : contribution;
+  const wants = plan.goals.filter((g) => g.priority === "want" && g.amount > 0);
+
+  let trim: number | null = null;
+  let goal: Spending["goal"] = null;
+  let combined: Spending["combined"] = null;
+  let bare: Spending["bare"] = null;
+  if (wants.length) {
+    const steps = 100 / WANT_STEP;
+    const k = leastStep(steps, (n) => fundsCore(n === steps ? leaveOut(plan, wants.map((g) => g.id)) : trimWants(plan, n * WANT_STEP), today));
+    trim = k === null ? null : k * WANT_STEP;
+    if (trim !== null && trim < 100 && wants.length > 1) {
+      const share = (id: string) => r.goals.find((g) => g.id === id)?.nestEggShare ?? 0;
+      const largest = wants.reduce((a, b) => (share(b.id) > share(a.id) ? b : a));
+      // Only a want that is most of what wants cost is worth naming apart from the cut to all of them.
+      if (share(largest.id) >= wants.reduce((n, g) => n + share(g.id), 0) / 2 && fundsCore(leaveOut(plan, [largest.id]), today)) goal = { id: largest.id, name: largest.name };
+    }
+    if (trim === null && working.length) {
+      const earliest = (p: Plan) => project(withMonthlySaving(p, top), { today, runs: 0 }).earliestFreedom;
+      // What the date and the saving do without touching the wants: the combination has to beat it by a clear margin.
+      const kept = top === contribution ? r.earliestFreedom : earliest(plan);
+      const alone = Math.min(kept ?? Infinity, r.earliestFreedom ?? Infinity);
+      const dates = new Map<number, number | null>();
+      const sooner = (n: number) => {
+        const at = earliest(trimWants(plan, COMBINED_TRIMS[n - 1]));
+        dates.set(n, at);
+        return at !== null && at <= alone - MATERIAL_MONTHS;
+      };
+      const k = leastStep(COMBINED_TRIMS.length, sooner);
+      if (k !== null) combined = { trim: COMBINED_TRIMS[k - 1], saving: top, at: dates.get(k)! };
+      else {
+        // What leaving out every want would do, to say when even that moves little.
+        const none = earliest(leaveOut(plan, wants.map((g) => g.id)));
+        if (kept !== null && none !== null) bare = { months: kept - none, saving: top };
+      }
+    }
+  }
+
+  let needs: string | null = null;
+  if ((r.onPlan.layers[0]?.funded ?? 1) < 1 - EPS) {
+    // The best the date and the saving can do: the latest date a search looks to, at the saving pay allows.
+    const months = monthAtAge(plan.people[firstRetiree(plan.people)], LATEST_AGE) - t.freedom;
+    const best = working.length && months > 0 ? project(shiftRetirement(withMonthlySaving(plan, top), months, today), { today, runs: 0, skipEarliest: true }) : r;
+    const funded = best.onPlan.layers[0]?.funded ?? 1;
+    if (funded < 1 - EPS) {
+      const sum = (...groups: string[]) => best.costs.filter((c) => groups.includes(c.group)).reduce((n, c) => n + c.averageAnnual, 0);
+      const cost = sum("base", "need");
+      const income = Math.max(0, -sum("income"));
+      // Income pays its part first; savings fund the rest as far as the steady path funds the needs layer.
+      const pays = Math.min(cost, income + funded * Math.max(0, cost - income));
+      const saves = plan.objective.maxMonthlySavingAuto ? estimate(top) : money(top);
+      needs =
+        `Built-in costs and needs alone come to about ${estimate(cost)} a year, and your plan can pay about ${estimate(pays)} of that, ` +
+        `even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month. ` +
+        `Spending less on wants can't close that, and needs are never cut.`;
+    }
+  }
+
+  const spending = { trim, goal, combined, bare, needs };
+  solved.set(plan, { day, spending });
+  return spending;
 }
 
 function decide(ctx: DecisionContext): Decision[] {
@@ -165,6 +299,85 @@ function decide(ctx: DecisionContext): Decision[] {
       });
     }
   }
+  /* --- spending, when the core is short: wants are the lever the household can pull without working longer; needs are never cut */
+  const costs: Record<string, string> = {};
+  const spend = r.onPlan.coreCoverage < 1 - EPS ? solveSpending(ctx) : null;
+  let wantsNote: string | null = null;
+  if (spend) {
+    const wants = plan.goals.filter((g) => g.priority === "want" && g.amount > 0);
+    const spendsLess = (option: Option & { apply: (p: Plan) => Plan }) => {
+      costs[option.id] = goalChanges(plan, option.apply(plan));
+      freedomOptions.push(option);
+    };
+    const keeps = `at today's saving, keeping ${monthLabel(t.freedom)}`;
+    if (spend.trim !== null && spend.trim < 100) {
+      const pct = spend.trim;
+      const apply = (p: Plan) => trimWants(p, pct);
+      spendsLess({
+        id: "trim-wants",
+        lever: "spending",
+        label: `Trim wants by ${pct}%, keep ${monthLabel(t.freedom)}`,
+        detail: `${goalChanges(plan, apply(plan))}. The least cut to wants that funds the core on your plan, ${keeps}.`,
+        apply,
+        caveat: pct >= 50 ? "That's more than half of what you planned for wants." : undefined,
+        actions: [{ text: `Lower what each want costs in the plan by ${pct}%, and decide what that means for each`, who: "you", dueDays: 30 }],
+      });
+    }
+    if (spend.trim === 100) {
+      const named = wants.map((g) => g.name.trim() || "an unnamed goal");
+      const apply = (p: Plan) => leaveOut(p, wants.map((g) => g.id));
+      spendsLess({
+        id: "leave-wants",
+        lever: "spending",
+        label: `Leave out ${named.length <= 2 ? named.join(" and ") : "the wants"}, keep ${monthLabel(t.freedom)}`,
+        detail: `${goalChanges(plan, apply(plan))}. Cutting wants any less leaves the core short; leaving them all out funds it, ${keeps}.`,
+        apply,
+        caveat: "That's all of what you planned for wants.",
+        actions: [{ text: `Take ${named.length <= 2 ? named.join(" and ") : "the wants"} out of the plan, and decide what that means in practice`, who: "you", dueDays: 30 }],
+      });
+    }
+    if (spend.goal) {
+      const { id, name } = spend.goal;
+      const apply = (p: Plan) => leaveOut(p, [id]);
+      spendsLess({
+        id: "leave-goal",
+        lever: "spending",
+        label: `Leave out ${name.trim() || "an unnamed goal"}, keep ${monthLabel(t.freedom)}`,
+        detail: `${goalChanges(plan, apply(plan))}. Leaving out just this one funds the core on your plan, ${keeps}; the rest of your wants stay.`,
+        apply,
+        actions: [{ text: `Take ${name.trim() || "this goal"} out of the plan, and decide what that means in practice`, who: "you", dueDays: 30 }],
+      });
+    }
+    if (spend.combined) {
+      const { trim, saving, at } = spend.combined;
+      // Saving that keeps the date, when it is within reach, beats any combination that moves it.
+      const saved = freedomOptions.find((o) => o.id === "saving");
+      if (!saved || saved.ruledOut) {
+        const shift = at - t.freedom;
+        const apply = (p: Plan) => shiftRetirement(withMonthlySaving(trimWants(p, trim), saving), shift, today);
+        const more = saving > contribution;
+        const when = shift === 0 ? "the date you have" : `${duration(Math.abs(shift))} ${shift < 0 ? "sooner" : "later"}`;
+        spendsLess({
+          id: "trim-stretch",
+          lever: "spending",
+          label: `Trim wants by ${trim}%, save ${more ? maxText(saving) : money(saving)} a month, freedom in ${monthLabel(at)}`,
+          detail: withStopAges(`${goalChanges(plan, apply(plan))}. ${more ? `The most ${maxFrom}` : "Today's saving"}, and the date it all funds then: ${when}`, plan, apply(plan)),
+          apply,
+          caveat: shift > 0 ? `That's ${duration(shift)} more work${couple ? " for each of you" : ""}.` : undefined,
+          ruledOut: more ? savingRuledOut(saving) : undefined,
+          actions: [
+            ...(more ? [savingAction(saving)] : []),
+            { text: `Lower what each want costs in the plan by ${trim}%, and decide what that means for each`, who: "you", dueDays: 30 },
+          ],
+        });
+      }
+    }
+    // When even leaving out every want moves the date by less than a year, say so: the gap is not in the wants.
+    if (spend.bare && spend.bare.months < MATERIAL_MONTHS && !freedomOptions.some((o) => o.id === "trim-stretch")) {
+      const { months, saving } = spend.bare;
+      wantsNote = `Wants are not where the gap is: leaving out every one would bring freedom ${months > 0 ? `only ${duration(months)} sooner` : "no sooner"}, ${saving > contribution ? "even at the most you could save" : "at today's saving"}.`;
+    }
+  }
   if (working.length && !freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
     freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: withStopAges("Each of you works a year more, at today's saving", plan, shiftRetirement(plan, 12, today)), apply: (p) => shiftRetirement(p, 12, today) });
   }
@@ -173,16 +386,18 @@ function decide(ctx: DecisionContext): Decision[] {
     stage: "freedom",
     question: "When does freedom start, and what will you save until then?",
     why:
-      r.gap > 0
+      (spend?.needs ? `${spend.needs} ` : "") +
+      (wantsNote ? `${wantsNote} ` : "") +
+      (r.gap > 0
         ? `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${estimate(r.requirement.nestEgg)}.`
-        : `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${estimate(-r.gap)} more than everything you want takes. You have room to choose.`,
+        : `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${estimate(-r.gap)} more than everything you want takes. You have room to choose.`),
     advisor: "you",
     needs: ["savings", "spending", "social-security", "income", "pay", "asset"],
     after: ["goal-priority"],
     provisional: null,
     priced: true,
     options: freedomOptions,
-    advise,
+    advise: (ev, obj) => withCosts(advise(ev, obj), costs),
     urgency: r.gap > 0 && r.requiredMonthly !== null ? ((r.onPlan.layers[0]?.funded ?? 1) < 1 ? "now" : "soon") : undefined,
     questions: ["Which matters more to us: the date, or every goal on the list?", "Is there a mix (a bit later, a bit less travel) we'd both accept?"],
     basisOf: ({ plan: p }) => JSON.stringify([p.people.map((x) => [x.retireAge, x.lifeExpectancy]), r2(p.savings.monthlyContribution), p.goals.map((g) => [g.id, g.priority]), p.legacy.mode]),

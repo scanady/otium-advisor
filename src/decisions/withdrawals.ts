@@ -69,13 +69,13 @@ function decide(ctx: DecisionContext): Decision[] {
         const best = ranked[0];
         if (!best) return { recommended: null, reason: "Working out the figures…", flip: null };
         const next = ranked[1];
-        const heirs = percent(plan.tax.heirsRate);
+        const heirs = percent(ledgerNow.heirsTax.rate);
         const reason = next
           ? Math.abs(best.metrics!.legacy - next.metrics!.legacy) < 0.005
             ? `The bars and what heirs receive after every tax come out the same as with "${next.option.label}"; either is sound, and this one comes first in the usual order.`
             : `The bars come out within a point either way, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
           : `It's the only option that keeps the bars as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
-        const flip = `If your heirs' tax rate is far from ${heirs} (set it on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
+        const flip = `If your heirs would pay a rate far from ${heirs} (how many there are and what they earn are on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
         return { recommended: best.option.id, reason, flip };
       },
       urgency: windowYears >= 2 ? "later" : undefined,
@@ -86,7 +86,7 @@ function decide(ctx: DecisionContext): Decision[] {
               "How do conversions interact with Medicare's income-related premiums two years later, and with health-insurance help before 65?",
             ]
           : undefined,
-      basisOf: ({ plan: p }) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, p.tax.heirsRate, p.tax.taxableNow, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
+      basisOf: ({ plan: p }) => JSON.stringify([p.tax.order, p.tax.convertTo, p.tax.homes, p.tax.stateRate, p.tax.heirsRate, p.tax.heirsRateAuto, p.tax.heirCount, p.tax.heirIncome, p.tax.taxableNow, r2(startingBalances(p).preTax.reduce((s, x) => s + x, 0)), p.income.map((i) => (i.kind === "social-security" ? i.claimAge : 0))]),
       revisitMonths: 12,
     });
   }

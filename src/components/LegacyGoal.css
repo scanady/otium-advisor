@@ -1,0 +1,25 @@
+/* The heirs' tax rate under what you want left at the end: the worked-out rate and its basis, or your own. */
+.as-heirs {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.as-heirs .comment {
+  max-width: none;
+  margin: 0;
+}
+
+.as-heirs__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.as-heirs__field {
+  display: inline-grid;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}

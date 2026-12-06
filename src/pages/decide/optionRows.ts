@@ -22,7 +22,7 @@ export interface OptionGroup {
 /**
  * The options as listed: the suggested one first, then the best compromise, then the rest in order. Three at a time, but
  * never hiding what the household needs to see to choose: every option that meets both bars when nothing the household set
- * does, the compromise, the plan as it stands and the one selected. A group that would have no rows has no heading.
+ * does, the compromise, the plan as it stands, the one selected and one way of spending less. A group that would have no rows has no heading.
  * `hidden` counts only what is actually out of sight, and is 0 once `expanded`.
  */
 export function layoutOptions({ pool, advice, objective, picked, expanded }: { pool: Evaluated[]; advice: Advice; objective: Objective; picked: string | null; expanded: boolean }): { groups: OptionGroup[]; hidden: number } {
@@ -34,6 +34,9 @@ export function layoutOptions({ pool, advice, objective, picked, expanded }: { p
   const grouped = !!shortfall?.reaches.length;
   const must = (e: Evaluated) => e.option.current || e.option.id === picked || e.option.id === advice.recommended || e.option.id === shortfall?.compromise || (grouped && reaching(e));
   const keep = new Set(ordered.filter(must).map((e) => e.option.id));
+  // One way of spending less stays in sight when there is one, so it is weighed beside the date and the saving.
+  const spending = ordered.find((e) => e.option.lever === "spending");
+  if (spending) keep.add(spending.option.id);
   for (const e of ordered) if (keep.size < SHOWN_OPTIONS) keep.add(e.option.id);
   const collapsed = ordered.filter((e) => keep.has(e.option.id));
   const rows = expanded ? ordered : collapsed;

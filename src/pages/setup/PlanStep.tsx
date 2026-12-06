@@ -6,6 +6,7 @@ import { DifferentPaths } from "../../components/DifferentPaths";
 import { decideAt, hrefTo } from "../../routes";
 import { ageAt, firstRetiree, retireMonth } from "../../engine";
 import { ageLabel, dateMonthLong, duration, estimate, monthLabelLong } from "../../format";
+import { realityLine } from "../../decisions/helpers";
 import { assumptionsName, DEFINITIONS, onPlanSegments } from "../../narrative";
 import { hasPricedGoal } from "../../plan";
 import type { PageProps } from "../types";
@@ -38,6 +39,8 @@ export function PlanStep({
   const soon = away <= 36;
   const recommended: 3 | 6 | 12 = soon ? 3 : 6;
   const priced = hasPricedGoal(plan);
+  /** The one plain line on goals against pay: part of "Start here", not a callout of its own. */
+  const reality = realityLine(plan);
   const lead = firstRetiree(plan.people);
   const first = agenda.first;
   const cadence = plan.reviews.cadenceMonths;
@@ -94,6 +97,7 @@ export function PlanStep({
         <h3 className="su-h3" id="su-start-title">
           Start here
         </h3>
+        {reality && <p className="note">{reality}</p>}
         {!agendaReady ? (
           <p className="note">Working out what to look at first…</p>
         ) : first ? (

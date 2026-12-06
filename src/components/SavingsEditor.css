@@ -160,6 +160,21 @@
 
 
 
+/* A quiet question under the account's figures, asked only where a beneficiary form overrides a will. */
+.sav__ben {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.sav__acct .sav__ben select {
+  width: auto;
+}
+
 /* Shown only where the column headings are not. */
 .sav__cap {
   display: none;
@@ -310,6 +325,7 @@
   .sav__f--owner { order: 4; }
   .sav__f--type { order: 5; grid-column: span 2; }
   .sav__f--held { order: 6; grid-column: 1 / -1; }
+  .sav__ben { order: 7; }
 }
 
 @container sav (max-width: 38rem) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { project } from "../engine";
 import { planShortYear } from "../narrative";
+import { applyDerived } from "../derive";
 import { samplePlan } from "../plan";
 import { market, metrics } from "./metrics.fixture";
 import { decisionsFor } from "./registry";
@@ -102,5 +103,43 @@ describe("what you can do now", () => {
     // The freedom-date move stands for "work longer" and "save more"; tiny effects are left out.
     expect(more.map((l) => l.lever.id)).toEqual(["ss-70", "trim-wants"]);
     expect(exploreMoves(roomy, null, today, levers, 5).picks).toEqual([]);
+  });
+});
+
+describe("spending less as a move", () => {
+  // The sample with more saved and no wishes: cutting wants by 60% funds the core at the date they have.
+  const base = samplePlan();
+  const plan = applyDerived(base, { ...base, savings: { ...base.savings, balance: 2_300_000 }, goals: base.goals.filter((g) => g.priority !== "wish") }, today);
+  const options = decisionsFor(plan, today).find((d) => d.key === "freedom-date")!.options;
+  const keep = options.find((o) => o.current)!;
+  const trim = options.find((o) => o.id === "trim-wants")!;
+  const date = options.find((o) => o.id === "date")!;
+  const short = (core: number) => metrics({ coreOnPlan: core, needsOnPlan: 1, worse: market({ core: false, cuts: [item("Big trips")], from: month(2040) }) });
+
+  it("is among the moves for a plan whose core is short, though a worse market's first cut shows no difference", () => {
+    expect(trim.label).toMatch(/^Trim wants by \d+%, keep /);
+    // In a worse market it does what the plan does (same first cut, same year); on your plan it funds the core.
+    const priced = { "freedom-date": { [keep.id]: short(0.73), [trim.id]: short(1), [date.id]: metrics() } };
+    const moves = whatYouCanDo(plan, priced, today);
+    expect(moves.map((m) => m.option)).toEqual([date.id, trim.id]);
+    const spend = moves.find((m) => m.option === trim.id)!;
+    expect(spend.label).toBe(trim.label.replace(/, keep [A-Z][a-z]{2} \d{4}$/, ""));
+    expect(spend.label).not.toMatch(/keep/);
+    expect(spend.itemId).toBe("freedom-date");
+    expect(spend.gain.points).toBeCloseTo(27, 5);
+    expect(isGain(spend.gain)).toBe(true);
+    expect(spend.effect).toBe("cuts still start with Big trips in 2040; on your plan the core goes from 73% to 100% funded");
+    // It stays among them in Explore, in the same order, and applying it funds the core.
+    const { picks } = exploreMoves(plan, priced, today, [], 3);
+    expect(picks.map((m) => m.option)).toEqual([date.id, trim.id]);
+    const next = applyDerived(plan, picks[1].apply(plan), today);
+    expect(project(next, { today, runs: 0, skipEarliest: true }).onPlan.coreCoverage).toBeGreaterThanOrEqual(1);
+  });
+
+  it("never takes the place of the best move when only one is asked for, and is left out when it gains nothing", () => {
+    const priced = { "freedom-date": { [keep.id]: short(0.73), [trim.id]: short(1), [date.id]: metrics() } };
+    expect(whatYouCanDo(plan, priced, today, 1).map((m) => m.option)).toEqual([date.id]);
+    const flat = { "freedom-date": { [keep.id]: short(0.73), [trim.id]: short(0.73), [date.id]: metrics() } };
+    expect(whatYouCanDo(plan, flat, today).map((m) => m.option)).toEqual([date.id]);
   });
 });
