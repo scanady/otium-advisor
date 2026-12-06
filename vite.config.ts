@@ -13,4 +13,6 @@ export default defineConfig({
     port: 5317,
     watch: { ignored: ["**/data/**", "**/.sample/**"] },
   },
+  // `vite preview` serves the built app the same way; the Docker image runs it (see Dockerfile).
+  preview: { host: "127.0.0.1", port: 5317, strictPort: true },
 });

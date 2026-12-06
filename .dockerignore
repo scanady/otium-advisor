@@ -1,0 +1,9 @@
+.git/
+node_modules/
+dist/
+# Plans never go into an image.
+data/
+.sample/
+.impeccable/
+Dockerfile
+compose.yaml
