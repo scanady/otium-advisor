@@ -23,3 +23,9 @@
   font-weight: 600;
   color: var(--ink);
 }
+
+/* What the heirs' rate comes to in dollars, under its inputs. */
+.as-heirs__means {
+  max-width: none;
+  margin: 12px 0 0;
+}

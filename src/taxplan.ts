@@ -88,6 +88,26 @@ export function heirsTaxWords(h: HeirsTax): string {
   return `${who} with about ${money(h.income)} of their own taxable income${h.heirs === 1 ? "" : " each"}, emptying it over ten years: about ${percent(h.worked)} goes to tax.`;
 }
 
+/** A heirs' tax bill below this is not worth reorganising savings around. */
+export const HEIRS_TAX_MATTERS = 25_000;
+/** The federal brackets the plan can convert to Roth in, highest first (the withdrawal-order options). */
+const CONVERT_BRACKETS = [0.24, 0.22, 0.12];
+/** How far the heirs' rate must sit above a bracket before converting in it is worth saying: the heirs' rate carries state tax and rests on assumptions. */
+const HEIRS_MARGIN = 0.03;
+
+/**
+ * What the heirs' tax comes to in dollars, and whether the household could move the money out for less: `bracket` is the
+ * highest federal bracket to convert in that is still clearly under the heirs' rate, null when none is. `worth` is both a
+ * bill that matters and such a bracket. The household's own state tax on a conversion is not counted here; the
+ * withdrawal-order decision prices that.
+ */
+export function heirsStanding(h: HeirsTax): { tax: number; material: boolean; bracket: number | null; worth: boolean } {
+  const tax = h.inherited * h.rate;
+  const material = tax >= HEIRS_TAX_MATTERS;
+  const bracket = CONVERT_BRACKETS.find((b) => h.rate >= b + HEIRS_MARGIN) ?? null;
+  return { tax, material, bracket, worth: material && bracket !== null };
+}
+
 /** Brokerage withdrawals: the share that's gain, without a record of what you paid. */
 const GAIN_SHARE = 0.5;
 const EARLY_PENALTY = 0.1;

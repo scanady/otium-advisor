@@ -1,5 +1,6 @@
 import { accountLabel, bucketTotals } from "../accounts";
 import { ageAt, retireMonth, SURVIVOR_SPENDING } from "../engine";
+import { heirsStanding } from "../taxplan";
 import { earlyDeath } from "./memo";
 import { hasRoomToSpare } from "../narrative";
 import { ageLabel, count, estimate, fundedPercent, money, plural, roundUpShown } from "../format";
@@ -184,6 +185,13 @@ function decide(ctx: DecisionContext): Decision[] {
       "Are beneficiary designations on every retirement account and policy current?",
       "Most heirs must empty an inherited retirement account within 10 years. Which accounts are best to leave, and which to spend?",
       "Powers of attorney and health care directives for both of us: are they done?",
+      // Raised when heirs' income tax on pre-tax money is a bill that matters: who gets which account changes it.
+      ...(heirsStanding(ctx.result.heirsTax).material
+        ? [
+            "Should pre-tax accounts go to the heir with the lowest income, and Roth and brokerage to the others?",
+            ...(plan.goals.some((g) => g.category === "giving" && g.amount > 0) ? ["Should a charity be the beneficiary of pre-tax money, so that what we meant to give carries no income tax?"] : []),
+          ]
+        : []),
     ],
     // The unconfirmed accounts join the basis only while there are any, so a household without them keeps the records it made.
     basisOf: ({ plan: p }) => {
