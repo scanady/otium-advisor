@@ -108,15 +108,19 @@
   max-width: 54ch;
 }
 
+/* Each partner's own words as a white card with blue ink: the destination in their voice, the brightest thing
+   on the hero after the date. A brighter glass would take white text under 4.5:1; inverting keeps it ≥7:1. */
 .ov-hero__visions li {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: var(--hero-glass);
-  backdrop-filter: blur(6px);
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+  box-shadow: var(--shadow-raised);
   font-size: var(--text-base);
+  font-weight: 500;
   line-height: var(--lh-body);
 }
 
@@ -131,8 +135,8 @@
   width: 26px;
   height: 26px;
   border-radius: var(--radius-round);
-  background: var(--hero-btn);
-  color: var(--hero-btn-ink);
+  background: var(--hero-btn-ink);
+  color: var(--hero-btn);
   font-size: var(--text-xs);
   font-weight: 700;
 }
