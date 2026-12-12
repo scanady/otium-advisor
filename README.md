@@ -100,7 +100,7 @@ The full method, including what isn't modelled, is in [How the model works](docs
 
 ## Private by construction
 
-- Runs on `127.0.0.1` only; nothing on the network can reach it.
+- Runs on `127.0.0.1` only; nothing on the network can reach it. The one way in from another device is your own [Tailscale](https://tailscale.com/) tailnet, if you set it up (see [Run it with Docker](#run-it-with-docker)).
 - No account, cloud, analytics, third-party fonts or scripts, and no AI calls. Nothing you type leaves this computer.
 - Your plan is one file, `data/plan.json`, in this folder. It is git-ignored and backed up to `data/backups/` each time the app starts.
 - Your browser, on this computer, also keeps a few working things that are never part of the plan: your theme; changes you haven't kept yet (slider changes on Overview, what-ifs in Explore, the option, ticks and note on a decision before it is decided); where you are in Set up and in a check-in (with a copy of the plan as it was when the check-in began); what you set aside with Not now or Ask a pro; the questions you've ticked and the notes beside them; a recovery copy of your plan, written only while saving is failing and removed when a save goes through; and, in IndexedDB, the last figures the advisor and the ranked moves worked out for your plan, reused only for the same plan on the same day. Clearing this site's data in your browser removes all of it and leaves your plan file as it is.
@@ -148,6 +148,14 @@ docker compose up -d   # builds the image the first time, then serves http://loc
 The container serves a built copy of the app and keeps your plan in `data/plan.json` in this folder, the same file `npm start` uses, backed up to `data/backups/` each time it starts. The folder is created on first start, and the plan is written as whoever owns it. It is published on this computer only (`127.0.0.1:5317`), and the plan store refuses requests addressed to any other host, so it is no more reachable than `npm start`. Stop it with `docker compose down`; after pulling a new version, `docker compose up -d --build`.
 
 To keep the plan somewhere else, such as your home folder, copy `.env.example` to `.env` and set `OTIUM_DATA` to that folder (`OTIUM_DATA=/home/you/Otium`). Compose reads `.env` on every run, and git ignores it. For a single run, `OTIUM_DATA=~/Otium docker compose up -d` does the same.
+
+**From your other devices, over Tailscale.** If this computer is on a [Tailscale](https://tailscale.com/) tailnet, run once:
+
+```sh
+tailscale serve --bg --https=5317 http://127.0.0.1:5317
+```
+
+Otium is then at `https://<this-computer>.<your-tailnet>.ts.net:5317` on every device signed into your tailnet, with Tailscale's HTTPS certificate, and the route survives restarts. Otium answers this machine's tailnet name with nothing to configure, and refuses requests that Tailscale Funnel brings in from the public internet. Anyone on your tailnet can read and change your plan, so share the tailnet only with people you'd hand this computer to. Remove the route with `tailscale serve --https=5317 off`.
 
 Without Compose: `docker build -t otium . && docker run -d --init -p 127.0.0.1:5317:5317 -v "$PWD/data:/app/data" otium`.
 

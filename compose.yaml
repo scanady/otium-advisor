@@ -5,7 +5,8 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      # This computer only. The plan store refuses requests addressed to any other host.
+      # This computer only. The plan store refuses requests addressed to any other host but this machine's
+      # Tailscale name, so other devices on your tailnet reach it through `tailscale serve` (see the README).
       - "127.0.0.1:5317:5317"
     volumes:
       # Your plan and its backups: data/ in this folder, the same plan `npm start` uses. Set OTIUM_DATA
