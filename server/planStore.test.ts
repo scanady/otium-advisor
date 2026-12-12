@@ -221,21 +221,31 @@ describe("the plan file's backups over HTTP", () => {
     expect(await readFile(file(), "utf8")).toBe(planWithVision("changed elsewhere"));
   });
 
-  it("answers local requests only, and only the methods each address takes", async () => {
+  it("answers this machine and its tailnet name only, and only the methods each address takes", async () => {
     await seed();
     // fetch won't send another Host, so the request is made by hand.
-    const asHost = (route: string, method: string, body?: string) =>
+    const as = (headers: Record<string, string>, route: string, method: string, body?: string) =>
       new Promise<number>((resolve, reject) => {
-        const req = request(`${url}${route}`, { method, headers: { Host: "example.com", "Content-Type": "application/json" } }, (res) => {
+        const req = request(`${url}${route}`, { method, headers: { "Content-Type": "application/json", ...headers } }, (res) => {
           res.resume();
           resolve(res.statusCode ?? 0);
         });
         req.on("error", reject);
         req.end(body);
       });
-    expect(await asHost("/info", "GET")).toBe(403);
-    expect(await asHost("/restore", "POST", JSON.stringify({ name: "plan-2026-12-01-093000.json" }))).toBe(403);
+    const asHost = (host: string, route: string, method: string, body?: string) => as({ Host: host }, route, method, body);
+    expect(await asHost("example.com", "/info", "GET")).toBe(403);
+    expect(await asHost("example.com", "/restore", "POST", JSON.stringify({ name: "plan-2026-12-01-093000.json" }))).toBe(403);
+    // Look-alikes of a tailnet name are someone else's domain.
+    expect(await asHost("box.tail1234.ts.net.example.com", "", "GET")).toBe(403);
+    expect(await asHost("ts.net", "", "GET")).toBe(403);
+    expect(await as({ Host: "box.tail1234.ts.net", Origin: "https://example.com" }, "", "PUT", planWithVision("cross-site"))).toBe(403);
+    // Through Tailscale Funnel the request came from the public internet, whatever the name.
+    expect(await as({ Host: "box.tail1234.ts.net", "Tailscale-Funnel-Request": "?1" }, "", "GET")).toBe(403);
     expect(await readFile(file(), "utf8")).toBe(planWithVision("now"));
+    // The machine's tailnet name, as `tailscale serve` passes it on.
+    expect(await asHost("box.tail1234.ts.net:5317", "", "GET")).toBe(200);
+    expect(await as({ Host: "box.tail1234.ts.net", Origin: "https://box.tail1234.ts.net:5317" }, "", "PUT", planWithVision("from the tablet"))).toBe(204);
     expect((await fetch(`${url}/info`, { method: "POST" })).status).toBe(405);
     expect((await fetch(`${url}/restore`)).status).toBe(405);
     expect((await fetch(`${url}/nothing`)).status).toBe(404);

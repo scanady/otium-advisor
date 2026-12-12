@@ -7,6 +7,12 @@ import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 export const MAX_BODY_BYTES = 1_000_000;
 const LOCAL_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "[::1]": true };
 
+/**
+ * This machine, or its name on a Tailscale tailnet (`<machine>.<tailnet>.ts.net`, reached through `tailscale serve`).
+ * Only Tailscale controls DNS under ts.net, so no other site can point such a name at this machine (DNS rebinding).
+ */
+const isTrustedHost = (host: string) => LOCAL_HOSTS[host] === true || /^[a-z0-9-]+(\.[a-z0-9-]+)+\.ts\.net$/.test(host);
+
 function hostname(value: string | undefined): string | null {
   if (!value) return null;
   try {
@@ -16,14 +22,18 @@ function hostname(value: string | undefined): string | null {
   }
 }
 
-/** Reject anything not addressed to this machine (blocks DNS-rebinding and cross-site writes). */
+/**
+ * Reject anything not addressed to this machine or its tailnet name (blocks DNS-rebinding and cross-site writes),
+ * and anything Tailscale Funnel brought in from the public internet.
+ */
 function isLocalRequest(req: IncomingMessage): boolean {
+  if (req.headers["tailscale-funnel-request"] !== undefined) return false;
   const host = hostname(req.headers.host);
-  if (!host || LOCAL_HOSTS[host] !== true) return false;
+  if (!host || !isTrustedHost(host)) return false;
   const origin = req.headers.origin;
   if (origin) {
     try {
-      if (LOCAL_HOSTS[new URL(origin).hostname] !== true) return false;
+      if (!isTrustedHost(new URL(origin).hostname)) return false;
     } catch {
       return false;
     }

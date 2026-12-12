@@ -24,5 +24,5 @@ VOLUME /app/data
 ENTRYPOINT ["otium-entrypoint"]
 EXPOSE 5317
 # Listens on every interface inside the container so the published port reaches it. The plan store still
-# answers only requests addressed to localhost, so publish the port on 127.0.0.1 (compose.yaml does).
+# answers only requests addressed to localhost or a Tailscale name, so publish the port on 127.0.0.1 (compose.yaml does).
 CMD ["node_modules/.bin/vite", "preview", "--host", "0.0.0.0"]
