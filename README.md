@@ -147,7 +147,7 @@ docker compose up -d   # builds the image the first time, then serves http://loc
 
 The container serves a built copy of the app and keeps your plan in `data/plan.json` in this folder, the same file `npm start` uses, backed up to `data/backups/` each time it starts. The folder is created on first start, and the plan is written as whoever owns it. It is published on this computer only (`127.0.0.1:5317`), and the plan store refuses requests addressed to any other host, so it is no more reachable than `npm start`. Stop it with `docker compose down`; after pulling a new version, `docker compose up -d --build`.
 
-To keep the plan somewhere else, such as your home folder, set `OTIUM_DATA` when starting (`OTIUM_DATA=~/Otium docker compose up -d`) or put `OTIUM_DATA=/path/to/folder` in a `.env` file beside `compose.yaml`.
+To keep the plan somewhere else, such as your home folder, copy `.env.example` to `.env` and set `OTIUM_DATA` to that folder (`OTIUM_DATA=/home/you/Otium`). Compose reads `.env` on every run, and git ignores it. For a single run, `OTIUM_DATA=~/Otium docker compose up -d` does the same.
 
 Without Compose: `docker build -t otium . && docker run -d --init -p 127.0.0.1:5317:5317 -v "$PWD/data:/app/data" otium`.
 
