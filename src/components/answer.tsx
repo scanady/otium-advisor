@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, type ReactNode } from "react";
+import { usePopover } from "./usePopover";
 import { ageAt, firstRetiree, retireMonth, type LayerFunding, type Result } from "../engine";
 import type { Driver } from "../drivers";
 import { figureStatus } from "../figures";
@@ -14,7 +15,7 @@ import "./viz.css";
 
 /** Renders narrative segments with their emphasis. */
 export function Sentence({ segments, as, className, children, onHero }: { segments: Segment[]; as?: "p" | "h1" | "h2"; className?: string; children?: ReactNode; onHero?: boolean }) {
-  // A definition disclosure is a <details>, which a <p> cannot hold.
+  // A definition holds a block of words and a button, which a <p> cannot hold.
   const Tag = as ?? (children ? "div" : "p");
   const piece = (s: Segment, text: string, key: number | string) =>
     s.tone ? (
@@ -44,39 +45,22 @@ export function Sentence({ segments, as, className, children, onHero }: { segmen
 }
 
 /**
- * A definition one step away: a small info button that opens the words under it (no hover needed, so it works by touch and keyboard).
- * Escape or a click elsewhere closes it.
+ * A definition one step away: a small info button that opens the words in a card floating beside it (a popover in the
+ * top layer), so nothing on the page moves and no widget clips it. No hover needed, so it works by touch and keyboard;
+ * Escape or a click elsewhere closes it, and focus goes back to the button.
  */
 export function Define({ term, children, onHero }: { term: string; children: ReactNode; onHero?: boolean }) {
-  const box = useRef<HTMLDetailsElement>(null);
-  const [opened, setOpened] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const close = (e: Event) => {
-      if (!el.open) return;
-      if (e instanceof KeyboardEvent) {
-        if (e.key !== "Escape") return;
-        el.querySelector("summary")?.focus();
-      } else if (e.target instanceof Node && el.contains(e.target)) return;
-      el.open = false;
-    };
-    document.addEventListener("keydown", close);
-    document.addEventListener("pointerdown", close);
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.removeEventListener("pointerdown", close);
-    };
-  }, []);
+  const id = useId();
+  const { anchor: button, card, open, opened } = usePopover<HTMLButtonElement, HTMLSpanElement>();
   return (
-    <details className={`def${onHero ? " def--hero" : ""}`} ref={box} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-      <summary className="def__button" aria-label={`What "${term}" means`}>
+    <span className={`def${onHero ? " def--hero" : ""}${open ? " is-open" : ""}`}>
+      <button type="button" ref={button} className="def__button" aria-label={`What "${term}" means`} aria-expanded={open} popoverTarget={id}>
         <Info size={14} strokeWidth={2} aria-hidden />
-      </summary>
-      <span className="def__text" role="note">
+      </button>
+      <span className="def__text" id={id} ref={card} popover="auto" role="dialog" aria-label={term}>
         <WhenOpened.Provider value={opened}>{children}</WhenOpened.Provider>
       </span>
-    </details>
+    </span>
   );
 }
 
