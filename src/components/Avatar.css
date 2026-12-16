@@ -14,7 +14,7 @@
 }
 
 .avatar--1 {
-  background: var(--pink);
+  background: var(--person-2);
 }
 
 .avatar--s24 {
@@ -70,8 +70,8 @@
 }
 
 .advisor-avatar--estate {
-  background: var(--tier-wish-soft);
-  color: var(--tier-wish-ink);
+  background: var(--violet-soft);
+  color: var(--violet-ink);
 }
 
 .advisor-avatar--insurance {

@@ -1,33 +1,45 @@
 /*
- * Otium: "Summit".
- * A destination you're heading toward, drawn as a calm, bright workspace: a cool light ground,
- * white rounded widgets that each do one job, one confident blue for the plan and the road,
- * and a fixed colour per kind of spending. Bold colour is reserved for the destination and
- * the things you can act on; numbers stay crisp and dark.
+ * Otium: "Ridge Blue".
+ * A destination you're heading toward: a navy navigation rail, a cool periwinkle ground, white widgets that each
+ * do one job, and Summit's cobalt for the plan and the road. The destination is a blue sky with a gold horizon
+ * over the ridges; apricot and rose carry wants and wishes. Numbers stay crisp and dark.
  */
 
 :root {
   /* Ground and ink */
-  --bg: #f2f4f8;
+  --bg: #e6e9f5;
   --bg-glass: color-mix(in srgb, var(--bg) 92%, transparent);
   --surface: #ffffff;
   --raised: #ffffff; /* the selected pill on a tab or segmented track, a knob */
   --field: #ffffff; /* input fill */
-  --ink: #0e1726;
-  --text: #2a3446;
-  --grey: #5b6577; /* 5.9:1 on white */
-  --grey-mid: #98a2b3; /* strokes and disabled only */
-  --placeholder: #5b6577; /* ≥4.6:1 on white and every wash */
-  --rule: #e6e9ef;
-  --line: #d5dae3; /* field borders, hover borders, chart axis */
-  --line-strong: #b9c1ce; /* hover on a field, unchecked choice-card outline */
-  --wash: #e6ecf6; /* inner groups on a widget: always darker than --bg (1.19:1 on white) */
-  --wash-2: #dfe5f0; /* tracks and count chips; --grey on it 4.65:1 */
-  --track: #dae0ec; /* slider rail */
-  --switch-off: #cdd3de;
-  --scrollbar: #cfd5df;
+  --ink: #111735;
+  --text: #2c3352;
+  --grey: #5c6386; /* 5.9:1 on white, 4.6:1 on wash-2 */
+  --grey-mid: #98a0bd; /* strokes and disabled only */
+  --placeholder: #5c6386; /* ≥4.6:1 on white and every wash */
+  --rule: #dfe3f1;
+  --line: #ccd2e6; /* field borders, hover borders, chart axis */
+  --line-strong: #b3bbd4; /* hover on a field, unchecked choice-card outline */
+  --wash: #eceffa; /* inner groups on a widget */
+  --wash-2: #e0e4f2; /* tracks and count chips; --grey on it 4.6:1 */
+  --track: #d9def0; /* slider rail */
+  --switch-off: #c5cbe0;
+  --scrollbar: #c9cfe2;
   --on-accent: #ffffff; /* text on a solid primary, green, red or violet fill */
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235b6577' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235c6386' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+
+  /* The navigation rail: navy in both themes, so the page's own colour starts where the content does */
+  --nav-bg: #141b4a;
+  --nav-ink: #ffffff;
+  --nav-text: #c3cbef; /* 10:1 on nav-bg */
+  --nav-grey: #8a94c8; /* group labels: 5.6:1 on nav-bg, 4.7:1 on nav-card */
+  --nav-card: #1f2860; /* hover, the private card, a resting review card */
+  --nav-rule: #262f6a;
+  --nav-active: #2f5cf2; /* the current page: white on it 5.3:1 */
+  --nav-count: #ffb877; /* the Decide count: an invitation, warm, never red */
+  --nav-count-ink: #3a1d00;
+  --nav-bad: #ff9ea2; /* a failed save, said on the rail */
+  --nav-focus: #8aa6ff; /* focus ring on the rail: 5.6:1 on nav-bg */
 
   /* The plan's colour */
   --primary: #2452f1;
@@ -35,6 +47,7 @@
   --primary-soft: #e8edff;
   --primary-soft-2: #dce4ff; /* blue tint a step stronger: tracks, chips */
   --primary-wash: #f3f6ff; /* selected-card tint */
+  --band: linear-gradient(105deg, var(--surface) 45%, var(--primary-soft) 100%); /* a page's summary band: a widget warming to blue */
   --primary-mid: #8aa3ff;
   --primary-bright: #5aa5ff; /* the light end of a blue bar */
   --primary-edge: rgb(36 82 241 / 0.18); /* hairline round a blue-tinted card */
@@ -43,8 +56,9 @@
   --halo: rgb(36 82 241 / 0.16); /* soft ring round a focused field */
   --halo-strong: rgb(36 82 241 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
-  --hero: linear-gradient(135deg, #1838c9 0%, #2250e6 55%, #2552e2 100%); /* white text stays ≥4.5:1 at every point */
-  --hero-glow: radial-gradient(circle, rgb(255 236 179 / 0.32), transparent 68%);
+  --hero: linear-gradient(180deg, #102a9e 0%, #1c44d6 46%, #2f5cf2 72%, #6f86f0 90%, #f2b766 100%); /* white text stays ≥5:1 above the ridges */
+  --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.4), transparent 68%);
+  --hero-ring: #ffd166; /* the funded arc: gold, the colour of the horizon */
 
   /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
   --on-hero: #ffffff;
@@ -62,23 +76,23 @@
   --hero-bad-ink: #b3262b;
   --hero-warn: #ffe3a3; /* amber chip fill */
   --hero-warn-ink: #7a4d00;
-  --hero-ridge-1: rgb(255 255 255 / 0.1);
-  --hero-ridge-2: rgb(255 255 255 / 0.14);
-  --hero-ridge-3: rgb(255 255 255 / 0.2);
+  --hero-ridge-1: #3a5ee6;
+  --hero-ridge-2: #1d3fc4;
+  --hero-ridge-3: #132f9a;
 
   /* Kinds of spending: same colour everywhere */
   --tier-base: #0f2d6b;
   --tier-need: #2452f1;
-  --tier-want: #f2a516;
-  --tier-wish: #9b6bf2;
-  --tier-tax: #98a2b3;
-  --tier-base-soft: #dfe5f1;
-  --tier-want-soft: #fdf0d2;
-  --tier-wish-soft: #efe7fd;
+  --tier-want: #f39a3d; /* apricot */
+  --tier-wish: #d6488f; /* rose */
+  --tier-tax: #98a0bd;
+  --tier-base-soft: #dfe3f1;
+  --tier-want-soft: #fde9d6;
+  --tier-wish-soft: #fbe2ee;
   --tier-want-ink: var(--amber-ink); /* text on a soft fill */
-  --tier-wish-ink: #5b34b0;
-  --tier-wish-fill: #7c4dd6; /* wish chosen: --on-accent text on it */
-  --on-want: #2b1d00; /* text on the amber fill */
+  --tier-wish-ink: #9b2c64; /* 5.9:1 on wish-soft */
+  --tier-wish-fill: #b8326f; /* wish chosen: --on-accent text on it 5.6:1 */
+  --on-want: #2b1d00; /* text on the apricot fill */
 
   /* States */
   --green: #0b7a40; /* 5.4:1 on white, 4.8:1 on green-soft */
@@ -101,12 +115,15 @@
   --pink: #cf3a6c; /* white on it 4.7:1 */
   --pink-soft: #fde7f0;
   --pink-ink: #a3245b;
+  --violet-soft: #efe7fd; /* the estate attorney's avatar */
+  --violet-ink: #5b34b0;
+  --person-2: #6d45d9; /* the second person: violet, apart from rose wishes; white on it 6:1 */
   --teal: #0e7490;
 
   /* Charts */
-  --chart-grid: #edf0f5;
-  --chart-area-ink: rgb(14 23 38 / 0.05);
-  --readout-bg: #0e1726; /* the hover read-out is dark in both themes */
+  --chart-grid: #e9ecf6;
+  --chart-area-ink: rgb(17 23 53 / 0.05);
+  --readout-bg: #111735; /* the hover read-out is dark in both themes */
   --readout-ink: #ffffff;
   --readout-text: #e8ecf4;
   --readout-dim: #a9b3c4;
@@ -118,26 +135,27 @@
   --print-grey: #444444;
   --print-rule: #bbbbbb;
 
-  --sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --stretch-display: 112%; /* Mona's wider cut for headings and big figures; reading text stays at 100% */
 
   /* Type: nine sizes, named for the role. Reading text is --text-base (--text-md for lead text); a label is never under --text-xs. */
   --text-xs: 12px; /* tags, counts, captions, table heads, chart ticks: the floor */
   --text-sm: 13px; /* labels, chips, buttons, hints, secondary lines */
-  --text-base: 14px; /* reading text in a widget, table cells, row names, inputs (15px on a phone) */
-  --text-note: var(--text-sm); /* secondary sentences: hints, notes, definitions, footers (15px on a phone, where they are read as text) */
-  --text-md: 15px; /* body, lead sentences, navigation, a name that leads a row */
-  --text-lg: 17px; /* widget titles, small figures */
-  --text-title: 20px; /* a figure or heading that carries a widget */
-  --text-display-s: 26px; /* page titles on a phone, medium figures */
-  --text-display-m: 32px; /* page titles, headline figures */
-  --text-display-l: 40px; /* the hero answer */
+  --text-base: 15px; /* reading text in a widget, table cells, row names, inputs (16px on a phone) */
+  --text-note: var(--text-sm); /* secondary sentences: hints, notes, definitions, footers (16px on a phone, where they are read as text) */
+  --text-md: 16px; /* body, lead sentences, navigation, a name that leads a row */
+  --text-lg: 18px; /* widget titles, small figures */
+  --text-title: 21px; /* a figure or heading that carries a widget */
+  --text-display-s: 28px; /* page titles on a phone, medium figures */
+  --text-display-m: 34px; /* page titles, headline figures */
+  --text-display-l: 46px; /* the hero answer */
   --text-code: 0.875em; /* code inside a sentence */
   --text-glyph: calc(var(--text-display-l) * 1.8); /* the decorative quotation mark, never read */
   --lh-none: 1; /* a lone glyph or percentage in a ring */
   --lh-tight: 1.15; /* figures and page titles */
   --lh-snug: 1.3; /* labels, row names, short titles */
   --lh-body: 1.5; /* sentences */
-  --track-display: -0.015em; /* figures and titles from --text-display-s up (Plex is already narrow) */
+  --track-display: -0.02em; /* figures and titles from --text-display-s up */
   --track-title: -0.008em; /* headings and bold names below that */
   --track-caps: 0.04em; /* small upper-case labels */
   --track-normal: 0;
@@ -150,18 +168,18 @@
   --radius-pill: 999px; /* tags, chips, pill tracks */
   --radius-round: 50%; /* avatars, dots, rings */
   --size-check: 18px; /* a checkbox: it keeps its size beside a long label */
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.05); /* a widget */
-  --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 14px 32px rgb(16 24 40 / 0.1); /* a popover */
-  --shadow-hero: 0 12px 32px rgb(36 82 241 / 0.28);
-  --shadow-hero-sm: 0 8px 22px rgb(36 82 241 / 0.24);
-  --shadow-accent: 0 4px 12px rgb(36 82 241 / 0.3); /* the brand mark */
-  --shadow-btn: 0 1px 2px rgb(16 24 40 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.15);
-  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05); /* outline button */
-  --shadow-raised: 0 1px 3px rgb(16 24 40 / 0.12); /* the selected pill on a tab or segmented track */
-  --shadow-knob: 0 2px 6px rgb(16 24 40 / 0.2); /* slider thumb */
-  --shadow-knob-sm: 0 1px 3px rgb(16 24 40 / 0.22); /* switch knob, small thumb */
-  --shadow-sheet: 0 -6px 20px rgb(16 24 40 / 0.1); /* a bottom sheet */
-  --shadow-dock: 0 -10px 18px -14px rgb(16 24 40 / 0.18); /* a bar that sticks to the foot of a widget or the screen */
+  --shadow: 0 1px 2px rgb(20 27 74 / 0.06), 0 10px 28px rgb(20 27 74 / 0.08); /* a widget */
+  --shadow-lift: 0 2px 4px rgb(20 27 74 / 0.07), 0 14px 32px rgb(20 27 74 / 0.12); /* a popover */
+  --shadow-hero: 0 18px 40px rgb(16 42 158 / 0.3);
+  --shadow-hero-sm: 0 8px 22px rgb(16 42 158 / 0.26);
+  --shadow-accent: 0 4px 12px rgb(0 0 0 / 0.28); /* the brand mark, the current page on the rail */
+  --shadow-btn: 0 1px 2px rgb(20 27 74 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --shadow-xs: 0 1px 2px rgb(20 27 74 / 0.06); /* outline button */
+  --shadow-raised: 0 1px 3px rgb(20 27 74 / 0.14); /* the selected pill on a tab or segmented track */
+  --shadow-knob: 0 2px 6px rgb(20 27 74 / 0.22); /* slider thumb */
+  --shadow-knob-sm: 0 1px 3px rgb(20 27 74 / 0.24); /* switch knob, small thumb */
+  --shadow-sheet: 0 -6px 20px rgb(20 27 74 / 0.12); /* a bottom sheet */
+  --shadow-dock: 0 -10px 18px -14px rgb(20 27 74 / 0.2); /* a bar that sticks to the foot of a widget or the screen */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --page-max: 1320px;
   --gutter: 20px;
@@ -180,48 +198,54 @@
   text-rendering: optimizeLegibility;
 }
 
-/* A phone: reading text is 15px. Labels stay at 12px or more. */
+/* A phone: reading text is 16px. Labels stay at 12px or more. */
 @media (max-width: 860px) {
   :root {
-    --text-base: 15px;
+    --text-base: 16px;
     --text-note: var(--text-base);
   }
 }
 
 /*
- * Dark: a deep blue-slate Summit, not an inverted light. Ground is the darkest step, widgets
- * sit one step lighter and are drawn with a hairline instead of a shadow, wash groups one
- * step lighter again. Text is ≥4.5:1 on every surface; tier and state colours are re-tuned
- * for dark grounds (brighter fills and lighter inks); the hero stays a blue destination but
- * deeper, so it reads without glowing. Screen only: print stays ink on paper.
+ * Dark: Ridge Blue at night, not an inverted light. A deep navy ground, widgets one step lighter drawn with a
+ * hairline instead of a shadow, wash groups one step lighter again; the rail is the darkest thing on the screen.
+ * Text is ≥4.5:1 on every surface; tier and state colours are re-tuned for dark grounds (brighter fills, lighter
+ * inks); the hero stays a blue sky with a gold horizon, deeper. Screen only: print stays ink on paper.
  */
 @media screen {
   :root[data-theme="dark"] {
-    --bg: #0e1526;
-    --surface: #161f35;
-    --raised: #34436a;
-    --field: #0f1729;
-    --ink: #eef2fa; /* 14.6:1 on surface */
-    --text: #c6cfe2; /* 10.5:1 */
-    --grey: #9aa6bd; /* 6.7:1 on surface, 5.0:1 on wash-2 */
-    --grey-mid: #66738d;
-    --placeholder: #8591a8; /* 5.2:1 on surface */
-    --rule: #26324d;
-    --line: #34436a;
-    --line-strong: #4b5b82;
-    --wash: #1b2640;
-    --wash-2: #26334f;
-    --track: #2e3c5c;
-    --switch-off: #44547a;
-    --scrollbar: #36446a;
+    --bg: #090d28;
+    --surface: #161e52; /* 1.22:1 off the ground: widgets stand clear of it */
+    --raised: #43509e; /* the selected pill: 1.5:1 off its track */
+    --field: #0f1640;
+    --ink: #f2f4ff; /* 14:1 on surface */
+    --text: #cbd2f2; /* 10.5:1 */
+    --grey: #a3acda; /* 7:1 on surface, 4.9:1 on wash-2 */
+    --grey-mid: #626c9e;
+    --placeholder: #8f99cb; /* 6:1 on field */
+    --rule: #2a3470;
+    --line: #39448a;
+    --line-strong: #4f5aa6;
+    --wash: #212a68; /* each step 1.2:1 off the one under it */
+    --wash-2: #2c3680;
+    --track: #36419a;
+    --switch-off: #46529a;
+    --scrollbar: #39448a;
     --on-accent: #ffffff;
-    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239aa6bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a3acda' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+
+    --nav-bg: #05081c;
+    --nav-text: #c3cbef;
+    --nav-grey: #8a94c8; /* 6.8:1 on nav-bg */
+    --nav-card: #141b4a;
+    --nav-rule: #222b64;
+    --nav-active: #3b63f2;
 
     --primary: #3b63f2; /* white on it 4.9:1; 3.3:1 against a widget */
-    --primary-ink: #a3b8ff; /* 8.1:1 on surface */
-    --primary-soft: #1b2a5c;
-    --primary-soft-2: #26397a;
-    --primary-wash: #172347;
+    --primary-ink: #a9bcff; /* 9:1 on surface */
+    --primary-soft: #243285; /* 1.4:1 off a widget, so a tinted header reads on it */
+    --primary-soft-2: #2e3e9a;
+    --primary-wash: #1b2560;
     --primary-mid: #5a76e8;
     --primary-bright: #6db3ff;
     --primary-edge: rgb(130 160 255 / 0.28);
@@ -230,19 +254,22 @@
     --halo: rgb(130 160 255 / 0.28);
     --halo-strong: rgb(130 160 255 / 0.45);
     --halo-bad: rgb(255 120 125 / 0.28);
-    --hero: linear-gradient(135deg, #132577 0%, #1a38a8 55%, #1c3baf 100%);
-    --hero-glow: radial-gradient(circle, rgb(255 236 179 / 0.2), transparent 68%);
+    --hero: linear-gradient(180deg, #0c1d6e 0%, #1532a8 55%, #2447c8 82%, #9c7a5e 100%);
+    --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.22), transparent 68%);
+    --hero-ridge-1: #22409e;
+    --hero-ridge-2: #172f86;
+    --hero-ridge-3: #0e1f5e;
 
     --tier-base: #a3b4e8;
     --tier-need: #3b63f2;
-    --tier-want: #f5b53a;
-    --tier-wish: #b18cff;
-    --tier-tax: #6b7790;
-    --tier-base-soft: #26324f;
-    --tier-want-soft: #392a0f;
-    --tier-wish-soft: #2c2152;
-    --tier-wish-ink: #c9aeff;
-
+    --tier-want: #ffb066;
+    --tier-wish: #f27bb0;
+    --tier-tax: #6b7499;
+    --tier-base-soft: #2a3470;
+    --tier-want-soft: #4a3014;
+    --tier-wish-soft: #4a1d42;
+    --tier-wish-ink: #ffa6cc;
+    --tier-wish-fill: #c23a7a;
     --green: #4cd08b; /* 8.4:1 on surface */
     --green-ink: #7ae0ac;
     --green-mid: #3fb97a;
@@ -262,6 +289,9 @@
     --amber-line: rgb(242 184 74 / 0.28);
     --pink-soft: #3a1a2c;
     --pink-ink: #ff9cc2;
+    --violet-soft: #2c2152;
+    --violet-ink: #c9aeff;
+    --person-2: #7a55e8; /* white on it 4.9:1 */
     --teal: #38bdd8;
 
     --chart-grid: #202b45;
@@ -341,6 +371,13 @@ h4 {
   font-weight: 650;
   letter-spacing: var(--track-title);
   text-wrap: balance;
+}
+
+/* Headings and big figures take Mona's wider cut; reading text stays at its normal width. */
+h1,
+h2,
+h3 {
+  font-stretch: var(--stretch-display);
 }
 
 a {
@@ -432,8 +469,8 @@ input {
   flex-direction: column;
   gap: 22px;
   padding: 22px 14px 18px;
-  background: var(--surface);
-  border-right: 1px solid var(--rule);
+  background: var(--nav-bg);
+  border-right: 1px solid var(--nav-rule);
 }
 
 .brand {
@@ -441,7 +478,8 @@ input {
   align-items: center;
   gap: 10px;
   padding: 2px 10px;
-  color: var(--ink);
+  color: var(--nav-ink);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   font-size: var(--text-lg);
   letter-spacing: var(--track-title);
@@ -454,7 +492,7 @@ input {
 }
 
 .brand__name small {
-  color: var(--grey);
+  color: var(--nav-grey);
   font-weight: 500;
   font-size: var(--text-xs);
   letter-spacing: var(--track-normal);
@@ -509,7 +547,7 @@ input {
   font-weight: 600;
   letter-spacing: var(--track-caps);
   text-transform: uppercase;
-  color: var(--grey);
+  color: var(--nav-grey);
 }
 
 .nav {
@@ -531,7 +569,7 @@ input {
   gap: 11px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  color: var(--ink);
+  color: var(--nav-text);
   font-size: var(--text-md);
   font-weight: 500;
   text-decoration: none;
@@ -539,17 +577,17 @@ input {
 }
 
 .nav a svg {
-  color: var(--text);
+  color: var(--nav-text);
   transition: color 140ms ease-out;
 }
 
 .nav a:hover {
-  background: var(--wash);
-  color: var(--ink);
+  background: var(--nav-card);
+  color: var(--nav-ink);
 }
 
 .nav a[aria-current="page"] {
-  background: var(--primary);
+  background: var(--nav-active);
   color: var(--on-accent);
   font-weight: 650;
   box-shadow: var(--shadow-accent);
@@ -574,8 +612,8 @@ input {
   height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
+  background: var(--nav-count);
+  color: var(--nav-count-ink);
   font-size: var(--text-xs);
   font-weight: 650;
 }
@@ -587,7 +625,7 @@ input {
   width: 20px;
   height: 20px;
   border-radius: var(--radius-pill);
-  background: var(--wash-2);
+  background: var(--nav-card);
   animation: skel-pulse 1.4s ease-in-out infinite;
 }
 
@@ -607,14 +645,14 @@ input {
   justify-items: start;
   padding: 14px;
   border-radius: var(--radius-md);
-  background: var(--primary-soft);
+  background: var(--nav-card);
   font-size: var(--text-sm);
-  color: var(--text);
+  color: var(--nav-text);
 }
 
 .review-card b {
   font-size: var(--text-base);
-  color: var(--primary-ink);
+  color: var(--nav-ink);
 }
 
 .review-card--setup,
@@ -640,14 +678,18 @@ input {
   text-decoration: none;
 }
 
+.review-card .link {
+  color: var(--nav-ink);
+}
+
 .sidebar__foot {
   display: grid;
   gap: 10px;
   padding: 14px;
   border-radius: var(--radius-md);
-  background: var(--wash);
+  background: var(--nav-card);
   font-size: var(--text-sm);
-  color: var(--grey);
+  color: var(--nav-grey);
 }
 
 .sidebar__foot b {
@@ -655,6 +697,22 @@ input {
   align-items: center;
   gap: 6px;
   font-size: var(--text-sm);
+  color: var(--nav-ink);
+}
+
+.sidebar .status--error {
+  color: var(--nav-bad);
+}
+
+/* On the rail the dot's halo is the rail's own colour, so it reads as a dot, not a ring. */
+.sidebar .status .status__dot {
+  box-shadow: 0 0 0 3px var(--nav-bg);
+}
+
+.sidebar a:focus-visible,
+.sidebar .btn:focus-visible,
+.settings__button:focus-visible {
+  outline-color: var(--nav-focus);
 }
 
 .status {
@@ -739,25 +797,28 @@ input {
   gap: 8px;
 }
 
-/* Only Overview (and Explore) carry the saturated hero. Other pages' header figures sit on a light band: the same
-   markup, its hero tokens re-pointed, so saturated blue stays rare enough to mean "the destination". */
+/* Only Overview (and Explore) carry the saturated hero. Other pages' header figures sit on a page band: the same
+   markup, its hero tokens re-pointed, so saturated blue stays rare enough to mean "the destination". The band is a
+   widget (white, with the widget shadow) that warms to a blue tint on its far side: a pale tint straight on the
+   periwinkle ground would blend into it. */
 .ge-hero,
 .mn-hero,
 .yr-hero {
-  --hero: var(--primary-soft);
+  --hero: var(--band);
   --hero-glow: none;
-  --shadow-hero: none;
+  --shadow-hero: var(--shadow);
   --on-hero: var(--ink);
   --on-hero-2: var(--text);
   --on-hero-3: var(--primary-ink);
-  --hero-glass: var(--surface);
-  --hero-glass-strong: var(--wash);
+  --hero-glass: var(--wash);
+  --hero-glass-strong: var(--wash-2);
   --hero-line: var(--rule);
-  --hero-btn: var(--surface);
+  --hero-btn: var(--primary-soft);
   --hero-btn-ink: var(--primary-ink);
-  --hero-btn-hover: var(--wash);
+  --hero-btn-hover: var(--primary-soft-2);
   --hero-good-ink: var(--green);
   --hero-bad-ink: var(--red);
+  --hero-ring: var(--primary);
 }
 
 .main {
@@ -805,6 +866,7 @@ input {
 
 .page-head h1 {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -818,6 +880,7 @@ input {
 /** The sentence-led answer. */
 .answer {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 600;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -839,10 +902,12 @@ input {
 
 /** A widget: white, rounded, one job. */
 .sec {
+  --sec-top: 20px; /* the padding, named so a header band can run to the widget's edges */
+  --sec-x: 22px;
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 20px 22px 22px;
+  padding: var(--sec-top) var(--sec-x) 22px;
 }
 
 .sec__head {
@@ -918,6 +983,7 @@ input {
 
 .stmt__value {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 650;
   letter-spacing: var(--track-title);
   color: var(--ink);
@@ -1646,48 +1712,39 @@ textarea:focus,
 }
 
 .tiers__seg {
+  --seg: var(--tier-need);
   position: relative;
   flex-basis: 0;
   min-width: 8px;
   border-radius: var(--radius-pill);
   overflow: hidden;
-  background: var(--wash-2);
+  /* What isn't funded yet: the layer's own colour, hatched, so an unfunded layer still reads as that layer on any ground. */
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--seg) 50%, transparent) 0 2px, color-mix(in srgb, var(--seg) 14%, var(--surface)) 2px 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seg) 40%, transparent);
 }
 
 .tiers__fill {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: var(--radius-pill);
-  background: var(--tier-need);
+  background: var(--seg);
   transition: width 500ms var(--ease);
 }
 
 .tiers__seg--base {
-  background: var(--tier-base-soft);
-}
-
-.tiers__seg--base .tiers__fill {
-  background: var(--tier-base);
-}
-
-.tiers__seg--need {
-  background: var(--primary-soft);
+  --seg: var(--tier-base);
 }
 
 .tiers__seg--want {
-  background: var(--tier-want-soft);
-}
-
-.tiers__seg--want .tiers__fill {
-  background: var(--tier-want);
+  --seg: var(--tier-want);
 }
 
 .tiers__seg--wish {
-  background: var(--tier-wish-soft);
+  --seg: var(--tier-wish);
 }
 
-.tiers__seg--wish .tiers__fill {
-  background: var(--tier-wish);
+.tiers__seg--legacy {
+  --seg: var(--teal);
 }
 
 .tiers__marker {
@@ -2057,6 +2114,7 @@ details > summary::-webkit-details-marker {
 
   .answer {
     font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
   }
 
   .outcome {
@@ -2087,7 +2145,7 @@ details > summary::-webkit-details-marker {
     gap: 8px;
     padding: 8px 8px 8px 16px;
     border-right: 0;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--nav-rule);
   }
 
   .brand {
@@ -2099,7 +2157,13 @@ details > summary::-webkit-details-marker {
     display: none;
   }
 
+  /* The bottom tab bar sits on the page, not the rail: it takes the light surface and re-points the rail's colours. */
   .nav-groups {
+    --nav-ink: var(--ink);
+    --nav-text: var(--text);
+    --nav-grey: var(--grey);
+    --nav-card: var(--wash);
+    --nav-focus: var(--focus);
     position: fixed;
     inset: auto 0 0;
     z-index: 30;
@@ -2287,6 +2351,11 @@ details > summary::-webkit-details-marker {
     font-size: var(--text-md);
   }
 
+  /* The qualifier ("saving $7,500 now") takes its own line under the figure, so neither is cut short at 16px. */
+  .topbar .outcome__value small {
+    display: block;
+  }
+
   /* The sample notice: one sentence, its two actions sharing a row beneath it. */
   .sample__inner {
     gap: 6px;
@@ -2308,13 +2377,17 @@ details > summary::-webkit-details-marker {
 
   .answer {
     font-size: var(--text-title);
+    font-stretch: var(--stretch-display);
   }
 
   .page-head h1 {
     font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
   }
 
   .sec {
+    --sec-top: 16px;
+    --sec-x: 16px;
     padding: 16px;
     border-radius: var(--radius-md);
   }
@@ -2548,7 +2621,7 @@ details > summary::-webkit-details-marker {
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--text);
+  color: var(--nav-text);
   font: inherit;
   font-size: var(--text-md);
   font-weight: 500;
@@ -2558,18 +2631,18 @@ details > summary::-webkit-details-marker {
 }
 
 .settings__button svg {
-  color: var(--grey);
+  color: var(--nav-text);
   transition: transform 300ms var(--ease), color 140ms ease-out;
 }
 
 .settings__button:hover,
 .settings__button.is-open {
-  background: var(--wash);
-  color: var(--ink);
+  background: var(--nav-card);
+  color: var(--nav-ink);
 }
 
 .settings__button.is-open svg {
-  color: var(--ink);
+  color: var(--nav-ink);
   transform: rotate(45deg);
 }
 
@@ -2971,6 +3044,7 @@ html {
 
 .boot__error h1 {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   color: var(--ink);
 }
@@ -2989,6 +3063,7 @@ html {
 
 .not-found h1 {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -3192,6 +3267,7 @@ a.btn {
 
 .stalled h1 {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }

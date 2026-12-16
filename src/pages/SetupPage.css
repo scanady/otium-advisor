@@ -88,6 +88,7 @@ label.su-h3 {
 
 .su-big {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
@@ -363,6 +364,7 @@ label.su-h3 {
 .su-when__date {
   display: block;
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
@@ -823,6 +825,7 @@ label.su-h3 {
 
 .su-ss__out b {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   letter-spacing: var(--track-title);
 }
 
@@ -1007,6 +1010,7 @@ label.su-h3 {
 .su-reveal__title {
   color: var(--on-hero);
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -1035,11 +1039,12 @@ label.su-h3 {
 }
 
 .su-ring .ring__value {
-  stroke: var(--on-hero);
+  stroke: var(--hero-ring);
 }
 
 .su-ring__pct {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-title);
   line-height: var(--lh-none);
@@ -1048,6 +1053,7 @@ label.su-h3 {
 
 .su-ring__pct--lg {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
 }
 
 .su-ring__label {
@@ -1133,6 +1139,7 @@ label.su-h3 {
 .su-dest__title {
   color: var(--on-hero);
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-title);

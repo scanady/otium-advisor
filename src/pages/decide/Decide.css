@@ -404,6 +404,7 @@
 
 .gd-top h1 {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -412,6 +413,7 @@
 .gd-frame {
   max-width: 44ch;
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 540;
   line-height: var(--lh-snug);
   letter-spacing: var(--track-title);
@@ -679,6 +681,7 @@
 
 .gd-head h2 {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-snug);
   letter-spacing: var(--track-title);
   color: var(--ink);
@@ -1713,6 +1716,7 @@
 
   .gd-top h1 {
     font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
   }
 
   .gd-frame {
@@ -2035,6 +2039,7 @@
 
 .gd-sum__head h2 {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-snug);
   letter-spacing: var(--track-title);
   color: var(--ink);

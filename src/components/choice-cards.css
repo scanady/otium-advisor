@@ -135,6 +135,7 @@
 
 .as-figure b {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
 }
