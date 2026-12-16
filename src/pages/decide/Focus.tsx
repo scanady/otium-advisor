@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronLeft } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import { GOALS_ID } from "../../decisions";
 import type { AgendaItem } from "../../decide/agenda";
 import { blocking, checkFigures } from "../../figures";
@@ -16,6 +16,7 @@ import { GoalsPane } from "./GoalsPane";
 import { TaxSettings, TaxYears } from "./Figures";
 import { Questions } from "./Questions";
 import { RestsOn } from "./RestsOn";
+import { usePopover } from "../../components/usePopover";
 import { AdvisorChip } from "./shared";
 import { Behind, BehindPart, Suggestion } from "./ItemParts";
 import type { PageProps } from "../types";
@@ -28,40 +29,23 @@ const PROS: { who: Advisor; short: string }[] = [
   { who: "insurance", short: "an insurance broker" },
 ];
 
-/** Marks an item for someone who can help: the one it is for first, then the others. */
+/** Marks an item for someone who can help: the one it is for first, then the others. A popover menu above the button. */
 function AskMenu({ item, onAsk }: { item: AgendaItem; onAsk: (who: Advisor) => void }) {
-  const [shut, setShut] = useState(0);
-  const box = useRef<HTMLDetailsElement>(null);
-  // Escape or a click elsewhere closes it, as an info popover does: with Escape, focus stays on the summary.
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const close = (e: Event) => {
-      if (!el.open) return;
-      if (e instanceof KeyboardEvent) {
-        if (e.key !== "Escape") return;
-        el.querySelector("summary")?.focus();
-      } else if (e.target instanceof Node && el.contains(e.target)) return;
-      el.open = false;
-    };
-    document.addEventListener("keydown", close);
-    document.addEventListener("pointerdown", close);
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.removeEventListener("pointerdown", close);
-    };
-  }, [shut]);
+  const id = useId();
+  const { anchor, card, open } = usePopover<HTMLButtonElement, HTMLUListElement>("above");
   const pros = [...PROS].sort((a, b) => Number(b.who === item.advisor) - Number(a.who === item.advisor));
   return (
-    <details className="gd-ask" key={shut} ref={box}>
-      <summary className="btn btn--quiet">Ask a pro</summary>
-      <ul className="gd-ask__list">
+    <>
+      <button type="button" ref={anchor} className="btn btn--quiet" aria-expanded={open} popoverTarget={id}>
+        Ask a pro
+      </button>
+      <ul className="gd-ask__list" id={id} ref={card} popover="auto" aria-label="Ask a pro">
         {pros.map((p) => (
           <li key={p.who}>
             <button
               type="button"
               onClick={() => {
-                setShut((n) => n + 1);
+                card.current?.hidePopover();
                 onAsk(p.who);
               }}
             >
@@ -74,7 +58,7 @@ function AskMenu({ item, onAsk }: { item: AgendaItem; onAsk: (who: Advisor) => v
           </li>
         ))}
       </ul>
-    </details>
+    </>
   );
 }
 

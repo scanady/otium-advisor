@@ -1287,38 +1287,24 @@
   margin-top: 6px;
 }
 
-.gd-ask {
-  position: relative;
-}
-
-.gd-ask > summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.gd-ask > summary::-webkit-details-marker {
-  display: none;
-}
-
-.gd-ask:not([open]) > .gd-ask__list {
-  display: none;
-}
-
+/* Ask a pro: a menu in the top layer, placed above its button by usePopover, so the dock never clips it. */
 .gd-ask__list {
-  position: absolute;
-  max-width: calc(100vw - 32px);
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 6;
-  display: grid;
+  position: fixed;
+  inset: auto;
+  max-width: calc(100vw - 16px);
   gap: 2px;
   min-width: 15.5rem;
   margin: 0;
   padding: 6px;
+  border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-lift);
   list-style: none;
+}
+
+.gd-ask__list:popover-open {
+  display: grid;
 }
 
 .gd-ask__list button {

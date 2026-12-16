@@ -22,7 +22,8 @@
   transition: stroke-dasharray 600ms var(--ease);
 }
 
-/* A definition one step away: an info button that opens its words beneath it. */
+/* A definition one step away: an info button that opens its words in a card floating beside it (a popover in the top
+   layer, placed by Define). Nothing on the page moves, and no widget's edge clips it. */
 
 .def {
   display: inline;
@@ -34,10 +35,14 @@
   place-items: center;
   width: 18px;
   height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-round);
+  background: none;
   color: var(--grey);
+  font: inherit;
   cursor: pointer;
-  list-style: none;
   vertical-align: -4px;
 }
 
@@ -54,24 +59,32 @@
   }
 }
 
-.def__button::-webkit-details-marker {
-  display: none;
-}
-
 .def__button:hover,
-.def[open] > .def__button {
+.def.is-open > .def__button {
   color: var(--primary-ink);
   background: var(--wash);
 }
 
+/* The card: always a white popover, wherever its button sits (a hero, a pill, the strip). */
 .def__text {
-  display: block;
-  margin-top: 6px;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto; /* scroll-ok: a popover taller than a short window */
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
   font-size: var(--text-note);
   font-weight: 400;
   line-height: var(--lh-body);
   letter-spacing: var(--track-normal);
+  font-stretch: normal;
   color: var(--text);
+  text-align: left;
   white-space: normal;
 }
 
@@ -81,18 +94,9 @@
 }
 
 .def--hero .def__button:hover,
-.def--hero[open] > .def__button {
+.def--hero.is-open > .def__button {
   color: var(--on-hero);
   background: var(--hero-line);
-}
-
-.def--hero .def__text {
-  max-width: 46ch;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--hero-line);
-  color: var(--on-hero);
-  font-size: var(--text-note);
 }
 
 /* What a figure rests on, under its definition: the inputs, and how far the figure moves if each is off. */
@@ -163,44 +167,10 @@
   text-align: right;
 }
 
-.def--hero .rests {
-  border-top-color: var(--hero-line);
-}
-
-.def--hero .rests__title,
-.def--hero .rests__row b,
-.def--hero .rests__what a {
-  color: var(--on-hero);
-}
-
-.def--hero .rests__lead,
-.def--hero .rests__note,
-.def--hero .rests__what small {
-  color: var(--on-hero-2);
-}
-
 /* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */
 .sentence--hero .em {
   color: var(--on-hero);
   font-weight: 700;
-}
-
-/* In the sticky strip the words open as a card under the whole strip, not inside one narrow figure. */
-.outcome {
-  position: relative;
-}
-
-.outcome .def__text {
-  position: absolute;
-  z-index: 25;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
 }
 
 @media (max-width: 860px) {

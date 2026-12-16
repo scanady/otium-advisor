@@ -146,22 +146,9 @@
   color: var(--hero-bad-ink);
 }
 
-/* The verdict pill is light in both themes: its definition opens as a plain card, never the hero's translucent one (unreadable on the pill in dark). */
+/* The verdict pill is light in both themes: its info button takes the pill's ink. */
 .yr-hero__verdict .def .def__button {
   color: inherit;
-}
-
-.yr-hero__verdict .def .def__text {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
-}
-
-.yr-hero__verdict:has(.def[open]) {
-  border-radius: var(--radius-lg);
 }
 
 .yr-empty {
