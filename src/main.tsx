@@ -1,4 +1,4 @@
-import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/mona-sans/standard.css";
 // Global tokens first, so page stylesheets (imported by the pages) can refine them.
 import "./styles.css";
 import { StrictMode } from "react";

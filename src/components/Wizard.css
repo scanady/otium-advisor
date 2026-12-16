@@ -12,6 +12,7 @@
 
 .wiz__title {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   letter-spacing: var(--track-display);
 }
 
@@ -185,6 +186,7 @@
 
 .wiz__heading {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
   outline: none;
@@ -299,6 +301,7 @@
 
   .wiz__heading {
     font-size: var(--text-title);
+    font-stretch: var(--stretch-display);
   }
 }
 

@@ -53,6 +53,7 @@
 
 .mn-hero__figure {
   font-size: var(--text-display-l);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -117,6 +118,7 @@
 
 .mn-hero__income b {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -298,6 +300,7 @@
 
 .mn-claimed b {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -455,10 +458,12 @@
 
   .mn-hero__figure {
     font-size: var(--text-display-m);
+    font-stretch: var(--stretch-display);
   }
 
   .mn-hero__income b {
     font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
   }
 }
 

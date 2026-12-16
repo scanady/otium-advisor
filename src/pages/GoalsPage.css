@@ -65,6 +65,7 @@
 
 .ge-hero__figure {
   font-size: var(--text-display-l);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -72,6 +73,7 @@
 
 .ge-hero__figure--second {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
 }
 
 .ge-hero__title--second {
@@ -80,6 +82,7 @@
 
 .ge-hero__figure small {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 550;
   letter-spacing: var(--track-title);
   color: var(--on-hero-3);
@@ -220,14 +223,18 @@
   --tier-ink: var(--tier-wish-ink);
 }
 
+/* The tier's header is the top of its widget, its tint running to the edges; the goals sit beneath it on white. */
 .ge-tierhead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 28px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
+  margin: calc(-1 * var(--sec-top)) calc(-1 * var(--sec-x)) 0;
+  padding: 16px var(--sec-x);
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   background: var(--tier-soft);
 }
 
@@ -243,6 +250,7 @@
 
 .ge-tierhead__title .sec__title {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-title);
 }
@@ -273,6 +281,7 @@
 
 .ge-stat b {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -304,7 +313,7 @@
   flex: 1;
   height: 10px;
   border-radius: var(--radius-pill);
-  background: var(--wash-2);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tier) 50%, transparent) 0 2px, color-mix(in srgb, var(--tier) 14%, var(--surface)) 2px 6px);
   overflow: hidden;
 }
 
@@ -329,7 +338,6 @@
 
 .ge-list {
   display: grid;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -337,14 +345,20 @@
 
 /* ------------------------------------------------------------ goal row */
 
+/* Rows are lines in a list, not cards: a hairline between them, and the open one takes the tier's tint. */
 .ge-goal {
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  border-top: 1px solid var(--rule);
   transition: background-color 140ms ease-out;
 }
 
 .ge-goal.is-open {
+  border-radius: var(--radius-md);
+  border-top-color: transparent;
   background: var(--tier-soft);
+}
+
+.ge-goal.is-open + .ge-goal {
+  border-top-color: transparent;
 }
 
 .ge-goal__main {
@@ -373,7 +387,7 @@
 }
 
 .ge-name-box:hover {
-  background: var(--surface);
+  background: var(--wash);
 }
 
 /* What is read: the name over up to two lines, then an ellipsis. The field lies over it and shows only while it has focus. */
@@ -467,6 +481,7 @@
 .ge-goal__share b {
   display: block;
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-title);
@@ -576,7 +591,7 @@
   line-height: var(--lh-body);
 }
 
-/* Each partner's view as their own initial, the same blue and pink as on In your own words. */
+/* Each partner's view as their own initial, the same blue and violet as on In your own words. */
 .ge-goal__views {
   display: inline-flex;
   gap: 12px;
@@ -704,6 +719,7 @@
 
 .ge-bl__fig b {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
@@ -865,10 +881,12 @@
 
   .ge-hero__figure {
     font-size: var(--text-display-m);
+    font-stretch: var(--stretch-display);
   }
 
   .ge-hero__figure--second {
     font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
   }
 
   .ge-name-box {
@@ -958,5 +976,6 @@
 
   .ge-stat b {
     font-size: var(--text-title);
+    font-stretch: var(--stretch-display);
   }
 }

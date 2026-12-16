@@ -105,6 +105,7 @@
 
 .ci-stat__big {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
@@ -174,6 +175,7 @@
 
 .ci-health__figure {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
@@ -450,6 +452,7 @@
 
 .ci-cost b {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   letter-spacing: var(--track-title);
   color: var(--ink);
 }
@@ -876,6 +879,7 @@
 .ci-dest__title {
   margin-top: 2px;
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-title);
   color: var(--on-hero);
@@ -892,11 +896,12 @@
 }
 
 .ci-dest__ring .ring__value {
-  stroke: var(--on-hero);
+  stroke: var(--hero-ring);
 }
 
 .ci-dest__pct {
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-title);
   line-height: var(--lh-none);
@@ -931,6 +936,7 @@
 
 .ci-sofar b {
   font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   letter-spacing: var(--track-display);
   color: var(--ink);
@@ -1038,6 +1044,7 @@
 .ci-pane__title {
   margin: 0;
   font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
   line-height: var(--lh-snug);
 }
 

@@ -106,7 +106,7 @@
 }
 
 .rd-lane__work--1 {
-  background: var(--pink);
+  background: var(--person-2);
 }
 
 .rd-lane__free {
@@ -216,6 +216,7 @@
 
 .rd-sum__date {
   font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
   font-weight: 700;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
