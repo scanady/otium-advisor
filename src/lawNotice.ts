@@ -37,7 +37,7 @@ export function lawNotice(today: Date, plan?: Pick<Plan, "tax">): LawNotice {
   const federal: LawLine = {
     text:
       fedAge > 0
-        ? `These rules are from ${TAX_LAW.year}; this is ${now}. Brackets and Medicare premiums have changed since: treat tax figures as approximate and update Otium.`
+        ? `These rules are from ${TAX_LAW.year}; this is ${now}. Brackets and Medicare premiums have changed since: treat tax figures as approximate and update Kumiren.`
         : `Uses ${TAX_LAW.year} federal rules, held level in today's dollars.`,
     stale: fedAge > 0,
     sources: [...TAX_LAW.sources, ...LIMITS_LAW.sources.map((s) => `${s} (${LIMITS_LAW.year} contribution limits and Social Security maximum)`)],
@@ -47,7 +47,7 @@ export function lawNotice(today: Date, plan?: Pick<Plan, "tax">): LawNotice {
         (s): LawLine => ({
           text:
             lawAge(today, s.year) > 0
-              ? `${s.name}'s rules are from ${s.year}; this is ${now}. Its rules may have changed since: treat its tax figures as approximate and update Otium.`
+              ? `${s.name}'s rules are from ${s.year}; this is ${now}. Its rules may have changed since: treat its tax figures as approximate and update Kumiren.`
               : `${s.name}'s rules are for ${s.year}.`,
           stale: lawAge(today, s.year) > 0,
           sources: s.sources,

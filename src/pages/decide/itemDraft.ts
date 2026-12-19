@@ -17,7 +17,7 @@ export interface ItemDraft {
 
 const EMPTY: ItemDraft = { choice: null, agreedTo: null, agreed: [], note: "" };
 
-export const DRAFTS_KEY = "otium-decision-drafts";
+export const DRAFTS_KEY = "kumiren-decision-drafts";
 
 export function useItemDraft(key: string): [ItemDraft, (patch: Partial<ItemDraft>) => void, () => void] {
   const [drafts, set] = useStored<Record<string, ItemDraft>>(DRAFTS_KEY, {});

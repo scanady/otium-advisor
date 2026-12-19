@@ -38,7 +38,7 @@
 .avatar--s40 {
   width: 40px;
   height: 40px;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
 }
 
 .avatar--s44 {

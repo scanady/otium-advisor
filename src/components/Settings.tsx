@@ -130,10 +130,10 @@ export function Settings({ plan, today, update, onRestore }: Props) {
             <p className="planfile__where">
               {info && "file" in info ? (
                 <>
-                  Saved as <code>{info.file}</code> in the Otium folder, on this computer.
+                  Saved as <code>{info.file}</code> in the Kumiren folder, on this computer.
                 </>
               ) : (
-                "Saved in the Otium folder, on this computer."
+                "Saved in the Kumiren folder, on this computer."
               )}
             </p>
             <div className="planfile__actions">
@@ -150,7 +150,7 @@ export function Settings({ plan, today, update, onRestore }: Props) {
             </p>
             {info === null && <p className="planfile__note">Looking for them…</p>}
             {info && "error" in info && <p className="planfile__note">{info.error}</p>}
-            {copies && copies.length === 0 && <p className="planfile__note">None yet. Otium keeps one each time it starts.</p>}
+            {copies && copies.length === 0 && <p className="planfile__note">None yet. Kumiren keeps one each time it starts.</p>}
             {copies && copies.length > 0 && (
               <ul className="planfile__copies" aria-labelledby={`${id}-copies`}>
                 {copies.map((c) => {

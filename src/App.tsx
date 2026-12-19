@@ -52,11 +52,11 @@ const routeFromHash = (): Route & { missing: boolean } => {
 
 /** What the tab says: the place first, then the app, so a row of tabs and the history list tell places apart. */
 const titleFor = ({ page, path, missing }: Route & { missing: boolean }): string => {
-  if (missing) return "Not found · Otium";
+  if (missing) return "Not found · Kumiren";
   const label = PAGES.find((p) => p.id === page)!.label;
-  if (page === "decide") return path[0] === "explore" ? "Decide · Explore freely · Otium" : path[0] === "questions" ? "Decide · Questions to ask · Otium" : "Decide · Otium";
-  if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Otium`;
-  return `${label} · Otium`;
+  if (page === "decide") return path[0] === "explore" ? "Decide · Explore freely · Kumiren" : path[0] === "questions" ? "Decide · Questions to ask · Kumiren" : "Decide · Kumiren";
+  if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Kumiren`;
+  return `${label} · Kumiren`;
 };
 
 /** Every `id` string in a value, at any depth: the things (goals, accounts, assets) a plan holds. */
@@ -76,7 +76,7 @@ function NotFound() {
   return (
     <section className="not-found" aria-labelledby="not-found-title">
       <h1 id="not-found-title">That page isn't here</h1>
-      <p>Nothing in Otium lives at this address. It may be an old link or a typing slip.</p>
+      <p>Nothing in Kumiren lives at this address. It may be an old link or a typing slip.</p>
       <a className="btn" href="#/overview">
         Go to Overview
       </a>
@@ -136,11 +136,11 @@ export function App() {
   useEffect(() => {
     history.scrollRestoration = "manual";
     // The entries this page makes carry a mark; one without it is new, one with it is being returned to.
-    if (history.state?.otium !== 1) history.replaceState({ ...history.state, otium: 1 }, "");
+    if (history.state?.kumiren !== 1) history.replaceState({ ...history.state, kumiren: 1 }, "");
     const onHash = (e: HashChangeEvent) => {
       scrolls.current.set(new URL(e.oldURL).hash, window.scrollY);
-      const returning = history.state?.otium === 1;
-      if (!returning) history.replaceState({ ...history.state, otium: 1 }, "");
+      const returning = history.state?.kumiren === 1;
+      if (!returning) history.replaceState({ ...history.state, kumiren: 1 }, "");
       const next = routeFromHash();
       const was = routeFromHashPage.current;
       const saved = returning && next.page !== "setup" ? scrolls.current.get(location.hash) : undefined;
@@ -414,7 +414,7 @@ export function App() {
         <div className="boot__error" role="alert">
           <h1>Your plan couldn't be opened</h1>
           <p>{saveError}</p>
-          <p>Your last copies are kept in data/backups/ in the Otium folder. Nothing was changed.</p>
+          <p>Your last copies are kept in data/backups/ in the Kumiren folder. Nothing was changed.</p>
           <button type="button" className="btn" onClick={() => location.reload()}>
             Try again
           </button>
@@ -464,10 +464,7 @@ export function App() {
               <circle className="brand__sun" cx="6.57" cy="14.2" r="3" />
             </svg>
           </span>
-          <span className="brand__name">
-            Otium
-            <small>freedom advisor</small>
-          </span>
+          Kumiren
         </a>
         <MainNav page={route.missing ? null : page} decideCount={decideCount} />
         {showReviewCard && review && (
@@ -606,7 +603,7 @@ export function App() {
 
         <footer className="foot">
           <p>All figures in today's dollars unless marked. Estimates for planning, not advice.</p>
-          <p>Your plan is saved in the Otium folder on this computer, and nothing leaves it. Changes you haven't kept, progress and worked-out figures stay in this browser; Settings lists them.</p>
+          <p>Your plan is saved in the Kumiren folder on this computer, and nothing leaves it. Changes you haven't kept, progress and worked-out figures stay in this browser; Settings lists them.</p>
         </footer>
       </div>
       <div className="toasts" ref={watchToasts}>
@@ -622,8 +619,8 @@ export function App() {
                 <>
                   <span>
                     {saveError === UNREACHABLE_SAVE
-                      ? "Otium isn't running, so this change isn't saved yet. What you typed is kept in this browser. Start Otium again, then Try again."
-                      : "Couldn't save your plan. Check the Otium folder can be written to, then Try again."}
+                      ? "Kumiren isn't running, so this change isn't saved yet. What you typed is kept in this browser. Start Kumiren again, then Try again."
+                      : "Couldn't save your plan. Check the Kumiren folder can be written to, then Try again."}
                   </span>
                   <details className="toast__details">
                     <summary>Details</summary>

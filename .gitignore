@@ -2,7 +2,7 @@ node_modules/
 dist/
 # Your real plan. Never commit it.
 data/
-# Where Docker keeps your plan on this computer (OTIUM_DATA, see the README).
+# Where Docker keeps your plan on this computer (KUMIREN_DATA, see the README).
 .env
 
 # Made-up plan used by `npm run sample`

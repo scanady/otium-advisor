@@ -20,7 +20,7 @@ describe("which year's law the plan uses", () => {
   it("says the rules are out of date once the year is past them", () => {
     const n = lawNotice(inYear(TAX_LAW.year + 2));
     expect(n.stale).toBe(true);
-    expect(n.federal.text).toBe(`These rules are from ${TAX_LAW.year}; this is ${TAX_LAW.year + 2}. Brackets and Medicare premiums have changed since: treat tax figures as approximate and update Otium.`);
+    expect(n.federal.text).toBe(`These rules are from ${TAX_LAW.year}; this is ${TAX_LAW.year + 2}. Brackets and Medicare premiums have changed since: treat tax figures as approximate and update Kumiren.`);
   });
 
   it("dates a state's rules the same way, and gives a state without full rules no date", () => {

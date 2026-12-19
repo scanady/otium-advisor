@@ -19,7 +19,7 @@ const mounted = (mount: string, fn: (req: IncomingMessage, res: ServerResponse) 
 
 /** The plugin's middleware on a real HTTP server, serving a plan file in a temporary folder. */
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "otium-plan-"));
+  dir = await mkdtemp(path.join(tmpdir(), "kumiren-plan-"));
   let handler!: (req: IncomingMessage, res: ServerResponse) => void;
   const plugin = planStore(path.join(dir, "plan.json"));
   (plugin.configureServer as (s: unknown) => void)({ config: { root: dir }, middlewares: { use: (mount: string, fn: typeof handler) => (handler = mounted(mount, fn)) } });
@@ -161,7 +161,7 @@ describe("the plan file's backups over HTTP", () => {
     await writeFile(file(), planWithVision("now"));
   };
 
-  it("says where the file is, from the Otium folder, and lists the backups newest first", async () => {
+  it("says where the file is, from the Kumiren folder, and lists the backups newest first", async () => {
     expect(await (await info()).json()).toEqual({ file: "plan.json", backups: [] });
     await seed();
     const body = await (await info()).json();

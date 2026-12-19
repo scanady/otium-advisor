@@ -28,9 +28,9 @@ describe("unsaved plan copy", () => {
     stashUnsaved(samplePlan(), based(samplePlan()), 1, store);
     clearUnsaved(store);
     expect(readUnsaved(store)).toBeNull();
-    store.setItem("otium-unsaved-plan", "{not json");
+    store.setItem("kumiren-unsaved-plan", "{not json");
     expect(readUnsaved(store)).toBeNull();
-    expect(store.getItem("otium-unsaved-plan")).toBeNull();
+    expect(store.getItem("kumiren-unsaved-plan")).toBeNull();
   });
 
   it("is only removed by the page that wrote it when that page saves", () => {
@@ -39,7 +39,7 @@ describe("unsaved plan copy", () => {
     clearOwnUnsaved(store);
     expect(readUnsaved(store)).toBeNull();
     // Written by another window (a different page identity): this page saving doesn't clear it.
-    store.setItem("otium-unsaved-plan", JSON.stringify({ time: 1, plan: base(), base: based(base()), by: "another-window" }));
+    store.setItem("kumiren-unsaved-plan", JSON.stringify({ time: 1, plan: base(), base: based(base()), by: "another-window" }));
     clearOwnUnsaved(store);
     expect(readUnsaved(store)).not.toBeNull();
   });

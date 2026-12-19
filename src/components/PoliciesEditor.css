@@ -44,7 +44,7 @@
 
 .pol__summary {
   display: block;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .pol__was {
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 

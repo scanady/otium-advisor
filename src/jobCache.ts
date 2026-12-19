@@ -4,7 +4,7 @@
  * works the answer out are all the same, so a cached figure is exactly the one a fresh run would give.
  */
 
-const DB = "otium-cache";
+const DB = "kumiren-cache";
 const STORE = "jobs";
 
 /** A short fingerprint of text (FNV-1a), enough to tell one plan from another. */

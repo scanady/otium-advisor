@@ -10,7 +10,7 @@ import { useCallback, useRef, useSyncExternalStore } from "react";
  * on screen, so it can say so and offer "Keep editing" or "Discard".
  */
 
-const PREFIX = "otium-draft-";
+const PREFIX = "kumiren-draft-";
 /** A draft untouched for this long is let go, the way a half-finished check-in is. */
 const MAX_AGE_MS = 30 * 86_400_000;
 const WRITE_DELAY_MS = 300;
@@ -181,7 +181,7 @@ export interface Draft<T> {
 }
 
 /**
- * A draft kept across pages and reloads. `key` names it ("overview-plan-it"; stored as `otium-draft-<key>`); `initial` is
+ * A draft kept across pages and reloads. `key` names it ("overview-plan-it"; stored as `kumiren-draft-<key>`); `initial` is
  * what there is when nothing is kept (read fresh each render, so it may follow the plan); `place` and `at` say where it lives
  * for the leave notice (see `useLeftDrafts`). Setting a draft is cheap enough for every frame of a slider drag: storage is
  * written a moment after the last change.

@@ -20,8 +20,8 @@ export function useStored<T>(key: string, empty: T): [T, (update: (v: T) => T) =
   return [value, useCallback((update) => setValue(update), [])];
 }
 
-export const CHECKED_KEY = "otium-next-checked";
-export const NOTES_KEY = "otium-question-notes";
+export const CHECKED_KEY = "kumiren-next-checked";
+export const NOTES_KEY = "kumiren-question-notes";
 
 /** Which questions have been asked and answered, by `<item>:<n>`. */
 export function useTicks(): [Record<string, boolean>, (key: string) => void] {

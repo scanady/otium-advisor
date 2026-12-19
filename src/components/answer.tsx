@@ -278,7 +278,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
   const add = <span className="outcome__value">Add a priced goal</span>;
   // Already stopped working: there is no saving to find and no date to move.
   const begun = result.timeline.freedom <= result.timeline.start;
-  const earliestText = begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? `Not before ${whose} 80` : `${monthLabel(e)} · ${whose} ${ageLabel(ageAt(lead, e))}`;
+  const earliest = begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? `Not before ${whose} 80` : monthLabel(e);
   return (
     <section className="outcome" aria-label={label} aria-live={live ? "polite" : undefined}>
       <div className="outcome__item">
@@ -347,9 +347,10 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
           )}
         </span>
         {priced ? (
-        <span className="outcome__value" title={earliestText}>
-          {earliestText}
-        </span>
+          <span className="outcome__value">
+            {earliest}
+            {!begun && e !== null && <small> {whose} {ageLabel(ageAt(lead, e))}</small>}
+          </span>
         ) : (
           add
         )}

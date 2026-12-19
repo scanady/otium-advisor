@@ -30,7 +30,7 @@ export function StalledPage({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="stalled" role="alert">
       <h1>Your figures couldn't be worked out</h1>
-      <p>Otium stopped partway through working out how safe the plan is. Your plan is unchanged and saved.</p>
+      <p>Kumiren stopped partway through working out how safe the plan is. Your plan is unchanged and saved.</p>
       <div className="stalled__actions">
         <button type="button" className="btn" onClick={onRetry}>
           Try again
@@ -78,7 +78,7 @@ export function RecoveredNotice({ offer, onApply, onDiscard }: { offer: UnsavedO
         <div className="sample__body">
           <b>Changes from {when} weren't saved.</b>
           {offer.kind === "whole" && <span>There is no saved plan to undo, so this copy, which holds your whole plan, can go back as it is.</span>}
-          {offer.kind === "restore" && <span>Otium couldn't write them to your plan file, so it kept a copy in this browser.</span>}
+          {offer.kind === "restore" && <span>Kumiren couldn't write them to your plan file, so it kept a copy in this browser.</span>}
           {offer.kind === "older" && (
             <>
               <span>This copy is older than your saved plan, which was saved again since. Putting it back would undo that{offer.changes.length > 0 ? ", so only what it changed would be applied:" : "."}</span>

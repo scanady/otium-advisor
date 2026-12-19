@@ -11,7 +11,7 @@
 }
 
 .wiz__title {
-  font-size: var(--text-display-s);
+  font-size: var(--text-page);
   font-stretch: var(--stretch-display);
   letter-spacing: var(--track-display);
 }
@@ -67,7 +67,7 @@
 
 .wiz__group {
   margin: 12px 10px 4px;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 650;
   letter-spacing: var(--track-caps);
   color: var(--grey);
@@ -162,7 +162,7 @@
 }
 
 .wiz__step-text small {
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--grey);
 }
 
@@ -179,7 +179,7 @@
 }
 
 .wiz__count {
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 650;
   color: var(--primary-ink);
 }
@@ -193,7 +193,7 @@
 }
 
 .wiz__lead {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   color: var(--text);
   max-width: 66ch;
 }
@@ -212,7 +212,7 @@
 .wiz__reason {
   flex: 1 1 100%;
   order: -1;
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
@@ -238,7 +238,7 @@
 
 .wiz__later {
   margin: 8px 10px 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   color: var(--grey);
 }
 

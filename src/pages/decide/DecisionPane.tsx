@@ -480,13 +480,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {shortfall && (
             <section className="gd-short" aria-label="Where this stands">
               <p>
-                <b>No option here meets both bars.</b> {barsKnown ? "You asked for" : "Otium starts from"} freedom funded on your plan.
+                <b>No option here meets both bars.</b> {barsKnown ? "You asked for" : "Kumiren starts from"} freedom funded on your plan.
               </p>
               <p>
                 As it stands the plan has the core {fundedPercent(shortfall.core)} funded.
               </p>
               <p data-markets>
-                {barsKnown ? "You asked for" : "Otium starts from"} needs lasting to the end in at least {chancePercent(shortfall.bar)} of market runs. Today it is <b>{chancePercent(shortfall.needs)}</b>.
+                {barsKnown ? "You asked for" : "Kumiren starts from"} needs lasting to the end in at least {chancePercent(shortfall.bar)} of market runs. Today it is <b>{chancePercent(shortfall.needs)}</b>.
               </p>
               <p className="note">
                 {shortfall.reaches.length > 0 ? "What would meet them is priced below. " : "No single change here meets them. "}
@@ -494,7 +494,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
               </p>
               {!barsKnown && (
                 <p className="note">
-                  Those are Otium's starting point, not something you set.{" "}
+                  Those are Kumiren's starting point, not something you set.{" "}
                   <button type="button" className="link" onClick={onMatters}>
                     What matters to us
                   </button>{" "}

@@ -97,7 +97,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 12px;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   line-height: var(--lh-body);
   color: var(--ink);
   cursor: pointer;
@@ -123,14 +123,14 @@
   align-items: center;
   gap: 4px 10px;
   margin: 0 0 0 30px;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--grey);
 }
 
 .qp-q__meta .link {
   display: inline-flex;
   align-items: center;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 .qp-q__note {
@@ -247,7 +247,7 @@
 
   .qp-q__main,
   .qp-q__main.is-done span {
-    font-size: var(--text-md);
+    font-size: var(--text-base);
     color: var(--print-ink);
     text-decoration: none;
   }

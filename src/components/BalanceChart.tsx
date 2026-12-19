@@ -49,7 +49,8 @@ const TONE: Record<Tone, string> = {
 };
 
 const M = { top: 22, right: 18, left: 64, bottom: 30 };
-const AGE_ROW = 17;
+const ageGutter = M.left - 14;
+const readoutWidth = 244;
 
 function niceStep(max: number, count: number): number {
   const raw = max / count;
@@ -67,14 +68,13 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(320, entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const bottom = M.bottom + ages.length * AGE_ROW;
-  const plotW = width - M.left - M.right;
-  const plotH = height - M.top - bottom;
+  const plotW = Math.max(0, width - M.left - M.right);
+  const plotH = height - M.top - M.bottom;
 
   const { yMax, ticks } = useMemo(() => {
     let max = scaleTo ?? target?.value ?? 0;
@@ -146,19 +146,19 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
       .filter(({ i }) => i >= 0)
       .sort((a, b) => a.i - b.i)
       .map(({ mk, i }) => {
-        const w = mk.label.length * 7;
+        const w = mk.label.length * 8;
         const flip = x(i) + 5 + w > width - M.right;
-        const from = flip ? x(i) - 5 - w : x(i) - 2;
-        const to = flip ? x(i) - 2 : x(i) + 5 + w;
+        const from = Math.max(0, flip ? x(i) - 5 - w : x(i) + 5);
+        const to = from + w;
         let row = 0;
         while (placed.some((p) => p.row === row && p.from < to && from < p.to)) row++;
         placed.push({ from, to, row });
-        return { mk, i, flip, row };
+        return { mk, i, from, row };
       });
   })();
 
   const hx = hover !== null ? x(hover) : 0;
-  const readoutLeft = hover !== null && hx > width - 260;
+  const readoutLeft = hx + 12 + readoutWidth <= width ? hx + 12 : Math.max(0, hx - 12 - readoutWidth);
 
   return (
     <div className="bchart" ref={wrap} tabIndex={0} role="group" aria-label={`${ariaLabel} Use left and right arrow keys to read each year.`} onKeyDown={onKey} onBlur={() => setHover(null)}>
@@ -176,17 +176,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
             <text x={x(i)} y={M.top + plotH + 18} className="bchart__tick" textAnchor="middle">
               {yr}
             </text>
-            {ages.map((row, r) => (
-              <text key={row.name} x={x(i)} y={M.top + plotH + 18 + (r + 1) * AGE_ROW} className="bchart__age" textAnchor="middle">
-                {row.ages[i]}
-              </text>
-            ))}
           </g>
-        ))}
-        {ages.map((row, r) => (
-          <text key={row.name} x={M.left - 10} y={M.top + plotH + 18 + (r + 1) * AGE_ROW} className="bchart__age bchart__age--name" textAnchor="end">
-            {row.name}
-          </text>
         ))}
         {band && <path d={bandPath} className="bchart__band" data-markets />}
         {series
@@ -222,15 +212,15 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
         {reached && indexOfYear(reached.year) >= 0 && (
           <g className="bchart__reached">
             <circle cx={x(indexOfYear(reached.year))} cy={y(reached.value)} r={4.5} />
-            <text x={x(indexOfYear(reached.year)) + 8} y={y(reached.value) + 14}>
+            <text x={Math.max(0, Math.min(x(indexOfYear(reached.year)) + 8, width - reached.label.length * 8))} y={y(reached.value) + 14}>
               {reached.label}
             </text>
           </g>
         )}
         {/* Labels come last so they sit over the lines, each with its halo. */}
-        {markerLayout.map(({ mk, i, flip, row }) => (
+        {markerLayout.map(({ mk, from, row }) => (
           <g key={`${mk.year}-${mk.label}-text`} className={`bchart__marker bchart__marker--${mk.tone ?? "ink"}`}>
-            <text x={flip ? x(i) - 5 : x(i) + 5} y={M.top + 6 + row * 14} textAnchor={flip ? "end" : undefined}>
+            <text x={from} y={M.top + 6 + row * 14}>
               {mk.label}
             </text>
           </g>
@@ -247,7 +237,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
         <rect
           x={M.left}
           y={M.top}
-          width={Math.max(0, plotW)}
+          width={plotW}
           height={Math.max(0, plotH)}
           fill="transparent"
           onPointerMove={onPointer}
@@ -255,8 +245,18 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
           onPointerLeave={() => setHover(null)}
         />
       </svg>
+      {ages.map((row, r) => (
+        <div key={r} className="bchart__ages">
+          <b style={{ minWidth: ageGutter }}>{row.name}</b>
+          <div style={{ width: `calc(100% - ${ageGutter}px)` }}>
+            {xTicks.map(({ yr, i }) => (
+              <span key={yr} style={{ left: x(i) - ageGutter }}>{row.ages[i]}</span>
+            ))}
+          </div>
+        </div>
+      ))}
       {hover !== null && (
-        <div className="bchart__readout" style={readoutLeft ? { right: width - hx + 12 } : { left: hx + 12 }} aria-live="polite">
+        <div className="bchart__readout" style={{ left: readoutLeft, width: readoutWidth }} aria-live="polite">
           <p className="bchart__readout-year">
             {years[hover]}
             {ages.length > 0 && <span> · {ages.map((a) => `${a.name} ${a.ages[hover]}`).join(", ")}</span>}

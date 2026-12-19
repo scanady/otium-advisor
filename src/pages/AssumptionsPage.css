@@ -8,7 +8,7 @@
 .as-inline {
   display: grid;
   gap: 6px;
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
@@ -232,7 +232,7 @@
 
 .as-how dt {
   margin-bottom: 4px;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 650;
   color: var(--ink);
 }

@@ -8,7 +8,7 @@ Go from the sample household to your own plan, then find out what to do next. Ab
 
 ## Before you start
 
-- Otium running: `npm start` from the project folder (see the [README quick start](../README.md#quick-start)). It opens at http://127.0.0.1:5317.
+- Kumiren running: `npm start` from the project folder (see the [README quick start](../README.md#quick-start)). It opens at http://127.0.0.1:5317.
 - Rough figures are fine; you can confirm them against statements later. It helps to have:
   - savings balances (retirement accounts, brokerage, cash) and what you put in each month
   - each person's take-home pay and the age you'd like to stop working
@@ -17,7 +17,7 @@ Go from the sample household to your own plan, then find out what to do next. Ab
 
 ## 1. Start Set up
 
-On first run Otium shows a **Sample household** with a banner: every figure is made up. Click **Set up your plan**.
+On first run Kumiren shows a **Sample household** with a banner: every figure is made up. Click **Set up your plan**.
 
 On **Welcome**, choose **Just me** or **The two of us**. Starting clears the sample and begins a blank plan.
 
@@ -82,11 +82,11 @@ You chose a check-in rhythm (every 3, 6 or 12 months) on the last Set up step. W
 |---|---|
 | "The saved plan has changed since this page opened" | Another window saved, or a backup was restored. Reload the page |
 | A notice listing figures that were replaced with defaults | A saved figure couldn't be used. The notice shows what was saved and what it became; fix it on the page it names |
-| `npm start` stops with "Found another Vite serve process for this project" | Otium is already running. Use its tab at http://127.0.0.1:5317, or stop it (Ctrl+C in its terminal) first |
+| `npm start` stops with "Found another Vite serve process for this project" | Kumiren is already running. Use its tab at http://127.0.0.1:5317, or stop it (Ctrl+C in its terminal) first |
 | You want your old plan back | See [restore a backup](your-data.md#back-up-restore-or-move-your-plan) |
 
 ## Next steps
 
-- [A tour of Otium](tour.md): every page in detail.
+- [A tour of Kumiren](tour.md): every page in detail.
 - [How the model works](how-the-model-works.md): what the numbers are built from, and what isn't modelled.
 - [Your data](your-data.md): where your plan lives, backups and restore.

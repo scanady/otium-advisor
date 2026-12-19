@@ -68,7 +68,7 @@
 }
 
 .ov-hero__sub {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   color: var(--on-hero-2);
 }
 
@@ -79,7 +79,7 @@
 }
 
 .ov-hero__steady {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   color: var(--on-hero-2);
 }
 
@@ -159,7 +159,7 @@
 }
 
 .ov-hero__pct-label {
-  font-size: var(--text-sm);
+  font-size: var(--text-caption);
   color: var(--on-hero-3);
 }
 
@@ -192,7 +192,7 @@
 
 .ov-plan__label .muted {
   font-weight: 500;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
 }
 
 .ov-plan .slider__value {
@@ -273,19 +273,20 @@
 
 .ov-next__text small {
   color: var(--grey);
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
 .ov-next__text b {
   color: var(--ink);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 700;
 }
 
 .ov-next__text span {
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
 }
 
 .ov-steps__h {
@@ -336,7 +337,7 @@
 
 .ov-todos__text small {
   color: var(--grey);
-  font-size: var(--text-xs);
+  font-size: var(--text-note);
 }
 
 .ov-todos li.is-late small {
@@ -397,7 +398,7 @@
 
 .ov-steps__text small {
   color: var(--grey);
-  font-size: var(--text-xs);
+  font-size: var(--text-note);
 }
 
 @media (max-width: 1180px) {

@@ -239,7 +239,7 @@ export function planStore(file: string): Plugin {
             } catch {
               // Falls through to the same refusal as a file that isn't a plan.
             }
-            if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Otium can open.");
+            if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Kumiren can open.");
             const current = await read();
             if (basedOn !== undefined && basedOn !== revisionOf(current)) {
               return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; restoring from here would overwrite it.", { ETag: revisionOf(current) });
@@ -284,5 +284,5 @@ export function planStore(file: string): Plugin {
       }
     });
   };
-  return { name: "otium-plan-store", configureServer: serve, configurePreviewServer: serve };
+  return { name: "kumiren-plan-store", configureServer: serve, configurePreviewServer: serve };
 }
