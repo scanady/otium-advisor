@@ -5,7 +5,7 @@
 .ge-hero {
   position: relative;
   overflow: hidden;
-  padding: 26px 30px 28px;
+  padding: 22px 26px 24px;
   border-radius: var(--radius-lg);
   background: var(--hero);
   color: var(--on-hero);
