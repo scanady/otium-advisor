@@ -612,6 +612,7 @@
 /* ---- The item in focus */
 
 .gd-focus {
+  container: decision / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
@@ -936,6 +937,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+
+.gd-opt__label .tag {
+  white-space: normal;
 }
 
 .gd-opt__label b {
@@ -1720,41 +1725,6 @@
     font-size: var(--text-lg);
   }
 
-  .gd-options {
-    --gd-cols: 22px minmax(0, 1fr);
-  }
-
-  .gd-options__cols {
-    display: none;
-  }
-
-  .gd-opt__figs {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-    gap: 8px 12px;
-  }
-
-  .gd-opt__fig::before {
-    display: block;
-  }
-
-  /* Stacked, a settled row is about twenty lines; the first, about thirty-five. */
-  .gd-opt--wait {
-    min-height: calc(var(--text-base) * 21);
-  }
-
-  .gd-options__cols + .gd-opt--wait {
-    min-height: calc(var(--text-base) * 37);
-  }
-
-  .gd-dials {
-    padding-left: 0;
-  }
-
-  .gd-dial {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .dc-fig {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "name value" "weight weight" "source source" "status status";
@@ -2160,6 +2130,48 @@
 
 .gd-options__cols + .gd-opt--wait {
   min-height: calc(var(--text-base) * 20);
+}
+
+/* Beside the agenda, the decision can be narrower than it is on a phone. */
+@container decision (max-width: 40rem) {
+  .gd-options {
+    --gd-cols: 22px minmax(0, 1fr);
+  }
+
+  .gd-options__cols {
+    display: none;
+  }
+
+  .gd-opt__figs {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 8px 12px;
+  }
+
+  .gd-opt__fig::before {
+    display: block;
+  }
+
+  /* Stacked, a settled row is about twenty lines; the first, about thirty-five. */
+  .gd-opt--wait {
+    min-height: calc(var(--text-base) * 21);
+  }
+
+  .gd-options__cols + .gd-opt--wait {
+    min-height: calc(var(--text-base) * 37);
+  }
+
+  .gd-dials {
+    padding-left: 0;
+  }
+
+  .gd-dial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gd-dock__decide {
+    flex-wrap: wrap;
+  }
 }
 
 .gd-wait {

@@ -138,18 +138,18 @@
   --sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --stretch-display: 112%; /* Mona's wider cut for headings and big figures; reading text stays at 100% */
 
-  /* Use the reader's default size as the body step. Compact text is for labels, not explanations. */
+  /* Scale with the reader's browser settings. Phones use a roomier reading scale below. */
   --text-xs: 0.75rem; /* badges, counts, initials and chart ticks */
   --text-caption: 0.8125rem; /* captions, units, table headings and phone navigation */
-  --text-sm: 0.875rem; /* buttons and field labels */
-  --text-note: 0.9375rem; /* explanations and dense financial rows */
-  --text-base: 1rem; /* body, inputs and navigation */
-  --text-lg: 1.125rem; /* widget titles and small figures */
-  --text-title: 1.3125rem; /* headings and figures that lead a widget */
-  --text-display-s: 1.75rem; /* secondary figures */
-  --text-page: 2rem; /* page titles */
-  --text-display-m: 2.125rem; /* headline figures */
-  --text-display-l: 2.875rem; /* the hero answer */
+  --text-sm: 0.875rem; /* buttons, field labels and sidebar navigation */
+  --text-note: var(--text-sm); /* explanations and dense financial rows */
+  --text-base: 0.9375rem; /* body and inputs */
+  --text-lg: 1rem; /* widget titles and small figures */
+  --text-title: 1.125rem; /* section headings and totals */
+  --text-display-s: 1.5rem; /* secondary figures */
+  --text-page: 1.75rem; /* page titles */
+  --text-display-m: 1.875rem; /* headline figures */
+  --text-display-l: 2.5rem; /* the hero answer */
   --text-code: 1em; /* inline file names and paths */
   --text-glyph: calc(var(--text-display-l) * 1.8); /* the decorative quotation mark, never read */
   --lh-none: 1; /* a lone glyph or percentage in a ring */
@@ -183,8 +183,8 @@
   --shadow-dock: 0 -10px 18px -14px rgb(20 27 74 / 0.2); /* a bar that sticks to the foot of a widget or the screen */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --page-max: 1320px;
-  --gutter: 20px;
-  --pad: 32px;
+  --gutter: 16px;
+  --pad: 28px;
   --sidebar: 248px;
 
   color-scheme: light;
@@ -201,9 +201,13 @@
 /* On phones, explanations and financial rows use the full reading size. */
 @media (max-width: 860px) {
   :root {
-    --text-page: var(--text-display-s);
-    --text-title: 1.25rem;
+    --text-base: 1rem;
     --text-note: var(--text-base);
+    --text-lg: 1.125rem;
+    --text-title: 1.25rem;
+    --text-display-s: 1.75rem;
+    --text-display-m: 2.125rem;
+    --gutter: 20px;
   }
 }
 
@@ -324,6 +328,7 @@
 
 body {
   margin: 0;
+  font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
 
@@ -561,7 +566,7 @@ input {
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   color: var(--nav-text);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
   transition: background-color 140ms ease-out, color 140ms ease-out;
@@ -894,12 +899,12 @@ input {
 
 /** A widget: white, rounded, one job. */
 .sec {
-  --sec-top: 20px; /* the padding, named so a header band can run to the widget's edges */
-  --sec-x: 22px;
+  --sec-top: 18px; /* the padding, named so a header band can run to the widget's edges */
+  --sec-x: 20px;
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: var(--sec-top) var(--sec-x) 22px;
+  padding: var(--sec-top) var(--sec-x) 20px;
 }
 
 .sec__head {
@@ -2529,7 +2534,7 @@ details > summary::-webkit-details-marker {
   padding: 0 14px;
   border-bottom: 2px solid transparent;
   color: var(--grey);
-  font-size: var(--text-base);
+  font-size: var(--text-note);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -2620,7 +2625,7 @@ details > summary::-webkit-details-marker {
   background: none;
   color: var(--nav-text);
   font: inherit;
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
