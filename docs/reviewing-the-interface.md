@@ -10,16 +10,16 @@ underfunded, a check-in half done, very long names…).
 
 There is no `npm run capture`: `puppeteer-core` isn't a dependency, and none is added for this. The recipe below
 is run with the eval `browser` tool (JavaScript cell, Bun), which drives its managed Chromium (`app: "chromium"`). Launching Chrome itself (`app: "/usr/bin/google-chrome-stable"`) works only when no other Chrome is running, so it is not used here.
-It only touches `/tmp/otium-capture/` (the plan file and its backups), `/tmp/otium-review/` (the pictures) and
+It only touches `/tmp/kumiren-capture/` (the plan file and its backups), `/tmp/kumiren-review/` (the pictures) and
 port 5330.
 
-A second recipe further down, *Checks mode*, measures every household instead of photographing it (sideways scroll, tab title, headings, target sizes, text sizes), on its own server (port 5420, `/tmp/otium-checks/`).
+A second recipe further down, *Checks mode*, measures every household instead of photographing it (sideways scroll, tab title, headings, target sizes, text sizes), on its own server (port 5420, `/tmp/kumiren-checks/`).
 
 ### 1. Start the server
 
 ```sh
-mkdir -p /tmp/otium-capture
-PLAN_FILE=/tmp/otium-capture/plan.json npx vite --port 5330 --strictPort --open false --bypass-lock &
+mkdir -p /tmp/kumiren-capture
+PLAN_FILE=/tmp/kumiren-capture/plan.json npx vite --port 5330 --strictPort --open false --bypass-lock &
 ```
 
 (The server reads the plan file on every request, so the recipe swaps households by rewriting it. Never point
@@ -28,7 +28,7 @@ PLAN_FILE=/tmp/otium-capture/plan.json npx vite --port 5330 --strictPort --open 
 ### 2. Run the recipe
 
 Paste the block into an eval cell (`language: js`, `timeout: 3600`). Set `ONLY` to a list of household ids to
-capture a few. It writes `/tmp/otium-review/<household>/<theme>-<width>-<page>.png` and prints a summary, with a
+capture a few. It writes `/tmp/kumiren-review/<household>/<theme>-<width>-<page>.png` and prints a summary, with a
 line for every page that showed `NaN`, the error boundary, an empty page or a console error.
 
 - 1440 wide: every page: overview, goals (each of 4 tabs), money (each of 4 tabs), advice, decide session, one decision
@@ -41,14 +41,14 @@ line for every page that showed `NaN`, the error boundary, an empty page or a co
 ```js
 const ONLY = null; // e.g. ["sample", "retired"]
 const BASE = "http://127.0.0.1:5330";
-const OUT = "/tmp/otium-review";
-const PLAN_FILE = "/tmp/otium-capture/plan.json";
+const OUT = "/tmp/kumiren-review";
+const PLAN_FILE = "/tmp/kumiren-capture/plan.json";
 const THEMES = ["light", "dark"];
 const WIDTHS = [1440, 390];
 const GOALS_TABS = ["words", "built-in", "goals", "legacy"];
 const MONEY_TABS = ["people", "assets", "income", "protection"];
 
-const { HOUSEHOLDS } = await import("/home/sean/_dev/otium-advisor/src/fixtures/households.ts");
+const { HOUSEHOLDS } = await import(`${process.cwd()}/src/fixtures/households.ts`);
 const now = new Date();
 const households = HOUSEHOLDS.filter((h) => !ONLY || ONLY.includes(h.id)).map((h) => ({
   id: h.id,
@@ -93,13 +93,13 @@ for (const h of households) {
             warm,
           );
 
-        /** A fresh page load of this household: plan file rewritten, otium-* storage replaced, then the app opened. */
+        /** A fresh page load of this household: plan file rewritten, kumiren-* storage replaced, then the app opened. */
         const open = async (theme, hash) => {
           await page.goto(`${BASE_URL}/api/plan?load=${++load}`);
           await page.evaluate(
             (theme, storage) => {
-              for (const k of Object.keys(localStorage)) if (k.startsWith("otium-")) localStorage.removeItem(k);
-              localStorage.setItem("otium-theme", theme);
+              for (const k of Object.keys(localStorage)) if (k.startsWith("kumiren-")) localStorage.removeItem(k);
+              localStorage.setItem("kumiren-theme", theme);
               for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
             },
             theme,
@@ -193,7 +193,7 @@ return { ...report, seconds: Math.round((Date.now() - started) / 1000), consoleE
 pkill -f "vite --port 5330"
 ```
 
-Then open the pictures under `/tmp/otium-review/<household>/` (or diff two runs with `tab.diffScreenshot`).
+Then open the pictures under `/tmp/kumiren-review/<household>/` (or diff two runs with `tab.diffScreenshot`).
 
 ## Checks mode: measuring every household instead of looking at it
 
@@ -209,7 +209,7 @@ What each column means (a failure names the page and the element):
 | Column | Passes when |
 |---|---|
 | `scroll` | The page does not scroll sideways: `scrollWidth ≤ clientWidth` on `<html>`. |
-| `title` | `document.title` is `<navigation label> · Otium`, or `<label> · <place> · Otium` inside Decide and Set up. |
+| `title` | `document.title` is `<navigation label> · Kumiren`, or `<label> · <place> · Kumiren` inside Decide and Set up. |
 | `h1` | There is exactly one visible `<h1>`. |
 | `text` | No `NaN`, `undefined`, `Infinity` or `[object Object]` in the page's text, no error boundary, and the page settles within 10 s. |
 | `size` | No interactive control's target is under 24px on either side, or under 44px at 390 wide (at 24px a smaller target passes with the spacing exception of WCAG 2.2 SC 2.5.8: a 24px circle on its centre touches no other control). The target is the control, the label around a visually hidden input, or the control as an absolutely placed `::before`/`::after` enlarges it. Inline links in a sentence are exempt, as the probe exempts them; the controls in `SMALL_OK` are allowed, each with its reason. |
@@ -220,13 +220,13 @@ What each column means (a failure names the page and the element):
 ### Run it
 
 ```sh
-mkdir -p /tmp/otium-checks
-PLAN_FILE=/tmp/otium-checks/plan.json npx vite --port 5420 --strictPort --open false --bypass-lock &
+mkdir -p /tmp/kumiren-checks
+PLAN_FILE=/tmp/kumiren-checks/plan.json npx vite --port 5420 --strictPort --open false --bypass-lock &
 ```
 
 (The same note as in step 1 applies: the headless-browser daemon needs its empty folder to exist.)
 
-Paste the block into an eval cell (`language: js`, `timeout: 3600`). It uses only `/tmp/otium-checks/` and port 5420, never
+Paste the block into an eval cell (`language: js`, `timeout: 3600`). It uses only `/tmp/kumiren-checks/` and port 5420, never
 `data/plan.json`, `.sample/` or the servers on 5317, 5318 and 5319. Set `ONLY` to a list of household ids; set `MAIN_ONLY` to
 `true` for just the seven navigation pages (a fifth of the time). The pages are: overview, the four tabs of goals and of money,
 decide, its first item, explore and questions, years, assumptions, and the nine steps of set-up.
@@ -235,8 +235,8 @@ decide, its first item, explore and questions, years, assumptions, and the nine 
 const ONLY = null; // e.g. ["sample", "retired"]
 const MAIN_ONLY = false; // true: only the seven navigation pages
 const BASE = "http://127.0.0.1:5420";
-const PLAN_FILE = "/tmp/otium-checks/plan.json";
-const REPO = "/home/sean/_dev/otium-advisor";
+const PLAN_FILE = "/tmp/kumiren-checks/plan.json";
+const REPO = process.cwd();
 const PROBE = "/home/sean/.agents/skills/design-ux-application/scripts/page-probe.js";
 const THEMES = ["light", "dark"];
 const WIDTHS = [1440, 390];
@@ -261,8 +261,8 @@ const probe = await Bun.file(PROBE).text();
 const probeSource = probe.replace("window.uxProbe = {", "window.uxProbeParts = { all, shown, describe, accessibleName, INTERACTIVE, text };\n  window.uxProbe = {");
 if (probeSource === probe) throw new Error("page-probe.js no longer has `window.uxProbe = {`: update the replace that exposes its helpers");
 
-// A page: its name in the report, its address, and the pattern its title must match ("Goals · Otium", "Decide · Explore freely · Otium").
-const page = (name, hash, id) => ({ name, hash, title: `^${NAV.find((p) => p.id === id).label}( · [^·]+)? · Otium$` });
+// A page: its name in the report, its address, and the pattern its title must match ("Goals · Kumiren", "Decide · Explore freely · Kumiren").
+const page = (name, hash, id) => ({ name, hash, title: `^${NAV.find((p) => p.id === id).label}( · [^·]+)? · Kumiren$` });
 const pages = NAV.map((p) => page(p.id, p.id, p.id));
 if (!MAIN_ONLY) {
   pages.push(
@@ -318,8 +318,8 @@ for (const h of households) {
             await browserPage.goto(`${a.base}/api/plan?load=${++load}`);
             await browserPage.evaluate(
               (theme, storage) => {
-                for (const k of Object.keys(localStorage)) if (k.startsWith("otium-")) localStorage.removeItem(k);
-                localStorage.setItem("otium-theme", theme);
+                for (const k of Object.keys(localStorage)) if (k.startsWith("kumiren-")) localStorage.removeItem(k);
+                localStorage.setItem("kumiren-theme", theme);
                 for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
               },
               a.theme,
@@ -422,13 +422,12 @@ for (const h of households) {
               } catch {}
             }
             const rootStyle = getComputedStyle(root);
-            const px = (v) => {
-              const plain = /^(-?[\d.]+)px$/.exec(v.trim());
-              if (plain) return +plain[1];
-              const calc = /^calc\(\s*([\d.]+)px\s*\*\s*([\d.]+)\s*\)$/.exec(v.trim());
-              return calc ? +calc[1] * +calc[2] : null;
-            };
-            const scale = [...names].map((n) => px(rootStyle.getPropertyValue(n))).filter((v) => v !== null);
+            const rem = parseFloat(rootStyle.fontSize);
+            const scale = [...names].map((name) => {
+              const value = rootStyle.getPropertyValue(name).trim();
+              const match = /^([\d.]+)rem$/.exec(value);
+              return match ? Number(match[1]) * rem : null;
+            }).filter((size) => size !== null);
             const off = [];
             for (const el of all("body *")) {
               if (!shown(el) || el.closest("code,kbd,samp,pre")) continue;

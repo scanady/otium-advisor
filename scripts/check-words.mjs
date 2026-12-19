@@ -357,7 +357,7 @@ const NOT_WORDS = /^(className|class|id|key|htmlFor|for|href|to|type|role|name|d
 const CODE_LIKE = /^[a-z0-9][a-z0-9_.:/#@=+-]*$/;
 /** Capitalized words that are names: places in the app, laws, products. A button may carry them. */
 const PROPER = new Set(
-  ["Overview", "Goals", "Money", "Decide", "Assumptions", "Year", "Explore", "Setup", "Set", "Settings", "Social", "Security", "Medicare", "Medicaid", "Roth", "IRA", "Otium", "Excel", "CSV", "PDF", "JSON", "HSA", "RMD", "RMDs", "ACA", "FDIC", "AI", "Questions", "Detail", "More", "Print", "US", "USD", "OK"].map((w) => w.toLowerCase()),
+  ["Overview", "Goals", "Money", "Decide", "Assumptions", "Year", "Explore", "Setup", "Set", "Settings", "Social", "Security", "Medicare", "Medicaid", "Roth", "IRA", "Kumiren", "Excel", "CSV", "PDF", "JSON", "HSA", "RMD", "RMDs", "ACA", "FDIC", "AI", "Questions", "Detail", "More", "Print", "US", "USD", "OK"].map((w) => w.toLowerCase()),
 );
 const SMALL = /^(a|an|and|as|at|but|by|for|from|in|into|nor|of|on|or|per|the|to|vs|via|with)$/i;
 const BAD_BUTTON = /^(ok|okay|submit|yes|no)$/i;

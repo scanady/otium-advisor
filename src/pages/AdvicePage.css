@@ -105,7 +105,7 @@
 
 .ad-lead__finding {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 600;
   line-height: var(--lh-snug);
   color: var(--ink);
@@ -125,7 +125,7 @@
 /* Everything else the role has open: a line each, the way into it on Decide. */
 .ad-rest__h {
   margin: 0 0 4px;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: var(--track-caps);
   text-transform: uppercase;

@@ -45,7 +45,7 @@ describe("drafts", () => {
     const a = createDraftStore(storage, () => 0);
     a.set("old", 1, where);
     a.flush();
-    storage.setItem("otium-draft-bad", "{oops");
+    storage.setItem("kumiren-draft-bad", "{oops");
     const later = createDraftStore(storage, () => 31 * 86_400_000);
     expect(later.all()).toEqual([]);
     expect(storage.raw.size).toBe(0);

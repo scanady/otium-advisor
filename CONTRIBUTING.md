@@ -53,8 +53,8 @@ Format: `type(scope): short description`  ([Conventional Commits](https://www.co
 ## Development Setup
 
 ```bash
-git clone https://github.com/scanady/otium-advisor.git
-cd otium-advisor
+git clone https://github.com/scanady/otium-advisor.git kumiren
+cd kumiren
 npm install
 npm run sample     # develop against the made-up household, never your own plan
 ```
@@ -69,7 +69,7 @@ npm run check:format
 
 All tests must pass. New features must include tests.
 
-More: [Developing Otium](docs/development.md), [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md).
+More: [Developing Kumiren](docs/development.md), [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md).
 
 ## Questions?
 

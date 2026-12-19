@@ -4,7 +4,7 @@ import { isoDay } from "../figures";
 import { NOTHING_PARKED, type Parked } from "./agenda";
 
 /** Kept in this browser only, like the ticks beside a question: it is how the household has arranged its agenda, not part of the plan. */
-export const PARKED_KEY = "otium-agenda";
+export const PARKED_KEY = "kumiren-agenda";
 
 const without = <T,>(rec: Record<string, T>, id: string): Record<string, T> => Object.fromEntries(Object.entries(rec).filter(([k]) => k !== id));
 

@@ -8,8 +8,8 @@ import { useSyncExternalStore } from "react";
  */
 export type Theme = "system" | "light" | "dark";
 
-const THEME_KEY = "otium-theme";
-const EVENT = "otium-appearance";
+const THEME_KEY = "kumiren-theme";
+const EVENT = "kumiren-appearance";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export const parseTheme = (v: string | null): Theme => (v === "light" || v === "dark" ? v : "system");

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { normalizePlan, type Plan } from "../../../plan";
 
-export const DRAFT_KEY = "otium-checkin-draft";
+export const DRAFT_KEY = "kumiren-checkin-draft";
 /** A half-finished check-in older than this (since it was last touched) starts over. */
 export const STALE_MS = 30 * 86_400_000;
 

@@ -1,5 +1,5 @@
 /**
- * The words Otium uses, one for each idea a person sees: what it is called, what it means, and what it must not be
+ * The words Kumiren uses, one for each idea a person sees: what it is called, what it means, and what it must not be
  * called. Every screen, message, event label and document is written from this table (DESIGN.md, Words). A new
  * concept gets its row here before the first screen that uses it.
  *
@@ -51,7 +51,7 @@ export const GLOSSARY = {
   warningLine: {
     say: "warning line",
     means:
-      "a balance for each year to hold your nest egg against. On or above it you're on or near your plan; under it you're on course for a worse market. It is the balance a quarter of the market runs fall below that year, held between a worse market and your plan. Otium checks it at each check-in.",
+      "a balance for each year to hold your nest egg against. On or above it you're on or near your plan; under it you're on course for a worse market. It is the balance a quarter of the market runs fall below that year, held between a worse market and your plan. Kumiren checks it at each check-in.",
     never: ["tripwire", "alarm line", "red line"],
   },
   cutOrder: {
@@ -189,7 +189,7 @@ export const GLOSSARY = {
   },
   sampleHousehold: {
     say: "sample household",
-    means: "the made-up household Otium opens on. Every figure is made up.",
+    means: "the made-up household Kumiren opens on. Every figure is made up.",
     never: ["demo", "example data", "dummy data", "test data"],
   },
   checkIn: {
@@ -204,7 +204,7 @@ export const GLOSSARY = {
   },
   handled: {
     say: "handled",
-    means: "you have already dealt with it outside Otium; nothing is changed in the plan. The button says what you did, in the reminder's own words (\"We've set up a cash reserve\"), or \"We've dealt with this\".",
+    means: "you have already dealt with it outside Kumiren; nothing is changed in the plan. The button says what you did, in the reminder's own words (\"We've set up a cash reserve\"), or \"We've dealt with this\".",
     never: ["dismissed", "resolved", "ignored", "skipped", "done"],
   },
   notNow: {
@@ -224,12 +224,12 @@ export const GLOSSARY = {
   },
   advisor: {
     say: "the advisor",
-    means: "Otium's own suggestions: rules worked out on your plan, with the reason for each. It never sees anything outside your plan.",
+    means: "Kumiren's own suggestions: rules worked out on your plan, with the reason for each. It never sees anything outside your plan.",
     never: ["the AI", "the assistant", "the algorithm", "the bot", "the engine"],
   },
   professional: {
     say: "professional",
-    means: "a person who can help: a fee-only planner, a tax advisor, an estate attorney, an insurance broker. Never called \"advisor\", which is Otium's own.",
+    means: "a person who can help: a fee-only planner, a tax advisor, an estate attorney, an insurance broker. Never called \"advisor\", which is Kumiren's own.",
     never: ["financial advisor (for a person)", "your advisor", "expert", "consultant"],
   },
 
@@ -253,7 +253,7 @@ export const GLOSSARY = {
   // Where things are kept.
   thisComputer: {
     say: "this computer",
-    means: "where the plan file is: the Otium folder. Nothing leaves it. A few things are kept in this browser, and never in the plan.",
+    means: "where the plan file is: the Kumiren folder. Nothing leaves it. A few things are kept in this browser, and never in the plan.",
     never: ["this machine", "locally", "on-device", "offline", "the cloud", "server"],
   },
 } as const satisfies Record<string, Term>;

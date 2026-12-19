@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       <div className="boot" role="alert">
         <div>
           <p>Something went wrong, and this page couldn't be shown.</p>
-          <p>Your last saved plan is safe in the Otium folder; nothing was changed or deleted. Reload the page to try again.</p>
+          <p>Your last saved plan is safe in the Kumiren folder; nothing was changed or deleted. Reload the page to try again.</p>
           <button type="button" className="btn" onClick={() => location.reload()}>
             Reload the page
           </button>

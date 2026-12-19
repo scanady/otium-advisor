@@ -114,12 +114,12 @@
 .as-figure i {
   display: block;
   font-style: normal;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--grey);
 }
 
 .as-vals b {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 700;
   letter-spacing: var(--track-title);
   text-wrap: balance;

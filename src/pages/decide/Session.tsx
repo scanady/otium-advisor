@@ -74,7 +74,7 @@ export function Session(props: ExploreProps) {
 
   // The tab names the moment, as it names every place.
   useEffect(() => {
-    if (recorded) document.title = "Check-in recorded · Otium";
+    if (recorded) document.title = "Check-in recorded · Kumiren";
   }, [recorded]);
 
   // Undo puts the session back as it was: the count, the shelf, the banner, and the view returns to the item.

@@ -407,8 +407,8 @@ export function AutoName({ value, auto, onChange, thing }: AutoNameProps) {
 
 export type Period = "month" | "year";
 
-const PERIOD_KEY = "otium-amount-period";
-const PERIOD_EVENT = "otium-amount-period";
+const PERIOD_KEY = "kumiren-amount-period";
+const PERIOD_EVENT = "kumiren-amount-period";
 
 /**
  * Whether the household prefers to type recurring amounts per month or per year. A UI

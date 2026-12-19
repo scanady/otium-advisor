@@ -43,10 +43,10 @@ describe("the saver", () => {
     saver.save(named("a"));
     saver.flush();
     expect(t.sent).toEqual(["a"]);
-    t.open[0].fail("Couldn't reach Otium to save.");
+    t.open[0].fail("Couldn't reach Kumiren to save.");
     await vi.advanceTimersByTimeAsync(0);
     expect(saver.failed).toBe(true);
-    expect(reports.at(-1)).toEqual({ state: "error", message: "Couldn't reach Otium to save." });
+    expect(reports.at(-1)).toEqual({ state: "error", message: "Couldn't reach Kumiren to save." });
     saver.flush();
     expect(t.sent).toEqual(["a", "a"]);
     t.open[1].ok();
@@ -86,8 +86,8 @@ describe("flushing the saver", () => {
 
 describe("a downloaded copy of the plan", () => {
   it("is named by the local date", () => {
-    expect(planCopyName(new Date(2026, 0, 5, 23, 59))).toBe("otium-plan-2026-01-05.json");
-    expect(planCopyName(new Date(2026, 11, 25))).toBe("otium-plan-2026-12-25.json");
+    expect(planCopyName(new Date(2026, 0, 5, 23, 59))).toBe("kumiren-plan-2026-01-05.json");
+    expect(planCopyName(new Date(2026, 11, 25))).toBe("kumiren-plan-2026-12-25.json");
   });
 });
 

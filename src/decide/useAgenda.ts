@@ -12,7 +12,7 @@ import { markDone, unmarkDone } from "./progress";
 import { stableView, type Said } from "./stableView";
 import { useParking, type Parking } from "./parking";
 
-const HELD_KEY = "otium-agenda-now";
+const HELD_KEY = "kumiren-agenda-now";
 
 function loadHeld(): string[] {
   try {

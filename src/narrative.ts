@@ -251,7 +251,7 @@ export function warningSentence(r: Result): string | null {
   const free = yearOfMonth(r.timeline.freedom);
   const gap = c.year - free;
   const when = r.timeline.freedom <= r.timeline.start ? ", two years from now" : gap > 0 ? `, ${gap === 1 ? "a year" : `${gap} years`} into freedom` : "";
-  return `If the nest egg is under ${estimate(c.amount)} in ${c.year}${when}, you're tracking a worse market. Otium checks this at each check-in.`;
+  return `If the nest egg is under ${estimate(c.amount)} in ${c.year}${when}, you're tracking a worse market. Kumiren checks this at each check-in.`;
 }
 
 /**

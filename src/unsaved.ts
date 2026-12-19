@@ -11,7 +11,7 @@ import { isBlankPlan, normalizePlanReporting, type Plan } from "./plan";
  * only put back whole when the file is still the one it was made from; otherwise only what it changed is applied.
  */
 
-const KEY = "otium-unsaved-plan";
+const KEY = "kumiren-unsaved-plan";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

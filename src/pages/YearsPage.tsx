@@ -18,6 +18,18 @@ import "./YearsPage.css";
 type Filter = "all" | "events";
 type Column = "builtIn" | "assets" | "bad" | "nominal";
 
+// Sticky headings need visible overflow, but only when all selected columns fit.
+function watchTableWidth(table: HTMLTableElement | null) {
+  if (!table) return;
+  const region = table.parentElement!;
+  const observer = new ResizeObserver(() => {
+    region.classList.toggle("yr-scroll--fits", table.offsetWidth <= region.clientWidth);
+  });
+  observer.observe(region);
+  observer.observe(table);
+  return () => observer.disconnect();
+}
+
 /** Columns that can be shown or hidden. The rest are always there. */
 const COLUMN_OPTIONS: { id: Column; label: string }[] = [
   { id: "builtIn", label: "Built-in costs" },
@@ -319,7 +331,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           ))}
         </ul>
         <div className="yr-scroll" role="region" aria-label="Every year of the plan" tabIndex={0}>
-          <table className="table yr-table">
+          <table ref={watchTableWidth} className="table yr-table">
             <thead>
               <tr>
                 <th scope="col" className="yr-year">

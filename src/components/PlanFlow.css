@@ -13,7 +13,7 @@
 
 .pflow__story {
   margin-bottom: 6px;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   color: var(--ink);
   font-weight: 550;
 }
@@ -207,7 +207,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-xs);
+  font-size: var(--text-caption);
   color: var(--text);
 }
 
@@ -240,7 +240,7 @@
 }
 
 .pflow__focus {
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
@@ -343,7 +343,7 @@
 
 .pflow-list__funded {
   grid-column: 1;
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   color: var(--grey);
 }
 
@@ -384,7 +384,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
 }
 
 .pflow-list__items .pflow-list__name {
@@ -393,7 +393,7 @@
 }
 
 .pflow-list__items .pflow-list__value {
-  font-size: var(--text-sm);
+  font-size: var(--text-note);
   font-weight: 600;
   color: var(--text);
 }

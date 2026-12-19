@@ -26,7 +26,7 @@ export function readPlanFile(text: string): OpenedPlan {
   }
   const version = typeof saved === "object" && saved !== null && "version" in saved ? saved.version : undefined;
   // Version 2 files are brought up to date by normalizePlan.
-  if (version !== 2 && version !== 3) throw new Error(`${FILE} was saved by a different version of Otium, so it wasn't opened or changed. Move it aside to start fresh.`);
+  if (version !== 2 && version !== 3) throw new Error(`${FILE} was saved by a different version of Kumiren, so it wasn't opened or changed. Move it aside to start fresh.`);
   try {
     return normalizePlanReporting(saved);
   } catch (err) {
@@ -35,7 +35,7 @@ export function readPlanFile(text: string): OpenedPlan {
 }
 
 /** The message of a save that never reached the server, so the page can say the server isn't running rather than blame the folder. */
-export const UNREACHABLE_SAVE = "Couldn't reach Otium to save. Is it still running?";
+export const UNREACHABLE_SAVE = "Couldn't reach Kumiren to save. Is it still running?";
 
 /** The revision of the file as this page last saw it; a save says it was based on that one. */
 let revision: string | null = null;
@@ -49,11 +49,11 @@ export async function openPlan(): Promise<OpenedPlan | null> {
   try {
     res = await fetch("/api/plan");
   } catch {
-    throw new Error(`Couldn't reach Otium to open ${FILE}. Is it still running?`);
+    throw new Error(`Couldn't reach Kumiren to open ${FILE}. Is it still running?`);
   }
   revision = res.headers.get("ETag");
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Couldn't open ${FILE}. Reload the page, and if it happens again check that the Otium folder can be read.`);
+  if (!res.ok) throw new Error(`Couldn't open ${FILE}. Reload the page, and if it happens again check that the Kumiren folder can be read.`);
   return readPlanFile(await res.text());
 }
 
@@ -73,7 +73,7 @@ export async function putPlan(body: string): Promise<void> {
   } catch {
     throw new Error(UNREACHABLE_SAVE);
   }
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Couldn't save ${FILE}. Check the Otium folder can be written to.`);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Couldn't save ${FILE}. Check the Kumiren folder can be written to.`);
   revision = res.headers.get("ETag") ?? revision;
 }
 
@@ -86,7 +86,7 @@ export interface PlanBackup {
 }
 
 export interface PlanInfo {
-  /** Where the plan file is, from the Otium folder. */
+  /** Where the plan file is, from the Kumiren folder. */
   file: string;
   /** Newest first. */
   backups: PlanBackup[];
@@ -98,7 +98,7 @@ export async function getPlanInfo(): Promise<PlanInfo> {
   try {
     res = await fetch("/api/plan/info");
   } catch {
-    throw new Error("Couldn't reach Otium. Is it still running?");
+    throw new Error("Couldn't reach Kumiren. Is it still running?");
   }
   if (!res.ok) throw new Error("Couldn't read the list of copies. Reload the page and try again.");
   return res.json();
@@ -117,19 +117,19 @@ export async function restoreBackup(name: string): Promise<OpenedPlan> {
       body: JSON.stringify({ name }),
     });
   } catch {
-    throw new Error("Couldn't reach Otium. Is it still running?");
+    throw new Error("Couldn't reach Kumiren. Is it still running?");
   }
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't restore that copy. Check the Otium folder can be written to.");
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't restore that copy. Check the Kumiren folder can be written to.");
   revision = res.headers.get("ETag") ?? revision;
   const opened = await openPlan();
   if (!opened) throw new Error(`Couldn't open ${FILE} after restoring it.`);
   return opened;
 }
 
-/** The name a downloaded copy of the plan gets: otium-plan-2026-12-01.json (the local date). */
+/** The name a downloaded copy of the plan gets: kumiren-plan-2026-12-01.json (the local date). */
 export function planCopyName(day: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
-  return `otium-plan-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.json`;
+  return `kumiren-plan-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.json`;
 }
 
 export type SaveReport = { state: "saving" | "saved" } | { state: "error"; message: string };

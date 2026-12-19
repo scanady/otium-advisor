@@ -1,10 +1,12 @@
-# Product
+# Kumiren
+
+Build your plan together. Refine it as life changes.
 
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
 
-web
+Web. Planned domains: `kumiren.smolderlabs.com` for development and `kumiren.com` for production. The current local server is not for public deployment.
 
 ## Stack
 
@@ -32,7 +34,7 @@ Success: the couple can change a goal or a decision and immediately see what it 
 
 ## The freedom answer
 
-Otium plans a **freedom period**, not a retirement: built-in costs and needs, the wants that make it the life described, what you leave, and wishes if things go well. It answers two questions, each in its own place:
+Kumiren plans a **freedom period**, not a retirement: built-in costs and needs, the wants that make it the life described, what you leave, and wishes if things go well. It answers two questions, each in its own place:
 
 1. **Is our freedom funded?** On the household's assumptions (Cautious, Middle or Optimistic, or their own figures) applied every year, today's steady path. The ring and one sentence: "Freedom funded." or "Freedom 53% funded. Wants are cut (…)". Coverage.
 2. **If things go differently, what happens, how would we see it coming, and what can we do now?** The 1,000 seeded market runs that swing around those same assumptions. The preset only sets the planned path, so Cautious plus a worse market is doubly cautious, as those households chose. The section shows the nest egg year by year on three paths (your plan, a worse market, a better market) with freedom, where a worse market starts cutting and a **warning line** marked: a balance for each year, on or above which you're on or near your plan and under which you're on course for a worse market (the balance a quarter of the runs fall below, held between the worse market and the plan; each check-in compares today's nest egg with it). Beneath it: one line per path naming only what differs from the plan, "How you'd see it coming", "What you can do now" (up to three moves the advisor prices, ranked by what they do in the worse market) and the chance that needs last to the end against the household's bar.

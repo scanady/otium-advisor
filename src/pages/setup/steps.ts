@@ -16,7 +16,7 @@ export type SetupStepId = (typeof SETUP_STEPS)[number]["id"];
 /** Position of a step by its address segment, or -1. */
 export const setupStepIndex = (id: string | null | undefined): number => SETUP_STEPS.findIndex((s) => s.id === id);
 
-const STEP_KEY = "otium-setup-step";
+const STEP_KEY = "kumiren-setup-step";
 
 /** Where the household left off, for a link to Set up that names no step. A convenience: the plan itself is saved by every edit. */
 export function resumeStep(): number {
