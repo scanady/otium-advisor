@@ -15,7 +15,13 @@ export function syncTotals(s: Savings): Savings {
 
 /** Updates savings and keeps the totals in step. */
 export function setSavings(plan: Plan, f: (s: Savings) => Savings): Plan {
-  return { ...plan, savings: syncTotals(f(plan.savings)) };
+  const next = syncTotals(f(plan.savings));
+  // Typing what you save now says what happens today: a change still waiting to be put in place is no longer waiting.
+  if (next.confirmedContribution !== undefined && Math.abs(next.monthlyContribution - plan.savings.monthlyContribution) >= 0.005) {
+    const { confirmedContribution: _waiting, ...confirmed } = next;
+    return { ...plan, savings: confirmed };
+  }
+  return { ...plan, savings: next };
 }
 
 export function newAccount(kind: AccountKind, owner: Account["owner"] = 0, balance = 0): Account {

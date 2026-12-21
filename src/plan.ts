@@ -299,12 +299,29 @@ export interface Savings {
   balance: number;
   /** Total saved each month (with matches); derived from accounts when those are used. */
   monthlyContribution: number;
+  /**
+   * What the household has seen go into savings each month, when the plan assumes more or less than that: set when a decision
+   * changes the saving, cleared once someone says what they save now. Absent: the plan's saving is what happens today.
+   */
+  confirmedContribution?: number;
   detail: SavingsDetail;
   groups: { retirement: number; brokerage: number; cash: number };
   accounts: Account[];
 }
 
 export const emptySavings = (): Savings => ({ balance: 0, monthlyContribution: 0, detail: "accounts", groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] });
+
+/** The monthly saving the household has confirmed, which is the plan's own unless a decision has changed it and nobody has yet seen the change. */
+export const confirmedSaving = (p: Pick<Plan, "savings">): number => p.savings.confirmedContribution ?? p.savings.monthlyContribution;
+
+/** The saving seen going in: the plan's own saving is what happens today. */
+export function confirmSaving(p: Plan): Plan {
+  const { confirmedContribution: _seen, ...savings } = p.savings;
+  return { ...p, savings };
+}
+
+/** What the plan assumes each month beyond what is confirmed: positive for a rise still to put in place, negative for a cut. */
+export const unconfirmedSaving = (p: Pick<Plan, "savings">): number => p.savings.monthlyContribution - confirmedSaving(p);
 
 /** Things you own beyond your savings: they turn into cash only when sold. */
 export type AssetKind = "home" | "property" | "business" | "other";
@@ -993,7 +1010,10 @@ function cleanSavings(v: unknown, n: number): Savings {
   // The totals follow the groups or accounts, as accounts.ts keeps them after every edit; with none to add up, the file's own stand.
   const balance = (detail === "groups" ? groups.retirement + groups.brokerage + groups.cash : detail === "accounts" ? accounts.reduce((a, x) => a + x.balance, 0) : 0) || num(w, r, "balance", 0);
   const monthlyContribution = (detail === "accounts" ? accounts.reduce((a, x) => a + x.monthlyContribution + x.employerMatch, 0) : 0) || num(w, r, "monthlyContribution", 0);
-  return { ...r, detail, balance, monthlyContribution, groups, accounts };
+  const given = r.confirmedContribution;
+  const confirmedContribution = typeof given === "number" && Number.isFinite(given) && given >= 0 && Math.abs(given - monthlyContribution) >= 0.5 ? given : undefined;
+  const { confirmedContribution: _unchecked, ...rest } = r;
+  return { ...rest, detail, balance, monthlyContribution, groups, accounts, ...(confirmedContribution === undefined ? {} : { confirmedContribution }) };
 }
 
 function cleanIncome(r: Raw, n: number, people: Person[]): IncomeStream[] {

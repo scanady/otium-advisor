@@ -7,7 +7,7 @@ import { figureStatus } from "../figures";
 import { ageLabel, chanceChange, chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, points, savingNeeded, signed } from "../format";
 import { assumptionsName, DEFINITIONS, planHasRoomToSpare, type Segment } from "../narrative";
 import { nameOf } from "../people";
-import { hasPricedGoal, type Plan } from "../plan";
+import { confirmedSaving, hasPricedGoal, type Plan } from "../plan";
 import type { Sensitivity } from "../sensitivities";
 import { useDrivers } from "../useDrivers";
 import { Ring } from "./viz";
@@ -324,7 +324,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
           <span className="outcome__value">
             {begun ? "Not needed" : result.requiredMonthly === null ? "—" : savingNeeded(result.requiredMonthly)}
             {/* What is being saved now, beside what is needed: after a decision saves more than the least that funds the core, the two differ and the words say why. */}
-            {!begun && result.requiredMonthly !== null && <small> saving {money(plan.savings.monthlyContribution)} now</small>}
+            {!begun && result.requiredMonthly !== null && <small> saving {money(confirmedSaving(plan))} now</small>}
           </span>
         ) : (
           add

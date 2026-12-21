@@ -140,7 +140,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
     pane = Checkin ? <Checkin plan={plan} update={update} today={today} nextTitle={next?.title} onDone={() => onMove("done")} /> : null;
   } else if (item.id === GOALS_ID && item.views) {
     docked = true;
-    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} update={update} hrefOf={hrefOf} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
+    pane = <GoalsPane key={`goals:${item.views.length}`} item={item} plan={plan} result={result} update={update} hrefOf={hrefOf} today={today} checked={checked} onToggle={onToggle} onDecided={(chose) => onMove("decided", undefined, chose)} actions={actions} />;
   } else if (item.kind === "decision" && item.view) {
     docked = true;
     const key = item.view.decision.key;

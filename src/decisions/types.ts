@@ -20,6 +20,8 @@ export interface Option {
   /** Set on an option that spends less on goals: the list keeps one in sight, so spending is weighed beside date and saving. */
   lever?: "spending";
   label: string;
+  /** What choosing this means in the household's own terms ("Work longer to keep your goals"), said before its figures. */
+  lead?: string;
   detail: string;
   /** The plan with this option taken; omitted when it changes no figure (only actions follow). */
   apply?: (plan: Plan) => Plan;
@@ -27,6 +29,8 @@ export interface Option {
   current?: boolean;
   /** Said alongside the recommendation when this option is the one recommended. */
   caveat?: string;
+  /** A saving this option asks for that the household has not yet seen going in: said whenever the option is on the table. */
+  confirm?: string;
   /** Why this option can't be the recommendation (e.g. more saving than the most you could manage). */
   ruledOut?: string;
   /** More saving than today while the most you could save is not known: feasibility is unknown, so it can't be the recommendation until that is said. */

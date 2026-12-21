@@ -426,7 +426,8 @@ export function App() {
   // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
   const live = plan && result && agenda ? { plan, result, agenda } : null;
   const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save } : null;
-  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore");
+  // Where partners write separately, before the figures get involved, the summary strip waits.
+  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !(page === "goals" && section === "words");
   const review = reviewNow;
   // A check-in with some steps done is resumed, not started: the sidebar card says so and how far it is.
   const checkinSteps = agenda?.checkin ?? [];

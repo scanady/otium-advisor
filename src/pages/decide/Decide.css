@@ -2211,3 +2211,28 @@
   font-weight: 600;
   color: var(--ink);
 }
+
+.gd-impact {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gd-others > summary {
+  width: fit-content;
+  margin-top: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+
+.gd-others > .gd-goals {
+  margin-top: 8px;
+}
+
+.gd-opt__exact {
+  color: var(--ink-soft, var(--grey));
+}
