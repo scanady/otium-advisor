@@ -566,14 +566,16 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                       <input type="radio" name={`gd-${d.key}`} value={o.id} checked={picked === o.id} onChange={() => setChoice(o.id)} />
                       <span className="gd-opt__main">
                         <span className="gd-opt__label">
-                          <b>{o.label}</b>
+                          <b>{o.lead ?? o.label}</b>
                           {o.current && <span className="tag">Now</span>}
                           {advice.recommended === o.id && <span className="tag gd-tag--rec">Advisor suggests</span>}
                           {shortfall?.compromise === o.id && <span className="tag gd-tag--short">Best compromise</span>}
                         </span>
+                        {o.lead && <span className="note gd-opt__exact">{o.label}</span>}
                         {detail && <span className="note">{detail}</span>}
                         {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                         {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
+                        {o.confirm && <span className="note gd-opt__out">{o.confirm}</span>}
                         {advice.recommended === o.id && o.caveat && <span className="note gd-opt__out">{o.caveat}</span>}
                         {picked === o.id && changes.length > 0 && (
                           <span className="note gd-opt__changes">

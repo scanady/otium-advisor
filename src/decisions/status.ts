@@ -1,7 +1,7 @@
 import { describeChanges } from "../changes";
 import { blocking, isoDay, type Check } from "../figures";
 import { dateMonthLong, duration } from "../format";
-import { newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "../plan";
+import { confirmedSaving, newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "../plan";
 import { buildContext } from "./context";
 import { meetsBars } from "./answer";
 import { latestRecord } from "./records";
@@ -99,6 +99,20 @@ export const heldUp = (s: Status) => s.checks.length > 0 || s.waitingOn.length >
 /** Undecided, or decided and worth another look. Whether it's held up doesn't matter: gates only advise. */
 export const isOpen = (s: Status) => !s.record || s.revisit.length > 0;
 
+/**
+ * A decision that changes the monthly saving agrees to it: the money is not yet seen going in. Keep what was confirmed
+ * before, so the plan says how much of its saving is still to put in place, and the ceiling doesn't rise with it.
+ */
+function withConfirmedSaving(before: Plan, after: Plan): Plan {
+  const to = after.savings.monthlyContribution;
+  if (Math.abs(to - before.savings.monthlyContribution) < 0.5) return after;
+  const confirmed = confirmedSaving(before);
+  const savings = { ...after.savings };
+  if (Math.abs(to - confirmed) < 0.5) delete savings.confirmedContribution;
+  else savings.confirmedContribution = confirmed;
+  return { ...after, savings };
+}
+
 /** Applies the chosen option and records the decision with its actions. */
 export function recordDecision(
   plan: Plan,
@@ -107,7 +121,7 @@ export function recordDecision(
   entry: { agreed: boolean[]; note: string; advice: Advice; metrics: DecisionMetrics | null },
   today: Date,
 ): Plan {
-  const next = choice.apply ? choice.apply(plan) : plan;
+  const next = choice.apply ? withConfirmedSaving(plan, choice.apply(plan)) : plan;
   const day = (days: number) => {
     const t = new Date(today);
     t.setDate(t.getDate() + days);

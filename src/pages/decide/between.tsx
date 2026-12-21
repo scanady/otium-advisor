@@ -74,7 +74,7 @@ function freedomDate(plan: Plan, result: Result, today: Date): Between | null {
     label: (d) => `Freedom in ${monthLabel(freedom + d.months)}, saving ${money(d.saving)} a month`,
     actions: (d) =>
       Math.abs(d.saving - contribution) >= 50
-        ? [{ text: `${d.saving > contribution ? "Raise" : "Lower"} saving to ${money(d.saving)} a month: payroll contributions and automatic transfers`, who: "you", dueDays: 30 }]
+        ? [{ text: `${d.saving > contribution ? "Raise" : "Lower"} saving to ${money(d.saving)} a month: payroll contributions and automatic transfers, then check the next statement`, who: "you", dueDays: 30 }]
         : [],
   };
 }

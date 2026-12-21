@@ -12,7 +12,7 @@ import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "../en
 import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded } from "../format";
 import { initial, nameOf, youAll } from "../people";
 import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "../narrative";
-import { hasPricedGoal, isBlankPlan, type Plan } from "../plan";
+import { confirmedSaving, confirmSaving, hasPricedGoal, isBlankPlan, unconfirmedSaving, type Plan } from "../plan";
 import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
 import { patchDraft, readDraft } from "./decide/checkin/draft";
@@ -285,6 +285,14 @@ function Steps({
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}
+      {part !== "rest" && ready && unconfirmedSaving(plan) >= 1 && (
+        <p className="note ov-saving" role="status">
+          The plan assumes {money(plan.savings.monthlyContribution)} a month saved; {money(confirmedSaving(plan))} is what you've confirmed. Check the next statement, then confirm it or say what you save now on Money.{" "}
+          <button type="button" className="btn btn--line btn--sm" onClick={() => update(confirmSaving, { undo: "Saving confirmed" })}>
+            It's going in
+          </button>
+        </p>
+      )}
 
       {todos.length > 0 && (
         <>
@@ -466,6 +474,7 @@ export function OverviewPage(props: PageProps) {
           openWhatIf={explore}
         />
       </div>
+      {!checkinOn && <Steps {...next} part="lead" />}
 
       <div className="grid ov-stats">
         <section className="sec ov-stat ov-stat--egg" aria-labelledby="ov-egg">
@@ -505,7 +514,7 @@ export function OverviewPage(props: PageProps) {
 
       {priced && <DifferentPaths plan={dirty ? draft : plan} movePlan={plan} result={r} advisor={props.advisor} today={today} />}
 
-      <Steps {...next} part={checkinOn ? "rest" : "all"} />
+      <Steps {...next} part="rest" />
 
       <p className="note ov-more">
         Where the money comes from and how the nest egg grows: <a href="#/years/picture">the picture, year by year</a>

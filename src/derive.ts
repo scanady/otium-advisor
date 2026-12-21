@@ -1,6 +1,6 @@
 import { monthOf, retireMonth } from "./engine";
 import { followSources } from "./figures";
-import type { Asset, Objective, Plan } from "./plan";
+import { confirmedSaving, type Asset, type Objective, type Plan } from "./plan";
 import { standardDeduction } from "./tax";
 import { withAutoTax } from "./taxplan";
 
@@ -45,7 +45,8 @@ export function suggestedMaxSaving(plan: Plan, today: Date): number | null {
   const earners = working(plan, today);
   if (!earners.length || earners.some((p) => p.workIncome <= 0)) return null;
   const monthlyPay = earners.reduce((s, p) => s + p.workIncome, 0) / 12;
-  return Math.round((plan.savings.monthlyContribution + SAVING_HEADROOM * monthlyPay) / 50) * 50;
+  // From what is confirmed, never from an increase that is only agreed: an unmade change can't raise its own ceiling.
+  return Math.round((confirmedSaving(plan) + SAVING_HEADROOM * monthlyPay) / 50) * 50;
 }
 
 function withSavingCap(prev: Plan, plan: Plan, today: Date, replaced: boolean): Plan {

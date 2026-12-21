@@ -6,7 +6,7 @@ import { goalChanges, leaveOut, r2, trimWants, withMonthlySaving } from "./helpe
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { MOST_TRIM, trimGoals } from "./reach";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
-import type { Objective, Plan } from "../plan";
+import { confirmedSaving, type Objective, type Plan } from "../plan";
 
 /**
  * The freedom decision's advice. A household that already meets both bars keeps what it has, unless another option that
@@ -217,7 +217,7 @@ function decide(ctx: DecisionContext): Decision[] {
       caveat: shift > 0 ? `That's ${duration(shift)} more work for each of you.` : undefined,
     });
   }
-  const savingAction = (to: number): OptionAction => ({ text: `${to > contribution ? "Raise" : "Lower"} saving to ${estimate(to)} a month: payroll contributions and automatic transfers`, who: "you", dueDays: 30 });
+  const savingAction = (to: number): OptionAction => ({ text: `${to > contribution ? "Raise" : "Lower"} saving to ${estimate(to)} a month: payroll contributions and automatic transfers, then check the next statement`, who: "you", dueDays: 30 });
   // Pay is known only when every one of you still working has given take-home pay.
   const takeHome = working.length && working.every((p) => p.workIncome > 0) ? working.reduce((s, p) => s + p.workIncome, 0) / 12 : null;
   /** Why saving this much can't be the recommendation, when it can't. */
@@ -380,6 +380,26 @@ function decide(ctx: DecisionContext): Decision[] {
   }
   if (working.length && !freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
     freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: withStopAges("Each of you works a year more, at today's saving", plan, shiftRetirement(plan, 12, today)), apply: (p) => shiftRetirement(p, 12, today) });
+  }
+  // Said in the household's terms before the figures, and what an option asks for beyond the saving anyone has seen.
+  const shiftNow = r.earliestFreedom === null ? 0 : r.earliestFreedom - t.freedom;
+  const leads: Record<string, string> = {
+    date: shiftNow < 0 ? "Stop sooner and fund everything at today's saving" : "Work longer to fund everything at today's saving",
+    saving: "Save more to keep your date",
+    stretch: "Save as much as you can and move the date",
+    "safe-date": "Work longer for a plan that holds in a worse market",
+    "safe-saving": "Save more to keep your date and make it hold in a worse market",
+    "safe-trim": "Spend less on every goal to keep your date",
+    "trim-wants": "Spend less on wants to keep your date",
+    "leave-wants": "Leave out the wants to keep your date",
+    "trim-stretch": "Spend less on wants, save more, and move the date",
+    later: "Work one more year",
+  };
+  const seen = confirmedSaving(plan);
+  for (const o of freedomOptions) {
+    o.lead = o.current ? "Keep your date and today's plan" : o.id === "leave-goal" ? `Leave out ${spend?.goal?.name.trim() || "one goal"} to keep your date` : o.id === "saving" && o.savesLess ? "Save less and still keep your date" : leads[o.id];
+    const to = o.apply?.(plan).savings.monthlyContribution;
+    if (to !== undefined && to - seen >= 50) o.confirm = `${estimate(to - seen)} a month more than the ${money(seen)} you've confirmed saving. Confirm where it will come from before you agree.`;
   }
   out.push({
     key: "freedom-date",

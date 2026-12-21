@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumiren · Planning review previews</title>
+<style>
+:root{--bg:#e6e9f5;--surface:#fff;--wash:#eceffa;--ink:#111735;--muted:#5c6386;--nav:#141b4a;--blue:#2452f1;--link:#1a3db8;--rule:#dfe3f1;--amber:#7a4d00;--warn:#fff3d9;--green:#0b6b39;--shadow:0 4px 12px #141b4a12;--radius:18px;font:0.9375rem/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;overflow-wrap:anywhere}a{color:var(--link);text-underline-offset:3px}button,select{font:inherit}button,a,summary{touch-action:manipulation}:focus-visible{outline:3px solid #627fff;outline-offset:3px}h1,h2,h3,p,blockquote,dl{margin:0}h1,h2,h3{line-height:1.2;letter-spacing:-.02em}h1{font-size:1.75rem}h2{font-size:1.125rem}h3{font-size:1rem}p+p{margin-top:.45rem}.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}.rail{background:var(--nav);padding:24px 14px;color:white}.brand{display:flex;align-items:center;gap:10px;font-size:1.125rem;font-weight:750;margin:0 8px 28px}.brand img{width:32px}.rail nav{display:grid;gap:4px}.rail a{display:flex;align-items:center;min-height:44px;padding:8px 10px;color:#dbe2ff;text-decoration:none;border-radius:10px}.rail a[aria-current]{background:var(--blue);color:white;font-weight:650}main{width:100%;max-width:1200px;margin:auto;padding:22px 28px 48px;align-self:start}.notice{font-size:.8125rem;color:var(--muted);margin-bottom:18px}.view{display:grid;gap:16px}.view[hidden], [hidden]{display:none}.intro{color:var(--muted);max-width:67ch;margin-top:6px}.panel{min-width:0;padding:20px;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);display:grid;gap:12px;align-content:start}.overview{display:grid;grid-template-columns:1.45fr 1fr;gap:16px}.hero{color:white;background:linear-gradient(157deg,#102a9e,#2452f1 75%,#3a5ee6);padding:26px;position:relative;isolation:isolate;overflow:hidden}.hero:before{content:'';position:absolute;inset:auto 0 0;height:55%;z-index:-1;background:#132f9a;opacity:.56;clip-path:polygon(0 53%,22% 37%,36% 56%,61% 21%,73% 37%,100% 2%,100% 100%,0 100%)}.hero h1{font-size:2.5rem;max-width:17ch}.hero p{color:#fff}.quotes{display:grid;gap:8px;margin-top:6px}.quotes blockquote{padding:10px 14px;border-radius:10px;background:white;color:var(--link)}.quotes b{margin-right:.4em}.btn{display:inline-flex;width:fit-content;min-height:44px;align-items:center;justify-content:center;padding:7px 16px;border:0;border-radius:10px;background:#1f4de5;color:#fff;font-weight:650;text-decoration:none;text-align:center;cursor:pointer}.next .btn{margin-top:4px}.muted,.prose{color:var(--muted)}.chip{display:inline-block;width:fit-content;border-radius:99px;padding:2px 9px;background:var(--wash);font-size:.8125rem;font-weight:650}.amber,.warning{color:var(--amber);background:var(--warn)}.green{color:var(--green);background:#e4f6ec}.warning{padding:10px 14px;border-radius:10px}.facts,.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:12px;font-variant-numeric:tabular-nums}.facts div,.comparison div{border-top:1px solid var(--rule);padding-top:8px}.facts dt,.comparison dt{color:var(--muted);font-size:.8125rem}.facts dd,.comparison dd{margin:0;font-weight:650}.facts dd{font-size:1.125rem}.choices{display:grid;gap:10px;border:0;margin:0;padding:0;min-width:0}.choice{border:1px solid var(--rule);border-radius:14px;padding:14px;display:grid;gap:8px}.choice:has(input:checked){outline:2px solid var(--blue);background:#f3f6ff}.choice label{display:flex;gap:9px;align-items:center;font-weight:700;min-height:44px;cursor:pointer}.choice input{accent-color:var(--blue)}.separate{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--link);font-weight:650}details>div{padding:8px 0 12px;border-top:1px solid var(--rule)}.panel h2+ul{margin:0;padding-left:1.25rem}.bottomline{border-top:1px solid var(--rule);padding-top:12px}.quiet{margin-left:.75rem}.control{padding:8px 12px;min-height:44px;max-width:100%;border:1px solid #b3bbd4;border-radius:10px;background:white;color:inherit}.review-nav{display:flex;gap:5px;flex-wrap:wrap}.review-nav a{display:inline-flex;min-height:44px;align-items:center}.plain{background:var(--wash);padding:12px;border-radius:10px}.date{font-weight:650}.scenario{padding-top:8px;color:var(--muted);border-top:1px solid var(--rule)}
+@media(max-width:860px){:root{font-size:1rem}.shell{display:block}.rail{padding:10px 14px}.brand{margin:0 0 8px}.rail nav{display:flex;flex-wrap:wrap;font-size:.8125rem}.rail a{padding-inline:8px}main{padding:16px 14px 40px}.overview,.separate{grid-template-columns:minmax(0,1fr)}.hero{padding:20px}.hero h1{font-size:2.125rem}.panel{padding:16px}}
+</style>
+</head>
+<body><div class="shell"><aside class="rail"><div class="brand"><img src="../public/favicon.svg" alt="">Kumiren</div><nav aria-label="Mock screens"><a href="#overview">Overview</a><a href="#goals">Goal discussion</a><a href="#decide">Freedom decision</a><a href="#checkin">Check-in</a><a href="#ahead">When you’re ahead</a></nav></aside>
+<main id="main"><p class="notice">Design previews · Synthetic households and illustrative figures · No plan data is saved</p>
+<section class="view" id="overview" aria-labelledby="overview-title">
+<div class="overview"><article class="hero panel"><h1 id="overview-title">Freedom in September 2035</h1><p>On your current plan, everyday needs are funded. The mountain retreat and bigger trips are not.</p><div class="quotes"><blockquote><b>Alex</b> “Mornings in the mountains, a few adventures a year, and no alarm clock.”</blockquote><blockquote><b>Jordan</b> “A place the whole family gathers every summer.”</blockquote></div></article>
+<article class="panel next"><span class="chip amber">Next up · 1 goal to discuss</span><h2>What do we need the mountain retreat to do for us?</h2><p>Jordan calls it a need. Alex calls it a want. Settle what you want to protect before deciding whether to work longer to pay for it.</p><a class="btn" href="#goals">Discuss the mountain retreat</a></article></div>
+<article class="panel"><h2>Are we saving what we agreed?</h2><dl class="facts"><div><dt>Saving now · last statement</dt><dd>$7,500/month</dd></div><div><dt>Agreed · not yet verified</dt><dd>$9,200/month</dd></div><div><dt>Still to put in place</dt><dd>$1,700/month</dd></div></dl><p class="muted">The September 2035 projection uses what you save now. The agreed amount is a separate what-if until you verify the transfer.</p></article>
+<article class="panel"><h2>If things go differently</h2><p>Needs last to the end in <b>67% of modeled market runs</b>. Your minimum is 85%. That percentage is separate from how much of your plan is funded.</p><details><summary>See the spending paths</summary><div><p><b>Spend as planned:</b> savings reach zero in July 2044.</p><p><b>Make the agreed cuts:</b> savings stay above zero through 2074. The retreat is not funded.</p><p><b>Illustrated worse market:</b> after the same cuts, savings reach zero in 2059.</p></div></details></article>
+</section>
+<section class="view" id="goals" aria-labelledby="goals-title" hidden>
+<header><h1 id="goals-title">Talk about the mountain retreat</h1><p class="intro">The largest of five differences. Your other goal choices stay as you left them.</p></header>
+<article class="panel"><div class="separate"><div><span class="chip">Alex · Want</span><p>“I want time in the mountains. We don’t have to own the place.”</p></div><div><span class="chip amber">Jordan · Need</span><p>“I want a place the family can come back to every summer.”</p></div></div><h2>What are we protecting?</h2><p>For Jordan this is a need. Could you protect the time together without buying a home?</p></article>
+<article class="panel"><h2>See what this choice changes</h2><p>The plan currently treats the retreat as a <b>need</b>, the higher of your two priorities. Try a different priority before either of you agrees.</p><label for="priority">Preview the retreat as a</label><select id="priority" class="control"><option>Need</option><option>Want</option></select><div id="impact" class="plain" role="status"></div><details><summary>See the other four differences</summary><div>Retreat upkeep · Big trips · Small trips · Replace a car</div></details><div class="bottomline"><a class="btn" href="#decide">See the freedom tradeoffs</a><p class="muted">Preview only. In Kumiren, both partners would review the combined effect before agreeing.</p></div></article>
+</section>
+<section class="view" id="decide" aria-labelledby="decide-title" hidden>
+<header><h1 id="decide-title">Would we work longer to keep the retreat?</h1><p class="intro">Compare what each option keeps, what it asks of you, and what might still be cut.</p></header>
+<article class="panel"><fieldset class="choices"><legend class="muted">Compare two choices</legend>
+<div class="choice"><label><input type="radio" name="decision" value="longer" checked> Work longer to keep the retreat and bigger trips</label><dl class="comparison"><div><dt>Freedom begins</dt><dd>Mar 2043 · 7½ years later</dd></div><div><dt>Save each month</dt><dd>$10,900 · up $3,400</dd></div><div><dt>Needs last to the end</dt><dd>94% of market runs</dd></div></dl><p class="muted">Alex stops in March 2043; Jordan stops in February 2046. In the illustrated worse market, small trips are the first cut, in 2073.</p></div>
+<div class="choice"><label><input type="radio" name="decision" value="sooner"> Stop sooner with a smaller retreat budget and fewer big trips</label><dl class="comparison"><div><dt>Freedom begins</dt><dd>Aug 2041 · about 6 years later</dd></div><div><dt>Save each month</dt><dd>$10,900 · up $3,400</dd></div><div><dt>Needs last to the end</dt><dd>92% of market runs</dd></div></dl><p class="muted">Alex stops in August 2041; Jordan stops in August 2044. The retreat budget drops from $650,000 to $520,000; big trips from $25,000 to $20,000 a year. Small trips are the first cut in the illustrated worse market, in 2058.</p></div></fieldset>
+<p id="chosen" class="plain" role="status"></p><p class="warning">You’ve confirmed room for $1,700 more each month. Both options need another $1,700 beyond that. Keep either as a what-if until you can say where the money will come from.</p><a class="btn" href="#checkin">See how to check the saving</a></article>
+</section>
+<section class="view" id="checkin" aria-labelledby="checkin-title" hidden>
+<header><h1 id="checkin-title">Did the extra saving happen?</h1><p class="intro">Check-in · Step 2 of 7 · Saved progress would reopen here.</p></header>
+<article class="panel"><h2>Check the payroll or account statement</h2><dl class="facts"><div><dt>Previously verified</dt><dd>$7,500/month</dd></div><div><dt>You agreed to save</dt><dd>$9,200/month</dd></div><div><dt>Latest statement shows</dt><dd>$8,400/month</dd></div></dl><p>Alex planned to raise the transfer by January 17. The statement shows $900 more than before and $800 less than agreed. The projection based on confirmed savings now uses $8,400.</p><p class="warning"><b>If the save fails:</b> “Your check-in isn’t recorded yet. Your answers are still here. Try saving again.” A recorded receipt appears only after the file is saved.</p><a class="btn" href="#overview">Back to the Overview preview</a></article>
+</section>
+<section class="view" id="ahead" aria-labelledby="ahead-title" hidden>
+<article class="hero panel"><h1 id="ahead-title">You can keep the plan you have</h1><p>Freedom in March 2034. The core is funded on your plan, and needs last in 94% of modeled market runs, above your 85% minimum.</p></article>
+<article class="panel"><h2>Would you use the room differently?</h2><p>Keep March 2034 and save $14,000 a month as planned, or compare what you would gain and give up. None of these changes is required.</p><div class="choice"><h3>Take more time now</h3><p>Start freedom in July 2027. Needs last in 92% of market runs. Estimated after-tax inheritance falls from $20.7M to $8.51M.</p></div><div class="choice"><h3>Have more to spend now</h3><p>Stop saving and keep March 2034. Needs last in 92% of market runs. Estimated after-tax inheritance falls to $16.0M.</p></div><div class="choice"><h3>Leave more behind</h3><p>Work one more year. Needs last in 94% of market runs. Estimated after-tax inheritance rises to $22.2M.</p></div><p class="muted">Rounded estimates for the options shown, not guarantees or a ranking.</p></article>
+</section>
+</main></div>
+<script>
+const views = [...document.querySelectorAll('.view')];
+const links = [...document.querySelectorAll('.rail nav a')];
+function show(moveFocus) {
+  const active = views.find(view => '#' + view.id === location.hash) ?? views[0];
+  for (const view of views) view.hidden = view !== active;
+  for (const link of links) {
+    if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (moveFocus) {
+    const title = active.querySelector('h1');
+    title.tabIndex = -1;
+    title.focus({preventScroll: true});
+    window.scrollTo(0, 0);
+  }
+}
+const priority = document.querySelector('#priority');
+function preview() {
+  document.querySelector('#impact').textContent = priority.value === 'Need'
+    ? 'No change: the retreat stays among the needs. This preview uses the 67% starting chance of meeting all needs.'
+    : 'The retreat could be cut before everyday needs. In this illustration, the chance of meeting all needs rises from 67% to 78% because the retreat no longer counts as a need. The retreat itself is not safer.';
+}
+function selectChoice() {
+  const longer = document.querySelector('input[name=decision]:checked').value === 'longer';
+  document.querySelector('#chosen').textContent = longer ? 'Selected what-if: keep the retreat and bigger trips, and work until March 2043.' : 'Selected what-if: reduce the retreat and trips budgets, and stop working in August 2041.';
+}
+priority.addEventListener('change', preview);
+for (const option of document.querySelectorAll('input[name=decision]')) option.addEventListener('change', selectChoice);
+window.addEventListener('hashchange', () => show(true));
+show(false); preview(); selectChoice();
+</script>
+</body></html>

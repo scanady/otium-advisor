@@ -1,8 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import type { AgendaItem } from "../../decide/agenda";
-import { recordDecision, type DecisionView } from "../../decisions";
+import { metricsOf, recordDecision, type DecisionView } from "../../decisions";
+import type { Result } from "../../engine";
+import { chancePercent, fundedPercent } from "../../format";
 import { nameOf, youAll } from "../../people";
 import { PRIORITY_LABEL, type Plan, type Vote } from "../../plan";
+import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";
 import { Dock } from "./Dock";
 import { useItemDraft } from "./itemDraft";
@@ -19,6 +22,7 @@ const omit = (r: Record<string, string>, key: string) => Object.fromEntries(Obje
 interface Props {
   item: AgendaItem;
   plan: Plan;
+  result: Result;
   update: UpdatePlan;
   hrefOf: (id: string) => string;
   today: Date;
@@ -32,7 +36,7 @@ interface Props {
  * The goals the two of you see differently, as one conversation: each with both views and a choice of
  * need, want or wish, then one agreement for all of them.
  */
-export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle, onDecided, actions }: Props) {
+export function GoalsPane({ item, plan, result, update, hrefOf, today, checked, onToggle, onDecided, actions }: Props) {
   const views = item.views ?? [];
   const open = views.filter((v) => !v.status.record || v.status.revisit.length > 0);
   const [choice, setChoice] = useState<Record<string, string>>({});
@@ -48,6 +52,29 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
   const sameMarks = pending ? saved.agreedTo !== null : saved.agreedTo === marked;
   const agreed = sameMarks && saved.agreed.length === plan.people.length ? saved.agreed : plan.people.map(() => false);
   const allAgree = agreed.every(Boolean);
+  // Talk about the goal where the two views are furthest apart first; the rest wait behind it.
+  const metricFor = (v: DecisionView, vote: Vote | null | undefined) => v.evaluated.find((e) => e.option.id === vote)?.metrics ?? null;
+  const spread = (v: DecisionView) => {
+    const g = goalOf(v);
+    const [a, b] = [metricFor(v, g?.votes[0]), metricFor(v, g?.votes[1])];
+    return a && b ? Math.abs(a.coreOnPlan - b.coreOnPlan) + Math.abs(a.needsHold - b.needsHold) : 0;
+  };
+  const [focus, ...others] = [...differing].sort((x, y) => spread(y) - spread(x));
+  // What every goal agreed so far does together, before either of you ticks.
+  const together = useMemo(
+    () =>
+      agreedOn.length === 0
+        ? null
+        : agreedOn.reduce((acc, v) => {
+            const option = v.decision.options.find((o) => o.id === choice[v.decision.key]);
+            return option?.apply ? option.apply(acc) : acc;
+          }, plan),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plan, item.views, Object.entries(choice).join(",")],
+  );
+  const combined = useProjection(useDeferredValue(together), today, result);
+  const combinedNow = combined.result?.odds.markets && !combined.settling ? metricsOf(combined.result) : null;
+  const planNow = result.odds.markets ? metricsOf(result) : null;
   const settled = open.length === 0;
 
   const decide = () => {
@@ -63,6 +90,57 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
     dropDraft();
     onDecided(open.length === 1 ? "one goal as agreed" : `${open.length} goals as agreed`);
   };
+
+  // One goal: both views, what to ask each other, what each way of agreeing does to the plan, then the choice.
+  const renderRow = (v: DecisionView) => {
+    const d = v.decision;
+    const g = goalOf(v);
+    const [a, b] = [g?.votes[0], g?.votes[1]];
+    const label = g?.name.trim() || "this goal";
+    const ways = a && b ? d.options.filter((o) => o.id === a || o.id === b) : [];
+    return (
+      <li key={d.key} className="gd-goal">
+        <div className="gd-goal__what">
+          <b>{label}</b>
+          {a && b && (
+            <span className="gd-views">
+              {[a, b].map((vote, i) => (
+                <span className="gd-view" key={i}>
+                  <Avatar index={i} name={names[i]} size={24} />
+                  <span className="sr-only">{names[i]}: </span>
+                  <b>{voteLabel(vote)}</b>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+        {a && b && <p className="comment gd-talk">{votePrompt(a, b, names)}</p>}
+        {ways.length > 0 && (
+          <ul className="gd-impact">
+            {ways.map((o) => {
+              const m = v.evaluated.find((e) => e.option.id === o.id)?.metrics;
+              return (
+                <li key={o.id} className="note">
+                  <b>As {o.label.toLowerCase()}:</b> {m ? `core ${fundedPercent(m.coreOnPlan)} funded, needs last to the end in ${chancePercent(m.needsHold)} of market runs.` : "working out the figures…"}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {ways.length > 0 && (
+          <span className="gd-talk__actions">
+            <span>Agree on</span>
+            {ways.map((o) => (
+              <button key={o.id} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${o.label} for ${label}`} onClick={() => setChoice((c) => ({ ...c, [d.key]: o.id }))}>
+                {o.label}
+              </button>
+            ))}
+          </span>
+        )}
+      </li>
+    );
+  };
+  const renderFocus = (v: DecisionView) => <ul className="gd-goals">{renderRow(v)}</ul>;
 
   return (
     <article className="gd-decision" aria-labelledby="gd-goals-h">
@@ -88,60 +166,22 @@ export function GoalsPane({ item, plan, update, hrefOf, today, checked, onToggle
           {differing.length > 0 && (
             <fieldset className="gd-options gd-options--plain">
               <legend className="gd-h">Where you differ</legend>
-              <ul className="gd-goals">
-                {differing.map((v) => {
-                  const d = v.decision;
-                  const g = goalOf(v);
-                  const [a, b] = [g?.votes[0], g?.votes[1]];
-                  const label = g?.name.trim() || "this goal";
-                  return (
-                    <li key={d.key} className="gd-goal">
-                      {/* One line: the goal, each view, and the two ways to agree; what to ask each other is one tap away. */}
-                      <div className="gd-goal__line">
-                        <div className="gd-goal__what">
-                          <b>{label}</b>
-                          {a && b && (
-                            <span className="gd-views">
-                              {[a, b].map((vote, i) => (
-                                <span className="gd-view" key={i}>
-                                  <Avatar index={i} name={names[i]} size={24} />
-                                  <span className="sr-only">{names[i]}: </span>
-                                  <b>{voteLabel(vote)}</b>
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                        </div>
-                        {a && b && (
-                          <span className="gd-talk__actions">
-                            <span>Agree on</span>
-                            {d.options
-                              .filter((o) => o.id === a || o.id === b)
-                              .map((o) => (
-                                <button
-                                  key={o.id}
-                                  type="button"
-                                  className="btn btn--line btn--sm"
-                                  aria-label={`Agree on ${o.label} for ${label}`}
-                                  onClick={() => setChoice((c) => ({ ...c, [d.key]: o.id }))}
-                                >
-                                  {o.label}
-                                </button>
-                              ))}
-                          </span>
-                        )}
-                      </div>
-                      {a && b && (
-                        <details className="gd-talk">
-                          <summary>What to ask each other</summary>
-                          <p className="comment">{votePrompt(a, b, names)}</p>
-                        </details>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              {focus && renderFocus(focus)}
+              {others.length > 0 && (
+                <details className="gd-others">
+                  <summary>
+                    {others.length} other {others.length === 1 ? "difference" : "differences"}
+                  </summary>
+                  <ul className="gd-goals">{others.map((v) => renderRow(v))}</ul>
+                </details>
+              )}
             </fieldset>
+          )}
+          {combinedNow && agreedOn.length > 0 && (
+            <p className="note gd-together" role="status">
+              <b>Together, your choices:</b> the core would be {fundedPercent(combinedNow.coreOnPlan)} funded and needs would last to the end in {chancePercent(combinedNow.needsHold)} of market runs
+              {planNow ? `, from ${fundedPercent(planNow.coreOnPlan)} and ${chancePercent(planNow.needsHold)} now` : ""}.
+            </p>
           )}
           {agreedOn.length > 0 && (
             <section className="gd-agreed" aria-label="Goals you agree on">
