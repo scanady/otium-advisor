@@ -1,0 +1,19 @@
+{
+  "name": "@kumiren/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kumiren's look: tokens, controls and components that know nothing of a plan.",
+  "exports": {
+    "./*.css": "./src/*.css",
+    "./usePopover": "./src/usePopover.ts",
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1"
+  }
+}

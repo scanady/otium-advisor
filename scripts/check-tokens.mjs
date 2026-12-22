@@ -1,11 +1,12 @@
 // Fails when component CSS types a design value by hand instead of using a token from the :root blocks in
-// src/styles.css (DESIGN.md, Type, numbers and shape): a font-size, line-height, letter-spacing or border-radius
+// packages/ui/src/theme.css (DESIGN.md, Type, numbers and shape): a font-size, line-height, letter-spacing or border-radius
 // is always var(--text-…), var(--lh-…), var(--track-…) or var(--radius-…) (or 0, or a keyword), and a colour is
 // always var(--…) (or transparent, currentColor, inherit). The :root blocks are where the values are defined, so
 // they are not checked. A value inside url(…) (an inline SVG) is data, not CSS, and is skipped. The same two
 // rules hold for an inline style in a .tsx file (fontSize: 14, fill: "#fff").
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SOURCES } from "./sources.mjs";
 
 const SHAPE = /^(font-size|line-height|letter-spacing|border-(?:(?:top|bottom)-(?:left|right)|(?:start|end)-(?:start|end))-radius|border-radius)$/;
 const COLOUR_PROPS = /^(--[\w-]+|color|background(-[\w-]+)?|border(-[\w-]+)?|outline(-[\w-]+)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|-webkit-text-fill-color|text-decoration(-color)?|column-rule(-color)?|filter|drop-shadow)$/;
@@ -25,7 +26,7 @@ const walk = (dir) => {
     else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) sources.push(p);
   }
 };
-walk("src");
+SOURCES.forEach(walk);
 
 /** Blank out comments, keeping every newline so offsets still give the right line. */
 const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));

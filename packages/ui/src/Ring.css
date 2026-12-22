@@ -1,0 +1,23 @@
+/* Ring: shared by Overview, What if, Goals, Setup and Check-in. */
+
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.ring__track {
+  stroke: var(--wash-2);
+}
+
+.ring__value {
+  stroke: var(--primary);
+  transition: stroke-dasharray 600ms var(--ease);
+}

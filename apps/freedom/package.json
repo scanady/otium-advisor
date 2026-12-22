@@ -1,0 +1,20 @@
+{
+  "name": "@kumiren/freedom",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plan a freedom period together: the Kumiren app.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@kumiren/engine": "*",
+    "@kumiren/ui": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  }
+}

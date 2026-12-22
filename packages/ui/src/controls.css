@@ -1,0 +1,504 @@
+/* ------------------------------------------------------------ controls */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: background-color 140ms ease-out, transform 140ms var(--ease), box-shadow 140ms ease-out;
+}
+
+.btn:hover {
+  background: var(--primary-ink);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--line {
+  background: var(--surface);
+  border-color: var(--rule);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.btn--line:hover {
+  background: var(--wash);
+  border-color: var(--line);
+}
+
+.btn--green {
+  background: var(--green-fill);
+}
+
+.btn--green:hover {
+  background: var(--green-fill-hover);
+}
+
+.btn--sm {
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+/* A secondary way out beside a primary (Not now, Ask a pro, Next): words, not a second button competing with it. */
+.btn--quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--primary-ink);
+  box-shadow: none;
+}
+
+.btn--quiet:hover {
+  background: var(--primary-soft);
+}
+
+/* Not yet pressable: a solid neutral, never a faded blue that reads as loading. The reason is said beside it. */
+.btn:disabled {
+  background: var(--wash-2);
+  border-color: transparent;
+  color: var(--text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.btn--line:disabled,
+.btn--quiet:disabled {
+  background: none;
+  color: var(--grey);
+}
+
+.btn:disabled:active {
+  transform: none;
+}
+
+.link {
+  /* A target bigger than the words, with nothing moved: 24px, 44px on a phone (below). Positioned, so it sits over what is beside it. */
+  position: relative;
+  margin-block: -3px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary-ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--grey);
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.text-input,
+select,
+textarea,
+.num-field {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-base);
+  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.text-input {
+  width: 100%;
+  padding: 0 12px;
+}
+
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  line-height: var(--lh-body);
+  resize: vertical;
+}
+
+select {
+  padding: 0 30px 0 12px;
+  appearance: none;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  cursor: pointer;
+}
+
+.text-input:hover,
+select:hover,
+textarea:hover,
+.num-field:hover {
+  border-color: var(--line-strong);
+}
+
+.text-input:focus,
+select:focus,
+textarea:focus,
+.num-field:focus-within {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--halo);
+}
+
+::placeholder {
+  color: var(--placeholder);
+}
+
+/* Sized to what they hold (the widest money figure is $99,999,999.99), never to the column. */
+.num-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px;
+  width: 5rem;
+  max-width: 100%;
+}
+
+.num-field--money {
+  width: 11.5rem;
+}
+
+.num-field--percent {
+  width: 6.5rem;
+}
+
+.num-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  outline: none;
+}
+
+.num-field--money input,
+.num-field--percent input {
+  text-align: right;
+}
+
+.num-field__affix {
+  color: var(--grey);
+}
+
+.char-count.is-full {
+  color: var(--red-ink);
+}
+
+/* A unit after a plain number: years, times. */
+.num-field__unit {
+  flex: none;
+  padding-left: 4px;
+  font-size: var(--text-caption);
+}
+
+.num-field--unit {
+  width: 8rem;
+}
+
+.num-field.is-invalid {
+  border-color: var(--red);
+  box-shadow: 0 0 0 4px var(--halo-bad);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-content: start;
+}
+
+.field__label {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.field__control {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.field__hint {
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+  color: var(--grey);
+  max-width: 52ch;
+}
+
+/** Amount typed per month or per year, with the other shown beneath. */
+.annual {
+  display: inline-grid;
+  gap: 3px;
+  max-width: 100%;
+}
+
+/* The amount takes what room there is; the period switch never shrinks, and drops below when the column is narrow. */
+.annual__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.annual__row .seg {
+  flex: none;
+}
+
+.annual__row .num-field-wrap {
+  flex: none;
+}
+
+.annual__row .num-field {
+  width: 9rem;
+}
+
+.annual__other {
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+.when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/** Segmented control: a pill track with a raised selection. */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--wash-2);
+}
+
+.seg__opt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+.seg__opt:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.seg__opt:hover {
+  color: var(--ink);
+}
+
+.seg__opt[data-checked="true"] {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 650;
+  box-shadow: var(--shadow-raised);
+}
+
+.seg__opt--need[data-checked="true"] {
+  background: var(--tier-need);
+  color: var(--on-accent);
+}
+
+.seg__opt--want[data-checked="true"] {
+  background: var(--tier-want);
+  color: var(--on-want);
+}
+
+.seg__opt--wish[data-checked="true"] {
+  background: var(--tier-wish-fill);
+  color: var(--on-accent);
+}
+
+.seg__opt--skip[data-checked="true"] {
+  background: var(--raised);
+  color: var(--grey);
+}
+
+.seg--sm {
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.seg--sm .seg__opt {
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+}
+
+/** Slider with printed value; --fill is set inline. */
+.slider {
+  --slider-h: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+}
+
+.slider__track {
+  position: relative;
+  display: block;
+}
+
+.slider input[type="range"] {
+  width: 100%;
+  height: var(--slider-h);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--primary), var(--primary)) no-repeat left / var(--fill, 50%) 100%, var(--wash-2);
+}
+
+.slider input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--wash-2);
+}
+
+.slider input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+}
+
+.slider input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: var(--radius-round);
+  background: var(--raised);
+  border: 0;
+  box-shadow: 0 0 0 2px var(--primary), var(--shadow-knob);
+  transition: transform 140ms var(--ease);
+}
+
+.slider input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-round);
+  background: var(--raised);
+  border: 2px solid var(--primary);
+}
+
+.slider input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.slider input[type="range"]:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-xs);
+}
+
+.slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary-ink);
+}
+
+.slider input[type="range"]:focus-visible::-moz-range-thumb {
+  background: var(--primary);
+  outline: 2px solid var(--primary-ink);
+  outline-offset: 2px;
+}
+
+/* The ends of the range, so the track says what it spans. */
+.slider__limits {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 1px;
+  color: var(--grey);
+  font-size: var(--text-caption);
+  line-height: var(--lh-tight);
+}
+
+.slider__mark {
+  position: absolute;
+  top: 2px;
+  width: 3px;
+  height: 20px;
+  margin-left: -1.5px;
+  border-radius: var(--radius-xs);
+  background: var(--tier-want);
+  pointer-events: none;
+}
+
+.slider__value {
+  line-height: var(--slider-h);
+  min-width: 5.5rem;
+  text-align: right;
+  font-size: var(--text-base);
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .slider__value {
+    min-width: 4.5rem;
+  }
+}

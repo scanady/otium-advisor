@@ -1,8 +1,8 @@
 .git/
-node_modules/
-dist/
+**/node_modules/
+**/dist/
 # Plans never go into an image.
-data/
+**/data/
 .sample/
 .impeccable/
 Dockerfile

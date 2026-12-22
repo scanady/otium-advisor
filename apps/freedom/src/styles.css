@@ -1,0 +1,2320 @@
+.boot {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  color: var(--grey);
+  padding: 24px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ shell */
+
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 22px 14px 18px;
+  background: var(--nav-bg);
+  border-right: 1px solid var(--nav-rule);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 10px;
+  color: var(--nav-ink);
+  font-stretch: var(--stretch-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: var(--track-title);
+  text-decoration: none;
+}
+
+.brand__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--hero);
+  color: var(--on-hero);
+  box-shadow: var(--shadow-accent);
+}
+
+.brand__track,
+.brand__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.brand__track {
+  stroke-opacity: 0.3;
+}
+
+.brand__ring {
+  stroke-linecap: round;
+}
+
+/* The sun takes the colour of wants; its edge is the tile's blue, so it sits on the ring rather than in it. */
+.brand__sun {
+  fill: var(--tier-want);
+  stroke: var(--primary);
+  stroke-width: 1;
+}
+
+.nav-groups {
+  display: grid;
+  gap: 18px;
+}
+
+.nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.nav-group__label {
+  padding: 0 12px 6px;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--nav-grey);
+}
+
+.nav {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A link that belongs only to the phone's More list (see MainNav). */
+.nav li[data-only="phone"] {
+  display: none;
+}
+
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--nav-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.nav a svg {
+  color: var(--nav-text);
+  transition: color 140ms ease-out;
+}
+
+.nav a:hover {
+  background: var(--nav-card);
+  color: var(--nav-ink);
+}
+
+.nav a[aria-current="page"] {
+  background: var(--nav-active);
+  color: var(--on-accent);
+  font-weight: 650;
+  box-shadow: var(--shadow-accent);
+}
+
+.nav a[aria-current="page"] svg {
+  color: var(--on-accent);
+}
+
+.nav a[aria-current="page"] .nav__count {
+  background: var(--on-accent);
+  color: var(--primary-ink);
+}
+
+/* The one count on the nav: neutral, because an open decision is an invitation, not an alarm. */
+.nav__count {
+  order: 1;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--nav-count);
+  color: var(--nav-count-ink);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+/* The count while it is being worked out: the same box, quietly pulsing, so it does not move when the number lands. */
+.nav__working {
+  order: 1;
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--nav-card);
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+
+/* Icon and count are one box on the sidebar (the count sits at the row's end); under 860px they stack as a tab. */
+.nav__icon {
+  display: contents;
+}
+
+.nav-more {
+  display: none;
+}
+
+.review-card {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--nav-card);
+  font-size: var(--text-note);
+  color: var(--nav-text);
+}
+
+.review-card b {
+  font-size: var(--text-base);
+  color: var(--nav-ink);
+}
+
+.review-card--setup,
+.review-card--due {
+  background: var(--hero);
+  color: var(--on-hero-2);
+  box-shadow: var(--shadow-hero-sm);
+}
+
+.review-card--setup b,
+.review-card--due b {
+  color: var(--on-hero);
+}
+
+.review-card--setup .btn,
+.review-card--due .btn {
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+  text-decoration: none;
+}
+
+.review-card .btn {
+  text-decoration: none;
+}
+
+.review-card .link {
+  color: var(--nav-ink);
+}
+
+.sidebar__foot {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--nav-card);
+  font-size: var(--text-caption);
+  color: var(--nav-grey);
+}
+
+.sidebar__foot b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  color: var(--nav-ink);
+}
+
+.sidebar .status--error {
+  color: var(--nav-bad);
+}
+
+/* On the rail the dot's halo is the rail's own colour, so it reads as a dot, not a ring. */
+.sidebar .status .status__dot {
+  box-shadow: 0 0 0 3px var(--nav-bg);
+}
+
+.sidebar a:focus-visible,
+.sidebar .btn:focus-visible,
+.settings__button:focus-visible {
+  outline-color: var(--nav-focus);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--green-soft);
+}
+
+.status--saving .status__dot {
+  background: var(--tier-want);
+  box-shadow: 0 0 0 3px var(--amber-soft);
+}
+
+.status--error {
+  color: var(--red);
+}
+
+.status--error .status__dot {
+  background: var(--red);
+  box-shadow: 0 0 0 3px var(--red-soft);
+}
+
+.workspace {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg-glass);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+
+.topbar__inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 12px var(--pad);
+}
+
+.sample {
+  max-width: var(--page-max);
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px var(--pad) 0;
+}
+
+.sample__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: var(--text-note);
+}
+
+.sample__inner b {
+  color: inherit;
+}
+
+.sample__list {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.sample__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Only Overview (and Explore) carry the saturated hero. Other pages' header figures sit on a page band: the same
+   markup, its hero tokens re-pointed, so saturated blue stays rare enough to mean "the destination". The band is a
+   widget (white, with the widget shadow) that warms to a blue tint on its far side: a pale tint straight on the
+   periwinkle ground would blend into it. */
+.ge-hero,
+.mn-hero,
+.yr-hero {
+  --hero: var(--band);
+  --hero-glow: none;
+  --shadow-hero: var(--shadow);
+  --on-hero: var(--ink);
+  --on-hero-2: var(--text);
+  --on-hero-3: var(--primary-ink);
+  --hero-glass: var(--wash);
+  --hero-glass-strong: var(--wash-2);
+  --hero-line: var(--rule);
+  --hero-btn: var(--primary-soft);
+  --hero-btn-ink: var(--primary-ink);
+  --hero-btn-hover: var(--primary-soft-2);
+  --hero-good-ink: var(--green);
+  --hero-bad-ink: var(--red);
+  --hero-ring: var(--primary);
+}
+
+.main {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 22px var(--pad) 64px;
+  flex: 1;
+}
+
+.foot {
+  max-width: var(--page-max);
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 var(--pad) 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+/** 12-column grid; children place themselves with grid-column. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter);
+}
+
+/* ------------------------------------------------------------ type */
+
+.page-head {
+  display: grid;
+  gap: 6px;
+  max-width: 62rem;
+  padding: 4px 2px 6px;
+}
+
+.page-head h1 {
+  font-size: var(--text-page);
+  font-stretch: var(--stretch-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+}
+
+.page-head p {
+  font-size: var(--text-base);
+  color: var(--text);
+  max-width: 68ch;
+}
+
+/** The sentence-led answer. */
+.answer {
+  font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.em--green {
+  color: var(--green);
+}
+
+.em--red {
+  color: var(--red);
+}
+
+.em--strong {
+  color: var(--primary-ink);
+}
+
+/** A widget: white, rounded, one job. */
+.sec {
+  --sec-top: 18px; /* the padding, named so a header band can run to the widget's edges */
+  --sec-x: 20px;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: var(--sec-top) var(--sec-x) 20px;
+}
+
+.sec__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-bottom: 16px;
+}
+
+.sec__title {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: var(--track-title);
+  color: var(--ink);
+}
+
+.sec__title small {
+  font-weight: 450;
+  color: var(--grey);
+  font-size: var(--text-sm);
+}
+
+.sec__aside {
+  font-size: var(--text-note);
+  color: var(--text);
+}
+
+.comment {
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+  color: var(--text);
+  max-width: 64ch;
+}
+
+.note {
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+  color: var(--grey);
+  max-width: 72ch;
+}
+
+/** Statement rows: label left, figure right. */
+.stmt {
+  display: grid;
+}
+
+.stmt__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 16px;
+  padding: 11px 0 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.stmt__row:last-child {
+  border-bottom: 0;
+}
+
+.stmt__label {
+  font-size: var(--text-base);
+  color: var(--text);
+}
+
+.stmt__label small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+.stmt__value {
+  font-size: var(--text-title);
+  font-stretch: var(--stretch-display);
+  font-weight: 650;
+  letter-spacing: var(--track-title);
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stmt__value--green {
+  color: var(--green);
+}
+
+.stmt__value--red {
+  color: var(--red);
+}
+
+.stmt__value--sm {
+  font-size: var(--text-base);
+}
+
+/* ------------------------------------------------------------ tables */
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-note);
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+
+.table thead th {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--grey);
+  background: var(--wash);
+  border-bottom: 0;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.table thead th:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.table thead th:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.table tbody th {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.table tfoot th,
+.table tfoot td {
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 0;
+}
+
+.table .num,
+.table .r {
+  text-align: right;
+}
+
+/* ------------------------------------------------------------ outcome chips */
+
+.outcome {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* The label on its own line, then the figure and its change: the change wraps beneath when the card is too narrow for both, never clipped. */
+.outcome__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 9px 14px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.outcome__label {
+  flex-basis: 100%;
+  font-size: var(--text-caption);
+  color: var(--text);
+}
+
+.outcome__value {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: var(--track-title);
+  color: var(--ink);
+  line-height: var(--lh-snug);
+  max-width: 100%;
+}
+
+.outcome__value small {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--grey);
+  letter-spacing: var(--track-normal);
+}
+
+.delta {
+  justify-self: start;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  animation: delta-in 500ms var(--ease);
+}
+
+.delta--good {
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.delta--bad {
+  color: var(--red);
+  background: var(--red-soft);
+}
+
+/* Too small to matter: said plainly, in neither colour. */
+.delta--flat {
+  color: var(--text);
+  background: var(--wash-2);
+}
+
+@keyframes delta-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ------------------------------------------------------------ tier bar */
+
+.tiers {
+  display: grid;
+  gap: 10px;
+}
+
+.tiers__bar {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  height: 14px;
+}
+
+.tiers--compact .tiers__bar {
+  height: 12px;
+}
+
+.tiers__seg {
+  --seg: var(--tier-need);
+  position: relative;
+  flex-basis: 0;
+  min-width: 8px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  /* What isn't funded yet: the layer's own colour, hatched, so an unfunded layer still reads as that layer on any ground. */
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--seg) 50%, transparent) 0 2px, color-mix(in srgb, var(--seg) 14%, var(--surface)) 2px 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seg) 40%, transparent);
+}
+
+.tiers__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-pill);
+  background: var(--seg);
+  transition: width 500ms var(--ease);
+}
+
+.tiers__seg--base {
+  --seg: var(--tier-base);
+}
+
+.tiers__seg--want {
+  --seg: var(--tier-want);
+}
+
+.tiers__seg--wish {
+  --seg: var(--tier-wish);
+}
+
+.tiers__seg--legacy {
+  --seg: var(--teal);
+}
+
+.tiers__marker {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: var(--radius-xs);
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface);
+  transition: left 500ms var(--ease);
+}
+
+.tiers__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiers__label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--text-sm);
+  flex-wrap: wrap;
+}
+
+.tiers__key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  align-self: center;
+  border-radius: var(--radius-xs);
+  background: var(--tier-need);
+}
+
+.tiers__key--base {
+  background: var(--tier-base);
+}
+
+.tiers__key--want {
+  background: var(--tier-want);
+}
+
+.tiers__key--wish {
+  background: var(--tier-wish);
+}
+
+.tiers__state {
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+.tiers__state.is-funded {
+  color: var(--green);
+  font-weight: 650;
+}
+
+.tiers__caption {
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+/* ------------------------------------------------------------ chart */
+
+.bchart {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  /* Width comes from the layout, never from the SVG it draws (avoids a resize feedback loop). */
+  contain: inline-size;
+  outline: none;
+  border-radius: var(--radius-md);
+}
+
+.bchart:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.bchart svg {
+  display: block;
+  overflow: visible;
+  font-family: var(--sans);
+}
+
+.bchart__grid {
+  stroke: var(--chart-grid);
+}
+
+.bchart__base {
+  stroke: var(--line);
+}
+
+.bchart__tick {
+  fill: var(--grey);
+  font-size: var(--text-xs);
+}
+
+.bchart__ages {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+  color: var(--grey);
+}
+
+.bchart__ages b {
+  max-width: 100%;
+  text-align: right;
+}
+
+.bchart__ages div {
+  position: relative;
+  min-height: 1lh;
+  margin-left: auto;
+}
+
+.bchart__ages span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.bchart__band {
+  fill: var(--primary-soft);
+  opacity: 0.9;
+}
+
+.bchart__area--ink {
+  fill: var(--chart-area-ink);
+}
+
+.bchart__area--green {
+  fill: var(--green-soft);
+}
+
+.bchart__area--grey {
+  fill: var(--wash);
+}
+
+.bchart__area--red {
+  fill: var(--red-soft);
+}
+
+.bchart__marker line {
+  stroke: var(--ink);
+  stroke-dasharray: 3 4;
+}
+
+.bchart__marker text {
+  fill: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.bchart__marker--red line {
+  stroke: var(--red);
+}
+
+.bchart__marker--red text {
+  fill: var(--red);
+}
+
+.bchart__marker--green line {
+  stroke: var(--green);
+}
+
+.bchart__marker--green text {
+  fill: var(--green);
+}
+
+.bchart__target line {
+  stroke: var(--green);
+  stroke-dasharray: 1 4;
+}
+
+.bchart__target circle {
+  fill: var(--green);
+  stroke: var(--surface);
+  stroke-width: 2.5;
+}
+
+.bchart__target text {
+  fill: var(--green);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.bchart__hover line {
+  stroke: var(--grey-mid);
+}
+
+.bchart__hover circle {
+  stroke: var(--surface);
+  stroke-width: 2.5;
+}
+
+.bchart__readout {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  max-width: 100%;
+  padding: 12px 14px;
+  background: var(--readout-bg);
+  color: var(--readout-text);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+  font-size: var(--text-caption);
+  pointer-events: none;
+}
+
+.bchart__readout-year {
+  font-weight: 700;
+  color: var(--readout-ink);
+  margin-bottom: 6px;
+}
+
+.bchart__readout-year span {
+  font-weight: 400;
+  color: var(--readout-dim);
+}
+
+.bchart__readout dl {
+  display: grid;
+  gap: 4px;
+}
+
+.bchart__readout dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bchart__readout dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--readout-text);
+}
+
+.bchart__readout dd {
+  font-weight: 650;
+  color: var(--readout-ink);
+  white-space: nowrap;
+}
+
+.bchart__readout ul {
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--readout-line);
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  color: var(--readout-text);
+}
+
+.bchart__readout .bchart__key--ink {
+  border-top-color: var(--readout-ink);
+}
+
+.bchart__key {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2.5px solid var(--ink);
+  border-radius: var(--radius-xs);
+  flex: none;
+}
+
+.bchart__key--dashed {
+  border-top-style: dashed;
+}
+
+.bchart__key--green {
+  border-top-color: var(--green);
+}
+
+.bchart__key--grey {
+  border-top-color: var(--grey-mid);
+}
+
+.bchart__key--red {
+  border-top-color: var(--red);
+}
+
+.bchart__key--band {
+  height: 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--primary-soft);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-caption);
+  color: var(--text);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------ tags */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--wash-2);
+  color: var(--text);
+}
+
+.tag--need {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.tag--want {
+  background: var(--tier-want-soft);
+  color: var(--tier-want-ink);
+}
+
+.tag--wish {
+  background: var(--tier-wish-soft);
+  color: var(--tier-wish-ink);
+}
+
+.tag--now {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.tag--soon {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.tag--later {
+  background: var(--wash-2);
+  color: var(--grey);
+}
+
+.tag--ok {
+  background: var(--green-soft);
+  color: var(--green-ink);
+}
+
+/* ------------------------------------------------------------ disclosure */
+
+details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ------------------------------------------------------------ responsive */
+
+@media (max-width: 1100px) {
+  :root {
+    --pad: 22px;
+    --sidebar: 212px;
+  }
+
+  .answer {
+    font-size: var(--text-display-s);
+    font-stretch: var(--stretch-display);
+  }
+
+  .outcome {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  :root {
+    --pad: 14px;
+    /* Height of the bottom tab bar, plus the device's safe area where there is one. */
+    --tabbar: calc(43px + 1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: var(--tabbar);
+  }
+
+  /* The sidebar becomes a slim top bar: the brand and the settings gear. The sections move to the bottom tab bar. */
+  .sidebar {
+    position: static;
+    height: auto;
+    min-height: 60px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 8px 8px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--nav-rule);
+  }
+
+  .brand {
+    padding: 0;
+  }
+
+  .sidebar__foot,
+  .review-card {
+    display: none;
+  }
+
+  /* The bottom tab bar sits on the page, not the rail: it takes the light surface and re-points the rail's colours. */
+  .nav-groups {
+    --nav-ink: var(--ink);
+    --nav-text: var(--text);
+    --nav-grey: var(--grey);
+    --nav-card: var(--wash);
+    --nav-focus: var(--focus);
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+  }
+
+  .nav-group--main {
+    flex: 4 1 0;
+    min-width: 0;
+  }
+
+  .nav-group__label {
+    display: none;
+  }
+
+  .nav-group--main .nav {
+    display: grid;
+    grid-template-columns: minmax(min-content, 1.3fr) repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .nav-group--main li {
+    display: flex;
+  }
+
+  /* Tabs: icon over label, 48px tall so a thumb can't miss. */
+  .nav-group--main .nav a,
+  .nav-more {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 2px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: var(--lh-tight);
+    text-align: center;
+  }
+
+  .nav-more {
+    display: flex;
+    align-items: center;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .nav-more svg {
+    color: var(--grey);
+  }
+
+  .nav-more[data-current],
+  .nav-more[aria-expanded="true"] {
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+  }
+
+  .nav-more[data-current] svg,
+  .nav-more[aria-expanded="true"] svg {
+    color: var(--primary-ink);
+  }
+
+  .nav-group--main .nav a:focus-visible,
+  .nav-more:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* In the bottom bar the current tab is a tint, like More: a solid fill per tab would outweigh the page above it. */
+  .nav-group--main .nav a[aria-current="page"] {
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    box-shadow: none;
+  }
+
+  .nav-group--main .nav a[aria-current="page"] svg {
+    color: var(--primary-ink);
+  }
+
+  .nav__icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .nav__icon .nav__working {
+    position: absolute;
+    top: -7px;
+    left: calc(50% + 4px);
+    width: 18px;
+    height: 18px;
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  .nav__icon .nav__count {
+    position: absolute;
+    top: -7px;
+    left: calc(50% + 4px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    font-size: var(--text-xs);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  /* Detail pages: a short list above the bar, opened from More. */
+  .nav-group--detail {
+    display: none;
+  }
+
+  /* Advice is in the sidebar's main group, but the tab bar has five places: on a phone it heads the More list instead. */
+  .nav li[data-only="wide"] {
+    display: none;
+  }
+
+  .nav li[data-only="phone"] {
+    display: block;
+  }
+
+  .nav-groups.is-more .nav-group--detail {
+    position: absolute;
+    right: 8px;
+    bottom: calc(100% + 8px);
+    display: block;
+    width: min(240px, calc(100vw - 16px));
+    padding: 6px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .nav-group--detail .nav a {
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: var(--text-base);
+  }
+
+  .nav-groups .nav__icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The outcome strip as one slim card, two by two, not four tall ones. */
+  .topbar__inner {
+    padding: 8px var(--pad) 2px;
+  }
+
+  .topbar .outcome {
+    gap: 0;
+    padding: 2px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  .topbar .outcome__item {
+    padding: 6px 7px 7px;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+  }
+
+  .topbar .outcome__label {
+    line-height: var(--lh-snug);
+  }
+
+  .topbar .outcome__value {
+    font-size: var(--text-base);
+  }
+
+  /* The qualifier ("saving $7,500 now") takes its own line under the figure, so neither is cut short at 16px. */
+  .topbar .outcome__value small {
+    display: block;
+  }
+
+  /* The sample notice: one sentence, its two actions sharing a row beneath it. */
+  .sample__inner {
+    gap: 6px;
+    padding: 8px 8px 8px 12px;
+  }
+
+  .sample__actions {
+    flex: 1 1 100%;
+  }
+
+  .sample__actions > * {
+    flex: 1 1 max-content;
+    justify-content: center;
+  }
+
+  .grid > * {
+    grid-column: 1 / -1 !important;
+  }
+
+  .answer {
+    font-size: var(--text-title);
+    font-stretch: var(--stretch-display);
+  }
+
+  .sec {
+    --sec-top: 16px;
+    --sec-x: 16px;
+    padding: 16px;
+    border-radius: var(--radius-md);
+  }
+
+  .topbar {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .sample,
+  .foot,
+  .toasts,
+  .toast-region,
+  .skip-link,
+  .no-print {
+    display: none !important;
+  }
+
+  .app {
+    display: block;
+  }
+
+  .main {
+    padding: 0;
+  }
+
+  .sec {
+    box-shadow: none;
+    border: 1px solid var(--rule);
+  }
+}
+
+/* ------------------------------------------------------------ automatic names */
+
+/* The name is a button: it reads as a title, and a pencil appears where a pointer or focus is on it. */
+.autoname {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.autoname b {
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: 650;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.autoname__icon {
+  flex: none;
+  color: var(--grey);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.autoname:hover .autoname__icon,
+.autoname:focus-visible .autoname__icon {
+  opacity: 1;
+}
+
+.autoname:hover b {
+  color: var(--primary-ink);
+}
+
+.autoname:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Without hover (touch), the pencil always shows: it is the only sign the name can be changed. */
+@media (hover: none) {
+  .autoname__icon {
+    opacity: 1;
+  }
+}
+
+.autoname--editing {
+  display: grid;
+  gap: 3px;
+  width: min(100%, 22rem);
+}
+
+.autoname--editing small {
+  font-size: var(--text-caption);
+  color: var(--grey);
+}
+
+/* Income cards: the name is a heading line across the card. */
+.income-name {
+  grid-column: 1 / -1;
+}
+
+/* ---- Tax on withdrawals: worked out, or your own */
+
+.wtax {
+  display: grid;
+  gap: 8px;
+}
+
+/* Sub-navigation: one tab per question the page answers. Underlined, so where you are never looks like a choice in a form (those are pill tracks). */
+.page-tabs {
+  /* Positioned so what's visually hidden inside a tab (an absolute sr-only span) is clipped with the strip, not left to widen the page. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  max-width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+
+.page-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--grey);
+  font-size: var(--text-note);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.page-tab:hover {
+  color: var(--ink);
+  border-bottom-color: var(--line-strong);
+}
+
+.page-tab[aria-current="page"] {
+  color: var(--primary-ink);
+  font-weight: 700;
+  border-bottom-color: var(--primary);
+}
+
+.page-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.page-tab__count {
+  margin-left: 7px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--wash-2);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+
+.page-tab[aria-current="page"] .page-tab__count {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.page-tab__note {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: var(--text-caption);
+  font-weight: 650;
+}
+
+@media (max-width: 520px) {
+  /* One row that slides sideways, not two rows of tabs pushing the page down. */
+  .page-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto; /* scroll-ok: the page tabs on a phone, one row */
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .page-tab {
+    flex: none;
+    padding: 0 12px;
+    scroll-snap-align: start;
+  }
+}
+
+/* ------------------------------------------------------------ appearance */
+
+@media (min-width: 861px) {
+  .sidebar {
+    z-index: 8; /* above the page, so the settings panel (fixed beside it) is too */
+    overflow-y: auto; /* scroll-ok: the fixed navigation on a short window; it is chrome, not a view */
+  }
+}
+
+/* The settings menu at the foot of the navigation: a nav-like row that opens a panel above it. */
+.settings {
+  position: relative;
+  margin-top: -12px;
+}
+
+.settings__button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--nav-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.settings__button svg {
+  color: var(--nav-text);
+  transition: transform 300ms var(--ease), color 140ms ease-out;
+}
+
+.settings__button:hover,
+.settings__button.is-open {
+  background: var(--nav-card);
+  color: var(--nav-ink);
+}
+
+.settings__button.is-open svg {
+  color: var(--nav-ink);
+  transform: rotate(45deg);
+}
+
+.settings__panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto; /* scroll-ok: a popover taller than a short window */
+}
+
+/* On a wide screen it opens beside the navigation, at its foot, so the links stay in reach while it is open. */
+@media (min-width: 861px) {
+  .settings__panel {
+    position: fixed;
+    left: calc(var(--sidebar) + 8px);
+    right: auto;
+    bottom: 12px;
+    width: 340px;
+  }
+}
+
+.settings__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.settings__note {
+  margin: 0;
+  font-size: var(--text-note);
+  color: var(--grey);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings__button svg {
+    transition: none;
+  }
+}
+
+@media (max-width: 860px) {
+  /* The gear sits in the top bar, icon only; the name stays for screen readers. */
+  .settings {
+    margin: 0;
+  }
+
+  .settings__button {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .settings__button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .settings__panel {
+    right: 0;
+    left: auto;
+    top: calc(100% + 8px);
+    bottom: auto;
+    z-index: 40;
+    width: min(300px, calc(100vw - 24px));
+    max-height: calc(100vh - 84px);
+  }
+
+  .appearance .seg__opt {
+    min-height: 44px;
+  }
+}
+
+.appearance {
+  display: grid;
+  gap: 10px;
+}
+
+.appearance > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  font-weight: 650;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--grey);
+}
+
+.appearance__row {
+  display: grid;
+  gap: 6px;
+}
+
+.appearance__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.appearance__label small {
+  font-size: var(--text-caption);
+  font-weight: 450;
+  color: var(--grey);
+}
+
+.appearance .seg {
+  display: flex;
+}
+
+/* Your plan file: where it is, a copy to keep, a way to start over, and the earlier copies to go back to. */
+.planfile {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.planfile > b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  font-weight: 650;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--grey);
+}
+
+.planfile p {
+  margin: 0;
+}
+
+.planfile__where {
+  font-size: var(--text-note);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.planfile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.planfile__actions .btn {
+  gap: 6px;
+}
+
+.planfile__sub {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.planfile__note {
+  font-size: var(--text-note);
+  color: var(--grey);
+}
+
+.planfile__note--problem {
+  color: var(--red-ink);
+}
+
+.planfile__copies {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planfile__copies li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-note);
+  color: var(--text);
+}
+
+.appearance .seg__opt {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Market figures (odds, earliest freedom) arrive a moment after the steady-path ones: while they
+   belong to an earlier plan they are dimmed, never moved, so nothing shifts and nothing stale reads as current. */
+.settling-scope {
+  display: contents;
+}
+
+[data-markets] {
+  transition: opacity 0.15s ease-out;
+}
+
+[data-settling] [data-markets] {
+  opacity: 0.45;
+}
+
+/* ------------------------------------------------------------ number fields: what's wrong, beneath the box */
+
+/* The box and its message stay one layout item, so a message appearing never moves a neighbour. */
+.num-field-wrap {
+  display: inline-grid;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.num-field__error {
+  max-width: 16rem;
+  font-size: var(--text-note);
+  line-height: var(--lh-snug);
+  font-weight: 500;
+  color: var(--red-ink);
+}
+
+/* ------------------------------------------------------------ notices at the foot of the content */
+
+/* Undo and a failed save. Above the phone tab bar and the Decide dock (which sets --dock-h), never over the sidebar. */
+.toasts {
+  position: fixed;
+  z-index: 35;
+  left: var(--sidebar);
+  right: 0;
+  bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + 16px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0 var(--pad);
+  pointer-events: none;
+}
+
+.toast-region {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.toast--error + .toast-region:not(:empty) {
+  margin-top: 8px;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  max-width: min(480px, 100% - 32px);
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--readout-line);
+  border-radius: var(--radius-md);
+  background: var(--readout-bg);
+  color: var(--readout-ink);
+  font-size: var(--text-base);
+  line-height: var(--lh-snug);
+  box-shadow: var(--shadow-lift);
+  animation: toast-in 0.25s var(--ease) both;
+}
+
+.toast--error {
+  align-items: center;
+  padding-block: 8px;
+  border-color: transparent;
+  background: var(--red-fill);
+  color: var(--on-accent);
+}
+
+.toast__body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.toast__body b {
+  font-weight: 700;
+}
+
+.toast__text {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On Decide's wide layout the notice stays over the agenda column, never over the item being read beside it. */
+@media (min-width: 861px) {
+  body:has(.gd-layout) .toast {
+    max-width: 284px;
+  }
+
+  body:has(.gd-layout) .toast__text {
+    white-space: normal;
+  }
+}
+
+.toast__undo,
+.toast__action {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hero-glass);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast__undo {
+  color: var(--hero-btn);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toast__undo:hover,
+.toast__action:hover:not(:disabled) {
+  background: var(--hero-glass-strong);
+}
+
+.toast__action:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.toast :focus-visible,
+.ov-hero :focus-visible,
+.wi-hero :focus-visible,
+.wi-hero__bar :focus-visible {
+  outline-color: var(--on-hero);
+}
+
+/* The shortcut named beside Undo is for a keyboard: not on a phone. */
+.toast__key {
+  font-weight: 400;
+}
+
+@media (max-width: 860px) {
+  .toast__key {
+    display: none;
+  }
+}
+
+/* Landmarks and headings that take focus when the page changes or an item is undone are not controls: no ring across the page. */
+.main:focus,
+.main:focus-visible,
+.main h1[tabindex="-1"]:focus,
+.main h1[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* What is focused is never left under the outcome strip at the top (--topbar-h, 0 where it doesn't stick), another sticky row (--stick-h:
+   Explore's headline), or a notice, the phone tab bar or a sticky footer at the bottom (--dock-h). */
+html {
+  scroll-padding-top: calc(var(--topbar-h, 0px) + var(--stick-h, 0px) + 12px);
+  scroll-padding-bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + var(--toast-h, 0px) + 16px);
+}
+
+/* ------------------------------------------------------------ first-run states of the frame */
+
+.boot__error {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  max-width: 34rem;
+}
+
+.boot__error h1 {
+  font-size: var(--text-page);
+  font-stretch: var(--stretch-display);
+  line-height: var(--lh-tight);
+  color: var(--ink);
+}
+
+.boot__error p {
+  max-width: 62ch;
+}
+
+.not-found {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 40rem;
+  padding: 48px 0;
+}
+
+.not-found h1 {
+  font-size: var(--text-page);
+  font-stretch: var(--stretch-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+}
+
+.not-found p {
+  color: var(--grey);
+}
+
+@media (max-width: 860px) {
+  .toasts {
+    left: 0;
+    bottom: calc(var(--tabbar, 0px) + var(--dock-h, 0px) + 10px);
+    padding: 0 12px;
+  }
+
+  .toast {
+    max-width: 100%;
+  }
+
+  .toast--error {
+    width: 100%;
+  }
+
+  .toast__text {
+    flex: 1;
+  }
+
+  .toast__body {
+    flex: 1;
+  }
+
+  /* Every target is at least 44px on a phone (DESIGN.md). Inline links in a sentence are left to the text. */
+  .btn,
+  .btn--sm {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+
+  .brand {
+    min-height: 44px;
+  }
+
+  .text-input,
+  select,
+  textarea,
+  .num-field {
+    min-height: 44px;
+  }
+
+  /* The field is a bordered box round a borderless input: let the input fill the whole box, border included. */
+  .num-field input {
+    min-height: 44px;
+    margin-block: -1px;
+  }
+
+  .seg__opt,
+  .seg--sm .seg__opt {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .link {
+    margin-block: -13px;
+    padding-block: 13px;
+  }
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.num-field input {
+  align-self: stretch;
+}
+
+@media (max-width: 860px) {
+  .page-tab {
+    min-height: 44px;
+  }
+
+  /* The name you press to rename reaches 44px around it. */
+  .autoname {
+    min-height: 44px;
+  }
+
+  .slider {
+    --slider-h: 44px;
+  }
+}
+
+
+.toast__details summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+
+.toast__details code {
+  display: block;
+  max-height: 4.2em;
+  line-height: var(--lh-snug);
+  overflow: auto; /* scroll-ok: raw error details in a notice, capped at three lines */
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ------------------------------------------------------------ loading frame, background-work failure, kept drafts */
+
+/* The page while the plan opens: the frame is already there, and these blocks stand where the content will be. */
+@keyframes skel-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.skel {
+  display: grid;
+  gap: 20px;
+}
+
+.skel__say {
+  margin: 0;
+  color: var(--grey);
+  font-size: var(--text-base);
+}
+
+.skel__block {
+  min-height: 140px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  animation: skel-pulse 1.6s ease-in-out infinite;
+}
+
+.skel__block--hero {
+  min-height: 260px;
+  background: var(--hero);
+  opacity: 0.8;
+}
+
+.skel__line {
+  height: 14px;
+  width: min(100%, var(--w, 60%));
+  border-radius: var(--radius-xs);
+  background: var(--wash-2);
+}
+
+.skel__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+@media (max-width: 860px) {
+  .skel__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .skel__block--hero {
+    min-height: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel__block,
+  .nav__working {
+    animation: none;
+  }
+}
+
+/* Work that stopped: said in the page, beside what it affects, with a way to start it again. */
+.sample__inner--alert {
+  background: var(--red-soft);
+  color: var(--red-ink);
+}
+
+.sample__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stalled {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 40rem;
+  padding: 48px 0;
+}
+
+.stalled h1 {
+  font-size: var(--text-page);
+  font-stretch: var(--stretch-display);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+}
+
+.stalled p {
+  color: var(--grey);
+  max-width: 62ch;
+}
+
+.stalled__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Changes left on a page the household has moved away from: sits with the other notices, asks once. */
+.toast--draft {
+  flex-wrap: wrap;
+  max-width: min(620px, 100% - 32px);
+  margin-top: 8px;
+}
+
+.toast__action--icon {
+  padding: 0;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.toast--draft .toast__text {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+  overflow: visible;
+  white-space: normal;
+}
+
+.toast__short {
+  display: none;
+}
+
+/* Phones: what was left unkept is one slim row (short words, Keep editing, hide), never a block over the page. Discard is where the draft is. */
+@media (max-width: 860px) {
+  .toast--draft {
+    flex-wrap: nowrap;
+  }
+
+  .toast--draft .toast__text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .toast--draft .toast__long,
+  .toast--draft .toast__action:not(.toast__action--icon) {
+    display: none;
+  }
+
+  .toast--draft .toast__short {
+    display: inline;
+  }
+}

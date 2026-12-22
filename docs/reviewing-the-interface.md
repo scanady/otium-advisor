@@ -4,7 +4,7 @@
 
 ## Capturing every test household
 
-Every household in `src/fixtures/households.ts` is opened in a throwaway dev server and photographed, so a
+Every household in `apps/freedom/src/fixtures/households.ts` is opened in a throwaway dev server and photographed, so a
 change to the interface can be looked at in the states the sample never reaches (blank, one person, retired,
 underfunded, a check-in half done, very long names…).
 
@@ -19,7 +19,7 @@ A second recipe further down, *Checks mode*, measures every household instead of
 
 ```sh
 mkdir -p /tmp/kumiren-capture
-PLAN_FILE=/tmp/kumiren-capture/plan.json npx vite --port 5330 --strictPort --open false --bypass-lock &
+PLAN_FILE=/tmp/kumiren-capture/plan.json npx vite apps/freedom --port 5330 --strictPort --open false --bypass-lock &
 ```
 
 (The server reads the plan file on every request, so the recipe swaps households by rewriting it. Never point
@@ -48,7 +48,7 @@ const WIDTHS = [1440, 390];
 const GOALS_TABS = ["words", "built-in", "goals", "legacy"];
 const MONEY_TABS = ["people", "assets", "income", "protection"];
 
-const { HOUSEHOLDS } = await import(`${process.cwd()}/src/fixtures/households.ts`);
+const { HOUSEHOLDS } = await import(`${process.cwd()}/apps/freedom/src/fixtures/households.ts`);
 const now = new Date();
 const households = HOUSEHOLDS.filter((h) => !ONLY || ONLY.includes(h.id)).map((h) => ({
   id: h.id,
@@ -190,7 +190,7 @@ return { ...report, seconds: Math.round((Date.now() - started) / 1000), consoleE
 ### 3. Stop the server
 
 ```sh
-pkill -f "vite --port 5330"
+pkill -f "vite apps/freedom --port 5330"
 ```
 
 Then open the pictures under `/tmp/kumiren-review/<household>/` (or diff two runs with `tab.diffScreenshot`).
@@ -202,7 +202,7 @@ rendered page can: every household × page × {1440, 390 wide} × {light, dark} 
 pass/fail table. It reads the page and changes nothing in it. It loads the page probe from the design skill
 (`/home/sean/.agents/skills/design-ux-application/scripts/page-probe.js`) and calls `uxProbe.scrolling()` and `uxProbe.structure()`;
 for controls it uses the probe's own helpers over the whole page, because `uxProbe.controls()` only looks at the first screen.
-Text sizes are compared with the `--text-*` tokens that `src/styles.css` defines.
+Text sizes are compared with the `--text-*` tokens that `packages/ui/src/theme.css` defines.
 
 What each column means (a failure names the page and the element):
 
@@ -221,7 +221,7 @@ What each column means (a failure names the page and the element):
 
 ```sh
 mkdir -p /tmp/kumiren-checks
-PLAN_FILE=/tmp/kumiren-checks/plan.json npx vite --port 5420 --strictPort --open false --bypass-lock &
+PLAN_FILE=/tmp/kumiren-checks/plan.json npx vite apps/freedom --port 5420 --strictPort --open false --bypass-lock &
 ```
 
 (The same note as in step 1 applies: the headless-browser daemon needs its empty folder to exist.)
@@ -246,9 +246,9 @@ const SMALL_OK = [
   // { selector: ".some-class", reason: "why this one may be small" },
 ];
 
-const { PAGES: NAV } = await import(`${REPO}/src/pages/types.ts`);
-const { SETUP_STEPS } = await import(`${REPO}/src/pages/setup/steps.ts`);
-const { HOUSEHOLDS } = await import(`${REPO}/src/fixtures/households.ts`);
+const { PAGES: NAV } = await import(`${REPO}/apps/freedom/src/pages/types.ts`);
+const { SETUP_STEPS } = await import(`${REPO}/apps/freedom/src/pages/setup/steps.ts`);
+const { HOUSEHOLDS } = await import(`${REPO}/apps/freedom/src/fixtures/households.ts`);
 const now = new Date();
 const households = HOUSEHOLDS.filter((h) => !ONLY || ONLY.includes(h.id)).map((h) => ({
   id: h.id,
@@ -504,5 +504,5 @@ return { seconds: Math.round((Date.now() - started) / 1000), failed: failures.le
 ### Stop the server
 
 ```sh
-pkill -f "vite --port 5420"
+pkill -f "vite apps/freedom --port 5420"
 ```

@@ -6,6 +6,7 @@
 // navigating button, write `// links-ok: <the reason>` (or `{/* links-ok: <reason> */}`) on a line of the tag or the line above.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SOURCES } from "./sources.mjs";
 
 const files = [];
 const walk = (dir) => {
@@ -15,7 +16,7 @@ const walk = (dir) => {
     else if (/\.tsx$/.test(e.name) && !/\.test\.tsx$/.test(e.name)) files.push(p);
   }
 };
-walk("src");
+SOURCES.forEach(walk);
 
 /** The text of the `{…}` that starts at `from` (a `{`), and where it ends. */
 function braces(src, from) {

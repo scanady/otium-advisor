@@ -3,12 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Private, local-only goal-based retirement planner.",
+  "description": "Kumiren: private, local-only planning for a household. One workspace for its apps and what they share.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "start": "vite --open",
-    "sample": "PLAN_FILE=.sample/plan.json vite --port 5318 --strictPort --open false --bypass-lock",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "start": "vite apps/freedom --open",
+    "sample": "PLAN_FILE=.sample/plan.json vite apps/freedom --port 5318 --strictPort --open false --bypass-lock",
+    "build": "npm run typecheck && vite build apps/freedom",
+    "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run",
     "check:format": "node scripts/check-format.mjs",
     "check:tokens": "node scripts/check-tokens.mjs",
@@ -17,14 +21,6 @@
     "check:confirm": "node scripts/check-confirm.mjs",
     "check:static": "npm run check:format && npm run check:tokens && npm run check:words && npm run check:links && npm run check:confirm",
     "check": "npm run typecheck && npm run check:static && npm test"
-  },
-  "dependencies": {
-    "@fontsource-variable/mona-sans": "^5.3.1",
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "lucide-react": "^1.84.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
