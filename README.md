@@ -101,7 +101,7 @@ The full method, including what isn't modelled, is in [How the model works](docs
 ## Private by construction
 
 - Runs on `127.0.0.1` only; nothing on the network can reach it. The one way in from another device is your own [Tailscale](https://tailscale.com/) tailnet, if you set it up (see [Run it with Docker](#run-it-with-docker)).
-- No account, cloud, analytics, third-party fonts or scripts, and no AI calls. Nothing you type leaves this computer.
+- No account, cloud, analytics, third-party fonts or scripts, and Kumiren makes no AI calls. Nothing you type leaves this computer, unless you turn on [assistant access](docs/assistant.md) so an assistant you run can read your plan and suggest changes. It is off until you turn it on, it can't change your plan, and Settings lists everything it read.
 - Your plan is one file, `data/plan.json`, in this folder. It is git-ignored and backed up to `data/backups/` each time the app starts.
 - Your browser, on this computer, also keeps a few working things that are never part of the plan: your theme; changes you haven't kept yet (slider changes on Overview, what-ifs in Explore, the option, ticks and note on a decision before it is decided); where you are in Set up and in a check-in (with a copy of the plan as it was when the check-in began); what you set aside with Not now or Ask a pro; the questions you've ticked and the notes beside them; a recovery copy of your plan, written only while saving is failing and removed when a save goes through; and, in IndexedDB, the last figures the advisor and the ranked moves worked out for your plan, reused only for the same plan on the same day. Clearing this site's data in your browser removes all of it and leaves your plan file as it is.
 

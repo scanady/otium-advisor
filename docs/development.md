@@ -41,6 +41,8 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 | Pages and guided setup | `src/pages/`, `src/pages/setup/` |
 | Spreadsheet import and export | `src/transfer.ts`, `src/components/ImportExport.tsx` |
 | Saving the plan file and backups (Vite plugin, in the dev server and `vite preview`) | `server/planStore.ts` |
+| Assistant access: the MCP endpoint, tools, proposals store | `server/assistant/`, `scripts/mcp-bridge.mjs` |
+| What an assistant may propose (typed changes), its pricing and approval | `src/assistant/`, `src/pages/decide/AssistantPage.tsx` |
 | Money formatting | `src/format.ts` |
 
 ## Reviewing the interface
