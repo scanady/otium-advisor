@@ -103,7 +103,7 @@ export const isOpen = (s: Status) => !s.record || s.revisit.length > 0;
  * A decision that changes the monthly saving agrees to it: the money is not yet seen going in. Keep what was confirmed
  * before, so the plan says how much of its saving is still to put in place, and the ceiling doesn't rise with it.
  */
-function withConfirmedSaving(before: Plan, after: Plan): Plan {
+export function withConfirmedSaving(before: Plan, after: Plan): Plan {
   const to = after.savings.monthlyContribution;
   if (Math.abs(to - before.savings.monthlyContribution) < 0.5) return after;
   const confirmed = confirmedSaving(before);
