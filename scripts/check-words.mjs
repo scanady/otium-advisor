@@ -1,9 +1,9 @@
-// Fails when the words on screen drift from src/glossary.ts and DESIGN.md (Words): a phrase a glossary entry says is
+// Fails when the words on screen drift from apps/freedom/src/glossary.ts and DESIGN.md (Words): a phrase a glossary entry says is
 // never used for a thing ("retirement", "scenario", "success rate"…) written in a string or in JSX text, a button
 // that says "OK", "Submit", "Yes" or "No", or a button label in Title Case (buttons are sentence case; only proper
 // nouns and the names of places are capitalized).
 //
-// What is read: every string literal, template text and JSX text in src/**/*.ts(x) that a person could see. Not read:
+// What is read: every string literal, template text and JSX text in every app's and package's src/**/*.ts(x) that a person could see. Not read:
 // tests, glossary.ts itself, comments, import paths, comparisons (`x === "retired"`), identifier-like single words
 // ("retired" as an id), and the values of className / id / key / href / type and similar attributes.
 //
@@ -15,16 +15,17 @@
 // the same line or the line above. The reason is required.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SOURCES } from "./sources.mjs";
 
 // ---------------------------------------------------------------- the phrases
 
-const glossary = readFileSync("src/glossary.ts", "utf8");
+const glossary = readFileSync("apps/freedom/src/glossary.ts", "utf8");
 /** [{ phrase, term }] from every `never: [...]` in the glossary. */
 const NEVER = [];
 for (const m of glossary.matchAll(/^\s{2}(\w+): \{[\s\S]*?\bnever: \[([^\]]*)\]/gm)) {
   for (const s of m[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)) NEVER.push({ phrase: JSON.parse(`"${s[1]}"`), term: m[1] });
 }
-if (NEVER.length < 50) throw new Error("check-words: could not read the never lists from src/glossary.ts");
+if (NEVER.length < 50) throw new Error("check-words: could not read the never lists from apps/freedom/src/glossary.ts");
 
 /** Phrases not matched by words at all, and why. */
 const IGNORED = new Map([
@@ -70,12 +71,12 @@ const files = [];
 const walk = (dir) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    // src/fixtures is made-up data for reviewing the interface (descriptions for developers, household names), not words of the app.
-    if (e.isDirectory()) p !== "src/fixtures" && walk(p);
-    else if (/\.(ts|tsx)$/.test(e.name) && !/\.(test|d)\.tsx?$/.test(e.name) && p !== "src/glossary.ts") files.push(p);
+    // apps/freedom/src/fixtures is made-up data for reviewing the interface (descriptions for developers, household names), not words of the app.
+    if (e.isDirectory()) p !== "apps/freedom/src/fixtures" && walk(p);
+    else if (/\.(ts|tsx)$/.test(e.name) && !/\.(test|d)\.tsx?$/.test(e.name) && p !== "apps/freedom/src/glossary.ts") files.push(p);
   }
 };
-walk("src");
+SOURCES.forEach(walk);
 
 // ---------------------------------------------------------------- reading TypeScript and JSX
 
@@ -404,7 +405,7 @@ for (const f of files) {
       // An ordinary word counts only when it is the whole of the text.
       if (p.common && !(t.alone && whole.replace(/[.!?:]$/, "").toLowerCase() === p.phrase.toLowerCase())) continue;
       if (excused(t.line, t.endLine)) continue;
-      problems.push(`${f}:${t.line}: "${p.phrase}" is never used for "${GLOSSARY_SAY(p.term)}" (src/glossary.ts)\n    ${lines[t.line - 1].trim()}`);
+      problems.push(`${f}:${t.line}: "${p.phrase}" is never used for "${GLOSSARY_SAY(p.term)}" (apps/freedom/src/glossary.ts)\n    ${lines[t.line - 1].trim()}`);
     }
   }
 }

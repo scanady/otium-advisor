@@ -1,8 +1,9 @@
-// Fails when a source file turns numbers or dates into text on its own instead of through src/format.ts,
+// Fails when a source file turns numbers or dates into text on its own instead of through packages/engine/src/format.ts,
 // so a typed or checkable figure stays exact ($1,234,567.89, or $950,000 when it's whole dollars: money), a figure the model works out reads $3.02M or
 // $256,500 (estimate), every rate 3.99%, and every date a word (Mar 4, 2026).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SOURCES } from "./sources.mjs";
 
 const RULES = [
   { re: /Intl\.NumberFormat/, why: "use money / estimate / rate / percent / count from format.ts" },
@@ -15,10 +16,10 @@ const RULES = [
 
 /** Files allowed to break a rule, and why. */
 const ALLOW = {
-  "src/format.ts": "the formatters themselves",
-  "src/components/fields.tsx": "Intl for the digits shown inside an input while it isn't focused",
-  "src/components/BalanceChart.tsx": "toFixed for SVG path coordinates, not text",
-  "src/components/viz.tsx": "toFixed for SVG path coordinates, not text",
+  "packages/engine/src/format.ts": "the formatters themselves",
+  "apps/freedom/src/components/fields.tsx": "Intl for the digits shown inside an input while it isn't focused",
+  "apps/freedom/src/components/BalanceChart.tsx": "toFixed for SVG path coordinates, not text",
+  "packages/ui/src/Ring.tsx": "toFixed for SVG path coordinates, not text",
 };
 
 const files = [];
@@ -29,7 +30,7 @@ const walk = (dir) => {
     else if (/\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) files.push(p);
   }
 };
-walk("src");
+SOURCES.forEach(walk);
 
 const problems = [];
 for (const f of files) {
@@ -44,7 +45,7 @@ for (const f of files) {
 }
 
 if (problems.length) {
-  console.error(`${problems.length} number${problems.length === 1 ? "" : "s"} formatted outside src/format.ts:\n\n${problems.join("\n")}`);
+  console.error(`${problems.length} number${problems.length === 1 ? "" : "s"} formatted outside packages/engine/src/format.ts:\n\n${problems.join("\n")}`);
   process.exit(1);
 }
-console.log(`check:format: ${files.length} files, every number goes through src/format.ts`);
+console.log(`check:format: ${files.length} files, every number goes through packages/engine/src/format.ts`);

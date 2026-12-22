@@ -163,7 +163,7 @@ Without Compose: `docker build -t kumiren . && docker run -d --init -p 127.0.0.1
 
 Kumiren is young and there's real work to do. Contributions are welcome, especially if you know personal finance, tax or US state rules. Good places to start:
 
-- **Add your state.** State tax has full rules only for Florida and North Carolina; every other state uses a flat rate. Each state is one self-contained module in `src/states/`.
+- **Add your state.** State tax has full rules only for Florida and North Carolina; every other state uses a flat rate. Each state is one self-contained module in `packages/engine/src/states/`.
 - **Fill a gap in the model.** [How the model works](docs/how-the-model-works.md) lists what isn't modelled yet, such as health-insurance subsidies before 65 and part-year state returns.
 - **Check the math.** Find a figure that looks wrong? Open an issue with the sample household or a made-up example. Never share your real plan.
 
@@ -184,13 +184,13 @@ The findings that kept coming back in design reviews are checked on every change
 
 | Command | Fails when |
 |---|---|
-| `npm run check:format` | a number or date is turned into text anywhere but `src/format.ts` (money is exact, an estimate has no cents, a rate has two decimals) |
-| `npm run check:tokens` | a stylesheet or inline style types a font size, line height, letter spacing, radius or colour instead of a `:root` token from `src/styles.css` |
-| `npm run check:words` | a string or JSX text uses a word `src/glossary.ts` says is never used for that thing ("retirement", "scenario", "success rate"…), a button says "OK", "Submit", "Yes" or "No", or a button label is in Title Case. Keep a phrase that is right where it is with `// words-ok: <reason>` |
+| `npm run check:format` | a number or date is turned into text anywhere but `packages/engine/src/format.ts` (money is exact, an estimate has no cents, a rate has two decimals) |
+| `npm run check:tokens` | a stylesheet or inline style types a font size, line height, letter spacing, radius or colour instead of a `:root` token from `packages/ui/src/theme.css` |
+| `npm run check:words` | a string or JSX text uses a word `apps/freedom/src/glossary.ts` says is never used for that thing ("retirement", "scenario", "success rate"…), a button says "OK", "Submit", "Yes" or "No", or a button label is in Title Case. Keep a phrase that is right where it is with `// words-ok: <reason>` |
 | `npm run check:links` | a `<button>` only changes the address (`onClick={() => go("decide")}`): somewhere to go is an `<a href>`. Keep one with `// links-ok: <reason>` |
 | `npm run check:confirm` | the browser's `confirm` dialog is used: removing happens at once and offers Undo |
 
-What only a rendered page can show is measured by the checks recipe in [`docs/reviewing-the-interface.md`](docs/reviewing-the-interface.md) (*Checks mode*). It opens every made-up household in `src/fixtures/households.ts` on every page, at 1440 and 390 wide, in light and in dark, and prints a pass/fail table: no sideways scroll, the tab title is `<Place> · Kumiren`, one `<h1>`, no `NaN` or `undefined` in the text, no control under 24px (44px on a phone) or without a name, and every text size one of the `--text-*` tokens. It runs with the eval `browser` tool against a throwaway dev server (port 5420, a plan file under `/tmp`), reads the page with the design skill's page probe and never touches `data/plan.json`; there is no `npm run` for it because no browser driver is a dependency. The same file's first recipe photographs the pages for a visual review.
+What only a rendered page can show is measured by the checks recipe in [`docs/reviewing-the-interface.md`](docs/reviewing-the-interface.md) (*Checks mode*). It opens every made-up household in `apps/freedom/src/fixtures/households.ts` on every page, at 1440 and 390 wide, in light and in dark, and prints a pass/fail table: no sideways scroll, the tab title is `<Place> · Kumiren`, one `<h1>`, no `NaN` or `undefined` in the text, no control under 24px (44px on a phone) or without a name, and every text size one of the `--text-*` tokens. It runs with the eval `browser` tool against a throwaway dev server (port 5420, a plan file under `/tmp`), reads the page with the design skill's page probe and never touches `data/plan.json`; there is no `npm run` for it because no browser driver is a dependency. The same file's first recipe photographs the pages for a visual review.
 
 ## License
 

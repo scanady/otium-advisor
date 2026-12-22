@@ -1,0 +1,15 @@
+{
+  "name": "@kumiren/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The household's plan and the figures worked out from it: projection, tax, states. No React, no browser, no files.",
+  "exports": {
+    ".": "./src/engine.ts",
+    "./states": "./src/states/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

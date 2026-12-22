@@ -3,6 +3,7 @@
 // for itself and happens to call `confirm` is not the dialog and is left alone.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SOURCES } from "./sources.mjs";
 
 const files = [];
 const walk = (dir) => {
@@ -12,7 +13,7 @@ const walk = (dir) => {
     else if (/\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) files.push(p);
   }
 };
-walk("src");
+SOURCES.forEach(walk);
 
 const problems = [];
 for (const f of files) {

@@ -1,0 +1,173 @@
+/* A definition one step away: an info button that opens its words in a card floating beside it (a popover in the top
+   layer, placed by Define). Nothing on the page moves, and no widget's edge clips it. */
+
+.def {
+  display: inline;
+}
+
+.def__button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: none;
+  color: var(--grey);
+  font: inherit;
+  cursor: pointer;
+  vertical-align: -4px;
+}
+
+/* A bigger target than the icon: 32px, 44px on a phone. */
+.def__button::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .def__button::after {
+    inset: -13px;
+  }
+}
+
+.def__button:hover,
+.def.is-open > .def__button {
+  color: var(--primary-ink);
+  background: var(--wash);
+}
+
+/* The card: always a white popover, wherever its button sits (a hero, a pill, the strip). */
+.def__text {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto; /* scroll-ok: a popover taller than a short window */
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  font-size: var(--text-note);
+  font-weight: 400;
+  line-height: var(--lh-body);
+  letter-spacing: var(--track-normal);
+  font-stretch: normal;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+}
+
+/* On a hero card: light on the blue. */
+.def--hero .def__button {
+  color: var(--on-hero-3);
+}
+
+.def--hero .def__button:hover,
+.def--hero.is-open > .def__button {
+  color: var(--on-hero);
+  background: var(--hero-line);
+}
+
+/* What a figure rests on, under its definition: the inputs, and how far the figure moves if each is off. */
+.rests {
+  display: block;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  transition: opacity 200ms var(--ease);
+}
+
+.rests.is-stale {
+  opacity: 0.45;
+}
+
+.rests__title {
+  display: block;
+  color: var(--ink);
+}
+
+.rests__lead,
+.rests__note {
+  display: block;
+  margin-top: 2px;
+  color: var(--grey);
+}
+
+.rests__list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
+.rests__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.rests__what {
+  display: grid;
+  min-width: 0;
+}
+
+.rests__what a {
+  /* A target bigger than the words, with nothing moved: 24px, 44px on a phone. Positioned, so it sits over the line under it. */
+  position: relative;
+  margin-block: -2px;
+  padding-block: 2px;
+  color: var(--primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rests__what a:hover {
+  text-decoration: underline;
+}
+
+.rests__what small {
+  font-size: var(--text-note);
+  color: var(--grey);
+}
+
+.rests__row b {
+  flex: none;
+  color: var(--ink);
+  text-align: right;
+}
+
+/* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */
+.sentence--hero .em {
+  color: var(--on-hero);
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .def__button::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+
+  .rests__what a {
+    margin-block: -12px;
+    padding-block: 12px;
+  }
+}
+
+/* The plan's layers in the order it protects them: built-in costs and needs, then what the cut order cuts last, to first. */
+
+.tiers__key--needs {
+  background: var(--tier-need);
+}
+
+.tiers__key--legacy {
+  background: var(--teal);
+}

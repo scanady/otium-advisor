@@ -1,0 +1,452 @@
+/*
+ * Kumiren: "Ridge Blue".
+ * A destination you're heading toward: a navy navigation rail, a cool periwinkle ground, white widgets that each
+ * do one job, and Summit's cobalt for the plan and the road. The destination is a blue sky with a gold horizon
+ * over the ridges; apricot and rose carry wants and wishes. Numbers stay crisp and dark.
+ */
+
+:root {
+  /* Ground and ink */
+  --bg: #e6e9f5;
+  --bg-glass: color-mix(in srgb, var(--bg) 92%, transparent);
+  --surface: #ffffff;
+  --raised: #ffffff; /* the selected pill on a tab or segmented track, a knob */
+  --field: #ffffff; /* input fill */
+  --ink: #111735;
+  --text: #2c3352;
+  --grey: #5c6386; /* 5.9:1 on white, 4.6:1 on wash-2 */
+  --grey-mid: #98a0bd; /* strokes and disabled only */
+  --placeholder: #5c6386; /* ≥4.6:1 on white and every wash */
+  --rule: #dfe3f1;
+  --line: #ccd2e6; /* field borders, hover borders, chart axis */
+  --line-strong: #b3bbd4; /* hover on a field, unchecked choice-card outline */
+  --wash: #eceffa; /* inner groups on a widget */
+  --wash-2: #e0e4f2; /* tracks and count chips; --grey on it 4.6:1 */
+  --track: #d9def0; /* slider rail */
+  --switch-off: #c5cbe0;
+  --scrollbar: #c9cfe2;
+  --on-accent: #ffffff; /* text on a solid primary, green, red or violet fill */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235c6386' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+
+  /* The navigation rail: navy in both themes, so the page's own colour starts where the content does */
+  --nav-bg: #141b4a;
+  --nav-ink: #ffffff;
+  --nav-text: #c3cbef; /* 10:1 on nav-bg */
+  --nav-grey: #8a94c8; /* group labels: 5.6:1 on nav-bg, 4.7:1 on nav-card */
+  --nav-card: #1f2860; /* hover, the private card, a resting review card */
+  --nav-rule: #262f6a;
+  --nav-active: #2f5cf2; /* the current page: white on it 5.3:1 */
+  --nav-count: #ffb877; /* the Decide count: an invitation, warm, never red */
+  --nav-count-ink: #3a1d00;
+  --nav-bad: #ff9ea2; /* a failed save, said on the rail */
+  --nav-focus: #8aa6ff; /* focus ring on the rail: 5.6:1 on nav-bg */
+
+  /* The plan's colour */
+  --primary: #2452f1;
+  --primary-ink: #1a3db8;
+  --primary-soft: #e8edff;
+  --primary-soft-2: #dce4ff; /* blue tint a step stronger: tracks, chips */
+  --primary-wash: #f3f6ff; /* selected-card tint */
+  --band: linear-gradient(105deg, var(--surface) 45%, var(--primary-soft) 100%); /* a page's summary band: a widget warming to blue */
+  --primary-mid: #8aa3ff;
+  --primary-bright: #5aa5ff; /* the light end of a blue bar */
+  --primary-edge: rgb(36 82 241 / 0.18); /* hairline round a blue-tinted card */
+  --primary-edge-strong: rgb(36 82 241 / 0.35);
+  --focus: #2452f1; /* focus outlines */
+  --halo: rgb(36 82 241 / 0.16); /* soft ring round a focused field */
+  --halo-strong: rgb(36 82 241 / 0.3);
+  --halo-bad: rgb(217 58 63 / 0.12);
+  --hero: linear-gradient(180deg, #102a9e 0%, #1c44d6 46%, #2f5cf2 72%, #6f86f0 90%, #f2b766 100%); /* white text stays ≥5:1 above the ridges */
+  --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.4), transparent 68%);
+  --hero-ring: #ffd166; /* the funded arc: gold, the colour of the horizon */
+
+  /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
+  --on-hero: #ffffff;
+  --on-hero-2: rgb(255 255 255 / 0.9); /* body text on the hero */
+  --on-hero-3: rgb(255 255 255 / 0.85); /* labels on the hero */
+  --hero-glass: rgb(255 255 255 / 0.15); /* chip and pill fills */
+  --hero-glass-strong: rgb(255 255 255 / 0.26);
+  --hero-line: rgb(255 255 255 / 0.22); /* ring track, hairlines */
+  --hero-btn: #ffffff; /* a white chip or button on the hero */
+  --hero-btn-ink: #1a3db8;
+  --hero-btn-hover: #eaf0ff;
+  --hero-good: #a4f3c8; /* light text for a better delta */
+  --hero-bad: #ffc7c9;
+  --hero-good-ink: #0b6b39; /* text on a --hero-btn chip */
+  --hero-bad-ink: #b3262b;
+  --hero-warn: #ffe3a3; /* amber chip fill */
+  --hero-warn-ink: #7a4d00;
+  --hero-ridge-1: #3a5ee6;
+  --hero-ridge-2: #1d3fc4;
+  --hero-ridge-3: #132f9a;
+
+  /* Kinds of spending: same colour everywhere */
+  --tier-base: #0f2d6b;
+  --tier-need: #2452f1;
+  --tier-want: #f39a3d; /* apricot */
+  --tier-wish: #d6488f; /* rose */
+  --tier-tax: #98a0bd;
+  --tier-base-soft: #dfe3f1;
+  --tier-want-soft: #fde9d6;
+  --tier-wish-soft: #fbe2ee;
+  --tier-want-ink: var(--amber-ink); /* text on a soft fill */
+  --tier-wish-ink: #9b2c64; /* 5.9:1 on wish-soft */
+  --tier-wish-fill: #b8326f; /* wish chosen: --on-accent text on it 5.6:1 */
+  --on-want: #2b1d00; /* text on the apricot fill */
+
+  /* States */
+  --green: #0b7a40; /* 5.4:1 on white, 4.8:1 on green-soft */
+  --green-ink: #0b6b39;
+  --green-mid: #39b878;
+  --green-soft: #e4f6ec;
+  --green-fill: #0b7a40; /* solid button or badge, --on-accent text */
+  --green-fill-hover: #0b7f41;
+  --red: #c0292e; /* 5.8:1 on white, 5.1:1 on red-soft */
+  --red-ink: #b3262b;
+  --red-mid: #e5787c;
+  --red-line: #f3b7ba; /* the stripe in a shortfall hatch */
+  --red-soft: #fdecec;
+  --red-fill: #c0292e;
+  --amber: #9a5400; /* 5.8:1 on white, 5.2:1 on amber-soft */
+  --amber-ink: #7a4d00;
+  --amber-soft: #fff3d9;
+  --amber-wash: #fffaf0;
+  --amber-line: rgb(168 95 0 / 0.2);
+  --pink: #cf3a6c; /* white on it 4.7:1 */
+  --pink-soft: #fde7f0;
+  --pink-ink: #a3245b;
+  --violet-soft: #efe7fd; /* the estate attorney's avatar */
+  --violet-ink: #5b34b0;
+  --person-2: #6d45d9; /* the second person: violet, apart from rose wishes; white on it 6:1 */
+  --teal: #0e7490;
+
+  /* Charts */
+  --chart-grid: #e9ecf6;
+  --chart-area-ink: rgb(17 23 53 / 0.05);
+  --readout-bg: #111735; /* the hover read-out is dark in both themes */
+  --readout-ink: #ffffff;
+  --readout-text: #e8ecf4;
+  --readout-dim: #a9b3c4;
+  --readout-line: rgb(255 255 255 / 0.14);
+
+  /* Print is always ink on paper */
+  --print-ink: #000000;
+  --print-text: #333333;
+  --print-grey: #444444;
+  --print-rule: #bbbbbb;
+
+  --sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --stretch-display: 112%; /* Mona's wider cut for headings and big figures; reading text stays at 100% */
+
+  /* Scale with the reader's browser settings. Phones use a roomier reading scale below. */
+  --text-xs: 0.75rem; /* badges, counts, initials and chart ticks */
+  --text-caption: 0.8125rem; /* captions, units, table headings and phone navigation */
+  --text-sm: 0.875rem; /* buttons, field labels and sidebar navigation */
+  --text-note: var(--text-sm); /* explanations and dense financial rows */
+  --text-base: 0.9375rem; /* body and inputs */
+  --text-lg: 1rem; /* widget titles and small figures */
+  --text-title: 1.125rem; /* section headings and totals */
+  --text-display-s: 1.5rem; /* secondary figures */
+  --text-page: 1.75rem; /* page titles */
+  --text-display-m: 1.875rem; /* headline figures */
+  --text-display-l: 2.5rem; /* the hero answer */
+  --text-code: 1em; /* inline file names and paths */
+  --text-glyph: calc(var(--text-display-l) * 1.8); /* the decorative quotation mark, never read */
+  --lh-none: 1; /* a lone glyph or percentage in a ring */
+  --lh-tight: 1.15; /* figures and page titles */
+  --lh-snug: 1.3; /* labels, row names, short titles */
+  --lh-body: 1.5; /* sentences */
+  --track-display: -0.02em; /* figures and titles from --text-display-s up */
+  --track-title: -0.008em; /* headings and bold names below that */
+  --track-caps: 0.04em; /* small upper-case labels */
+  --track-normal: 0;
+
+  /* Shape: six radii. Nothing else is rounded by a literal. */
+  --radius-xs: 4px; /* swatches, keys, bars, slim pills */
+  --radius-sm: 10px; /* controls: buttons, inputs, segmented tracks, icon tiles */
+  --radius-md: 14px; /* a group inside a widget: wash, card, row */
+  --radius-lg: 18px; /* a widget, a hero, a sheet */
+  --radius-pill: 999px; /* tags, chips, pill tracks */
+  --radius-round: 50%; /* avatars, dots, rings */
+  --size-check: 18px; /* a checkbox: it keeps its size beside a long label */
+  --shadow: 0 1px 2px rgb(20 27 74 / 0.06), 0 10px 28px rgb(20 27 74 / 0.08); /* a widget */
+  --shadow-lift: 0 2px 4px rgb(20 27 74 / 0.07), 0 14px 32px rgb(20 27 74 / 0.12); /* a popover */
+  --shadow-hero: 0 18px 40px rgb(16 42 158 / 0.3);
+  --shadow-hero-sm: 0 8px 22px rgb(16 42 158 / 0.26);
+  --shadow-accent: 0 4px 12px rgb(0 0 0 / 0.28); /* the brand mark, the current page on the rail */
+  --shadow-btn: 0 1px 2px rgb(20 27 74 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --shadow-xs: 0 1px 2px rgb(20 27 74 / 0.06); /* outline button */
+  --shadow-raised: 0 1px 3px rgb(20 27 74 / 0.14); /* the selected pill on a tab or segmented track */
+  --shadow-knob: 0 2px 6px rgb(20 27 74 / 0.22); /* slider thumb */
+  --shadow-knob-sm: 0 1px 3px rgb(20 27 74 / 0.24); /* switch knob, small thumb */
+  --shadow-sheet: 0 -6px 20px rgb(20 27 74 / 0.12); /* a bottom sheet */
+  --shadow-dock: 0 -10px 18px -14px rgb(20 27 74 / 0.2); /* a bar that sticks to the foot of a widget or the screen */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --page-max: 1320px;
+  --gutter: 16px;
+  --pad: 28px;
+  --sidebar: 248px;
+
+  color-scheme: light;
+  font-family: var(--sans);
+  line-height: var(--lh-body);
+  color: var(--text);
+  background: var(--bg);
+  /* Digits: proportional in sentences; `.num`, tables and inputs use fixed-width digits so columns line up. */
+  font-variant-numeric: lining-nums proportional-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* On phones, explanations and financial rows use the full reading size. */
+@media (max-width: 860px) {
+  :root {
+    --text-base: 1rem;
+    --text-note: var(--text-base);
+    --text-lg: 1.125rem;
+    --text-title: 1.25rem;
+    --text-display-s: 1.75rem;
+    --text-display-m: 2.125rem;
+    --gutter: 20px;
+  }
+}
+
+/*
+ * Dark: Ridge Blue at night, not an inverted light. A deep navy ground, widgets one step lighter drawn with a
+ * hairline instead of a shadow, wash groups one step lighter again; the rail is the darkest thing on the screen.
+ * Text is ≥4.5:1 on every surface; tier and state colours are re-tuned for dark grounds (brighter fills, lighter
+ * inks); the hero stays a blue sky with a gold horizon, deeper. Screen only: print stays ink on paper.
+ */
+@media screen {
+  :root[data-theme="dark"] {
+    --bg: #090d28;
+    --surface: #161e52; /* 1.22:1 off the ground: widgets stand clear of it */
+    --raised: #43509e; /* the selected pill: 1.5:1 off its track */
+    --field: #0f1640;
+    --ink: #f2f4ff; /* 14:1 on surface */
+    --text: #cbd2f2; /* 10.5:1 */
+    --grey: #a3acda; /* 7:1 on surface, 4.9:1 on wash-2 */
+    --grey-mid: #626c9e;
+    --placeholder: #8f99cb; /* 6:1 on field */
+    --rule: #2a3470;
+    --line: #39448a;
+    --line-strong: #4f5aa6;
+    --wash: #212a68; /* each step 1.2:1 off the one under it */
+    --wash-2: #2c3680;
+    --track: #36419a;
+    --switch-off: #46529a;
+    --scrollbar: #39448a;
+    --on-accent: #ffffff;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a3acda' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+
+    --nav-bg: #05081c;
+    --nav-text: #c3cbef;
+    --nav-grey: #8a94c8; /* 6.8:1 on nav-bg */
+    --nav-card: #141b4a;
+    --nav-rule: #222b64;
+    --nav-active: #3b63f2;
+
+    --primary: #3b63f2; /* white on it 4.9:1; 3.3:1 against a widget */
+    --primary-ink: #a9bcff; /* 9:1 on surface */
+    --primary-soft: #243285; /* 1.4:1 off a widget, so a tinted header reads on it */
+    --primary-soft-2: #2e3e9a;
+    --primary-wash: #1b2560;
+    --primary-mid: #5a76e8;
+    --primary-bright: #6db3ff;
+    --primary-edge: rgb(130 160 255 / 0.28);
+    --primary-edge-strong: rgb(130 160 255 / 0.5);
+    --focus: #8aa6ff;
+    --halo: rgb(130 160 255 / 0.28);
+    --halo-strong: rgb(130 160 255 / 0.45);
+    --halo-bad: rgb(255 120 125 / 0.28);
+    --hero: linear-gradient(180deg, #0c1d6e 0%, #1532a8 55%, #2447c8 82%, #9c7a5e 100%);
+    --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.22), transparent 68%);
+    --hero-ridge-1: #22409e;
+    --hero-ridge-2: #172f86;
+    --hero-ridge-3: #0e1f5e;
+
+    --tier-base: #a3b4e8;
+    --tier-need: #3b63f2;
+    --tier-want: #ffb066;
+    --tier-wish: #f27bb0;
+    --tier-tax: #6b7499;
+    --tier-base-soft: #2a3470;
+    --tier-want-soft: #4a3014;
+    --tier-wish-soft: #4a1d42;
+    --tier-wish-ink: #ffa6cc;
+    --tier-wish-fill: #c23a7a;
+    --green: #4cd08b; /* 8.4:1 on surface */
+    --green-ink: #7ae0ac;
+    --green-mid: #3fb97a;
+    --green-soft: #123225;
+    --green-fill: #0e7a43;
+    --green-fill-hover: #11894d;
+    --red: #ff8a8f; /* 7.2:1 on surface */
+    --red-ink: #ff9ea2;
+    --red-mid: #e5787c;
+    --red-line: #6a2f3a;
+    --red-soft: #3a1a24;
+    --red-fill: #cf3a40;
+    --amber: #f2b84a; /* 9.2:1 on surface */
+    --amber-ink: #f3c06a;
+    --amber-soft: #33260f;
+    --amber-wash: #261d0e;
+    --amber-line: rgb(242 184 74 / 0.28);
+    --pink-soft: #3a1a2c;
+    --pink-ink: #ff9cc2;
+    --violet-soft: #2c2152;
+    --violet-ink: #c9aeff;
+    --person-2: #7a55e8; /* white on it 4.9:1 */
+    --teal: #38bdd8;
+
+    --chart-grid: #202b45;
+    --chart-area-ink: rgb(255 255 255 / 0.06);
+    --readout-bg: #2a3858;
+
+    --shadow: 0 0 0 1px var(--rule);
+    --shadow-lift: 0 0 0 1px var(--line), 0 14px 32px rgb(0 0 0 / 0.5);
+    --shadow-hero: 0 12px 32px rgb(0 0 0 / 0.45);
+    --shadow-hero-sm: 0 8px 22px rgb(0 0 0 / 0.4);
+    --shadow-accent: 0 4px 12px rgb(0 0 0 / 0.4);
+    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --shadow-xs: none;
+    --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.45);
+    --shadow-knob: 0 2px 6px rgb(0 0 0 / 0.5);
+    --shadow-knob-sm: 0 1px 3px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 -6px 20px rgb(0 0 0 / 0.45);
+    --shadow-dock: 0 -10px 18px -14px rgb(0 0 0 / 0.5);
+
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 100;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  font-weight: 650;
+  letter-spacing: var(--track-title);
+  text-wrap: balance;
+}
+
+/* Headings and big figures take Mona's wider cut; reading text stays at its normal width. */
+h1,
+h2,
+h3 {
+  font-stretch: var(--stretch-display);
+}
+
+a {
+  color: var(--primary-ink);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--text-code);
+}
+
+b,
+strong {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+table,
+input {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.grey,
+.muted {
+  color: var(--grey);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  font-size: var(--text-base); /* hidden text takes the body step, not a heading's */
+}
+
+/** Choice cards: a fieldset of labels around hidden native radios. The card shows the focus. */
+.radio-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio-card {
+  position: relative;
+}
+
+.radio-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The server loads these files straight into Node, which only strips types: so no DOM, no JSX, nothing to compile.
+    "lib": ["ES2022"],
+    "types": ["node"], // for the globals Node and browsers share, such as crypto
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"]
+}

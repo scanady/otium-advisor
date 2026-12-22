@@ -40,9 +40,9 @@ When you approve, the changes are applied the way any change is (with Undo), and
 
 ## For developers
 
-- Server: `server/assistant/` (`plugin.ts` routes, `tools.ts` MCP tools, `store.ts` files). Same machine-and-tailnet guard as `/api/plan`, plus a bearer token for `/mcp`.
-- Shared with the page: `src/assistant/` (`ops.ts` the typed changes, `impact.ts` the figures, `approve.ts`, `words.ts`, `surface.ts`).
-- The engine runs in the dev server's process, one pricing at a time, about 0.2 seconds each. Vite bundles `vite.config.ts` with this code today, which is why it prints a notice that the `native` config loader (a possible future default) would not handle extensionless imports in `src/`.
-- The A2UI catalog is `src/assistant/surface.ts` (checks) and `src/components/A2uiSurface.tsx` (drawing). The page checks a stored layout again before drawing it.
+- Server: `apps/freedom/server/assistant/` (`plugin.ts` routes, `tools.ts` MCP tools, `store.ts` files). Same machine-and-tailnet guard as `/api/plan`, plus a bearer token for `/mcp`.
+- Shared with the page: `apps/freedom/src/assistant/` (`ops.ts` the typed changes, `impact.ts` the figures, `approve.ts`, `words.ts`, `surface.ts`).
+- The engine runs in the dev server's process, one pricing at a time, about 0.2 seconds each. Vite bundles `vite.config.ts` with this code today, which is why it prints a notice that the `native` config loader (a possible future default) would not handle extensionless imports in `apps/freedom/src/`.
+- The A2UI catalog is `apps/freedom/src/assistant/surface.ts` (checks) and `apps/freedom/src/components/A2uiSurface.tsx` (drawing). The page checks a stored layout again before drawing it.
 - Waiting suggestions are part of the one count on Decide in the navigation.
-- `list_decisions` and `explain_figure` run the page's own advisor and drivers (`src/assistant/decisions.ts`, `explain.ts`); the first takes a few seconds on a full plan, because it prices every option.
+- `list_decisions` and `explain_figure` run the page's own advisor and drivers (`apps/freedom/src/assistant/decisions.ts`, `explain.ts`); the first takes a few seconds on a full plan, because it prices every option.
