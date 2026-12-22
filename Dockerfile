@@ -14,7 +14,9 @@ ENV PLAN_FILE=data/plan.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json vite.config.ts ./
-COPY server/planStore.ts ./server/
+# The config loads the plugins, and the assistant plugin runs the same engine as the page, so both folders ship.
+COPY server ./server
+COPY src ./src
 COPY docker/entrypoint.sh /usr/local/bin/kumiren-entrypoint
 # Vite writes its compiled config to node_modules/.vite-temp at start (writable by whichever uid serves);
 # data/ holds the plan and its backups.

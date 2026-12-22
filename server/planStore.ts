@@ -26,7 +26,7 @@ function hostname(value: string | undefined): string | null {
  * Reject anything not addressed to this machine or its tailnet name (blocks DNS-rebinding and cross-site writes),
  * and anything Tailscale Funnel brought in from the public internet.
  */
-function isLocalRequest(req: IncomingMessage): boolean {
+export function isLocalRequest(req: IncomingMessage): boolean {
   if (req.headers["tailscale-funnel-request"] !== undefined) return false;
   const host = hostname(req.headers.host);
   if (!host || !isTrustedHost(host)) return false;
@@ -41,7 +41,7 @@ function isLocalRequest(req: IncomingMessage): boolean {
   return true;
 }
 
-function send(res: ServerResponse, status: number, body: string, headers: Record<string, string> = {}) {
+export function send(res: ServerResponse, status: number, body: string, headers: Record<string, string> = {}) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "no-store");
@@ -49,13 +49,13 @@ function send(res: ServerResponse, status: number, body: string, headers: Record
   res.end(body);
 }
 
-const fail = (res: ServerResponse, status: number, error: string, headers?: Record<string, string>) => send(res, status, JSON.stringify({ error }), headers);
+export const fail = (res: ServerResponse, status: number, error: string, headers?: Record<string, string>) => send(res, status, JSON.stringify({ error }), headers);
 
 /** The plan file as it stands: its revision names the exact text, so a save can say what it was based on. */
-const revisionOf = (text: string | null) => `"${text === null ? "absent" : createHash("sha1").update(text).digest("hex")}"`;
+export const revisionOf = (text: string | null) => `"${text === null ? "absent" : createHash("sha1").update(text).digest("hex")}"`;
 
 /** Reads the body, or null when it is larger than a plan could be (the rest is read and dropped, so the reply gets through). */
-async function readBody(req: IncomingMessage): Promise<string | null> {
+export async function readBody(req: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -66,7 +66,7 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
 }
 
 /** Writes the whole file or nothing: to a file of its own, flushed to disk, then renamed over the plan. */
-async function writeAtomically(target: string, text: string) {
+export async function writeAtomically(target: string, text: string) {
   await mkdir(path.dirname(target), { recursive: true });
   const tmp = `${target}.${randomUUID()}.tmp`;
   try {

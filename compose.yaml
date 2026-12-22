@@ -3,6 +3,9 @@ services:
   kumiren:
     build: .
     init: true
+    environment:
+      # Where this folder is on the host, so Settings shows a Claude Desktop config that points at the bridge script here.
+      KUMIREN_FOLDER: ${PWD:-}
     restart: unless-stopped
     ports:
       # This computer only. The plan store refuses requests addressed to any other host but this machine's

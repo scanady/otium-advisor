@@ -242,6 +242,11 @@ export function Session(props: ExploreProps) {
           <a className="btn btn--line btn--sm" href={`#/decide/${decideAt.questions}`}>
             Questions to ask
           </a>
+          {props.suggestions.pending.length > 0 && (
+            <a className="btn btn--line btn--sm" href={`#/decide/${decideAt.assistant}`}>
+              From your assistant ({props.suggestions.pending.length})
+            </a>
+          )}
         </nav>
       </header>
 

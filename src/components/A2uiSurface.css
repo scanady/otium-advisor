@@ -1,0 +1,79 @@
+.a2-surface {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+}
+
+.a2 {
+  display: grid;
+  gap: 10px;
+}
+
+.a2--row {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 860px) {
+  .a2--row {
+    grid-auto-flow: row;
+  }
+}
+
+.a2__cell {
+  min-width: 0;
+}
+
+.a2 p,
+.a2 h3,
+.a2 ul {
+  margin: 0;
+}
+
+.a2__heading {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  line-height: var(--lh-snug);
+}
+
+.a2__text {
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+}
+
+.a2__note {
+  color: var(--grey);
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+}
+
+.a2__figure,
+.a2__compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: var(--text-base);
+  color: var(--ink);
+}
+
+.a2__label {
+  color: var(--text);
+  font-size: var(--text-note);
+}
+
+.a2__was {
+  color: var(--grey);
+}
+
+.a2__list {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  font-size: var(--text-base);
+  color: var(--text);
+}

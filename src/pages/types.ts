@@ -4,6 +4,7 @@ import type { Parking } from "../decide/parking";
 import type { Progress } from "../decide/useAgenda";
 import type { Recommendation } from "../guidance";
 import type { Plan } from "../plan";
+import type { Suggestions } from "../assistant/client";
 import type { SaveState } from "./decide/checkin/Recorded";
 import type { AdvisorState } from "../useAdvisor";
 
@@ -59,6 +60,8 @@ export interface PageProps {
   today: Date;
   /** Whether the plan file is saved, so a moment that says "saved" tells the truth. */
   save: SaveState;
+  /** What an assistant has suggested and is waiting on the household. */
+  suggestions: Suggestions;
 }
 
 export interface ExploreProps extends PageProps {

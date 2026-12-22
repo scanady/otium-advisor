@@ -47,7 +47,7 @@ Kumiren plans a **freedom period**, not a retirement: built-in costs and needs, 
 
 ## Positioning
 
-Private by construction. No account, no cloud, no telemetry, no LLM: the numbers never leave the machine. The browser on that machine keeps a few working things beside the plan file, never inside it and never sent anywhere: the theme, changes not yet kept, a recovery copy of an unsaved plan (only while saving is failing), the advisor's and the ranked moves' results cached by plan and day (IndexedDB), progress in Set up and in a check-in, what was set aside on Decide, and question ticks and notes. Goals come first; accounts and products come later.
+Private by construction. No account, no cloud, no telemetry, and Kumiren itself calls no LLM: the numbers never leave the machine unless the household turns on assistant access (off by default, in Settings), which lets an AI assistant they run read the plan, price changes on Kumiren's own engine and suggest them. It can never change the plan: each suggestion waits on Decide until everyone in the plan agrees, and Settings lists every call it made. What it reads goes wherever that assistant runs; a local model keeps it on the machine. The browser on that machine keeps a few working things beside the plan file, never inside it and never sent anywhere: the theme, changes not yet kept, a recovery copy of an unsaved plan (only while saving is failing), the advisor's and the ranked moves' results cached by plan and day (IndexedDB), progress in Set up and in a check-in, what was set aside on Decide, and question ticks and notes. Goals come first; accounts and products come later.
 
 ## Operating Context
 
@@ -61,6 +61,7 @@ Used occasionally and deliberately, often by two people at one screen, revisitin
 - What you leave is modelled: spend it all, leave a target amount (assets count at their end value less selling costs and loans, by default), or live off the returns.
 - Life insurance and an early-death check (survivor's Social Security, lost pay and saving, survivor spending, cover needed); reverse mortgages on the home; depreciation recapture on rentals.
 - Federal income tax worked out year by year from the accounts, income and strategy (brackets, Social Security taxation, gains rates, required withdrawals, Roth conversions, Medicare income-related premiums, early-withdrawal penalty). State income and estate tax by home state over time, from one pluggable module per state (Florida and North Carolina so far; a flat rate for others). Spousal and survivor Social Security, the stock/bond mix in freedom, and a spending guardrail after bad markets. Out of scope: health-insurance subsidies, part-year state returns, home-equity lines, account aggregation. Guidance points to the professionals who handle these.
+- Assistant access (off by default): an MCP endpoint (`/mcp`, bearer token) beside the plan store lets an assistant read the plan, price typed changes (`what_if`) and propose them (`propose_changes`). Proposals are kept in `data/assistant-proposals.json`, never in the plan; approving one on Decide records a decision (`assistant:<id>`) with who agreed and can be undone like any other. Every call is logged to `data/assistant-log.jsonl`.
 - No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics. What the browser keeps is listed under Positioning, and the app says so in Settings and in its footer.
 
 ## Evidence on Hand
@@ -69,7 +70,7 @@ None. All shipped example data is synthetic and must be labelled as such. No rea
 
 ## Product Principles
 
-1. Privacy is structural, not a setting: nothing leaves the machine, and what the browser keeps for convenience is named and never part of the plan.
+1. Privacy is structural: nothing leaves the machine, and what the browser keeps for convenience is named and never part of the plan. The one opening is assistant access, which the household turns on themselves, that is read-and-suggest only, and that says what it read.
 2. Goals before accounts: start from the life, derive the money.
 3. Every number explains itself: show the assumption behind each target.
 4. Honest about uncertainty: name what a deterministic plan cannot see.
