@@ -1,7 +1,7 @@
 import { describeChanges } from "../../changes";
 import { ageLabel, money, percent, plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
-import { blankPlan, type Goal, type Person, type Plan, type PersonIndex, type Until, type When } from "@kumiren/engine/plan";
+import { blankPlan, newId, type Goal, type Person, type Plan, type PersonIndex, type Until, type When } from "@kumiren/engine/plan";
 import { matchingPreset } from "../../presets";
 import { stateName } from "@kumiren/engine/states";
 import { isOther, isSocialSecurity } from "./shared";
@@ -22,7 +22,7 @@ export function withPartner(p: Plan): Plan {
   const first = p.people[0];
   return {
     ...p,
-    people: [...p.people, { name: "", birthYear: first.birthYear, birthMonth: first.birthMonth, lifeExpectancy: first.lifeExpectancy, retireAge: first.retireAge, workIncome: 0, vision: "" }],
+    people: [...p.people, { id: newId(), name: "", birthYear: first.birthYear, birthMonth: first.birthMonth, lifeExpectancy: first.lifeExpectancy, retireAge: first.retireAge, workIncome: 0, vision: "" }],
     goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
   };
 }

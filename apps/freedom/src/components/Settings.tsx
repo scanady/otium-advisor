@@ -1,5 +1,5 @@
 import { Download, FileText, Settings as Gear } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { whenWritten } from "@kumiren/engine/format";
 import type { UpdatePlan } from "../pages/types";
 import { blankFor } from "../pages/setup/plan-edits";
@@ -129,9 +129,16 @@ export function Settings({ plan, today, update, onRestore }: Props) {
               <FileText size={13} strokeWidth={2.2} aria-hidden /> Your plan file
             </b>
             <p className="planfile__where">
-              {info && "file" in info ? (
+              {info && "files" in info ? (
                 <>
-                  Saved as <code>{info.file}</code> in the Kumiren folder, on this computer.
+                  Saved as{" "}
+                  {info.files.map((f, i) => (
+                    <Fragment key={f}>
+                      {i > 0 && " and "}
+                      <code>{f}</code>
+                    </Fragment>
+                  ))}{" "}
+                  in the Kumiren folder, on this computer.
                 </>
               ) : (
                 "Saved in the Kumiren folder, on this computer."

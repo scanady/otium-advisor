@@ -1,11 +1,11 @@
 import { normalizePlanReporting, type Plan, type Repair } from "@kumiren/engine/plan";
 
 /*
- * How the page gets the plan in and out of data/plan.json (served by server/planStore.ts):
+ * How the page gets the plan in and out of the Kumiren folder (served whole by server/planStore.ts, whatever files it is kept in):
  * opening it, and saving it as it changes.
  */
 
-const FILE = "data/plan.json";
+const FILE = "Your saved plan";
 
 /** A request that outlives the page may carry at most 64 KB; stay under it. */
 const KEEPALIVE_BYTES = 60_000;
@@ -49,11 +49,11 @@ export async function openPlan(): Promise<OpenedPlan | null> {
   try {
     res = await fetch("/api/plan");
   } catch {
-    throw new Error(`Couldn't reach Kumiren to open ${FILE}. Is it still running?`);
+    throw new Error(`Couldn't reach Kumiren to open your saved plan. Is it still running?`);
   }
   revision = res.headers.get("ETag");
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Couldn't open ${FILE}. Reload the page, and if it happens again check that the Kumiren folder can be read.`);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't open your saved plan. Reload the page, and if it happens again check that the Kumiren folder can be read.");
   return readPlanFile(await res.text());
 }
 
@@ -73,7 +73,7 @@ export async function putPlan(body: string): Promise<void> {
   } catch {
     throw new Error(UNREACHABLE_SAVE);
   }
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Couldn't save ${FILE}. Check the Kumiren folder can be written to.`);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't save your plan. Check the Kumiren folder can be written to.");
   revision = res.headers.get("ETag") ?? revision;
 }
 
@@ -86,8 +86,8 @@ export interface PlanBackup {
 }
 
 export interface PlanInfo {
-  /** Where the plan file is, from the Kumiren folder. */
-  file: string;
+  /** The files the plan is in, from the Kumiren folder. */
+  files: string[];
   /** Newest first. */
   backups: PlanBackup[];
 }
@@ -122,7 +122,7 @@ export async function restoreBackup(name: string): Promise<OpenedPlan> {
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't restore that copy. Check the Kumiren folder can be written to.");
   revision = res.headers.get("ETag") ?? revision;
   const opened = await openPlan();
-  if (!opened) throw new Error(`Couldn't open ${FILE} after restoring it.`);
+  if (!opened) throw new Error("Couldn't open your saved plan after restoring it.");
   return opened;
 }
 

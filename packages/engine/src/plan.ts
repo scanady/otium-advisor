@@ -17,6 +17,8 @@ export type When =
 export type Until = When | { type: "end" };
 
 export interface Person {
+  /** Stays with them for good: other files point at people by it. */
+  id: string;
   name: string;
   birthYear: number;
   /** 1–12 */
@@ -874,6 +876,7 @@ function cleanPerson(r: Raw, i: number): Person {
   if (birthYear === null) throw new Error(`Person ${i + 1} has no usable birth year.`);
   return {
     ...r,
+    id: text(r.id),
     name: text(r.name),
     birthYear,
     birthMonth: num(w, r, "birthMonth", 1, [1, 12]),
@@ -1275,7 +1278,8 @@ function buildPlan(input: unknown): Plan {
   const { freedom, ...saved } = input;
   const rawPeople = rawList(saved.people, "People");
   if (rawPeople.length === 0) throw new Error("The plan has no one in it.");
-  const people = migrateRetirement(rawPeople, freedom).map(cleanPerson);
+  // People saved before they had ids are numbered, so reading the same file twice gives the same ones; anyone added since has an id of their own (newId).
+  const people = uniqueIds(migrateRetirement(rawPeople, freedom).map(cleanPerson).map((p, i) => (p.id ? p : { ...p, id: `person-${i + 1}` })), (p) => `Person "${p.name}"`);
   const n = people.length;
   const tax = cleanTax(saved.tax, n);
   const rawIncome = rawList(saved.income, "Income");
@@ -1431,8 +1435,8 @@ export function samplePlan(): Plan {
     version: 3,
     synthetic: true,
     people: [
-      { name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 120_000, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
-      { name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, retireAge: 60, workIncome: 85_000, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
+      { id: "person-1", name: "Alex", birthYear: 1976, birthMonth: 3, lifeExpectancy: 95, retireAge: 59.5, workIncome: 120_000, vision: "Mornings on the porch in the mountains, a couple of real adventures a year, and no alarm clock." },
+      { id: "person-2", name: "Jordan", birthYear: 1978, birthMonth: 8, lifeExpectancy: 95, retireAge: 60, workIncome: 85_000, vision: "A place the whole family gathers every summer, and enough set aside that the kids never worry about us." },
     ],
     savings: { ...emptySavings(), detail: "total", balance: 1_400_000, monthlyContribution: 7_500 },
     assets: [
@@ -1485,8 +1489,8 @@ export function blankPlan(today: Date): Plan {
     ...samplePlan(),
     synthetic: false,
     people: [
-      { name: "Person 1", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
-      { name: "Person 2", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
+      { id: "person-1", name: "Person 1", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
+      { id: "person-2", name: "Person 2", birthYear: year, birthMonth: 1, lifeExpectancy: 95, retireAge: 60, workIncome: 0, vision: "" },
     ],
     savings: emptySavings(),
     // A new household plans to spend it all; leaving something is a choice, and 250,000 is only the amount Setup suggests then.

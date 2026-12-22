@@ -85,7 +85,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const addPartner = () =>
     update((p) => ({
       ...p,
-      people: [...p.people, { name: "Partner", birthYear: p.people[0].birthYear, birthMonth: p.people[0].birthMonth, lifeExpectancy: p.people[0].lifeExpectancy, retireAge: p.people[0].retireAge, workIncome: 0, vision: "" }],
+      people: [...p.people, { id: newId(), name: "Partner", birthYear: p.people[0].birthYear, birthMonth: p.people[0].birthMonth, lifeExpectancy: p.people[0].lifeExpectancy, retireAge: p.people[0].retireAge, workIncome: 0, vision: "" }],
       goals: p.goals.map((g) => ({ ...g, votes: [...g.votes, null] })),
     }));
 

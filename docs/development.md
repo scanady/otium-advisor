@@ -8,8 +8,8 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 
 | Command | What it does |
 |---|---|
-| `npm start` | Runs the app on http://127.0.0.1:5317 with your plan (`data/plan.json`) |
-| `npm run sample` | Runs it on http://127.0.0.1:5318 with a made-up household saved to `.sample/plan.json`. Use this for development, never your plan |
+| `npm start` | Runs the app on http://127.0.0.1:5317 with your plan (in `data/`) |
+| `npm run sample` | Runs it on http://127.0.0.1:5318 with a made-up household saved in `.sample/`. Use this for development, never your plan |
 | `npm test` | Runs the test suite (engine invariants, tax, persistence, fixtures, …) |
 | `npm run typecheck` | Type-checks the project |
 | `npm run check` | Type-checks, runs every static check below, then the tests. Run it before handing a change over |
@@ -21,7 +21,7 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 | `npm run check:confirm` | Checks that the browser's `confirm` dialog is not used (removing offers Undo instead) |
 | `npm run build` | Type-checks and builds a static bundle into `dist/` |
 
-`PLAN_FILE=<path> npm start` points the app at any other plan file.
+`PLAN_FILE=<path> npm start` points the app at any other plan file; the two files it is saved as go beside it.
 
 ## Working rules
 
@@ -52,7 +52,9 @@ Apps import packages; packages never import an app. A piece moves to `packages/u
 | Decide: decisions, advisor, check-ins | `apps/freedom/src/decisions/`, `apps/freedom/src/decide/`, `apps/freedom/src/pages/decide/`, `apps/freedom/src/review.ts` |
 | Pages and guided setup | `apps/freedom/src/pages/`, `apps/freedom/src/pages/setup/` |
 | Spreadsheet import and export | `apps/freedom/src/transfer.ts`, `apps/freedom/src/components/ImportExport.tsx` |
-| Saving the plan file and backups (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
+| What belongs to the household and what to the freedom plan | `packages/engine/src/household.ts` |
+| The plan's files on disk | `apps/freedom/server/planFiles.ts` |
+| Saving the plan and backups over HTTP (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
 | Assistant access: the MCP endpoint, tools, proposals store | `apps/freedom/server/assistant/`, `scripts/mcp-bridge.mjs` |
 | What an assistant may propose (typed changes), its pricing and approval | `apps/freedom/src/assistant/`, `apps/freedom/src/pages/decide/AssistantPage.tsx` |
 | Money formatting | `packages/engine/src/format.ts` |

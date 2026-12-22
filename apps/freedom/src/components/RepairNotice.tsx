@@ -31,7 +31,7 @@ export function RepairNotice({ repairs, onDismiss }: { repairs: Repair[]; onDism
               </li>
             ))}
           </ul>
-          <p>Your original file is kept in data/backups/ (a copy is taken each time the app starts). Please check these figures. The changed plan is only written to data/plan.json once you change something.</p>
+          <p>Your original file is kept in data/backups/ (a copy is taken each time the app starts). Please check these figures. The changed plan is only saved once you change something.</p>
         </div>
         <span className="sample__actions">
           <button type="button" className="btn btn--line btn--sm" onClick={onDismiss}>

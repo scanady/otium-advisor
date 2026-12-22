@@ -102,7 +102,7 @@ The full method, including what isn't modelled, is in [How the model works](docs
 
 - Runs on `127.0.0.1` only; nothing on the network can reach it. The one way in from another device is your own [Tailscale](https://tailscale.com/) tailnet, if you set it up (see [Run it with Docker](#run-it-with-docker)).
 - No account, cloud, analytics, third-party fonts or scripts, and Kumiren makes no AI calls. Nothing you type leaves this computer, unless you turn on [assistant access](docs/assistant.md) so an assistant you run can read your plan and suggest changes. It is off until you turn it on, it can't change your plan, and Settings lists everything it read.
-- Your plan is one file, `data/plan.json`, in this folder. It is git-ignored and backed up to `data/backups/` each time the app starts.
+- Your plan is two files in this folder: `data/household.json` (the facts about you) and `data/freedom.json` (the plan). They are git-ignored and backed up to `data/backups/` each time the app starts.
 - Your browser, on this computer, also keeps a few working things that are never part of the plan: your theme; changes you haven't kept yet (slider changes on Overview, what-ifs in Explore, the option, ticks and note on a decision before it is decided); where you are in Set up and in a check-in (with a copy of the plan as it was when the check-in began); what you set aside with Not now or Ask a pro; the questions you've ticked and the notes beside them; a recovery copy of your plan, written only while saving is failing and removed when a save goes through; and, in IndexedDB, the last figures the advisor and the ranked moves worked out for your plan, reused only for the same plan on the same day. Clearing this site's data in your browser removes all of it and leaves your plan file as it is.
 
 Details, backups and how to restore or move your plan: [Your data](docs/your-data.md).
@@ -145,7 +145,7 @@ No Node.js needed, only [Docker](https://docs.docker.com/get-docker/) with Compo
 docker compose up -d   # builds the image the first time, then serves http://localhost:5317
 ```
 
-The container serves a built copy of the app and keeps your plan in `data/plan.json` in this folder, the same file `npm start` uses, backed up to `data/backups/` each time it starts. The folder is created on first start, and the plan is written as whoever owns it. It is published on this computer only (`127.0.0.1:5317`), and the plan store refuses requests addressed to any other host, so it is no more reachable than `npm start`. Stop it with `docker compose down`; after pulling a new version, `docker compose up -d --build`.
+The container serves a built copy of the app and keeps your plan in `data/` in this folder, the same files `npm start` uses, backed up to `data/backups/` each time it starts. The folder is created on first start, and the plan is written as whoever owns it. It is published on this computer only (`127.0.0.1:5317`), and the plan store refuses requests addressed to any other host, so it is no more reachable than `npm start`. Stop it with `docker compose down`; after pulling a new version, `docker compose up -d --build`.
 
 To keep the plan somewhere else, such as your home folder, copy `.env.example` to `.env` and set `KUMIREN_DATA` to that folder (`KUMIREN_DATA=/home/you/Kumiren`). Compose reads `.env` on every run, and git ignores it. For a single run, `KUMIREN_DATA=~/Kumiren docker compose up -d` does the same.
 

@@ -3,6 +3,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "nod
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
+import type { PlanFiles } from "./planFiles";
 
 export const MAX_BODY_BYTES = 1_000_000;
 const LOCAL_HOSTS: Record<string, true> = { localhost: true, "127.0.0.1": true, "[::1]": true };
@@ -93,19 +94,14 @@ function stamp(d: Date): string {
 }
 
 /**
- * Copies the plan file to `backups/plan-<date-time>.json` beside it, unless it matches the newest
- * backup, and keeps only the newest BACKUPS_KEPT. Does nothing when there is no plan file. Returns the
+ * Copies the whole plan, in one file, to `backups/plan-<date-time>.json` beside it, unless it matches the newest
+ * backup, and keeps only the newest BACKUPS_KEPT. Does nothing when there is no plan. Returns the
  * backup's path, or null when none was made.
  */
-export async function backUpPlan(target: string, now: Date = new Date()): Promise<string | null> {
-  let text: string;
-  try {
-    text = await readFile(target, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
-  const dir = path.join(path.dirname(target), "backups");
+export async function backUpPlan(files: PlanFiles, now: Date = new Date()): Promise<string | null> {
+  const text = await files.read();
+  if (text === null) return null;
+  const dir = path.join(path.dirname(files.plan), "backups");
   await mkdir(dir, { recursive: true });
   const names = (await readdir(dir)).filter((n) => BACKUP_NAME.test(n)).sort();
   let made: string | null = null;
@@ -165,36 +161,21 @@ function isPlan(value: unknown): boolean {
 }
 
 /**
- * Serves /api/plan from a JSON file in the project folder: GET and PUT the plan, GET /info (where the file is and
- * its backups) and POST /restore (put a backup back as the plan).
- * Runs in the dev server and in `vite preview` (what the Docker image serves); the file never leaves the machine.
+ * Serves /api/plan from the plan's files (see PlanFiles), always as one whole plan: GET and PUT the plan, GET /info
+ * (where its files are and its backups) and POST /restore (put a backup back as the plan).
+ * Runs in the dev server and in `vite preview` (what the Docker image serves); they never leave the machine.
  *
- * Every response carries the file's revision (ETag). A save says which revision it was based on
- * (If-Match); if the file has changed since (another window, a restored backup), the save is
+ * Every response carries the plan's revision (ETag). A save says which revision it was based on
+ * (If-Match); if it has changed since (another window, a restored backup), the save is
  * refused with 409 instead of overwriting what's there. Saves are handled one at a time.
- * `folder` is the Kumiren folder, which /info names the file from.
+ * `folder` is the Kumiren folder, which /info names the files from.
  */
-export function planStore(file: string, folder: string): Plugin {
-  const target = path.resolve(file);
-  const read = async (): Promise<string | null> => {
-    try {
-      return await readFile(target, "utf8");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw err;
-    }
-  };
-  let saving: Promise<unknown> = Promise.resolve();
-  /** Runs one change to the file after the ones before it; a failed one must not hold up the next. */
-  const queued = <T>(job: () => Promise<T>): Promise<T> => {
-    const run = saving.then(job);
-    saving = run.catch(() => undefined);
-    return run;
-  };
+export function planStore(files: PlanFiles, folder: string): Plugin {
+  const named = (file: string) => path.relative(folder, file).split(path.sep).join("/");
   const serve = (server: ViteDevServer | PreviewServer) => {
     // Snapshot what the last session left, before anything can replace it. A failure is logged, never fatal;
     // saves queue behind it so the backup always sees the file as it was at start.
-    saving = backUpPlan(target).catch((err) => {
+    void files.queued(() => backUpPlan(files)).catch((err) => {
       const message = `Plan backup failed: ${(err as Error).message}`;
       if (server.config?.logger) server.config.logger.warn(message);
       else console.warn(message);
@@ -209,7 +190,7 @@ export function planStore(file: string, folder: string): Plugin {
         };
         if (route === "/info") {
           if (req.method !== "GET") return allow("GET");
-          return send(res, 200, JSON.stringify({ file: path.relative(folder, target).split(path.sep).join("/"), backups: await listBackups(target) }));
+          return send(res, 200, JSON.stringify({ files: (await files.names()).map(named), backups: await listBackups(files.plan) }));
         }
         if (route === "/restore") {
           if (req.method !== "POST") return allow("POST");
@@ -225,10 +206,10 @@ export function planStore(file: string, folder: string): Plugin {
           // Only a backup's own name: no folders, no other file.
           if (typeof name !== "string" || !BACKUP_NAME.test(name)) return fail(res, 400, "Not the name of a backup.");
           const basedOn = req.headers["if-match"];
-          return await queued(async () => {
+          return await files.queued(async () => {
             let text: string;
             try {
-              text = await readFile(path.join(path.dirname(target), "backups", name), "utf8");
+              text = await readFile(path.join(path.dirname(files.plan), "backups", name), "utf8");
             } catch (err) {
               if ((err as NodeJS.ErrnoException).code === "ENOENT") return fail(res, 404, "That backup is gone.");
               throw err;
@@ -240,19 +221,19 @@ export function planStore(file: string, folder: string): Plugin {
               // Falls through to the same refusal as a file that isn't a plan.
             }
             if (!isPlan(parsed)) return fail(res, 422, "That backup isn't a plan Kumiren can open.");
-            const current = await read();
+            const current = await files.read();
             if (basedOn !== undefined && basedOn !== revisionOf(current)) {
               return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; restoring from here would overwrite it.", { ETag: revisionOf(current) });
             }
             // What is there now is kept first, so a restore can itself be undone by restoring that.
-            await backUpPlan(target);
-            await writeAtomically(target, text);
+            await backUpPlan(files);
+            await files.replace(text);
             return send(res, 204, "", { ETag: revisionOf(text) });
           });
         }
         if (route !== "/") return fail(res, 404, "Not found.");
         if (req.method === "GET") {
-          const text = await read();
+          const text = await files.queued(() => files.read());
           if (text === null) return fail(res, 404, "No saved plan yet.", { ETag: revisionOf(null) });
           return send(res, 200, text, { ETag: revisionOf(text) });
         }
@@ -267,15 +248,15 @@ export function planStore(file: string, folder: string): Plugin {
             return fail(res, 400, "Not valid JSON.");
           }
           if (!isPlan(parsed)) return fail(res, 400, "Not a plan file.");
-          const text = `${JSON.stringify(parsed, null, 2)}\n`;
+          const plan = parsed as Record<string, unknown>;
           const basedOn = req.headers["if-match"];
-          return await queued(async () => {
-            const current = await read();
+          return await files.queued(async () => {
+            const current = await files.read();
             if (basedOn !== undefined && basedOn !== revisionOf(current)) {
               return fail(res, 409, "The saved plan has changed since this page opened (another window, or a restored backup). Reload to see it; saving here would overwrite it.", { ETag: revisionOf(current) });
             }
-            await writeAtomically(target, text);
-            return send(res, 204, "", { ETag: revisionOf(text) });
+            await files.save(plan);
+            return send(res, 204, "", { ETag: revisionOf(await files.read()) });
           });
         }
         return allow("GET, PUT");

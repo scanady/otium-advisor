@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSaver, planCopyName, readPlanFile, type SaveReport } from "./persist";
 import { samplePlan, type Plan } from "@kumiren/engine/plan";
@@ -107,7 +107,8 @@ describe("opening the plan file", () => {
     expect(readPlanFile(JSON.stringify(plan)).plan).toEqual(plan);
   });
 
-  it("reports nothing for the sample file", () => {
+  // The sample file is only there on a dev machine, until its server first saves.
+  it.skipIf(!existsSync(".sample/plan.json"))("reports nothing for the sample file", () => {
     expect(readPlanFile(readFileSync(".sample/plan.json", "utf8")).repairs).toEqual([]);
   });
 });
