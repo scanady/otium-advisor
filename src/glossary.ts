@@ -227,6 +227,11 @@ export const GLOSSARY = {
     means: "Kumiren's own suggestions: rules worked out on your plan, with the reason for each. It never sees anything outside your plan.",
     never: ["the AI", "the assistant", "the algorithm", "the bot", "the engine"],
   },
+  assistant: {
+    say: "your assistant",
+    means: "an AI assistant the household chooses to connect (Claude Desktop, say) in Settings, off until they turn it on. It reads the plan and suggests changes; it never changes the plan, and each suggestion waits on Decide until everyone in the plan agrees. Kumiren prices what it suggests. Its words are shown as its own, and every figure is Kumiren's.",
+    never: ["AI advisor", "robo-advisor", "chatbot", "your advisor (for it)", "the AI"],
+  },
   professional: {
     say: "professional",
     means: "a person who can help: a fee-only planner, a tax advisor, an estate attorney, an insurance broker. Never called \"advisor\", which is Kumiren's own.",
