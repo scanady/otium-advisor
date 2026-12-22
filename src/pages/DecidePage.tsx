@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { decideAt } from "../routes";
+import { AssistantPage } from "./decide/AssistantPage";
 import { Explore } from "./decide/Explore";
 import { QuestionsPage } from "./decide/QuestionsPage";
 import { Session } from "./decide/Session";
@@ -28,13 +29,27 @@ function Place({ title, lead, back, children }: { title: string; lead: string; b
  */
 export function DecidePage(props: ExploreProps) {
   const [place, from] = props.path;
+  if (place === decideAt.assistant) {
+    return (
+      <Place title="From your assistant" lead="Changes your assistant suggests, priced by Kumiren. Nothing changes until both of you agree." back={{ href: "#/decide", label: "Back to the session" }}>
+        <AssistantPage {...props} />
+      </Place>
+    );
+  }
   if (place === decideAt.explore) {
     const origin = from ? props.agenda.byId.get(from) : undefined;
+    const fromAssistant = from === decideAt.assistant;
     return (
       <Place
         title="Explore freely"
         lead="Change anything and watch what it does. Nothing touches your plan until you make it the plan."
-        back={origin ? { href: `#/decide/${decideAt.item(origin.id)}`, label: `Back to: ${origin.title}` } : { href: "#/decide", label: "Back to the session" }}
+        back={
+          origin
+            ? { href: `#/decide/${decideAt.item(origin.id)}`, label: `Back to: ${origin.title}` }
+            : fromAssistant
+              ? { href: `#/decide/${decideAt.assistant}`, label: "Back to your assistant's suggestions" }
+              : { href: "#/decide", label: "Back to the session" }
+        }
       >
         <Explore {...props} />
       </Place>

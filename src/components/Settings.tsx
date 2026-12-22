@@ -6,6 +6,7 @@ import { blankFor } from "../pages/setup/plan-edits";
 import { getPlanInfo, planCopyName, type PlanInfo } from "../persist";
 import type { Plan } from "../plan";
 import { Appearance } from "./Appearance";
+import { AssistantAccess } from "./AssistantAccess";
 
 /** How many earlier copies the panel lists; the server keeps more. */
 const COPIES_SHOWN = 5;
@@ -173,7 +174,8 @@ export function Settings({ plan, today, update, onRestore }: Props) {
             )}
             {copies && copies.length > 0 && <p className="planfile__note">Restoring keeps what you have now as another copy, and you can undo it right after.</p>}
           </section>
-          <p className="settings__note">Kept in this browser only, never in your plan: your theme, changes you haven't kept, a recovery copy of an unsaved plan, your place in set up and check-ins, what you set aside or ticked on Decide, and figures worked out for your plan. Nothing leaves this computer.</p>
+          <AssistantAccess today={today} />
+          <p className="settings__note">Kept in this browser only, never in your plan: your theme, changes you haven't kept, a recovery copy of an unsaved plan, your place in set up and check-ins, what you set aside or ticked on Decide, and figures worked out for your plan. Nothing leaves this computer unless you let an assistant read your plan, above.</p>
         </div>
       )}
     </div>

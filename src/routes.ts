@@ -14,13 +14,15 @@ export const decideAt = {
   exploreFrom: (id: string) => `explore/${id}`,
   /** Every question to bring, by subject. */
   questions: "questions",
+  /** What an assistant has suggested, waiting to be approved. */
+  assistant: "assistant",
 } as const;
 
 /** The address of a page, or of a tab or section in it (`#/money/assets`): what a link to it points at. */
 export const hrefTo = (page: PageId, section?: string) => (section ? `#/${page}/${section}` : `#/${page}`);
 
 /** The places in Decide that are not items of the agenda. */
-export const DECIDE_PLACES = ["explore", "questions"] as const;
+export const DECIDE_PLACES = ["explore", "questions", "assistant"] as const;
 
 export interface Route {
   page: PageId;

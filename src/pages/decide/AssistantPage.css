@@ -1,0 +1,119 @@
+/* What an assistant has suggested. Shares Decide's item layout; only what is new is here. */
+
+.ast__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.ast__when {
+  color: var(--grey);
+  font-size: var(--text-caption);
+}
+
+.ast__said {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.ast__figs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-note);
+}
+
+.ast__cap {
+  text-align: left;
+  color: var(--grey);
+  font-size: var(--text-caption);
+  padding-bottom: 6px;
+}
+
+.ast__figs th,
+.ast__figs td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid var(--rule);
+  line-height: var(--lh-snug);
+}
+
+.ast__figs thead th {
+  border-top: 0;
+  color: var(--grey);
+  font-weight: 600;
+  font-size: var(--text-caption);
+}
+
+.ast__figs tbody th {
+  font-weight: 600;
+  color: var(--ink);
+  width: 26%;
+}
+
+.ast__ops,
+.ast__agree {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+}
+
+.ast__ops legend,
+.ast__agree legend {
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.ast__op {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--text-base);
+  line-height: var(--lh-snug);
+  align-items: center;
+}
+
+.ast__flag {
+  color: var(--text);
+  font-size: var(--text-note);
+}
+
+.ast__note {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.ast__note textarea {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: var(--text-base);
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.ast__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.ast__why {
+  color: var(--text);
+  font-size: var(--text-note);
+}

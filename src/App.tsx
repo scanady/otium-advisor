@@ -6,6 +6,7 @@ import { OutcomeBar } from "./components/answer";
 import { TodayProvider } from "./components/today";
 import { advise, nextSteps } from "./guidance";
 import { useAgenda } from "./decide/useAgenda";
+import { useSuggestions } from "./assistant/client";
 import { patchDraft } from "./pages/decide/checkin/draft";
 import { CHECKIN_SUMMARY } from "./pages/decide/checkin/items";
 import { decideAt, hrefTo, parseHash, type Route } from "./routes";
@@ -378,6 +379,7 @@ export function App() {
   const rankingsReady = settled !== null && advisor !== null && leversReady;
   const reviewNow = useMemo(() => (plan ? reviewState(plan, today) : null), [plan?.reviews, plan?.setupDone, today]);
   // Everything on the table, in the order to take it: decisions, figures to confirm, reminders and a check-in when one is due.
+  const suggestions = useSuggestions();
   const { agenda, parking, progress } = useAgenda({ plan, today, advisor, reminders, levers, ready: rankingsReady });
 
   // Explore keeps its headline row in view: its height (and its offset) is added to the scroll padding, like the outcome strip's.
@@ -425,7 +427,7 @@ export function App() {
 
   // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
   const live = plan && result && agenda ? { plan, result, agenda } : null;
-  const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save } : null;
+  const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save, suggestions } : null;
   // Where partners write separately, before the figures get involved, the summary strip waits.
   const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !(page === "goals" && section === "words");
   const review = reviewNow;
@@ -436,7 +438,9 @@ export function App() {
   const checkinProgress = checkinBegun ? `${checkinDone} of ${checkinSteps.length} done` : null;
   // The one count: what is in Now on Decide. A quiet placeholder until every worker behind it has answered, so it never changes under you.
   const countable = plan !== null && hasPricedGoal(plan) && (plan.savings.balance > 0 || plan.savings.monthlyContribution > 0);
-  const decideCount = !countable ? 0 : rankingsReady && agenda ? agenda.count : stalled ? 0 : "working";
+  const agendaCount = !countable ? 0 : rankingsReady && agenda ? agenda.count : stalled ? 0 : "working";
+  // Suggestions from an assistant wait on Decide too, so they are in the same one count.
+  const decideCount = typeof agendaCount === "number" && countable ? agendaCount + suggestions.pending.length : agendaCount;
   // One "Set up your plan" per screen: the sample banner, the Overview card or its empty state, the top bar of a blank plan, or this card.
   const pageOffersSetup = !!plan && (plan.synthetic || page === "overview" || page === "setup" || (showBar && isBlankPlan(plan)));
   // Likewise for the check-in: Overview has its own prompt, and on Decide it is on the agenda.
@@ -514,8 +518,8 @@ export function App() {
           </div>
         )}
         <div className="sidebar__foot">
-          <b title="Your plan never leaves this computer: no cloud, no tracking, no AI.">
-            <Lock size={13} strokeWidth={2.2} aria-hidden /> Private by design
+          <b title={suggestions.enabled ? "Your plan stays on this computer, except what an assistant you turned on in Settings reads. No cloud, no tracking." : "Your plan never leaves this computer: no cloud, no tracking, no AI."}>
+            <Lock size={13} strokeWidth={2.2} aria-hidden /> {suggestions.enabled ? "Assistant access on" : "Private by design"}
           </b>
           <span className={`status status--${save}`} role="status">
             <i className="status__dot" aria-hidden />
