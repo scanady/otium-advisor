@@ -10,6 +10,7 @@
   "dependencies": {
     "@fontsource-variable/mona-sans": "^5.3.1",
     "@kumiren/engine": "*",
+    "@kumiren/local-server": "*",
     "@kumiren/ui": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "lucide-react": "^1.84.0",

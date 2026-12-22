@@ -6,7 +6,7 @@ import type { UpdatePlan } from "../pages/types";
 import { hrefTo } from "../routes";
 import { AssetWarnings } from "./AssetsEditor";
 import { DecidedNote } from "./DecidedNote";
-import { Field, NumberField } from "./fields";
+import { Field, NumberField } from "@kumiren/ui/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { heirsStanding, heirsTaxWords, type HeirsTax } from "@kumiren/engine/taxplan";
 import { useToday } from "./today";

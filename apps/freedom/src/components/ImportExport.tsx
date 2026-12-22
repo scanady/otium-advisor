@@ -5,7 +5,7 @@ import { money } from "@kumiren/engine/format";
 import { ACCOUNT_KINDS, ASSET_KINDS, assetLabel, incomeLabel, type Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { applyImport, exportRows, readImport, toCsv, type ImportPreview } from "../transfer";
-import { Segmented } from "./fields";
+import { Segmented } from "@kumiren/ui/fields";
 import { useToday } from "./today";
 import "./ImportExport.css";
 

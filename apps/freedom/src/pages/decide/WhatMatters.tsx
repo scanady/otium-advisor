@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CutOrderField } from "../../components/CutOrderField";
-import { NumberField, Slider } from "../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
+import { Slider } from "../../components/fields";
 import { answerOf, type Result } from "@kumiren/engine";
 import { chancePercent, fundedPercent, money } from "@kumiren/engine/format";
 import type { Plan } from "@kumiren/engine/plan";

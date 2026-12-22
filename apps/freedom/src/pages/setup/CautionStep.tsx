@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Field, NumberField, Segmented } from "../../components/fields";
+import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { Switch } from "@kumiren/ui/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";

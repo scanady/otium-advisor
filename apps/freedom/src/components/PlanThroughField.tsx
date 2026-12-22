@@ -1,7 +1,7 @@
 import { ageAt, monthOf } from "@kumiren/engine";
 import { nameOf } from "@kumiren/engine/people";
 import type { Person } from "@kumiren/engine/plan";
-import { NumberField } from "./fields";
+import { NumberField } from "@kumiren/ui/fields";
 import { useToday } from "./today";
 
 export const PLAN_THROUGH_MAX = 120;

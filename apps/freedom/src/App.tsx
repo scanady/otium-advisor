@@ -12,7 +12,8 @@ import { CHECKIN_SUMMARY } from "./pages/decide/checkin/items";
 import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "@kumiren/engine/plan";
-import { createSaver, fileRevision, openPlan, putPlan, restoreBackup, UNREACHABLE_SAVE } from "./persist";
+import { createSaver } from "@kumiren/ui/saver";
+import { fileRevision, openPlan, putPlan, restoreBackup, UNREACHABLE_SAVE } from "./persist";
 import { ASSUMPTION_TABS, AssumptionsPage } from "./pages/AssumptionsPage";
 import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
 import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
@@ -26,7 +27,7 @@ import { SetupPage } from "./pages/SetupPage";
 import { DecidePage } from "./pages/DecidePage";
 import { AdvicePage } from "./pages/AdvicePage";
 import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
-import { UndoToast, type Undoable } from "./components/UndoToast";
+import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { useAdvisor } from "./useAdvisor";
 import { KeptDraftsNotice, LoadingPage, RecoveredNotice, StalledNotice, StalledPage } from "./components/Notices";
 import { useDraft } from "./drafts";
@@ -199,7 +200,7 @@ export function App() {
   const [retrying, setRetrying] = useState(false);
   const saver = useMemo(
     () =>
-      createSaver(
+      createSaver<Plan>(
         (body, sent) =>
           putPlan(body).then(() => {
             based.current = { plan: sent, revision: fileRevision() };

@@ -6,7 +6,7 @@ import { SavingsEditor } from "../../../components/SavingsEditor";
 import { AssetsEditor } from "../../../components/AssetsEditor";
 import { PoliciesEditor } from "../../../components/PoliciesEditor";
 import { setSavings, switchDetail } from "@kumiren/engine/accounts";
-import { NumberField } from "../../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
 import { estimate, money, plural, rate, signed } from "@kumiren/engine/format";
 import { type Ctx, health, small } from "./shared";
 

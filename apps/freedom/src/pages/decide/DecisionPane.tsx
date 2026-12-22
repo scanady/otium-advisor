@@ -13,7 +13,7 @@ import type { Result } from "@kumiren/engine";
 import { barsSet, type DecisionMetrics, type MetricItem, type Objective, type Plan } from "@kumiren/engine/plan";
 import { withMonthlySaving } from "../../decisions/helpers";
 import { Define } from "../../components/answer";
-import { NumberField } from "../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
 import { DEFINITIONS } from "../../narrative";
 import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";

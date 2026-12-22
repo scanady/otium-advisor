@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ActivityEntry, Proposal } from "../../src/assistant/types";
-import { writeAtomically } from "../planStore";
+import { writeAtomically } from "@kumiren/local-server/files";
 
 /*
  * What the assistant feature keeps on disk, beside the plan file and never inside it: the switch and token

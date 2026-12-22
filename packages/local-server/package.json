@@ -1,0 +1,16 @@
+{
+  "name": "@kumiren/local-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What every Kumiren app's server shares: the household's files, their backups, and answering this machine only.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kumiren/engine": "*"
+  }
+}

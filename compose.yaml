@@ -15,3 +15,14 @@ services:
       # Your plan and its backups: data/ in this folder, the same plan `npm start` uses. Set KUMIREN_DATA
       # to keep it elsewhere. Created on first start if missing; the app writes as the folder's owner.
       - ${KUMIREN_DATA:-${OTIUM_DATA:-./data}}:/app/data
+
+  # Kumiren Estate, on http://localhost:5321: built the same way, on the same folder, so the two share the household's facts.
+  estate:
+    build: .
+    init: true
+    command: ["node_modules/.bin/vite", "preview", "apps/estate", "--host", "0.0.0.0"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5321:5321"
+    volumes:
+      - ${KUMIREN_DATA:-${OTIUM_DATA:-./data}}:/app/data

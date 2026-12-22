@@ -10,6 +10,7 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 |---|---|
 | `npm start` | Runs the app on http://127.0.0.1:5317 with your plan (in `data/`) |
 | `npm run sample` | Runs it on http://127.0.0.1:5318 with a made-up household saved in `.sample/`. Use this for development, never your plan |
+| `npm run estate` | Runs Kumiren Estate on http://127.0.0.1:5321, on the same `data/` folder. `PLAN_FILE=.sample/plan.json npm run estate` uses the made-up one |
 | `npm test` | Runs the test suite (engine invariants, tax, persistence, fixtures, …) |
 | `npm run typecheck` | Type-checks the project |
 | `npm run check` | Type-checks, runs every static check below, then the tests. Run it before handing a change over |
@@ -35,8 +36,10 @@ One repository, npm workspaces. Run every command from the project folder.
 | Folder | What it is |
 |---|---|
 | `apps/freedom/` | Kumiren itself: pages, decisions, the plan store and assistant access |
+| `apps/estate/` | Kumiren Estate: who gets what, on the household facts the two apps share |
 | `packages/engine/` (`@kumiren/engine`) | The plan and the figures worked out from it. No React, browser or file access. The server loads it straight into Node, so its imports name the file (`./tax.ts`) and its TypeScript is only types to strip; `npm run typecheck` enforces it |
-| `packages/ui/` (`@kumiren/ui`) | Tokens (`theme.css`), controls (`controls.css`) and components that know nothing of a plan |
+| `packages/local-server/` (`@kumiren/local-server`) | The household's files, their backups and lock, and answering this machine only. Loaded straight into Node, like the engine |
+| `packages/ui/` (`@kumiren/ui`) | Tokens (`theme.css`), controls (`controls.css`), the shell and page styles (`app.css`), and components that know nothing of a plan |
 
 Apps import packages; packages never import an app. A piece moves to `packages/ui` when a second app needs it.
 
@@ -53,7 +56,8 @@ Apps import packages; packages never import an app. A piece moves to `packages/u
 | Pages and guided setup | `apps/freedom/src/pages/`, `apps/freedom/src/pages/setup/` |
 | Spreadsheet import and export | `apps/freedom/src/transfer.ts`, `apps/freedom/src/components/ImportExport.tsx` |
 | What belongs to the household and what to the freedom plan | `packages/engine/src/household.ts` |
-| The plan's files on disk | `apps/freedom/server/planFiles.ts` |
+| Who gets what, and what to settle | `packages/engine/src/estate.ts` |
+| The files on disk, shared by both apps | `packages/local-server/src/planFiles.ts` |
 | Saving the plan and backups over HTTP (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
 | Assistant access: the MCP endpoint, tools, proposals store | `apps/freedom/server/assistant/`, `scripts/mcp-bridge.mjs` |
 | What an assistant may propose (typed changes), its pricing and approval | `apps/freedom/src/assistant/`, `apps/freedom/src/pages/decide/AssistantPage.tsx` |

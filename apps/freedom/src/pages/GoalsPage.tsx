@@ -3,7 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { CostLine, GoalImpact, Result } from "@kumiren/engine";
 import { estimate, money, percent, plural, rate } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
-import { AnnualAmount, Field, NumberField, Segmented, WhenPicker } from "../components/fields";
+import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
+import { AnnualAmount, WhenPicker } from "../components/fields";
 import { Avatar } from "../components/Avatar";
 import { Switch } from "@kumiren/ui/Switch";
 import { Define, DefineFigure, TierBar } from "../components/answer";

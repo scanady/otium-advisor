@@ -1,7 +1,8 @@
 import { Minus, Plus } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Delta } from "../../../components/answer";
-import { AnnualAmount, NumberField } from "../../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
+import { AnnualAmount } from "../../../components/fields";
 import { estimate, money, percent, rate, signed } from "@kumiren/engine/format";
 import { PRIORITIES, PRIORITY_LABEL, type Goal } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../../types";

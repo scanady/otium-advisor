@@ -2,7 +2,8 @@ import { Briefcase, CalendarClock, Gift, HeartPulse, House, Sparkles, Users, typ
 import { useState } from "react";
 import { Avatar } from "../../../components/Avatar";
 import { PlanThroughField, retireAgeMax } from "../../../components/PlanThroughField";
-import { NumberField, Slider } from "../../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
+import { Slider } from "../../../components/fields";
 import { Switch } from "@kumiren/ui/Switch";
 import { retireMonth } from "@kumiren/engine";
 import { ageLabel, money, monthLabel } from "@kumiren/engine/format";

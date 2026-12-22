@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Delta } from "../components/answer";
 import { DEFINITIONS } from "../narrative";
 import { DecidedNote } from "../components/DecidedNote";
-import { NumberField, Segmented } from "../components/fields";
+import { NumberField, Segmented } from "@kumiren/ui/fields";
 import { PageTabs } from "../components/PageTabs";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { MAX_RUNS } from "@kumiren/engine";

@@ -5,7 +5,7 @@ import { joinPlan, splitPlan, type Household, type Raw } from "@kumiren/engine/h
 import { normalizePlan, normalizePlanReporting, samplePlan, type Plan } from "@kumiren/engine/plan";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HOUSEHOLDS } from "../src/fixtures/households";
-import { PlanFiles } from "./planFiles";
+import { PlanFiles } from "@kumiren/local-server/planFiles";
 
 let dir: string;
 let files: PlanFiles;

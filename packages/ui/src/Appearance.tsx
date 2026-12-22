@@ -1,5 +1,5 @@
 import { Monitor, Moon, Palette, Sun } from "lucide-react";
-import { useAppearance, type Theme } from "../appearance";
+import { useAppearance, type Theme } from "./appearance";
 import { Segmented } from "./fields";
 
 const THEME_NAME: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };

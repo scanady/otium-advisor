@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LUMP_SUM_SOURCES, incomeLabel, type IncomeStream, type Payout, type Person } from "@kumiren/engine/plan";
-import { AnnualAmount, NumberField, Segmented, WhenPicker } from "./fields";
+import { NumberField, Segmented } from "@kumiren/ui/fields";
+import { AnnualAmount, WhenPicker } from "./fields";
 
 type OtherIncome = Extract<IncomeStream, { kind: "other" }>;
 
