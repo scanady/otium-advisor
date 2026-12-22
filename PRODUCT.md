@@ -10,7 +10,7 @@ Web. Planned domains: `kumiren.smolderlabs.com` for development and `kumiren.com
 
 ## Stack
 
-Local web app: React + TypeScript + Vite, run with one command and used at localhost. Plan data lives in a plain JSON file inside the project folder (`data/plan.json`), excluded from git, read and written by an endpoint that answers only this machine (and, if the household routes it there with `tailscale serve`, this machine's name on their own Tailscale tailnet).
+Local web app: React + TypeScript + Vite, run with one command and used at localhost. Plan data lives in plain JSON files inside the project folder (`data/household.json` for the household's facts, `data/freedom.json` for the freedom plan), excluded from git, read and written by an endpoint that answers only this machine (and, if the household routes it there with `tailscale serve`, this machine's name on their own Tailscale tailnet).
 
 ## Users
 

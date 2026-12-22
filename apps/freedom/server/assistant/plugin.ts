@@ -1,11 +1,10 @@
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import path from "node:path";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { normalizePlan, type Plan } from "@kumiren/engine/plan";
 import type { AssistantState, Proposal } from "../../src/assistant/types";
 import { fail, isLocalRequest, readBody, revisionOf, send } from "../planStore";
+import type { PlanFiles } from "../planFiles";
 import { AssistantStore } from "./store";
 import { assistantServer } from "./tools";
 
@@ -20,19 +19,12 @@ import { assistantServer } from "./tools";
  *   /api/assistant                    the page: GET the state, PUT the switch and options
  *   /api/assistant/proposals          the page: GET them, POST /<id> to set one down
  */
-export function assistant(planFile: string, folder: string): Plugin {
-  const store = new AssistantStore(planFile);
-  const target = path.resolve(planFile);
+export function assistant(files: PlanFiles, folder: string): Plugin {
+  const store = new AssistantStore(files.plan);
 
   const readPlan = async (): Promise<{ plan: Plan; revision: string } | null> => {
-    let text: string;
-    try {
-      text = await readFile(target, "utf8");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw err;
-    }
-    return { plan: normalizePlan(JSON.parse(text)), revision: revisionOf(text) };
+    const text = await files.queued(() => files.read());
+    return text === null ? null : { plan: normalizePlan(JSON.parse(text)), revision: revisionOf(text) };
   };
 
   const originOf = (req: IncomingMessage) => `http://${req.headers.host ?? "127.0.0.1:5317"}`;

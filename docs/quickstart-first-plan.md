@@ -41,7 +41,7 @@ On **Welcome**, choose **Just me** or **The two of us**. Starting clears the sam
 
 Everything saves as you type. **Finish later** leaves at any point; Set up picks up where you left off. On the last step, click **Finish setup**.
 
-✅ You land on **Overview**, the sample banner is gone, and `data/plan.json` now exists in the project folder.
+✅ You land on **Overview**, the sample banner is gone, and `data/household.json` and `data/freedom.json` now exist in the project folder.
 
 ## 3. Read the answer
 

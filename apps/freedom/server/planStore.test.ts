@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { samplePlan } from "@kumiren/engine/plan";
 import { BACKUPS_KEPT, MAX_BODY_BYTES, backUpPlan, planStore } from "./planStore";
+import { PlanFiles } from "./planFiles";
 
 let dir: string;
 let server: Server;
@@ -21,7 +22,7 @@ const mounted = (mount: string, fn: (req: IncomingMessage, res: ServerResponse) 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "kumiren-plan-"));
   let handler!: (req: IncomingMessage, res: ServerResponse) => void;
-  const plugin = planStore(path.join(dir, "plan.json"), dir);
+  const plugin = planStore(new PlanFiles(path.join(dir, "plan.json")), dir);
   (plugin.configureServer as (s: unknown) => void)({ middlewares: { use: (mount: string, fn: typeof handler) => (handler = mounted(mount, fn)) } });
   server = createServer((req, res) => handler(req, res));
   // The project targets ES2022, which has no Promise.withResolvers.
@@ -43,19 +44,19 @@ describe("saving the plan file", () => {
     const sent = Array.from({ length: 30 }, (_, i) => planWithVision("x".repeat(1 + ((i * 7919) % 40_000))));
     const replies = await Promise.all(sent.map((body) => put(body)));
     expect(replies.map((r) => r.status)).toEqual(sent.map(() => 204));
-    const saved = JSON.parse(await readFile(path.join(dir, "plan.json"), "utf8"));
-    expect(sent.map((b) => JSON.stringify(JSON.parse(b)))).toContain(JSON.stringify(saved));
-    expect(await readdir(dir)).toEqual(["plan.json"]);
+    const saved = await (await fetch(url)).json();
+    expect(sent.map((b) => JSON.parse(b))).toContainEqual(saved);
+    expect((await readdir(dir)).sort()).toEqual(["freedom.json", "household.json"]);
   });
 
   it("says why a body can't be saved, and leaves the saved plan alone", async () => {
     await put(planWithVision("first"));
-    const before = await readFile(path.join(dir, "plan.json"), "utf8");
+    const before = await (await fetch(url)).text();
     expect((await put("{oops")).status).toBe(400);
     expect((await put(JSON.stringify({ version: 3 }))).status).toBe(400);
     expect((await put(JSON.stringify({ ...samplePlan(), people: [] }))).status).toBe(400);
     expect((await put(planWithVision("x".repeat(MAX_BODY_BYTES)))).status).toBe(413);
-    expect(await readFile(path.join(dir, "plan.json"), "utf8")).toBe(before);
+    expect(await (await fetch(url)).text()).toBe(before);
   });
 
   it("refuses a save based on a plan that has since changed", async () => {
@@ -67,7 +68,7 @@ describe("saving the plan file", () => {
     expect(other.status).toBe(204);
     const stale = await put(planWithVision("from the page that was left open"), { "If-Match": opened });
     expect(stale.status).toBe(409);
-    expect(JSON.parse(await readFile(path.join(dir, "plan.json"), "utf8")).people[0].vision).toBe("from another window");
+    expect((await (await fetch(url)).json()).people[0].vision).toBe("from another window");
     const next = await put(planWithVision("after reloading"), { "If-Match": stale.headers.get("ETag")! });
     expect(next.status).toBe(204);
   });
@@ -87,27 +88,27 @@ describe("plan backups", () => {
 
   it("copies the plan beside it, named by local date and time", async () => {
     await writeFile(file(), planWithVision("a"));
-    const made = await backUpPlan(file(), at(5));
+    const made = await backUpPlan(new PlanFiles(file()), at(5));
     expect(made).toBe(path.join(dir, "backups", "plan-2026-12-01-093005.json"));
     expect(await readFile(made!, "utf8")).toBe(planWithVision("a"));
   });
 
   it("does nothing without a plan file, and skips a copy identical to the newest backup", async () => {
-    expect(await backUpPlan(file(), at(1))).toBeNull();
+    expect(await backUpPlan(new PlanFiles(file()), at(1))).toBeNull();
     await expect(backups()).rejects.toThrow();
     await writeFile(file(), planWithVision("a"));
-    await backUpPlan(file(), at(1));
-    expect(await backUpPlan(file(), at(2))).toBeNull();
+    await backUpPlan(new PlanFiles(file()), at(1));
+    expect(await backUpPlan(new PlanFiles(file()), at(2))).toBeNull();
     expect(await backups()).toHaveLength(1);
     await writeFile(file(), planWithVision("b"));
-    expect(await backUpPlan(file(), at(3))).not.toBeNull();
+    expect(await backUpPlan(new PlanFiles(file()), at(3))).not.toBeNull();
     expect(await backups()).toHaveLength(2);
   });
 
   it("keeps the newest 20 and deletes the older ones", async () => {
     for (let i = 0; i < BACKUPS_KEPT + 5; i++) {
       await writeFile(file(), planWithVision(`v${i}`));
-      await backUpPlan(file(), new Date(2026, 0, 1, 0, 0, i));
+      await backUpPlan(new PlanFiles(file()), new Date(2026, 0, 1, 0, 0, i));
     }
     const kept = await backups();
     expect(kept).toHaveLength(BACKUPS_KEPT);
@@ -118,7 +119,7 @@ describe("plan backups", () => {
   /** Starts a plugin on the plan file, serving it on its own port; its start-up backup runs ahead of any save. */
   const start = async () => {
     let handler!: (req: IncomingMessage, res: ServerResponse) => void;
-    const plugin = planStore(file(), dir);
+    const plugin = planStore(new PlanFiles(file()), dir);
     (plugin.configureServer as (s: unknown) => void)({ config: { logger: { warn: () => undefined } }, middlewares: { use: (mount: string, fn: typeof handler) => (handler = mounted(mount, fn)) } });
     const second = createServer((req, res) => handler(req, res));
     await new Promise<void>((resolve) => second.listen(0, "127.0.0.1", resolve));
@@ -133,7 +134,7 @@ describe("plan backups", () => {
     await stop();
     const [name] = await backups();
     expect(await readFile(path.join(dir, "backups", name), "utf8")).toBe(planWithVision("last session"));
-    expect(await readFile(file(), "utf8")).toContain("this session");
+    expect(await new PlanFiles(file()).read()).toContain("this session");
   });
 
   it("a backup failure stops neither the start nor a save", async () => {
@@ -143,7 +144,7 @@ describe("plan backups", () => {
     const { address, stop } = await start();
     expect((await save(address, planWithVision("after failure"))).status).toBe(204);
     await stop();
-    expect(await readFile(file(), "utf8")).toContain("after failure");
+    expect(await new PlanFiles(file()).read()).toContain("after failure");
   });
 });
 
@@ -156,13 +157,13 @@ describe("the plan file's backups over HTTP", () => {
   const seed = async () => {
     for (let i = 0; i < 3; i++) {
       await writeFile(file(), planWithVision(`v${i}`));
-      await backUpPlan(file(), new Date(2026, 11, 1, 9, 30, i));
+      await backUpPlan(new PlanFiles(file()), new Date(2026, 11, 1, 9, 30, i));
     }
     await writeFile(file(), planWithVision("now"));
   };
 
-  it("says where the file is, from the Kumiren folder, and lists the backups newest first", async () => {
-    expect(await (await info()).json()).toEqual({ file: "plan.json", backups: [] });
+  it("says where the files are, from the Kumiren folder, and lists the backups newest first", async () => {
+    expect(await (await info()).json()).toEqual({ files: ["household.json", "freedom.json"], backups: [] });
     await seed();
     const body = await (await info()).json();
     expect(body.backups.map((b: { name: string }) => b.name)).toEqual(["plan-2026-12-01-093002.json", "plan-2026-12-01-093001.json", "plan-2026-12-01-093000.json"]);
@@ -192,7 +193,7 @@ describe("the plan file's backups over HTTP", () => {
   it("restores the oldest backup even when making the new one would push it out", async () => {
     for (let i = 0; i < BACKUPS_KEPT; i++) {
       await writeFile(file(), planWithVision(`v${i}`));
-      await backUpPlan(file(), new Date(2026, 0, 1, 0, 0, i));
+      await backUpPlan(new PlanFiles(file()), new Date(2026, 0, 1, 0, 0, i));
     }
     await writeFile(file(), planWithVision("now"));
     const [oldest] = await readdir(backupsDir());

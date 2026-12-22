@@ -36,4 +36,4 @@ This repository enforces:
 - Dependency scanning via Dependabot (automated PRs)
 - Secret scanning with push protection enabled
 
-Never attach a real `data/plan.json` to a report. Reproduce with the sample household (`npm run sample`) or made-up figures.
+Never attach anything from a real `data/` folder to a report. Reproduce with the sample household (`npm run sample`) or made-up figures.
