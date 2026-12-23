@@ -18,7 +18,8 @@ import { DEFINITIONS } from "../../narrative";
 import { useProjection } from "../../useProjection";
 import type { UpdatePlan } from "../types";
 import { betweenFor, type Dial } from "./between";
-import { Dock, usePhone } from "./Dock";
+import { PhoneFold } from "../../components/PhoneFold";
+import { Dock } from "./Dock";
 import { useItemDraft } from "./itemDraft";
 import { Questions } from "./Questions";
 import { RestsOn } from "./RestsOn";
@@ -132,18 +133,6 @@ const Line = ({ about, markets, children }: { about: string; markets?: boolean; 
   </div>
 );
 
-/** On a phone the choices are compared first: what one holds is a tap away, so two fit on the screen. */
-function Folded({ children }: { children: ReactNode }) {
-  return usePhone() ? (
-    <details className="gd-opt__fold">
-      <summary>See the details</summary>
-      {children}
-    </details>
-  ) : (
-    children
-  );
-}
-
 /** What the chosen option holds, opened under its row across the full width: what changes, then what it does that the three figures don't say. */
 function Opened({ option: o, m, changes, tax, children }: { option: Option; /** The decision is about tax, so its share is said. */ tax?: boolean; m: DecisionMetrics | null; changes: string[]; children?: ReactNode }) {
   const cuts = m?.planCuts.filter((x) => x.id !== "@leave") ?? [];
@@ -151,7 +140,8 @@ function Opened({ option: o, m, changes, tax, children }: { option: Option; /** 
   if (!m && !changes.length && !warnings.length && !children) return null;
   return (
     <div className="gd-opt__open">
-      <Folded>
+      {/* On a phone the choices are compared first: what one holds is a tap away, so two fit on the screen. */}
+      <PhoneFold label="See the details">
       <dl>
         {changes.length > 0 && (
           <Line about="What changes">
@@ -171,7 +161,7 @@ function Opened({ option: o, m, changes, tax, children }: { option: Option; /** 
         {tax && m?.taxRate !== undefined && <Line about="Tax">{percent(m.taxRate)} of what you take out of savings.</Line>}
         {m?.cutShare !== undefined && m.cutShare > 0.005 && <Line about="Trims">In {percent(m.cutShare)} of years.</Line>}
       </dl>
-      </Folded>
+      </PhoneFold>
       {warnings.map((w) => (
         <p key={w} className="note gd-opt__out">
           {w}

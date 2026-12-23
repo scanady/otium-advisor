@@ -13,6 +13,7 @@ import { nameOf } from "@kumiren/engine/people";
 import { hasPricedGoal, isBlankPlan, type Plan } from "@kumiren/engine/plan";
 import { useDrivers } from "../useDrivers";
 import type { PageProps } from "./types";
+import { PhoneFold } from "../components/PhoneFold";
 import "./YearsPage.css";
 
 type Filter = "all" | "events";
@@ -303,14 +304,16 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
             The plan can't pay for everything, so these years leave out {named(leftOut, 4)}. <a className="link" href="#/decide">See what would fund {leftOut.length === 1 ? "it" : "them"}</a>
           </p>
         )}
+        <PhoneFold label="Choose what each year shows">
         <fieldset className="yr-cols">
-          <legend>More columns</legend>
-          {COLUMN_OPTIONS.filter((c) => c.id !== "bad" || hasP10).map((c) => (
-            <label key={c.id} className="yr-cols__item">
-              <input type="checkbox" checked={shown.has(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} /> {c.label}
-            </label>
-          ))}
-        </fieldset>
+            <legend>More columns</legend>
+            {COLUMN_OPTIONS.filter((c) => c.id !== "bad" || hasP10).map((c) => (
+              <label key={c.id} className="yr-cols__item">
+                <input type="checkbox" checked={shown.has(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} /> {c.label}
+              </label>
+            ))}
+          </fieldset>
+        </PhoneFold>
         <ul className="yr-legend" aria-label="What the dots mean">
           {(["freedom", "purchase", "sale", "income", "health", "out"] as Kind[]).map((k) => (
             <li key={k} className={`yr-kind--${k}`}>
@@ -455,7 +458,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         )}
         <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />
         <details className="yr-foot">
-          <summary>How the columns are worked out</summary>
+          <summary>How the figures are worked out</summary>
           <p className="note">
             Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
           </p>
@@ -480,80 +483,119 @@ interface CardsProps {
   showBad: boolean;
 }
 
-/** The table's rows as one card per year, for phones: the year and balance first, the flows beneath, the reason last. Same figures; the table is hidden at that width. */
+/** A year with nothing of its own to say: it reads like the one before it. */
+const isQuiet = (row: PlanYearRow, cutYear: number | null) => row.events.length === 0 && row.year !== cutYear && row.short <= 0.5;
+
+/** What a year is called on its closed row: what happens in it, or what a worse market does then. */
+function yearTitle(row: PlanYearRow, cutYear: number | null): string {
+  // The gravest thing leads, whatever else the year holds: "and 1 more" may only ever hide something lighter.
+  const said = [...row.events].sort((a, b) => KIND_ORDER.indexOf(kindOf(a)) - KIND_ORDER.indexOf(kindOf(b))).map((e) => e.label);
+  if (row.year === cutYear) said.splice(row.events.some((e) => e.kind === "depletion") ? 1 : 0, 0, "A worse market falls short");
+  // Once the money has run out the $0 beside it says so: the row keeps what else the year holds.
+  if (!said.length) return row.short > 0.5 ? "Falls short" : "Quiet year";
+  return said.length > 1 ? `${said[0]}, and ${said.length - 1} more` : said[0];
+}
+
+/**
+ * The table's rows for a phone: a year says what happens in it and what is left, and opens in place to the same figures and
+ * reason as its row. Years in a row with nothing of their own to say are one line that opens to each of them.
+ */
 function YearCards({ rows, plan, result, shown, showBad }: CardsProps) {
-  const t = result.timeline;
-  const freedomBand = freedomBandText(plan, t);
+  const freedomBand = freedomBandText(plan, result.timeline);
   const cuts = worseCuts(result);
   const cutYear = cuts ? yearOfMonth(cuts.month) : null;
+  const runs: CardsProps["rows"][] = [];
+  for (const r of rows) {
+    const last = runs.at(-1);
+    const joins = last && isQuiet(last[0].row, cutYear) && isQuiet(r.row, cutYear) && groupOf(last[0].row) === groupOf(r.row) && last.at(-1)!.i === r.i - 1;
+    if (joins) last.push(r);
+    else runs.push([r]);
+  }
+  const card = ({ row, i, prev }: CardsProps["rows"][number]) => {
+    const red = row.events.some((e) => e.kind === "depletion");
+    const isFreedom = row.events.some((e) => e.kind === "freedom");
+    const p10 = showBad ? result.odds.p10[i] : null;
+    const figs: { label: string; value: string; red?: boolean; markets?: boolean }[] = [
+      { label: "Saved", value: dash(row.contributions) },
+      { label: "Goals", value: dash(row.goalSpending - row.builtIn) },
+      ...(shown.has("builtIn") ? [{ label: "Built-in costs", value: dash(row.builtIn) }] : []),
+      { label: "Income", value: dash(row.income) },
+      { label: "Withdrawn", value: dash(row.withdrawals) },
+      ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
+      ...(p10 !== null ? [{ label: "Low markets", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
+      ...(shown.has("nominal") ? [{ label: "Balance, that year's $", value: estimate(row.endBalanceNominal), red: row.endBalanceNominal <= 0 }] : []),
+    ];
+    return (
+      <details key={row.year} className={`yr-card${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}${row.year === cutYear ? " is-worse" : ""}${isQuiet(row, cutYear) ? " is-quiet" : ""}`}>
+        <summary>
+          <b className="yr-card__year num">{row.year}</b>
+          <span className="yr-card__what">{yearTitle(row, cutYear)}</span>
+          <span className={`yr-card__balance num${row.endBalance <= 0 ? " is-red" : ""}`}>{estimate(row.endBalance)}</span>
+        </summary>
+        <div className="yr-card__body">
+          <span className="yr-card__ages yr-names">{plan.people.map((p, pi) => `${nameOf(p, pi)} ${row.ages[pi]}`).join(" · ")}</span>
+          <dl className="yr-card__figs">
+            {figs.map((f) => (
+              <div key={f.label} data-markets={f.markets ? "" : undefined}>
+                <dt>{f.label}</dt>
+                <dd className={`num${f.red ? " is-red" : ""}`}>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="yr-card__why">
+            {row.events.length > 0 && (
+              <ul className="yr-events">
+                {row.events.map((e) => (
+                  <li key={`${e.month}-${e.label}`} className={e.kind === "depletion" ? "is-red" : undefined}>
+                    <b>{e.label}</b> <span className="yr-events__when">{monthLabel(e.month)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
+            {row.short > 0.5 && <span className="yr-short">Short by {estimate(row.short)} this year.</span>}
+            <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
+          </div>
+        </div>
+      </details>
+    );
+  };
   return (
-    <ol className="yr-cards" aria-label="Every year of the plan, one card each">
-      {rows.map(({ row, i, prev }, k) => {
-        const group = groupOf(row);
-        const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
-        const red = row.events.some((e) => e.kind === "depletion");
-        const isFreedom = row.events.some((e) => e.kind === "freedom");
-        const p10 = showBad ? result.odds.p10[i] : null;
-        const figs: { label: string; value: string; red?: boolean; markets?: boolean }[] = [
-          { label: "Saved", value: dash(row.contributions) },
-          { label: "Goals", value: dash(row.goalSpending - row.builtIn) },
-          ...(shown.has("builtIn") ? [{ label: "Built-in costs", value: dash(row.builtIn) }] : []),
-          { label: "Income", value: dash(row.income) },
-          { label: "Withdrawn", value: dash(row.withdrawals) },
-          ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
-          ...(p10 !== null ? [{ label: "Low markets", value: estimate(Math.max(0, p10)), red: p10 <= 0, markets: true }] : []),
-          ...(shown.has("nominal") ? [{ label: "Balance, that year's $", value: estimate(row.endBalanceNominal), red: row.endBalanceNominal <= 0 }] : []),
-        ];
+    <ol className="yr-cards" aria-label="Every year of the plan">
+      <li className="yr-cards__cols" aria-hidden>
+        <span>Year</span>
+        <span>Savings at year end</span>
+      </li>
+      {runs.map((run, k) => {
+        const [first, last] = [run[0].row, run.at(-1)!.row];
+        const group = groupOf(first);
         return (
-          <Fragment key={row.year}>
-            {newGroup && (
+          <Fragment key={first.year}>
+            {(k === 0 || groupOf(runs[k - 1][0].row) !== group) && (
               <li className={`yr-card-band yr-band--${group}`}>
                 <span className="yr-band__text">{group === "saving" ? "Saving years" : freedomBand}</span>
               </li>
             )}
-            <li className={`yr-card${row.events.length ? " is-event" : ""}${isFreedom ? " is-freedom" : ""}${red ? " is-out" : ""}${row.year === cutYear ? " is-worse" : ""}`}>
-              <div className="yr-card__head">
-                <b className="yr-card__year num">
-                  {row.year}
-                  <span className="yr-dots" aria-hidden>
-                    {kindsOf(row.events).map((kind) => (
-                      <span key={kind} className={`yr-dot yr-kind--${kind}`} />
-                    ))}
-                  </span>
-                  {row.events.length > 0 && <span className="sr-only">, a year when something happens</span>}
-                </b>
-                <span className={`yr-card__balance num${row.endBalance <= 0 ? " is-red" : ""}`}>
-                  {estimate(row.endBalance)} <small>balance</small>
-                </span>
-                <span className="yr-card__ages yr-names">{plan.people.map((p, pi) => `${nameOf(p, pi)} ${row.ages[pi]}`).join(" · ")}</span>
-              </div>
-              <dl className="yr-card__figs">
-                {figs.map((f) => (
-                  <div key={f.label} data-markets={f.markets ? "" : undefined}>
-                    <dt>{f.label}</dt>
-                    <dd className={`num${f.red ? " is-red" : ""}`}>{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="yr-card__why">
-                {row.events.length > 0 && (
-                  <ul className="yr-events">
-                    {row.events.map((e) => (
-                      <li key={`${e.month}-${e.label}`} className={e.kind === "depletion" ? "is-red" : undefined}>
-                        <b>{e.label}</b> <span className="yr-events__when">{monthLabel(e.month)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
-                {row.short > 0.5 && <span className="yr-short">Short by {estimate(row.short)} this year.</span>}
-                <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
-              </div>
+            <li>
+              {run.length === 1 ? (
+                card(run[0])
+              ) : (
+                <details className="yr-card yr-card--run">
+                  <summary>
+                    <b className="yr-card__year num">
+                      {first.year}–{last.year}
+                    </b>
+                    <span className="yr-card__what">{run.length} quiet years, ending with</span>
+                    <span className={`yr-card__balance num${last.endBalance <= 0 ? " is-red" : ""}`}>{estimate(last.endBalance)}</span>
+                  </summary>
+                  <div className="yr-card__body">{run.map(card)}</div>
+                </details>
+              )}
             </li>
           </Fragment>
         );
       })}
-      {rows.length === 0 && <li className="yr-card yr-card--empty">Nothing happens in this plan beyond the years themselves.</li>}
+      {rows.length === 0 && <li className="yr-card--empty">Nothing happens in this plan beyond the years themselves.</li>}
     </ol>
   );
 }

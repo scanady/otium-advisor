@@ -8,14 +8,27 @@
 
 .qp-controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px 16px;
 }
 
 .qp-controls > .btn {
+  flex: none;
   margin-left: auto;
+}
+
+.qp-who {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  font: inherit;
+  color: var(--ink);
 }
 
 .qp-filter {
@@ -74,9 +87,47 @@
   display: none;
 }
 
+.qp-subject__h {
+  margin: 0;
+}
+
+.qp-subject__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.qp-subject__head small {
+  font-size: var(--text-note);
+  font-weight: 450;
+  color: var(--grey);
+}
+
+.qp-subject__head svg {
+  color: var(--grey);
+  transition: transform 160ms var(--ease);
+}
+
+.qp-subject[data-open="true"] .qp-subject__head svg {
+  transform: rotate(180deg);
+}
+
+.qp-subject[data-open="false"] .qp-list {
+  display: none;
+}
+
 .qp-list {
   display: grid;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -85,10 +136,9 @@
 .qp-q {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
 }
 
 .qp-q__main {
@@ -154,40 +204,18 @@
     min-height: 44px;
   }
 
-  .qp-q__note {
+  .qp-q__note,
+  .qp-q__meta .link {
     min-height: 44px;
   }
 
-  .qp-filter {
-    flex-wrap: nowrap;
-    margin-inline: -4px;
-    padding: 2px 4px 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .qp-filter__label {
-    flex: none;
-  }
-
-  .qp-chip {
-    flex: none;
-    min-height: 44px;
-  }
-
-  .qp-controls {
-    flex-wrap: nowrap;
-    align-items: flex-start;
+  .qp {
+    gap: 10px;
   }
 
   .qp-controls > .btn {
     flex: none;
     min-height: 44px;
-  }
-
-  .qp-controls .qp-filter {
-    flex: 1 1 0;
-    min-width: 0;
   }
 }
 
@@ -228,12 +256,18 @@
     color: var(--print-ink);
   }
 
-  .qp-subject .sec__aside {
+  .qp-subject__head {
+    min-height: 0;
+    margin-bottom: 6pt;
+  }
+
+  .qp-subject__head small {
     display: none;
   }
 
-  .qp-subject .sec__head {
-    margin-bottom: 6pt;
+  /* What is folded on screen still prints: the page is what you take with you. */
+  .qp-subject[data-open="false"] .qp-list {
+    display: grid;
   }
 
   .qp-q {
@@ -257,11 +291,6 @@
     font-size: var(--text-xs);
     color: var(--print-grey);
     text-decoration: none;
-  }
-
-  .qp-q__meta .advisor-avatar,
-  .qp-q__meta svg {
-    display: none;
   }
 
   .qp-q__said {

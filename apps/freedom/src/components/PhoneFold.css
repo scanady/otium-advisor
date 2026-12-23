@@ -1,0 +1,58 @@
+.pfold > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.pfold > summary::-webkit-details-marker,
+.yr-foot > summary::-webkit-details-marker,
+.mtable > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The same turning chevron on everything that opens in place, so a tap is never a guess. */
+.pfold > summary::after,
+.yr-card > summary::after,
+.yr-foot > summary::after,
+.mtable > summary::after {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: -3px 4px 0;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.pfold[open] > summary::after,
+.yr-card[open] > summary::after,
+.yr-foot[open] > summary::after,
+.mtable[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.yr-foot > summary,
+.mtable > summary {
+  list-style: none;
+}
+
+.yr-foot > summary::after,
+.mtable > summary::after {
+  margin-left: 8px;
+}
+
+@media print {
+  .pfold::details-content,
+  .yr-card::details-content {
+    content-visibility: visible;
+  }
+}

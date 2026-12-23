@@ -31,6 +31,7 @@ import { retireAgeMax } from "../../components/PlanThroughField";
 import { exploreMoves } from "../../decisions";
 import { hrefTo } from "../../routes";
 import { withMonthlySaving } from "../../decisions/helpers";
+import { PhoneFold, usePhone } from "../../components/PhoneFold";
 import "./Explore.css";
 import { describeChanges } from "../../changes";
 import { MarketTable } from "../../components/MarketTable";
@@ -151,7 +152,8 @@ function Commentary({ active, base, now, list }: { active: boolean; base: Result
   if (!active) {
     return (
       <p className="comment">
-        Nothing has changed yet. Move a control, or try one of the ranked moves below, and this page follows. Your plan itself doesn't change until you choose <b>Make this the plan</b>; a new date or saving is settled in Decide, by both of you.
+        Nothing has changed yet. Your plan stays as it is until you make this the plan; a new date or saving is settled in Decide{" "}
+        by both of you.
       </p>
     );
   }
@@ -438,8 +440,9 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
     setScenario(null);
   };
 
+  const phone = usePhone();
   const dCore = (out.onPlan.coreCoverage - result.onPlan.coreCoverage) * 100;
-  const dHolds = out.odds.markets && result.odds.markets ? (out.odds.markets.coreHolds - result.odds.markets.coreHolds) * 100 : 0;
+  const dHolds = out.odds.markets && result.odds.markets ? (out.odds.markets.needsHold - result.odds.markets.needsHold) * 100 : 0;
   const begun = out.timeline.freedom <= out.timeline.start;
 
   return (
@@ -449,7 +452,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
         <aside className="wi-side" aria-label="Outcome of this what-if">
           <div className="wi-side__inner">
             {/* Only this row stays in view while the controls are used; the rest of the headline scrolls. */}
-            <div className="wi-hero__bar">
+            <div className="wi-hero__bar" data-active={active}>
               <p className="wi-hero__status" aria-live="polite">
                 {changes.length > 0 ? `${changes.length} ${changes.length === 1 ? "change" : "changes"} from your plan` : "Same as your plan"}
               </p>
@@ -511,6 +514,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                   Where it goes <small>and how the savings move</small>
                 </h2>
               </div>
+              <PhoneFold label="See the picture">
               <div className="wi-tiers">
                 <TierBar result={out} compact />
               </div>
@@ -534,6 +538,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                 />
                 {active && markers.length > 1 && <figcaption className="note">Vertical lines mark when freedom starts: grey for your plan, green for this what-if.</figcaption>}
               </figure>
+              </PhoneFold>
             </section>
 
           </div>
@@ -593,7 +598,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
             </Control>
           </Group>
 
-          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." open>
+          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." open={!phone}>
             {(["want", "wish"] as const).map((p) => {
               const inPlan = plan.goals.filter((g) => g.priority === p);
               if (inPlan.length === 0) return null;
@@ -933,12 +938,14 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                 )}
                 {more.length > 0 && (
                   <>
+                    <PhoneFold label={`Show ${more.length} more`}>
                     <h3 className="wi-moves__more">More to try, by effect on core funded</h3>
                     <ul className="wi-moves">
                       {more.map((l) => (
                         <Move key={l.lever.id} impact={l} onTry={() => setScenario(l.lever.apply(draft))} />
                       ))}
                     </ul>
+                    </PhoneFold>
                   </>
                 )}
               </>
@@ -950,7 +957,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
               Core funded on your plan <b>{fundedPercent(out.onPlan.coreCoverage)}</b> {active && <Delta value={dCore} format={points} better="up" />}
             </span>
             <span>
-              The core lasts to the end in <b data-markets>{out.odds.markets ? chancePercent(out.odds.markets.coreHolds) : "—"}</b> of market runs {active && <Delta value={dHolds} format={chanceChange} better="up" />}
+              Needs last to the end in <b data-markets>{out.odds.markets ? chancePercent(out.odds.markets.needsHold) : "—"}</b> of market runs {active && <Delta value={dHolds} format={chanceChange} better="up" />}
             </span>
           </div>
         </div>

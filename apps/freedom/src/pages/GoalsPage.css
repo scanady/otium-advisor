@@ -912,6 +912,21 @@
     padding: 12px 12px 12px 18px;
   }
 
+  /* A closed goal says its name, its cost and whether you two agree; moving it, its priority and its share open with Edit. */
+  .ge-goal:not(.is-open) .ge-goal__ctl:not(:has(.ge-votes)),
+  .ge-goal:not(.is-open) .ge-goal__actions :is([data-ctl="up"], [data-ctl="down"]),
+  .ge-goal:not(.is-open) :is(.ge-goal__note, .ge-goal__tie),
+  .ge-goal:not(.is-open) .ge-goal__share small:not(.ge-goal__funded, .ge-goal__what),
+  .ge-goal:not(.is-open) .ge-goal__flagacts {
+    display: none;
+  }
+
+  /* Two views that differ are one quiet line. */
+  .ge-goal:not(.is-open) .ge-view b {
+    font-weight: 450;
+    color: var(--text);
+  }
+
   .ge-goal__share {
     padding-top: 0;
     text-align: left;

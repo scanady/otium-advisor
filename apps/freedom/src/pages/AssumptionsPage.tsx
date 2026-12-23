@@ -21,6 +21,7 @@ import { BASE_STOCKS, freedomMarkets } from "@kumiren/engine/investing";
 import { matchingPreset, sameNumber } from "../presets";
 import { ASSUMPTION_LABEL, WORSE, type AssumptionKey, type Sensitivity } from "../sensitivities";
 import { useSensitivities } from "../useSensitivities";
+import { PhoneFold, usePhone } from "../components/PhoneFold";
 import "./AssumptionsPage.css";
 
 type Key = AssumptionKey;
@@ -68,6 +69,17 @@ function explanation(key: Key, a: Assumptions): string {
     case "fees":
       return `Fund expense ratios plus any planner fee charged as a percentage of your assets. A 1% planner fee is common; low-cost index funds can be under 0.1%. The returns above are before fees, and the plan subtracts ${rate(a.fees)} a year from your balance.`;
   }
+}
+
+/** What a worse number does, in one line for a phone's row: the first result it moves, in the order every page tells them. */
+function sensWords(field: FieldSpec, s: Sensitivity | undefined): string {
+  const size = Math.round(Math.abs(field.worse) * 10000) / 100;
+  const unit = `${size} ${size === 1 ? "point" : "points"} ${field.worse > 0 ? "higher" : "lower"}`;
+  if (!s) return `${unit}: working it out…`;
+  if (Math.abs(s.coreCoverage) >= 0.5) return `${unit}: core funded ${s.coreCoverage < 0 ? "drops" : "rises"} ${points(Math.abs(s.coreCoverage)).replace(/^\+/, "")}`;
+  if (Math.abs(s.needsHold) >= 0.5 && !(s.needsHold > 0 && s.needsHold < 2)) return `${unit}: chance needs last ${s.needsHold < 0 ? "drops" : "rises"} ${points(Math.abs(s.needsHold)).replace(/^\+/, "")}`;
+  if (s.monthly !== null && Math.abs(s.monthly) >= 0.5) return `${unit}: ${estimate(Math.abs(s.monthly))} ${s.monthly > 0 ? "more" : "less"} to save a month`;
+  return `${unit}: too small to matter`;
 }
 
 function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | undefined; stale: boolean; scale: number }) {
@@ -135,6 +147,7 @@ export const ASSUMPTION_TABS = [
 
 export function AssumptionsPage({ plan, result, update, go, today, section }: PageProps) {
   const tab: (typeof ASSUMPTION_TABS)[number]["id"] = section === "also" ? "also" : "numbers";
+  const phone = usePhone();
   const a = plan.assumptions;
   const taxEstimate = useMemo(() => taxPlan(plan, today).taxShare, [plan, today]);
   const preset = matchingPreset(a);
@@ -240,10 +253,8 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
         <div className="as-rows">
           {FIELDS.map((f) => {
             const dflt = f.key === "withdrawalTax" ? null : f.key === "fees" ? DEFAULT_FEES : f.key === "gainsTax" ? DEFAULT_GAINS_TAX : middle[f.key as keyof typeof middle];
-            return (
-              <div className="as-row" key={f.key}>
-                <div className="as-row__what">
-                  <h3>{f.label}</h3>
+            const about = (
+              <>
                   <p className="comment">{explanation(f.key, a)}</p>
                   {f.key === "withdrawalTax" && <LawNote plan={plan} today={today} />}
                   {f.key === "withdrawalTax" && (
@@ -251,6 +262,29 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                       Choose how you draw and convert
                     </a>
                   )}
+              </>
+            );
+            const effect = (
+                <div className="as-row__sens">
+                  {unavailable(f.key) ? (
+                    <p className="as-sens__none">{unavailable(f.key)}</p>
+                  ) : (
+                    <>
+                      <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
+                      {f.key === "fees" && feeCost !== undefined && (
+                        <p className="as-fees-cost">
+                          At {rate(a.fees)}, fees on your own savings come to about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+            );
+            return (
+              <div className="as-row" key={f.key}>
+                <div className="as-row__what">
+                  <h3>{f.label}</h3>
+                  {phone ? <p className="as-row__worth">{unavailable(f.key) ?? sensWords(f, sens[f.key])}</p> : about}
                 </div>
                 <div className="as-row__input">
                   <NumberField kind="percent" label={`${f.label}, percent`} value={f.key === "withdrawalTax" && a.withdrawalTaxAuto ? Math.round(taxEstimate * 1000) / 1000 : a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
@@ -272,20 +306,14 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                     <span className="as-same">Not in any preset</span>
                   )}
                 </div>
-                <div className="as-row__sens">
-                  {unavailable(f.key) ? (
-                    <p className="as-sens__none">{unavailable(f.key)}</p>
-                  ) : (
-                    <>
-                      <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
-                      {f.key === "fees" && feeCost !== undefined && (
-                        <p className="as-fees-cost">
-                          At {rate(a.fees)}, fees on your own savings come to about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
+                {phone ? (
+                  <PhoneFold label="What this does">
+                    {about}
+                    {effect}
+                  </PhoneFold>
+                ) : (
+                  effect
+                )}
               </div>
             );
           })}

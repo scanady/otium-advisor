@@ -422,13 +422,18 @@
     min-width: 0;
   }
 
-  /* On a phone the table gives way to one card per year; the same rows, nothing hidden. */
+  /* On a phone the table gives way to one line per year that opens to the same figures. */
   .yr-scroll {
     display: none;
   }
 
   .yr-table-wrap .yr-cards {
     display: grid;
+  }
+
+  /* The rows say what happens in words, so the key to the table's dots goes with the table. */
+  .yr-legend {
+    display: none;
   }
 
   .yr-cols__item {
@@ -441,14 +446,13 @@
 .yr-cards {
   display: none;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .yr-card-band {
-  padding: 10px 0 2px;
+  padding: 14px 0 4px;
 }
 
 .yr-card-band .yr-band__text {
@@ -457,22 +461,68 @@
   font-weight: 700;
 }
 
+/* One line a year, ruled rather than boxed: the year, what happens in it, what is left. */
 .yr-card {
-  display: grid;
   container-type: inline-size;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  padding: 12px 14px 14px;
-  border-radius: var(--radius-md);
-  background: var(--row-bg, var(--wash));
+  border-top: 1px solid var(--rule);
 }
 
-.yr-card.is-freedom {
-  --row-bg: var(--primary-soft);
+.yr-card > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
 }
 
-.yr-card.is-out {
-  --row-bg: var(--red-soft);
+.yr-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.yr-card__year {
+  min-width: 2.6em;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.yr-card__what {
+  font-size: var(--text-sm);
+  line-height: var(--lh-snug);
+  color: var(--text);
+}
+
+.yr-card__balance {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.yr-card > summary::after {
+  color: var(--grey);
+}
+
+.yr-card.is-quiet > summary .yr-card__what,
+.yr-card--run > summary .yr-card__what {
+  color: var(--grey);
+}
+
+/* The three years that matter most keep their mark, as a word's colour rather than a filled box. */
+.yr-card.is-freedom .yr-card__year,
+.yr-card.is-freedom .yr-card__what {
+  color: var(--primary-ink);
+}
+
+.yr-card.is-worse .yr-card__year,
+.yr-card.is-worse .yr-card__what {
+  color: var(--tier-want-ink);
+}
+
+/* After the amber: running out outranks a worse market in the same year. */
+.yr-card.is-out .yr-card__year,
+.yr-card.is-out .yr-card__what {
+  color: var(--red);
 }
 
 .yr-card--empty {
@@ -480,43 +530,27 @@
   color: var(--text);
 }
 
-.yr-card__head {
+.yr-card__body {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0 12px;
+  gap: 10px;
+  padding: 2px 0 16px;
 }
 
-.yr-card__year {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--ink);
+/* Years inside a run sit in from it. */
+.yr-card--run > .yr-card__body {
+  gap: 0;
+  padding: 0 0 8px 14px;
 }
 
-.yr-card.is-freedom .yr-card__year {
-  color: var(--primary-ink);
-}
-
-.yr-card.is-out .yr-card__year {
-  color: var(--red);
-}
-
-.yr-card__balance {
-  text-align: right;
-  white-space: normal;
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.yr-card__balance small {
+.yr-cards__cols {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 30px 0 0;
   font-size: var(--text-caption);
-  font-weight: 500;
   color: var(--grey);
 }
 
 .yr-card__ages {
-  grid-column: 1 / -1;
   font-size: var(--text-caption);
   color: var(--grey);
 }
@@ -536,13 +570,8 @@
 }
 
 @container (max-width: 13rem) {
-  .yr-card__figs,
-  .yr-card__head {
+  .yr-card__figs {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .yr-card__balance {
-    text-align: left;
   }
 }
 
@@ -611,10 +640,6 @@ details.yr-foot summary {
   margin-bottom: 4px;
   color: var(--tier-want-ink);
   font-weight: 600;
-}
-
-.yr-card.is-worse {
-  background: var(--tier-want-soft);
 }
 
 /* Only the page scrolls vertically. When the table fits, keep its headings under the outcome strip. */
