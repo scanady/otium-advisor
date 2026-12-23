@@ -39,4 +39,4 @@ Closes #<!-- issue number, or delete if not applicable -->
 
 ## Screenshots (if applicable)
 
-<!-- Before/after for UI changes; compliance evidence for regulated profile -->
+<!-- A change to a screen needs a design record: docs/design-records/README.md. Link it here. -->
