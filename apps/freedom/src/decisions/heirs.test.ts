@@ -39,8 +39,8 @@ describe("decisions that follow from the heirs' tax", () => {
   });
 
   it("leaves that decision as it was when nothing pre-tax is left to heirs", () => {
-    // The sample runs short, so its pre-tax money is spent.
-    const d = find(household("sample"), "drawdown");
+    // This plan runs out even with its cuts applied, so its pre-tax money is spent.
+    const d = find(household("underfunded"), "drawdown");
     expect(d.urgency).not.toBe("soon");
     expect(d.why).not.toMatch(/would go to their tax/);
   });
@@ -51,7 +51,7 @@ describe("decisions that follow from the heirs' tax", () => {
     const giving = { ...leaves, goals: leaves.goals.map((g, i) => (i === 0 ? { ...g, category: "giving" as const, amount: Math.max(g.amount, 5_000) } : g)) };
     const withGiving = heirsStanding(project(giving, { today, runs: 0 }).heirsTax).material;
     expect((find(giving, "estate-documents").questions ?? []).some((x) => /charity/.test(x))).toBe(withGiving);
-    expect((find(household("sample"), "estate-documents").questions ?? []).some((x) => /lowest income/.test(x))).toBe(false);
+    expect((find(household("underfunded"), "estate-documents").questions ?? []).some((x) => /lowest income/.test(x))).toBe(false);
   });
 
   it("counts the heirs' rate when new saving is pre-tax money the plan never spends", () => {

@@ -48,7 +48,7 @@ function decide(ctx: DecisionContext): Decision[] {
       stage: "withdrawals",
       question: "In what order will you draw on your accounts, and will you convert to Roth?",
       why:
-        `As the plan stands, about ${percent(ledgerNow.effectiveRate)} of each dollar you withdraw goes to tax. ` +
+        `As the plan stands, about ${percent(ledgerNow.taxShare)} of everything you take out of savings goes to tax. ` +
         `Required withdrawals start for ${rmdStart} and count as income whether you need them or not; heirs pay tax on pre-tax money they inherit.` +
         (heirs.material
           ? ` On today's path about ${estimate(r.heirsTax.inherited)} of pre-tax money is left to them, and about ${estimate(heirs.tax)} of it would go to their tax (${percent(r.heirsTax.rate)}).` +

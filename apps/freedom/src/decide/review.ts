@@ -51,7 +51,9 @@ function strengthOf(who: Advisor, plan: Plan, r: Result): string | null {
     case "estate": {
       const legacy = r.onPlan.layers.find((l) => l.layer === "legacy");
       if (plan.legacy.mode === "spend") return null;
-      return legacy && legacy.items.length && legacy.funded >= 0.995 ? "What you mean to leave is funded on your plan." : null;
+      // What you leave can sit above needs in no order the household chose: never good news while built-in costs and needs go unpaid.
+      const needs = r.onPlan.layers.find((l) => l.layer === "needs");
+      return legacy && legacy.items.length && legacy.funded >= 0.995 && (needs?.funded ?? 1) >= 0.995 && r.onPlan.reached !== null ? "What you mean to leave is funded on your plan." : null;
     }
     case "insurance":
       return plan.policies.length > 0 ? `${plan.policies.length === 1 ? "A policy is" : `${plan.policies.length} policies are`} in the plan, so the early-death check counts it.` : null;

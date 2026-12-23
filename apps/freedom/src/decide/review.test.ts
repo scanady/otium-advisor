@@ -6,6 +6,7 @@ import { advise } from "../guidance";
 import { samplePlan, type Plan } from "@kumiren/engine/plan";
 import { buildAgenda, NOTHING_PARKED, type Parked } from "./agenda";
 import { putLater } from "./parking";
+import { HOUSEHOLDS } from "../fixtures/households";
 import { reviewPlan } from "./review";
 
 const today = new Date(2026, 11, 1);
@@ -16,6 +17,11 @@ function reviewOf(plan: Plan, parked: Parked = NOTHING_PARKED) {
   const agenda = buildAgenda({ plan, view, reminders: advise(plan, result, today), levers: [], checkin: [], parked });
   return { agenda, lenses: reviewPlan(plan, result, agenda) };
 }
+
+it("doesn't call what you leave funded while needs go unpaid", () => {
+  const broke = HOUSEHOLDS.find((h) => h.id === "underfunded")!.plan(today);
+  expect(JSON.stringify(reviewOf(broke).lenses)).not.toContain("What you mean to leave is funded");
+});
 
 describe("the plan, reviewed", () => {
   const plan = samplePlan();

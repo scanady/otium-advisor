@@ -316,7 +316,7 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const by = bucketTotals(s);
   const total = TAX_BUCKETS.reduce((a, b) => a + by[b], 0);
   const today = useToday();
-  const est = useMemo(() => (total > 0 ? taxPlan(plan, today).effectiveRate : null), [plan, total, today]);
+  const est = useMemo(() => (total > 0 ? taxPlan(plan, today).taxShare : null), [plan, total, today]);
   if (total <= 0) return null;
   const current = plan.assumptions.withdrawalTax;
   const shown = TAX_BUCKETS.filter((b) => by[b] > 0.5);

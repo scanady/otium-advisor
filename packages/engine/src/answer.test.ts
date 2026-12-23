@@ -447,11 +447,13 @@ describe("the warning line", () => {
     for (let y = freedomYear + 1; y < c.year; y++) expect(under(y)).toBe(false);
   });
 
-  it("calls out two years from today when freedom has already begun, and nothing when the worse market never parts from the plan", () => {
+  it("calls out a year at least two years away, clearly under the plan, when freedom has already begun, and nothing when the worse market never parts from the plan", () => {
     const { plan, months: N } = bare();
     const free = project(withMoney(plan, 3_500 * N * 1.1 + 100_000), { today, runs: 200, skipEarliest: true });
     expect(free.timeline.freedom).toBeLessThanOrEqual(free.timeline.start);
-    expect(free.odds.markets!.warning.callout!.year).toBe(Math.floor(free.timeline.start / 12) + 2);
+    const c = free.odds.markets!.warning.callout!;
+    expect(c.year).toBeGreaterThanOrEqual(Math.floor(free.timeline.start / 12) + 2);
+    expect(c.amount).toBeLessThan(free.onPlan.path[free.years.findIndex((y) => y.year === c.year)] * 0.85);
     const steady = { ...plan, assumptions: { ...plan.assumptions, volatilityBefore: 0, volatilityAfter: 0 }, people: [{ ...plan.people[0], retireAge: 70 }] };
     const calm = project(withMoney({ ...steady, savings: { ...steady.savings, balance: 9_000_000 } }, 9_000_000), { today, runs: 200, skipEarliest: true });
     expect(calm.odds.markets!.warning.callout).toBeNull();

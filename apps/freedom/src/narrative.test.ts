@@ -18,8 +18,8 @@ describe("what the model works out carries no cents", () => {
   });
 
   it("every year's commentary does too", () => {
-    result.years.forEach((row, i) => {
-      expect(yearCommentary(row, result.years[i - 1], result), String(row.year)).not.toMatch(CENTS);
+    result.onPlan.years.forEach((row, i) => {
+      expect(yearCommentary(row, result.onPlan.years[i - 1], result), String(row.year)).not.toMatch(CENTS);
     });
   });
 

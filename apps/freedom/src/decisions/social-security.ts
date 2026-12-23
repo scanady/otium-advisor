@@ -60,7 +60,8 @@ function decide(ctx: DecisionContext): Decision[] {
       question: couple && ss.length > 1 ? "When should each of you claim Social Security?" : "When should you claim Social Security?",
       why:
         "Each year of waiting from 62 to 70 raises the benefit, for life and with inflation: 70 pays about 77% more than 62." +
-        (couple ? " A spouse can take up to half the other's full-age benefit, once both have claimed. The survivor keeps the larger benefit, so the higher earner's age protects whoever lives longer." : ""),
+        (couple ? " A spouse can take up to half the other's full-age benefit, once both have claimed. The survivor keeps the larger benefit, so the higher earner's age protects whoever lives longer." : "") +
+        ((ctx.result.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995 ? " Your savings run short of needs, so money sooner can matter more here than a larger benefit later. Close the shortfall first: it can change this answer." : ""),
       advisor: "planner",
       needs: ["social-security", "savings", "spending"],
       after: ["freedom-date"],

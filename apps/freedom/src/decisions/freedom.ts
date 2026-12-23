@@ -1,5 +1,5 @@
 import { firstRetiree, monthAtAge, project, shiftRetirement } from "@kumiren/engine";
-import { ageLabel, duration, estimate, money, monthLabel, roundDownShown, roundUpShown } from "@kumiren/engine/format";
+import { chancePercent, ageLabel, duration, estimate, money, monthLabel, roundDownShown, roundUpShown } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
 import { meetsBars } from "./answer";
 import { goalChanges, leaveOut, r2, trimWants, withMonthlySaving } from "./helpers";
@@ -183,8 +183,7 @@ export function solveSpending(ctx: DecisionContext): Spending {
       const pays = Math.min(cost, income + funded * Math.max(0, cost - income));
       const saves = plan.objective.maxMonthlySavingAuto ? estimate(top) : money(top);
       needs =
-        `Built-in costs and needs alone come to about ${estimate(cost)} a year, and your plan can pay about ${estimate(pays)} of that, ` +
-        `even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month. ` +
+        `Built-in costs and needs alone come to about ${estimate(cost)} a year. Even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month, your plan could pay only about ${estimate(pays)} of that. ` +
         `Spending less on wants can't close that, and needs are never cut.`;
     }
   }
@@ -280,7 +279,7 @@ function decide(ctx: DecisionContext): Decision[] {
       freedomOptions.push({
         id: "safe-saving",
         label: `Save ${estimate(saving)} a month, keep ${monthLabel(t.freedom)}`,
-        detail: `${estimate(saving - contribution)} more a month until you stop working: the least that meets both your bars, funding the core on your plan and keeping needs lasting to the end in a worse market.`,
+        detail: `${estimate(saving - contribution)} more a month until you stop working: the least that meets both your bars, funding the core on your plan and having needs last to the end in at least ${chancePercent(plan.objective.needsHold)} of market runs.`,
         apply: (p) => withMonthlySaving(p, saving),
         ruledOut: savingRuledOut(saving),
         needsCap: max === null && saving > contribution && !savingRuledOut(saving),
@@ -387,8 +386,8 @@ function decide(ctx: DecisionContext): Decision[] {
     date: shiftNow < 0 ? "Stop sooner and fund everything at today's saving" : "Work longer to fund everything at today's saving",
     saving: "Save more to keep your date",
     stretch: "Save as much as you can and move the date",
-    "safe-date": "Work longer for a plan that holds in a worse market",
-    "safe-saving": "Save more to keep your date and make it hold in a worse market",
+    "safe-date": "Work longer to meet both bars",
+    "safe-saving": "Save more to keep your date and meet both bars",
     "safe-trim": "Spend less on every goal to keep your date",
     "trim-wants": "Spend less on wants to keep your date",
     "leave-wants": "Leave out the wants to keep your date",

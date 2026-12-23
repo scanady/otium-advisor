@@ -14,13 +14,13 @@ import { useToday } from "./today";
 export function WithdrawalTax({ plan, update, lawOnlyIfStale = false }: { plan: Plan; update: UpdatePlan; /** Say which year's law is used only when it is out of date (the check-in). */ lawOnlyIfStale?: boolean }) {
   const a = plan.assumptions;
   const today = useToday();
-  const worked = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
-  const setAuto = (withdrawalTaxAuto: boolean) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto } }));
+  const worked = useMemo(() => taxPlan(plan, today).taxShare, [plan, today]);
+  const setAuto = (withdrawalTaxAuto: boolean) => update((p) => ({ ...p, assumptions: { ...p.assumptions, withdrawalTaxAuto, ...(!withdrawalTaxAuto && { withdrawalTax: Math.round(worked * 1000) / 1000 }) } }));
   return (
     <div className="wtax">
       {a.withdrawalTaxAuto ? (
         <p className="comment">
-          About <b>{percent(worked)}</b> of each dollar you withdraw goes to tax, worked out year by year from your accounts, income, home state and Social Security. It follows your
+          About <b>{percent(worked)}</b> of everything you take out of savings goes to tax, worked out year by year from your accounts, income, home state and Social Security. It follows your
           plan as it changes.{" "}
           <button type="button" className="link" onClick={() => setAuto(false)}>
             Use my own rate

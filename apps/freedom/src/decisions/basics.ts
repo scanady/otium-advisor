@@ -69,7 +69,7 @@ function decide(ctx: DecisionContext): Decision[] {
         key: `life-cover:${i}`,
         stage: "basics",
         question: `Protect ${other.name} if ${p.name} dies while working?`,
-        why: `If ${p.name} died at ${age}, ${other.name}'s plan would be ${fundedWords(check.survivor.fundedRatio)} instead of ${fundedWords(check.base.fundedRatio)}: their pay and saving would stop. About ${estimate(cover)} more cover until ${p.name} stops working closes the gap.`,
+        why: `If ${p.name} died at ${age}, ${other.name}'s plan would have the core ${fundedWords(check.survivor.onPlan.coreCoverage)} instead of ${fundedWords(check.base.onPlan.coreCoverage)}: their pay and saving would stop. About ${estimate(cover)} more cover until ${p.name} stops working would bring the plan back to about where it is today.`,
         advisor: "insurance",
         needs: ["pay", "policy", "savings", "spending"],
         after: [],

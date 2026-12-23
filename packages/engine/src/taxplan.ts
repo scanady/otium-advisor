@@ -162,8 +162,10 @@ export interface TaxPlan {
   years: TaxYearRow[];
   /** Tax paid over the whole plan, from today, today's dollars. */
   lifetimeTax: number;
-  /** Of every dollar withdrawn, the share that goes to tax. */
+  /** Tax over what savings paid out to spend, tax included: the flat rate that would raise the same tax. Not a share of withdrawals: tax on required withdrawals nobody spends counts above the line only. */
   effectiveRate: number;
+  /** Of every dollar taken out of savings, spent or not, the share that goes to tax: the rate to show. */
+  taxShare: number;
   converted: number;
   end: Balances;
   /** What the savings leave heirs after the tax they'd pay on pre-tax accounts and HSAs. */
@@ -349,6 +351,7 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
   const shortNeed = new Float64Array(Math.max(0, end - start));
   let lifetimeTax = 0;
   let needPaid = 0;
+  let reinvested = 0;
   let converted = 0;
 
   for (const y of years) {
@@ -623,6 +626,7 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
       if (!f.before) grow(rAfter);
     }
     // Required withdrawals not spent are reinvested in brokerage.
+    reinvested += pool;
     b.taxable += pool;
     b.basis += pool;
     magiHistory.push({ magi: taxes.agi, status });
@@ -679,6 +683,7 @@ export function taxPlan(plan: Plan, today: Date, scenario: Scenario = {}): TaxPl
     years: rows,
     lifetimeTax,
     effectiveRate: needPaid + lifetimeTax > 0 ? lifetimeTax / (needPaid + lifetimeTax) : 0,
+    taxShare: needPaid + lifetimeTax + reinvested > 0 ? lifetimeTax / (needPaid + lifetimeTax + reinvested) : 0,
     converted,
     end: endBalances,
     heirs: total(endBalances) - (preTaxEnd + endBalances.hsa) * heirs.rate,

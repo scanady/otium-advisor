@@ -6,9 +6,9 @@ import { pathMarkers, pathSeries } from "../components/DifferentPaths";
 import { Segmented } from "@kumiren/ui/fields";
 import { PageTabs } from "../components/PageTabs";
 import { PlanFlow } from "../components/PlanFlow";
-import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type Result, type YearRow } from "@kumiren/engine";
+import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type PlanYearRow, type Result } from "@kumiren/engine";
 import { estimate, monthLabel, monthLabelLong, rate } from "@kumiren/engine/format";
-import { balanceChartSays, DEFINITIONS, planRunsOut, worseCuts, yearCommentary } from "../narrative";
+import { balanceChartSays, DEFINITIONS, planRunsOut, worseCuts, yearCommentary, named } from "../narrative";
 import { nameOf } from "@kumiren/engine/people";
 import { hasPricedGoal, isBlankPlan, type Plan } from "@kumiren/engine/plan";
 import { useDrivers } from "../useDrivers";
@@ -82,21 +82,8 @@ const kindsOf = (events: PlanEvent[]): Kind[] => {
 
 const dash = (n: number, format: (n: number) => string = estimate) => (Math.round(n) === 0 ? "—" : format(n));
 
-/**
- * What a year could not pay. The engine keeps counting below zero once the money has run out, so a later year's
- * balance is the shortfall added up; the year itself falls short by what it needed to draw, and the year the money
- * runs out by the part the last of the balance could not cover. Never more than the balance owed.
- */
-const shortBy = (row: YearRow) => (row.endBalance < -0.5 ? (row.withdrawals > 0 ? Math.min(row.withdrawals, -row.endBalance) : -row.endBalance) : 0);
-
-/** The year as it reads: a balance is money you have, so zero once it has run out and never the shortfall below it, and "withdrawn" is only what savings really paid. */
-const asHeld = (row: YearRow): YearRow => {
-  const short = shortBy(row);
-  return short === 0 && row.endBalance >= 0 ? row : { ...row, endBalance: Math.max(0, row.endBalance), endBalanceNominal: Math.max(0, row.endBalanceNominal), withdrawals: row.withdrawals - short };
-};
-
 type Group = "saving" | "freedom";
-const groupOf = (row: YearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
+const groupOf = (row: PlanYearRow): Group => (row.phase === "saving" ? "saving" : "freedom");
 
 /** The band over the freedom years: from the plan's freedom date, or since the first stop when that is already behind. */
 const freedomBandText = (plan: PageProps["plan"], t: PageProps["result"]["timeline"]) =>
@@ -140,7 +127,7 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
     const out = planRunsOut(result);
     if (out !== null) markers.push({ year: out, label: "Runs out", tone: "red" });
     const notes: Record<number, string[]> = {};
-    for (const y of result.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
+    for (const y of result.onPlan.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
     const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.map((y) => y.ages[i]) }));
     return { years, series, markers, notes, ages, scaleTo, target, beyond };
   }, [result, funded, required, priced, plan.people, freedomYear]);
@@ -212,28 +199,24 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
   const showBad = shown.has("bad") && hasP10;
   const columns = 7 + plan.people.length + (shown.has("builtIn") ? 1 : 0) + (shown.has("assets") ? 1 : 0) + (showBad ? 1 : 0) + (shown.has("nominal") ? 1 : 0);
 
-  /** Built-in costs by year: the full plan's spending minus the same plan with every built-in cost switched off. Baseline flows are additive, so this is exact. */
-  const builtInByYear = useMemo(() => {
-    const bare = project({ ...plan, baseline: plan.baseline.map((b) => ({ ...b, enabled: false })) }, { today, runs: 0, skipEarliest: true });
-    const without = new Map(bare.years.map((r) => [r.year, r.goalSpending]));
-    return new Map(result.years.map((r) => [r.year, Math.max(0, r.goalSpending - (without.get(r.year) ?? r.goalSpending))]));
-  }, [plan, result.years, today]);
-
   // After the money runs out every quiet year reads the same: they fold behind one control, the years with something happening stay.
   const [afterOut, setAfterOut] = useState(false);
-  const outAt = result.years.findIndex((row) => row.events.some((e) => e.kind === "depletion"));
+  const years = result.onPlan.years;
+  const outAt = years.findIndex((row) => row.events.some((e) => e.kind === "depletion"));
   const { rows, folded } = useMemo(() => {
-    const listed = result.years
-      .map((raw, i) => ({ row: asHeld(raw), short: shortBy(raw), i, prev: result.years[i - 1] && asHeld(result.years[i - 1]) }))
+    const listed = years
+      .map((row, i) => ({ row, i, prev: years[i - 1] as PlanYearRow | undefined }))
       .filter(({ row }) => filter === "all" || row.events.length > 0 || row.year === cutYear);
     if (afterOut || outAt < 0) return { rows: listed, folded: 0 };
     const kept = listed.filter(({ row, i }) => i <= outAt || row.events.length > 0 || row.year === cutYear);
     return { rows: kept, folded: listed.length - kept.length };
-  }, [result.years, filter, cutYear, afterOut, outAt]);
+  }, [years, filter, cutYear, afterOut, outAt]);
 
   const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
   const begun = t.freedom <= t.start;
   const freedomBand = freedomBandText(plan, t);
+  // What the table leaves out, said by name: the rows are the plan with its cuts applied, like every other page.
+  const leftOut = plan.goals.filter((g) => result.onPlan.leftOut.includes(g.id) && g.amount > 0).map((g) => g.name.trim() || "an unnamed goal");
   const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
 
   if (isBlankPlan(plan)) {
@@ -263,11 +246,11 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         <div className="yr-hero__main">
           <span className="yr-hero__label">{begun ? "Freedom since" : "Freedom begins"}</span>
           <b className="yr-hero__big">{monthLabelLong(begun ? retireMonth(plan.people[firstRetiree(plan.people)]) : t.freedom)}</b>
-          <span className="yr-hero__sub yr-names">{agesAt(t.freedom)}</span>
+          <span className="yr-hero__sub yr-names">{begun ? "Today: " : ""}{agesAt(t.freedom)}</span>
         </div>
         <div className="yr-hero__stats">
           <div className="yr-hero__stat">
-            <span className="yr-hero__label">Years in freedom</span>
+            <span className="yr-hero__label">{begun ? "Years still to plan for" : "Years in freedom"}</span>
             <b className="yr-hero__num">{yearsFree}</b>
           </div>
         </div>
@@ -280,7 +263,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                 <>
                   On your plan the money <b>runs out in {planRunsOut(result)}</b>.
                 </>
-              ) : result.depletion !== null ? (
+              ) : leftOut.length > 0 || (result.onPlan.leaving?.funded ?? 1) < 0.995 ? (
                 <>
                   On your plan the money lasts <b>through {lastYear}</b>, with what it cuts.
                 </>
@@ -315,6 +298,11 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           </h2>
           <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
         </div>
+        {leftOut.length > 0 && (
+          <p className="note">
+            The plan can't pay for everything, so these years leave out {named(leftOut, 4)}. <a className="link" href="#/decide">See what would fund {leftOut.length === 1 ? "it" : "them"}</a>
+          </p>
+        )}
         <fieldset className="yr-cols">
           <legend>More columns</legend>
           {COLUMN_OPTIONS.filter((c) => c.id !== "bad" || hasP10).map((c) => (
@@ -393,7 +381,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ row, short, i, prev }, k) => {
+              {rows.map(({ row, i, prev }, k) => {
                 const group = groupOf(row);
                 const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
                 const red = row.events.some((e) => e.kind === "depletion");
@@ -425,8 +413,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                         </td>
                       ))}
                       <td className="num">{dash(row.contributions)}</td>
-                      <td className="num">{dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0))}</td>
-                      {shown.has("builtIn") && <td className="num">{dash(builtInByYear.get(row.year) ?? 0)}</td>}
+                      <td className="num">{dash(row.goalSpending - row.builtIn)}</td>
+                      {shown.has("builtIn") && <td className="num">{dash(row.builtIn)}</td>}
                       <td className="num">{dash(row.income)}</td>
                       <td className="num">{dash(row.withdrawals)}</td>
                       <td className={`num yr-bal${row.endBalance <= 0 ? " is-red" : ""}`}>{estimate(row.endBalance)}</td>
@@ -444,7 +432,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
                           </ul>
                         )}
                         {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
-                        {short > 0 && <span className="yr-short">Short by {estimate(short)} this year.</span>}
+                        {row.short > 0.5 && <span className="yr-short">Short by {estimate(row.short)} this year.</span>}
                         <span className="yr-comment">{commentary}</span>
                       </td>
                     </tr>
@@ -459,7 +447,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
             </tbody>
           </table>
         </div>
-        <YearCards rows={rows} plan={plan} result={result} shown={shown} showBad={showBad} builtInByYear={builtInByYear} />
+        <YearCards rows={rows} plan={plan} result={result} shown={shown} showBad={showBad} />
         {(folded > 0 || (afterOut && outAt >= 0)) && (
           <button type="button" className="btn btn--line btn--sm yr-fold" aria-expanded={afterOut} onClick={() => setAfterOut((v) => !v)}>
             {afterOut ? "Fold the years after the money runs out" : `Show ${folded} more ${folded === 1 ? "year" : "years"} after the money runs out`}
@@ -474,8 +462,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           <p className="note">
             The steady balance uses {rate(plan.assumptions.returnBefore)} a year after inflation while saving and {rate(plan.assumptions.returnAfter)} in freedom; in
             that year's dollars it grows by {rate(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the
-            unplanned, counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including the {rate(result.taxRate)} of it that
-            goes to tax.
+            unplanned, counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including tax: about {rate(result.taxRate)} of everything taken out over the plan.
           </p>
         </details>
       </section>
@@ -486,23 +473,22 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
 }
 
 interface CardsProps {
-  rows: { row: YearRow; short: number; i: number; prev: YearRow | undefined }[];
+  rows: { row: PlanYearRow; i: number; prev: PlanYearRow | undefined }[];
   plan: PageProps["plan"];
   result: PageProps["result"];
   shown: Set<Column>;
   showBad: boolean;
-  builtInByYear: Map<number, number>;
 }
 
 /** The table's rows as one card per year, for phones: the year and balance first, the flows beneath, the reason last. Same figures; the table is hidden at that width. */
-function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsProps) {
+function YearCards({ rows, plan, result, shown, showBad }: CardsProps) {
   const t = result.timeline;
   const freedomBand = freedomBandText(plan, t);
   const cuts = worseCuts(result);
   const cutYear = cuts ? yearOfMonth(cuts.month) : null;
   return (
     <ol className="yr-cards" aria-label="Every year of the plan, one card each">
-      {rows.map(({ row, short, i, prev }, k) => {
+      {rows.map(({ row, i, prev }, k) => {
         const group = groupOf(row);
         const newGroup = k === 0 || groupOf(rows[k - 1].row) !== group;
         const red = row.events.some((e) => e.kind === "depletion");
@@ -510,8 +496,8 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
         const p10 = showBad ? result.odds.p10[i] : null;
         const figs: { label: string; value: string; red?: boolean; markets?: boolean }[] = [
           { label: "Saved", value: dash(row.contributions) },
-          { label: "Goals", value: dash(row.goalSpending - (builtInByYear.get(row.year) ?? 0)) },
-          ...(shown.has("builtIn") ? [{ label: "Built-in costs", value: dash(builtInByYear.get(row.year) ?? 0) }] : []),
+          { label: "Goals", value: dash(row.goalSpending - row.builtIn) },
+          ...(shown.has("builtIn") ? [{ label: "Built-in costs", value: dash(row.builtIn) }] : []),
           { label: "Income", value: dash(row.income) },
           { label: "Withdrawn", value: dash(row.withdrawals) },
           ...(shown.has("assets") ? [{ label: "Home and assets", value: dash(row.assets) }] : []),
@@ -560,7 +546,7 @@ function YearCards({ rows, plan, result, shown, showBad, builtInByYear }: CardsP
                   </ul>
                 )}
                 {row.year === cutYear && cuts && <span className="yr-worse" data-markets>{cuts.line}</span>}
-                {short > 0 && <span className="yr-short">Short by {estimate(short)} this year.</span>}
+                {row.short > 0.5 && <span className="yr-short">Short by {estimate(row.short)} this year.</span>}
                 <span className="yr-comment">{yearCommentary(row, prev, result)}</span>
               </div>
             </li>

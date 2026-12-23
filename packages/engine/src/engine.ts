@@ -1012,6 +1012,12 @@ export interface OnPlan {
    * at `leaving.amount` and, when needs fall short, reaches 0 where they do.
    */
   path: number[];
+  /** The same path year by year: what it pays, what comes in and what is drawn, with the cuts applied. `path` is its year-end balance. */
+  years: PlanYearRow[];
+  /** Goals the planned path can't pay for in full, so leaves out, in the household's order (ids). */
+  leftOut: string[];
+  /** Investment fees on this path, averaged over the years in freedom, today's dollars. */
+  feesPerYear: number;
 }
 
 /** One market history, picked for its place in the ranking. */
@@ -1086,7 +1092,7 @@ export interface WarningLine {
   /**
    * The first year after freedom by which the worse market's path is more than 15% under the plan's path, and the
    * line's balance that year: "if the nest egg is under `amount` in `year`". When freedom has already begun it is
-   * the year two years from today. Null when the worse market never falls that far under the plan.
+   * the year two years from today. or the first after it. Null when the line never falls clearly under the plan.
    */
   callout: { year: number; amount: number } | null;
 }
@@ -1434,8 +1440,8 @@ function answerClaims(plan: Plan, steps: Step[], leaves: boolean): Claim[] {
   );
 }
 
-/** The steady path's side of the answer: how much of each layer, and of the core, the projected balance funds. */
-function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, cut: CutFlows): OnPlan {
+/** The steady path's side of the answer: how much of each layer, and of the core, the projected balance funds; with the flows it pays for and the tiers they come from. */
+function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, cut: CutFlows): { answer: OnPlan; flows: Flows; mask: number } {
   const steps = answerSteps(plan.cutOrder);
   const leave = plannedLeave(plan, req);
   const { t } = f;
@@ -1492,7 +1498,9 @@ function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, c
   const needed = leaveAmount(plan, fm, req.nestEgg);
   const kept = stage > 0 && (steps.slice(0, stage).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : stage > 0 ? clamp01(Math.max(0, fin.end) / needed) : 0;
   const total = plan.legacy.mode === "target" ? fin.end + (plan.legacy.countAssets ? fm.assetsLeft : 0) + fm.insuranceLeft : fin.end;
-  return {
+  const { years, feesPerYear } = planYears(plan, fm, contribution);
+  const paid = new Set(fm.items.map((i) => i.id));
+  const answer: OnPlan = {
     coreCoverage: coreNestEgg > 0 ? clamp01(balance / coreNestEgg) : 1,
     coreNestEgg,
     layers,
@@ -1502,8 +1510,77 @@ function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, c
     reached: stage > 0 ? steps[stage - 1].layer : null,
     leaving: leave > 0 ? { amount: total, planned: leave, funded: kept } : null,
     path: Array.from(fin.yearEnds!),
+    years,
+    leftOut: plan.goals.filter((g) => !paid.has(g.id)).map((g) => g.id),
+    feesPerYear,
   };
+  return { answer, flows: fm, mask: stage > 0 ? steps[stage - 1].mask : 0 };
 }
+
+/** `steadyPath` told year by year: the same arithmetic, with what each year paid, drew and fell short by. */
+function planYears(plan: Plan, f: Flows, contribution: number): { years: PlanYearRow[]; feesPerYear: number } {
+  const { t } = f;
+  const tax = flatTax(plan.assumptions);
+  const rPre = monthlyRate(returnBefore(plan));
+  const rPost = monthlyRate(returnAfter(plan));
+  const { inflation, fees = 0 } = plan.assumptions;
+  const builtIn = sum(f.items.filter((i) => i.source === "baseline").map((i) => i.flows), f.goalTotal.length);
+  const startYear = yearOfMonth(t.start);
+  const years: PlanYearRow[] = [];
+  let row: PlanYearRow | undefined;
+  let runsOut: Month | null = null;
+  let paidInFees = 0;
+  let b = plan.savings.balance;
+  for (let m = t.start; m < t.end; m++) {
+    const k = m - t.start;
+    const y = yearOfMonth(m);
+    if (row?.year !== y) {
+      row = { ...newRow(plan, y, m < t.freedom), builtIn: 0, tax: 0, short: 0 };
+      years.push(row);
+    }
+    row.goalSpending += f.goalTotal[k];
+    row.builtIn += builtIn[k];
+    if (m < t.freedom) {
+      b = b * (1 + rPre) + contribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
+      row.contributions += contribution;
+      row.income += f.lumpTotal[k];
+    } else {
+      if (row.phase === "saving") row.phase = "transition";
+      const w = withdrawal(f, k, f.goalTotal[k] - f.incomeTotal[k], tax) - f.lumpTotal[k];
+      b -= w;
+      const over = Math.max(0, -b);
+      // Costs that couldn't be paid. The tax on money that was never there to withdraw isn't one of them.
+      const costs = Math.max(0, f.goalTotal[k] - f.incomeTotal[k] - f.lumpTotal[k]);
+      if (over > 0) runsOut ??= m;
+      else row.tax += Math.max(0, w + f.lumpTotal[k] - (f.goalTotal[k] - f.incomeTotal[k]));
+      b = Math.max(0, b) * (1 + rPost);
+      paidInFees += (b * fees) / 12;
+      row.income += f.incomeTotal[k] + f.lumpTotal[k];
+      row.withdrawals += w - over;
+      row.short += Math.min(over, costs);
+    }
+    row.endBalance = b;
+    row.endBalanceNominal = b * Math.pow(1 + inflation, y - startYear + 1);
+    row.assets = f.equity[k];
+  }
+  const goals = new Set(f.items.map((i) => i.id));
+  for (const e of planEvents({ ...plan, goals: plan.goals.filter((g) => goals.has(g.id)) }, f, runsOut)) years.find((r) => r.year === yearOfMonth(e.month))?.events.push(e);
+  return { years, feesPerYear: paidInFees / Math.max(1 / 12, (t.end - t.freedom) / 12) };
+}
+
+const newRow = (plan: Plan, year: number, saving: boolean): YearRow => ({
+  year,
+  ages: plan.people.map((p) => year - p.birthYear),
+  phase: saving ? "saving" : "freedom",
+  contributions: 0,
+  goalSpending: 0,
+  income: 0,
+  withdrawals: 0,
+  endBalance: 0,
+  endBalanceNominal: 0,
+  assets: 0,
+  events: [],
+});
 
 /**
  * Goal by goal, how far into layer `s` one outcome stops short of: the most goals, first listed
@@ -1750,8 +1827,9 @@ function marketsOf(
   const line = p25.map((q, i) => Math.min(noLess[i], Math.max(worse.path[i], q)));
   const firstYear = yearOfMonth(f.t.start);
   let year = -1;
-  if (f.t.freedom <= f.t.start) year = Math.min(line.length - 1, 2);
-  else for (let i = yearOfMonth(f.t.freedom) - firstYear + 1; i < line.length; i++) if (noLess[i] > 0 && worse.path[i] < noLess[i] * (1 - SEPARATED)) {
+  // Only a year whose line sits clearly under the plan warns of anything: a household on its plan must never be told it is off it.
+  const from = f.t.freedom <= f.t.start ? 2 : yearOfMonth(f.t.freedom) - firstYear + 1;
+  for (let i = from; i < line.length; i++) if (noLess[i] > 0 && line[i] < noLess[i] * (1 - SEPARATED)) {
     year = i;
     break;
   }
@@ -1793,6 +1871,15 @@ export interface YearRow {
   /** Value less loans of your home and other assets at year end, today's dollars. */
   assets: number;
   events: PlanEvent[];
+}
+
+/** A year on the planned path, with its cuts applied: the balance never goes below zero, and what couldn't be paid is `short`. */
+export interface PlanYearRow extends YearRow {
+  /** The part of `goalSpending` that is built-in costs. */
+  builtIn: number;
+  /** The part of `withdrawals` that goes to tax. */
+  tax: number;
+  short: number;
 }
 
 /** One asset's course through the plan. */
@@ -1918,19 +2005,20 @@ export interface Result {
   /** Life insurance paid at the last death, today's dollars: part of what you leave. */
   insuranceLeft: number;
   /**
-   * What heirs receive on the steady path, today's dollars: savings left after the tax heirs pay
+   * What heirs receive on the planned path with its cuts applied, today's dollars: savings left after the tax heirs pay
    * on pre-tax accounts and HSAs, plus assets and insurance, less state estate or inheritance tax.
    * The one "to heirs" figure every page shows.
    */
   toHeirs: number;
+  /** The part of `toHeirs` that is home, other assets and life insurance, before any state estate tax: not savings. */
+  heirsProperty: number;
   /** The tax heirs pay on pre-tax accounts and HSAs behind `toHeirs`: the rate, whether worked out or typed, and what it rests on. */
   heirsTax: HeirsTax;
-  /** Of every dollar withdrawn over the plan, the share that goes to tax (the year-by-year tax plan). */
+  /** Of every dollar taken out of savings over the plan, required withdrawals included, the share that goes to tax (the year-by-year tax plan). */
   taxRate: number;
 }
 
-function toHeirs(plan: Plan, today: Date, t: Timeline, years: YearRow[], f: Flows, ledger: TaxPlan): { amount: number; tax: HeirsTax } {
-  const end = Math.max(0, years.at(-1)?.endBalance ?? 0);
+function toHeirs(plan: Plan, today: Date, t: Timeline, end: number, f: Flows, ledger: TaxPlan): { amount: number; tax: HeirsTax } {
   const e = ledger.end;
   const preTax = e.preTax.reduce((a, x) => a + x, 0);
   const all = preTax + e.hsa + e.roth + e.taxable + e.cash;
@@ -2120,9 +2208,10 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
   const within = (m: Month) => m >= t.start && m < t.end;
   const firstIdx = firstRetiree(plan.people);
   // Freedom that began before today shows as where the plan stands, not as something still to come.
-  const began = t.freedom < t.start;
+  const stopped = retireMonth(plan.people[firstIdx]);
+  const began = stopped < t.start;
   const who = plan.people.length > 1 ? `: ${nameOf(plan.people[firstIdx], firstIdx)} stopped working` : "";
-  ev.push({ month: Math.max(t.freedom, t.start), kind: "freedom", label: began ? `In freedom since ${monthLabel(t.freedom)}${who}` : plan.people.length > 1 ? `Freedom begins: ${nameOf(plan.people[firstIdx], firstIdx)} stops working` : "Freedom begins" });
+  ev.push({ month: Math.max(t.freedom, t.start), kind: "freedom", label: began ? `In freedom since ${monthLabel(stopped)}${who}` : plan.people.length > 1 ? `Freedom begins: ${nameOf(plan.people[firstIdx], firstIdx)} stops working` : "Freedom begins" });
   plan.people.forEach((p, i) => {
     const m = retireMonth(p);
     if (i !== firstIdx && within(m) && m > t.freedom) ev.push({ month: m, kind: "retire", label: `${nameOf(p, i)} stops working` });
@@ -2144,7 +2233,8 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
       continue;
     }
     const s = Math.max(start, t.freedom);
-    if (within(s)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(annual)} a year` });
+    // Income already being paid today isn't news.
+    if (within(s) && (s > t.start || start >= t.start)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(annual)} a year` });
   }
   for (const p of f.policies) {
     if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${estimate(p.benefit)}` });
@@ -2158,7 +2248,7 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
     const rmd = monthAtAge(p, rmdAge(p.birthYear));
     if (within(rmd)) ev.push({ month: rmd, kind: "milestone", label: `${nameOf(p, i)}'s required withdrawals from retirement accounts begin` });
   });
-  if (depletion !== null) ev.push({ month: depletion, kind: "depletion", label: "Money runs out on the steady path" });
+  if (depletion !== null) ev.push({ month: depletion, kind: "depletion", label: "Money runs out" });
   return ev.sort((a, b) => a.month - b.month);
 }
 
@@ -2318,8 +2408,19 @@ export function project(input: Plan, options: ProjectOptions): Result {
   });
 
   // The answer on your plan, in cut order; worked out when first read, and for the market histories.
-  let onPlan: OnPlan | undefined;
-  const onPlanOf = () => (onPlan ??= onPlanAnswer(plan, f, req, acc.balance, cut));
+  let planned: ReturnType<typeof onPlanAnswer> | undefined;
+  const plannedOf = () => (planned ??= onPlanAnswer(plan, f, req, acc.balance, cut));
+  const onPlanOf = () => plannedOf().answer;
+  // What heirs get follows the same path. The mix of accounts left is the whole plan's, or, when that runs out, the cut-down plan's.
+  let heirs: ReturnType<typeof toHeirs> | undefined;
+  const heirsOf = () => {
+    if (heirs) return heirs;
+    const { answer, flows, mask } = plannedOf();
+    const e = ledger.end;
+    const empty = e.preTax.reduce((a, x) => a + x, 0) + e.hsa + e.roth + e.taxable + e.cash < 1;
+    const end = Math.max(0, answer.path.at(-1) ?? 0);
+    return (heirs = toHeirs(plan, today, t, end, flows, empty && end > 0 ? taxPlan(plan, today, { death, keep: keepMask(mask) }) : ledger));
+  };
 
   // Year-by-year steady path.
   const rPre = monthlyRate(returnBefore(plan));
@@ -2334,19 +2435,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
     const y = yearOfMonth(m);
     if (!row || row.year !== y) {
       if (row) years.push(row);
-      row = {
-        year: y,
-        ages: plan.people.map((p) => y - p.birthYear),
-        phase: m < t.freedom ? "saving" : "freedom",
-        contributions: 0,
-        goalSpending: 0,
-        income: 0,
-        withdrawals: 0,
-        endBalance: 0,
-        endBalanceNominal: 0,
-        assets: 0,
-        events: [],
-      };
+      row = newRow(plan, y, m < t.freedom);
     }
     if (m < t.freedom) {
       balance = balance * (1 + rPre) + plan.savings.monthlyContribution - withdrawal(f, k, f.goalTotal[k], tax) + f.lumpTotal[k];
@@ -2382,15 +2471,6 @@ export function project(input: Plan, options: ProjectOptions): Result {
   };
   const netFlows = new Float64Array(f.goalTotal.length);
   for (let k = 0; k < netFlows.length; k++) netFlows[k] = f.goalTotal[k] - f.incomeTotal[k];
-  // Fees on the funded path: what a fully funded nest egg pays each year in freedom.
-  let feeTotal = 0;
-  {
-    let b = req.nestEgg;
-    for (let m = t.freedom; m < t.end; m++) {
-      b = (b + f.lumpTotal[m - t.start] - withdrawal(f, m - t.start, f.goalTotal[m - t.start] - f.incomeTotal[m - t.start], tax)) * (1 + rPost);
-      if (b > 0) feeTotal += (b * fees) / 12;
-    }
-  }
   const noFees = requirement({ ...plan, assumptions: { ...plan.assumptions, fees: 0 } }, f).nestEgg;
   const costs: CostLine[] = [
     ...f.items.map((i) => ({
@@ -2413,8 +2493,11 @@ export function project(input: Plan, options: ProjectOptions): Result {
       id: "fees",
       label: `Investment fees (${rate(fees)} a year)`,
       group: "fees",
-      averageAnnual: feeTotal / freedomYears,
-      firstYear: Math.max(0, req.nestEgg) * fees,
+      // What this household's own savings pay, not what a fully funded nest egg would.
+      get averageAnnual() {
+        return onPlanOf().feesPerYear;
+      },
+      firstYear: Math.max(0, acc.balance) * fees,
       nestEggShare: Math.max(0, req.nestEgg - noFees),
     },
   ];
@@ -2465,7 +2548,6 @@ export function project(input: Plan, options: ProjectOptions): Result {
       ? odds(plan, f, req, runs, true, cut, onPlanOf())
       : { runs: 0, needsLast: NaN, cutShare: NaN, p10: [], p50: [], p90: [], markets: null };
 
-  const heirs = toHeirs(plan, today, t, years, f, ledger);
   return {
     timeline: t,
     requirement: req,
@@ -2505,9 +2587,17 @@ export function project(input: Plan, options: ProjectOptions): Result {
     savingsLegacyTarget: savingsLegacyTarget(plan, f),
     policies: f.policies,
     insuranceLeft: f.insuranceLeft,
-    toHeirs: heirs.amount,
-    heirsTax: heirs.tax,
-    taxRate: ledger.effectiveRate,
+    get toHeirs() {
+      return heirsOf().amount;
+    },
+    get heirsProperty() {
+      const { flows } = plannedOf();
+      return flows.assetsLeft + flows.insuranceLeft;
+    },
+    get heirsTax() {
+      return heirsOf().tax;
+    },
+    taxRate: ledger.taxShare,
   };
 }
 

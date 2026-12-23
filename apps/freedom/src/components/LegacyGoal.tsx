@@ -1,3 +1,4 @@
+import { planShortYear } from "../narrative";
 import { useDeferredValue, useMemo } from "react";
 import { project, type Result } from "@kumiren/engine";
 import { estimate, money, percent } from "@kumiren/engine/format";
@@ -134,8 +135,11 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
             <span className="as-card__text">{l.text}</span>
             {!blank && (
               <span className="as-figure">
-                <i>Nest egg needed at freedom</i>
-                <b className="num">{estimate(needed[l.mode])}</b>
+                <i>
+                  Nest egg needed at freedom
+                  {l.mode === "target" && plan.legacy.target > 0 && ` to leave ${estimate(plan.legacy.target)}${needed.target - needed.spend < 1 ? ". What you own besides savings already covers it" : ""}`}
+                </i>
+                {l.mode === "target" && plan.legacy.target <= 0 ? <span>Choose an amount to see this</span> : <b className="num">{estimate(needed[l.mode])}</b>}
               </span>
             )}
           </RadioCard>
@@ -176,7 +180,15 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
             )}
           </>
         )}{" "}
-        On today's path your heirs would receive <b>{estimate(Math.max(0, result.toHeirs))}</b> after their tax, home and other assets included.{" "}
+        {planShortYear(result) !== null ? (
+          <>
+            Your plan falls short of your needs in {planShortYear(result)}, so no savings would reach your heirs{result.toHeirs > 0 ? <>. They'd receive only what isn't savings, about <b>{estimate(result.toHeirs)}</b>, if you never had to sell or use it to live on</> : ""}.
+          </>
+        ) : (
+          <>
+            On your plan your heirs would receive about <b>{estimate(Math.max(0, result.toHeirs))}</b> after tax{result.heirsProperty > 0 ? <>, of which {estimate(result.heirsProperty)} is your home, other assets and life insurance</> : ""}.
+          </>
+        )}{" "}
         <a className="link" href={hrefTo("decide")}>
           See what to do next
         </a>

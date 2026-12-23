@@ -62,7 +62,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "inflation":
       return "Every figure in the plan is in today's dollars, so most of it doesn't depend on inflation. What does: income that doesn't rise with prices (most pensions and annuities), and loan payments, which are fixed in dollars and get easier as prices rise.";
     case "withdrawalTax":
-      return "The share of each withdrawal from savings that goes to tax. Worked out year by year from your accounts, income and strategy: federal brackets, tax on Social Security, required withdrawals, Medicare's income-related premiums, any early-withdrawal penalty and your state's rate. Type your own to override it.";
+      return "The share of everything you take out of savings that goes to tax, including money you must withdraw but don't spend. Worked out year by year from your accounts, income and strategy: federal brackets, tax on Social Security, required withdrawals, Medicare's income-related premiums, any early-withdrawal penalty and your state's rate. Type your own to override it.";
     case "gainsTax":
       return "Tax on the gain when you sell a property, business or other asset, after selling costs. 15% is the federal long-term rate for most households; add your state's rate. Up to $250,000 of gain each ($500,000 for a couple) on the home you live in is tax-free.";
     case "fees":
@@ -86,7 +86,8 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
       </span>,
     );
   }
-  if (Math.abs(s.needsHold) >= 0.5) {
+  // Every change here is to a worse number, so a point or so better is the market runs' own noise, not a finding.
+  if (Math.abs(s.needsHold) >= 0.5 && !(s.needsHold > 0 && s.needsHold < 2)) {
     pills.push(
       <span className="as-pill">
         <Delta value={s.needsHold} format={chanceChange} better="up" />
@@ -109,7 +110,7 @@ function Sens({ field, s, stale, scale }: { field: FieldSpec; s: Sensitivity | u
         {eg}:
       </p>
       {pills.length === 0 ? (
-        <p className="as-sens__none">No change to any result</p>
+        <p className="as-sens__none">Too small to move these results</p>
       ) : (
         <div className="as-sens__pills">
           {pills.map((x, i) => (
@@ -135,7 +136,7 @@ export const ASSUMPTION_TABS = [
 export function AssumptionsPage({ plan, result, update, go, today, section }: PageProps) {
   const tab: (typeof ASSUMPTION_TABS)[number]["id"] = section === "also" ? "also" : "numbers";
   const a = plan.assumptions;
-  const taxEstimate = useMemo(() => taxPlan(plan, today).effectiveRate, [plan, today]);
+  const taxEstimate = useMemo(() => taxPlan(plan, today).taxShare, [plan, today]);
   const preset = matchingPreset(a);
   const middle = ASSUMPTION_PRESETS[1].values;
   const feeCost = result.costs.find((c) => c.id === "fees")?.averageAnnual;
@@ -252,7 +253,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                   )}
                 </div>
                 <div className="as-row__input">
-                  <NumberField kind="percent" label={`${f.label}, percent`} value={a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
+                  <NumberField kind="percent" label={`${f.label}, percent`} value={f.key === "withdrawalTax" && a.withdrawalTaxAuto ? Math.round(taxEstimate * 1000) / 1000 : a[f.key]} min={f.min} max={f.max} onChange={(n) => setAssumption(f.key, n)} width="8rem" />
                   {dflt !== null && !sameNumber(dflt, a[f.key]) ? (
                     <button type="button" className="link as-row__reset" onClick={() => setAssumption(f.key, dflt)}>
                       {f.key === "fees" || f.key === "gainsTax" ? `Use the default ${rate(dflt)}` : `Use Middle’s ${rate(dflt)}`}
@@ -279,7 +280,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
                       <Sens field={f} s={sens[f.key]} stale={stale} scale={scale} />
                       {f.key === "fees" && feeCost !== undefined && (
                         <p className="as-fees-cost">
-                          At {rate(a.fees)}, fees cost you about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
+                          At {rate(a.fees)}, fees on your own savings come to about <b className="num">{estimate(Math.abs(feeCost))}</b> a year on average in freedom.
                         </p>
                       )}
                     </>

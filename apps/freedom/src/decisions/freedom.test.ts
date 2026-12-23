@@ -362,7 +362,7 @@ describe("spending less, when the core is short", () => {
     const plan = household("underfunded");
     const d = freedomOf(plan);
     expect(spendingOptions(plan)).toEqual([]);
-    const said = /^Built-in costs and needs alone come to about \$([\d,]+) a year, and your plan can pay about \$([\d,]+) of that, even if the two of you kept working until the first of you is 80/.exec(d.why);
+    const said = /^Built-in costs and needs alone come to about \$([\d,]+) a year\. Even if the two of you kept working until the first of you is 80 .*, your plan could pay only about \$([\d,]+) of that/.exec(d.why);
     expect(said).not.toBeNull();
     const [cost, pays] = [said![1], said![2]].map((n) => Number(n.replace(/,/g, "")));
     expect(pays).toBeLessThan(cost);

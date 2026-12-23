@@ -9,7 +9,7 @@ import { ADVISORS } from "../../guidance";
 import { VERDICT_LABEL } from "../../decide/review";
 import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural, points } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
-import type { Result } from "@kumiren/engine";
+import { yearOfMonth, type Result } from "@kumiren/engine";
 import { barsSet, type DecisionMetrics, type MetricItem, type Objective, type Plan } from "@kumiren/engine/plan";
 import { withMonthlySaving } from "../../decisions/helpers";
 import { Define } from "../../components/answer";
@@ -32,7 +32,7 @@ function extras(m: DecisionMetrics): string[] {
   const out: string[] = [];
   if (m.taxRate !== undefined) out.push(`${percent(m.taxRate)} of withdrawals to tax`);
   if (m.cutShare !== undefined && m.cutShare > 0.005) out.push(`trims in ${percent(m.cutShare)} of years`);
-  out.push(`heirs get about ${estimate(m.legacy)} after tax`);
+  out.push(m.needsOnPlan >= 0.995 ? `heirs get about ${estimate(m.legacy)} after tax` : m.legacy > 0 ? `no savings left for heirs; property and insurance of about ${estimate(m.legacy)} only if never sold or used` : "nothing left for heirs");
   return out;
 }
 
@@ -132,7 +132,8 @@ function Figures({ m, base, objective }: { m: DecisionMetrics; base: DecisionMet
         {base && <Change value={(m.coreOnPlan - base.coreOnPlan) * 100} format={points} better="up" />}
       </PriceCell>
       <PriceCell label={COLUMNS[1]} cell={needs} markets>
-        <CutCount goals={w.cuts.filter((x) => x.id !== "@leave")} leave={leaveClause(w)} lead="a worse market cuts" />
+        {/* Running out is the news; the goals cut on the way there are not. */}
+        {w.needs ? <CutCount goals={w.cuts.filter((x) => x.id !== "@leave")} leave={leaveClause(w)} lead="a worse market cuts" /> : <small>{w.needsFrom === null ? "needs fall short in a worse market" : `in a worse market the money runs out in ${yearOfMonth(w.needsFrom)}`}</small>}
         {base && <Change value={(m.needsHold - base.needsHold) * 100} format={points} better="up" />}
       </PriceCell>
       <PriceCell label={COLUMNS[2]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
@@ -480,7 +481,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {shortfall && (
             <section className="gd-short" aria-label="Where this stands">
               <p>
-                <b>No option here meets both bars.</b> {barsKnown ? "You asked for" : "Kumiren starts from"} freedom funded on your plan.
+                <b>Nothing meets both bars without a bigger change.</b> {barsKnown ? "You asked for" : "Kumiren starts from"} freedom funded on your plan.
               </p>
               <p>
                 As it stands the plan has the core {fundedPercent(shortfall.core)} funded.

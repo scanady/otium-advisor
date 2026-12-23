@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ageAt, deathMonth, firstRetiree, incomeStart, monthOf, resolveUntil, retireMonth, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, estimate, monthLabelLong, percent } from "@kumiren/engine/format";
-import { DEFINITIONS } from "../narrative";
+import { DEFINITIONS, named } from "../narrative";
 import { useDrivers } from "../useDrivers";
 import { decideAt, hrefTo } from "../routes";
 import { nameOf } from "@kumiren/engine/people";
@@ -174,6 +174,11 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     },
     { amount: 0, from: freedom },
   );
+  // Whose money the first year of freedom rests on: pay from whoever is still working (with what they would have saved from it), and any source already paying.
+  const payers = people.filter((p) => retireMonth(p) > freedom && p.workIncome > 0);
+  const lastPay = payers.length ? Math.max(...payers.map(retireMonth)) : null;
+  const paying = [...payers.map((p) => `${nameOf(p, people.indexOf(p))}'s pay`), ...sources.filter((x) => x.start < freedom + 12).map((x) => x.label)];
+  const paidBy = paying.length ? named(paying, 4) : "other income";
   const startWords = (start: number) => (start <= freedom ? (start <= nowMonth ? "already paying" : "from freedom") : `from ${monthLabelLong(start)}`);
   // The birth year a blank plan fills in so the page has something to work on: not a fact anybody entered.
   const standIn = (p: Person) => blank && p.birthYear === placeholderBirthYear(today) && p.birthMonth === 1;
@@ -251,10 +256,10 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <span className="sr-only">: </span>
                   <span className="mn-hero__figure num">{blank || sources.length === 0 ? "Nothing counted yet" : `${estimate(peak.amount)} a year`}</span>
                 </h2>
-                {sources.length > 1 && <p className="mn-hero__cover">At its most, {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}, when those sources overlap.</p>}
+                {sources.length > 1 && <p className="mn-hero__cover">{lastPay !== null ? "Not counting pay, and at its most:" : "At its most,"} {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}, when those sources overlap.</p>}
                 {!blank && share !== null && (
                   <p className="mn-hero__cover">
-                    {begun ? "This year" : "In the first year of freedom"} it covers {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}).{"\u00a0"}
+                    {begun ? "This year" : "In the first year of freedom"} {paidBy} {paidBy.includes(" and ") ? "cover" : "covers"} {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}{plan.goals.some((g) => g.frequency === "once") ? ", one-off purchases aside" : ""}).{lastPay !== null && ` Pay stops in ${monthLabelLong(lastPay)}.`}{"\u00a0"}
                     <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
                       {DEFINITIONS.income}
                     </DefineFigure>
@@ -545,7 +550,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             <span className="sec__aside">Pensions, part-time work, annuities. Rent goes under assets.</span>
           </div>
           {others.length === 0 ? (
-            <p className="comment mn-empty">Nothing else is counted. Every dollar of goal spending beyond Social Security comes from your savings.</p>
+            <p className="comment mn-empty">Nothing else is counted. {lastPay !== null ? `Once pay stops in ${monthLabelLong(lastPay)}, what` : "What"} Social Security doesn't cover comes from your savings.</p>
           ) : (
             <ul className="mn-other">
               {others.map((s) => (

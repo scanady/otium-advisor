@@ -859,7 +859,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
             <Group
               id="wi-early"
               title="If one of you dies early"
-              summary={`${deadName} at ${death.age}: ${fundedPercent(check.survivor.fundedRatio)} funded`}
+              summary={`${deadName} at ${death.age}: ${fundedPercent(check.survivor.onPlan.coreCoverage)} funded`}
               note="A stress test of the plan above, not a decision. Nothing here changes your plan unless you add the cover."
             >
               <Control label="Who">
@@ -881,7 +881,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                 <NumberField label={`${deadName}'s take-home pay a year`} kind="money" min={0} value={draft.people[death.person].workIncome} onChange={(workIncome) => edit((d) => ({ ...d, people: d.people.map((q, k) => (k === death.person ? { ...q, workIncome } : q)) }))} />
               </Control>
               <p className="wi-death__result" data-markets aria-live="polite">
-                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{fundedPercent(check.survivor.fundedRatio)}</b> funded, against {fundedPercent(check.base.fundedRatio)} as it stands.
+                If {deadName} died at {death.age}, {survivorName}'s plan would be <b>{fundedPercent(check.survivor.onPlan.coreCoverage)}</b> funded for the core, against {fundedPercent(check.base.onPlan.coreCoverage)} as it stands.
                 {freedomDiffers && <> {survivorName}'s freedom would start {monthLabel(check.survivor.timeline.freedom)} instead of {monthLabel(check.base.timeline.freedom)}.</>}
                 {insurancePaid > 0 && <> Life insurance would pay out {estimate(insurancePaid)}.</>}
               </p>

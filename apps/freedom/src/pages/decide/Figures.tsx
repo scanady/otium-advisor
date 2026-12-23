@@ -148,7 +148,7 @@ export function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
   return (
     <details className="dc-more dc-taxyears">
       <summary>
-        Year by year as the plan stands: {percent(tp.effectiveRate)} of withdrawals go to tax
+        Year by year as the plan stands: {percent(tp.taxShare)} of withdrawals go to tax
       </summary>
       <div className="dc-taxyears__scroll">
         <table>
