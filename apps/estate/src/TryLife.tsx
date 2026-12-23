@@ -38,7 +38,7 @@ export function TryLife(props: PlanProps) {
   const people = s.heirs.filter((h) => !h.charity);
   const splits = people.filter((h) => !h.benefits).sort((a, b) => (a.age ?? 99) - (b.age ?? 99))[0];
   const set = (patch: Partial<Life>) => setLife((l) => ({ ...l, ...patch }));
-  const agreed = (id: (typeof TRIED)[number]) => { const t = terms.find((x) => x.id === id); return t ? Number(termOf(t, doc.estate).value) : null; };
+  const agreed = (id: (typeof TRIED)[number]) => { const t = terms.find((x) => x.id === id); const n = t ? Number(termOf(t, doc.estate).value) : NaN; return Number.isFinite(n) ? n : null; };
   const value = (id: (typeof TRIED)[number]) => tried[id] ?? agreed(id) ?? 0;
   const changed = TRIED.filter((id) => agreed(id) !== null && tried[id] !== undefined && tried[id] !== agreed(id));
   const isUsual = JSON.stringify(life) === JSON.stringify(usual) && changed.length === 0;
@@ -56,7 +56,7 @@ export function TryLife(props: PlanProps) {
   if (now.ranOut !== null) says.push({ bad: true, text: `${left ? left.name : "You"} would run out of savings${left ? "" : " while you're still living"}. ${value("gift") > 0 ? "Giving the family less at the first death would help most." : "Taking less each year would help most."} Any home or property is still there.` });
   if (life.again && left) says.push(now.locked > 1 ? { bad: false, text: `What ${left.name} controls, about ${estimate(now.lostAgain)}, could go to someone new. The locked part still reaches the family.` } : { bad: true, text: `Nothing stops ${left.name} leaving it all to someone new: about ${estimate(now.lostAgain)}.` });
   if (life.again && now.placeLost && now.locked > 1 && s.place) says.push({ bad: true, text: `Not all of ${s.place.called} is in the locked part, so it isn't safe.` });
-  if (life.split && splits) says.push(now.lostSplit > 1 ? { bad: true, text: `${splits.name} could lose up to ${estimate(now.lostSplit)}, because it's in their own hands and could be mixed with shared money.` } : { bad: false, text: `${splits.name}'s share is still in trust, so it is much harder to reach.` });
+  if (life.split && splits) says.push(now.lostSplit > 1 ? { bad: true, text: `${splits.name} could lose up to ${estimate(now.lostSplit)}, ${now.inTrust > 1 && design === "long" ? "because they can take it at any time" : "because it's in their own hands and could be mixed with shared money"}.` } : { bad: false, text: `${splits.name}'s share is still in trust, so it is much harder to reach.` });
   if (life.care) says.push({ bad: false, text: `Four years of care is counted at ${estimate(CARE_A_YEAR)} a year. ${now.ranOut === null ? `${left ? left.name : "You"} can pay for it.` : ""}` });
   if (now.kept && now.fundYears < 20 && s.place) says.push({ bad: false, text: `The money for ${s.place.called} lasts ${now.fundYears} years. After that they find ${estimate(s.upkeep)} a year themselves.` });
   if (design === "stage" && now.passed > 1 && now.inTrust < 1) says.push({ bad: false, text: "Everyone is past every age you set, so it's all handed over at once." });

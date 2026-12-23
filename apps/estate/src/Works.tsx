@@ -74,6 +74,7 @@ export function Works(props: PlanProps) {
   const term = (id: string) => { const t = terms.find((x) => x.id === id); return t ? termOf(t, doc.estate).value : null; };
   const first = who("first");
   const runner: Box = { title: first ? cap(first) : "Not chosen yet", face: first ? { letter: letter(cap(first)), tone: 4 } : undefined, text: "", at: "#/who" };
+  const open = term("extra") === "alone";
   const locks = trust && s.two && term("first") === "income";
   const kept = s.place !== null && trust && place(s.place.key) === "in";
   const heirs = heirWords(s);
@@ -94,7 +95,7 @@ export function Works(props: PlanProps) {
     const face = heirFace(i, h.name);
     if (h.charity) return { title: h.name, face, amount: today.gets[i]?.amount ?? 0, text: "A gift, all at once, and free of tax" };
     if (h.benefits) return { title: `${h.name}'s trust`, face, amount, text: "A special needs trust, so benefits carry on", at: "#/terms" };
-    if (design === "long") return { title: `${h.name}'s trust`, face, amount, text: later ? `${aged(i, LATER) ? `${h.name} is ${aged(i, LATER)}. ` : ""}Still helping, still protected` : `Pays about ${estimate(amount * (Number(term("pay")) / 100))} a year`, at: "#/terms" };
+    if (design === "long") return { title: `${h.name}'s trust`, face, amount, text: later ? `${aged(i, LATER) ? `${h.name} is ${aged(i, LATER)}. ` : ""}Still helping${open ? "" : ", still protected"}` : term("pay") === "none" ? "Paid when they ask" : `Pays about ${estimate(amount * (Number(term("pay")) / 100))} a year`, at: "#/terms" };
     if (design === "stage") {
       const age = h.age === null ? null : h.age + (later ? LATER : 0);
       const due = age === null ? ages.length : ages.filter((a) => age >= a).length;
@@ -132,7 +133,7 @@ export function Works(props: PlanProps) {
     },
     gone: {
       top: [{ ...runner, text: trust ? "Runs it from the first day, with no court" : "Settles everything. Usually a year or so" }],
-      core: trust ? { title: design === "long" ? "Permanent now: nobody can cancel it" : "Permanent until everyone is old enough", text: design === "long" ? "Much harder for a divorce or a lawsuit to reach" : "Pays for school, health and a home meanwhile", at: "#/terms" } : { title: s.elsewhere.length ? "Two courts, then it's over" : "Court, then it's over", text: `${estimate(court)} goes through court first`, at: "#/in" },
+      core: trust ? { title: design === "long" ? "Permanent now: nobody can cancel it" : "Permanent until everyone is old enough", text: design === "long" ? open ? "But they can take it at any time, so others may reach it" : "Much harder for a divorce or a lawsuit to reach" : "Pays for school, health and a home meanwhile", at: "#/terms" } : { title: s.elsewhere.length ? "Two courts, then it's over" : "Court, then it's over", text: `${estimate(court)} goes through court first`, at: "#/in" },
       low: heirBoxes(false),
       says: trust ? (design === "long" ? "One set of rules: yours." : "Nobody is handed everything before they're ready.") : "They own it outright, whatever their age.",
     },
@@ -140,7 +141,7 @@ export function Works(props: PlanProps) {
       top: [{ ...runner, text: trust && (design === "long" || kept || today.years[LATER].trust > 1) ? `Still in charge, or replaced by ${who("next") ?? "a backup you still have to choose"}` : "Finished long ago" }],
       core: trust ? { title: design === "long" ? "Still running" : y.trust > 1 ? "Still holding a share" : "Finished", text: design === "long" ? "Under the same rules, with whoever is in charge by then" : y.trust > 1 ? "For whoever isn't old enough yet, or needs it for life" : kept ? `Only ${s.place!.called} stays in trust` : "Everyone owns their share", at: "#/terms" } : { title: "Nothing left to protect it", text: "It belongs to them, their marriages and their creditors" },
       low: heirBoxes(true),
-      says: design === "long" ? "Still working, and still protected." : trust ? (y.trust > 1 ? "It lasts for as long as someone needs it." : "The trust did its job.") : s.place && s.heirs.length > 1 ? `Any one of them could have asked a court to sell ${s.place.called} by now.` : "What they have now is up to them.",
+      says: design === "long" ? open ? "Still working, but no more protected than their own money." : "Still working, and still protected." : trust ? (y.trust > 1 ? "It lasts for as long as someone needs it." : "The trust did its job.") : s.place && s.heirs.length > 1 ? `Any one of them could have asked a court to sell ${s.place.called} by now.` : "What they have now is up to them.",
     },
   };
   const LABEL: Record<Moment, string> = { now: "Today", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };

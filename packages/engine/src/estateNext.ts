@@ -36,7 +36,7 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
   const amount = (d: Design) => `About ${estimate(typical(d))}${many ? " each" : ""}`;
   const youngest = people.filter((h) => !h.benefits && h.age !== null).sort((a, b) => a.age! - b.age!)[0];
   const outright = run.stage.inTrust < run.stage.passed * 0.5;
-  const at = (d: Design) => (run[d].lostSplit > 1 ? { mark: "costs" as const, text: `Up to ${estimate(run[d].lostSplit)} at risk, if it's mixed with shared money` } : { mark: "good" as const, text: "Much harder to reach, while it stays in the trust" });
+  const at = (d: Design) => (run[d].lostSplit > 1 ? { mark: "costs" as const, text: `Up to ${estimate(run[d].lostSplit)} at risk, ${d === "long" ? "because they can take it at any time" : "if it's mixed with shared money"}` } : { mark: "good" as const, text: "Much harder to reach, while it stays in the trust" });
   const kept = (d: Design) =>
     run[d].kept ? { mark: "good" as const, text: run[d].fundYears > 0 ? `Kept, with money to run it for ${run[d].fundYears} years` : "Kept, with rules for sharing it" } : { mark: "costs" as const, text: many ? "Any one of them can ask a court to sell it" : "Theirs to sell, or to lose in a divorce" };
   const rows: (CompareRow | false)[] = [
@@ -52,7 +52,7 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
       says: {
         will: { mark: "check", text: `${amount("will")}, theirs outright${youngest ? `, ${youngest.name} at about ${youngest.age! + life.y2}` : ""}` },
         stage: { mark: "check", text: `${amount("stage")}, ${outright ? "theirs outright: the ages you set are long past" : "handed over at the ages you set"}` },
-        long: { mark: "good", text: `${amount("long")}, in ${many ? "their own trust" : "a trust"}, paying about ${estimate(typical("long") * (Number(estate.plan.terms.pay) || 4) / 100)} a year` },
+        long: { mark: "good", text: `${amount("long")}, in ${many ? "their own trust" : "a trust"}${estate.plan.terms.pay === "none" ? ", paid when they ask" : `, paying about ${estimate((typical("long") * (Number(estate.plan.terms.pay) || 4)) / 100)} a year`}` },
       },
     },
     youngest !== undefined && { about: `If ${youngest.name} later divorces`, says: { will: at("will"), stage: at("stage"), long: at("long") } },
@@ -161,7 +161,7 @@ export function questionsFor(s: Situation, estate: Estate, design: Design): stri
     ...(s.elsewhere.length ? [trust ? `Who prepares and records the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}?` : `Is there a simple way to keep ${and(s.elsewhere.map((t) => t.label))} out of a second court?`] : []),
     ...(has("business") ? ["What does the business's own agreement say about a trust owning a share, and about my death?"] : []),
     ...(s.heirs.some((h) => h.benefits) ? [`How should the special needs trust for ${and(s.heirs.filter((h) => h.benefits).map((h) => h.name))} be written?`] : []),
-    ...(design === "long" ? ["How much say can each person have over their own share before it stops being protected?", "How long may it run, and which state's law should govern it?"] : []),
+    ...(design === "long" ? ["How much can each person decide about their own share (payments, investing, replacing the trustee) before it stops being protected?", "How long may it run, and which state's law should govern it?"] : []),
     "What have we missed?",
   ];
 }

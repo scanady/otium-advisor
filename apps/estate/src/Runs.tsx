@@ -62,7 +62,7 @@ export function Runs(props: PlanProps) {
   const next = chosen("next");
   const firstAge = age(first);
   const old = firstAge !== null && firstAge + life.y2 > 80;
-  const joins = design === "long" && terms.some((t) => t.id === "join" && termOf(t, doc.estate).value === "30");
+  const joins = design === "long" && terms.some((t) => t.id === "invest" && termOf(t, doc.estate).value === "them");
   const grown = s.heirs.filter((h) => !h.charity && !h.benefits && h.age !== null);
   const missing = roles.filter((r) => r.who.length > 0 && roleOf(r, doc.estate) === null);
   const people = roles.filter((r) => !r.role.startsWith("guardian") && (r.role === "ill" || r.role === "health"));
@@ -102,7 +102,7 @@ export function Runs(props: PlanProps) {
                 <b>If it's needed soon</b>
                 <p>
                   {first === null ? "Nobody is chosen yet." : first === COMPANY ? "A trust company can start at once." : `${view.name(first)}${firstAge ? `, ${firstAge},` : ""} takes over at once.`}
-                  {joins && grown.some((h) => h.age! < 30) && ` ${listed(grown.filter((h) => h.age! < 30).map((h) => `${h.name} can help run their own share in ${30 - h.age!} years`))}.`}
+                  {joins && grown.some((h) => h.age! < 30) && ` ${listed(grown.filter((h) => h.age! < 30).map((h) => `${h.name} can choose how their own share is invested in ${30 - h.age!} years`))}.`}
                 </p>
               </div>
               <div>
@@ -110,7 +110,7 @@ export function Runs(props: PlanProps) {
                 <p className={old ? "es-warn" : undefined}>
                   {first === COMPANY ? "A company doesn't age, so nothing changes." : firstAge === null ? `Add ${first ? `${view.name(first)}'s` : "their"} birth year to see how old they'd be.` : `${view.name(first!)} would be about ${firstAge + life.y2}.${old ? ` ${next ? `${cap(view.name(next))} would probably be doing this from the start.` : "You'd need a younger backup."}` : ""}`}
                 </p>
-                {joins && grown.length > 0 && <p>{listed(grown.map((h) => `${h.name} would be ${h.age! + life.y2}`))}, helping to run their own.</p>}
+                {joins && grown.length > 0 && <p>{listed(grown.map((h) => `${h.name} would be ${h.age! + life.y2}`))}, choosing how their own is invested.</p>}
               </div>
             </div>
           </section>

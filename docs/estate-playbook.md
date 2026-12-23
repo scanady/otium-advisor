@@ -112,16 +112,28 @@ A short "pour-over" will sends anything left out to the trust. **An empty trust 
 
 | Term | Suggest | Why, and the main alternative |
 |---|---|---|
-| What it can pay for | Health, school, a home and living costs | Clear enough to use, tight enough to protect. Wider needs an independent trustee |
-| How much a year (carries on) | About 4% | 3% lasts longer, 6% shrinks it steadily **[thumb]** |
+| What each person is paid every year (carries on) | About 4%, theirs to spend on anything | 3% lasts longer, 6% shrinks it steadily. "Nothing regular" pays only when they ask **[thumb]** |
+| When they want more (carries on) | They ask, and someone independent agrees | See below |
+| Whether you say what it's for | Carries on: no, it's their money. Finishes: health, school, a home and living costs, as a guide while they're young | A stated purpose is only needed when someone decides their own payments |
+| Who invests it (carries on) | They do, from 30 | An adviser, or whoever runs the trust. Doesn't affect protection |
+| Who can replace whoever runs it (carries on) | They can, with someone independent of them | Only the protector, or only a court |
 | When they own it (finishes) | A third at 25, 30 and 35 | A mistake costs a part, not all of it |
-| Who controls each person's share (carries on) | They join at 30, beside someone independent | In sole charge, a court may treat it as simply theirs |
 | Money to keep the place | Enough for 30 years | Most quarrels over a family place are about money and turns. Ask what it costs a year. If unsaid, 3% of its value **[thumb]** |
 | When the place can be sold | If all agree, or nobody has used it for three years | Kept while it's loved. "Only if all agree" lets one person block it |
 | Where that money goes | To the family, in the same shares | A charity instead means nobody gains by selling |
 | If someone has died | To their children | A grandchild is never left out by accident |
-| How it ends (carries on) | On to their children, closed when too small | Florida lets a trust run for up to 1,000 years **[law: 9]** |
+| How it ends (carries on) | On to their children, closed when too small. Or they choose in their own will, among family or charity | Florida lets a trust run for up to 1,000 years **[law: 9]** |
 | Who can fix it later | A trust protector, within limits | Otherwise only a court |
+
+**How much say can they have?** "Control" is separate jobs, and only one affects protection:
+
+| Who decides on extra money | Need a reason? | Protection |
+|---|---|---|
+| Someone independent, when asked | No | Strongest. A creditor can't force a payment that is up to the trustee, purpose or not **[law: 12]** |
+| The person themselves, for health, school, a home and living costs | Yes, those four | Good. Florida protects it within that limit, and it isn't counted as theirs for estate tax **[law: 12, 13]** |
+| The person themselves, for anything | No | Little. It is theirs in all but name **[law: 13]** |
+
+So "it's their money, they shouldn't have to explain" and "protect it" fit together, as long as someone independent says yes. If they must be free to take it all, suggest the trust that finishes.
 
 **Without a trust,** people who share a place can each ask a court to divide or sell it. **[law: 10]**
 
@@ -160,6 +172,8 @@ Read or checked in search in December 2026.
 | 9 | [Fla. Stat. §689.225](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0600-0699/0689/Sections/0689.225.html) | 1,000 years, for trusts made since July 1, 2022 |
 | 10 | [Fla. Stat. §64.031](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&Search_String&URL=0000-0099%2F0064%2FSections%2F0064.031.html); [N.C.G.S. §46A-21](http://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_46A/GS_46A-21.html) | Any co-owner can ask a court to divide a property |
 | 11 | [N.C.G.S. §36C-5-502](http://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-5-502.html) | Shares that can't be promised or taken |
+| 12 | [Fla. Stat. §736.0504](https://www.flsenate.gov/Laws/Statutes/2026/0736.0504) | Payments up to a trustee can't be forced. Read in search, not in full |
+| 13 | [26 U.S.C. §2041(b)(1)](https://uscode.house.gov/us/usc/119-124/t26/s2041) | Taking for any reason counts as owning it. Taking for health, education, support or maintenance doesn't |
 
 ## For the attorney who reviews this
 
@@ -167,4 +181,4 @@ Read or checked in search in December 2026.
 2. When should a married couple in Florida move their home in, and what must each sign first?
 3. Is a marital trust the right default below the federal limit, given the return it needs?
 4. How should the trust be named on retirement accounts, given the 10-year rule?
-5. Does "beside someone independent, from 30" keep the protection we describe?
+5. Do the three answers on extra money give the protection we describe, in Florida and North Carolina? Does being able to replace the trustee with someone independent weaken it?

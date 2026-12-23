@@ -16,7 +16,7 @@ export type Matter = "secure" | "keep" | "protect" | "peace" | "simple" | "court
 /** `in`: moved into the trust now. `form`: arrives by a form on it. `later`: moved in by whoever is left. `out`: stays outside. */
 export type Place = "in" | "form" | "later" | "out";
 export type Role = "ill" | "health" | "first" | "next" | "guardian" | "guardianNext";
-export type TermId = "first" | "gift" | "purpose" | "ages" | "pay" | "join" | "keepFor" | "sell" | "proceeds" | "child" | "end" | "fix";
+export type TermId = "first" | "gift" | "purpose" | "ages" | "pay" | "extra" | "invest" | "replace" | "keepFor" | "sell" | "proceeds" | "child" | "end" | "fix";
 
 /** A trust company, wherever a person could be named. */
 export const COMPANY = "company";
@@ -152,7 +152,18 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string =>
 
 export const MATTERS: readonly Matter[] = ["secure", "keep", "protect", "peace", "simple", "court", "sooner", "giving"];
 const ROLES: readonly Role[] = ["ill", "health", "first", "next", "guardian", "guardianNext"];
-const TERMS: readonly TermId[] = ["first", "gift", "purpose", "ages", "pay", "join", "keepFor", "sell", "proceeds", "child", "end", "fix"];
+const TERMS: readonly TermId[] = ["first", "gift", "purpose", "ages", "pay", "extra", "invest", "replace", "keepFor", "sell", "proceeds", "child", "end", "fix"];
+
+/** "Who controls each share" was one answer; it is now who agrees payments and who invests. What was chosen is kept. */
+function splitJoin(v: unknown): unknown {
+  if (!isObject(v)) return v;
+  const { join, purpose, ...rest } = v;
+  return {
+    ...(join === "never" ? { extra: "ask", invest: "trustee" } : join === "alone" ? { extra: "alone", invest: "them" } : {}),
+    ...(purpose === "any" ? { purpose: "open" } : purpose === undefined ? {} : { purpose }),
+    ...rest,
+  };
+}
 
 /** A saved plan made fit to use: what names a person or thing no longer there is dropped, and its suggestion stands again. */
 export function normalizeEstatePlan(input: unknown, known: { people: Set<string>; relatives: Set<string>; things: Set<string> }, rule: (v: Record<string, unknown>) => Rule): EstatePlan {
@@ -179,7 +190,7 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
     design: one(p.design, ["will", "stage", "long"]),
     places: by(p.places, (k) => known.things.has(k), (x) => one<Place>(x, ["in", "form", "later", "out"])),
     roles: by(p.roles, (k) => ROLES.includes(k as Role), (x) => (x === COMPANY || known.relatives.has(x as string) ? (x as string) : null)),
-    terms: by(p.terms, (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
+    terms: by(splitJoin(p.terms), (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
     agreed: strings(p.agreed),
     done: strings(p.done),
     letter: typeof p.letter === "string" ? p.letter : "",

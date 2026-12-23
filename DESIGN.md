@@ -73,6 +73,8 @@ Eleven pages in four groups, and a four-step set-up built from the same editors.
 - **Where you are now.** *As signed today*: who gets what if one or both of us die now, and what should we settle first? *People* and *What you own*: the facts.
 - **People choose people.** A suggestion for who handles money says why. Who raises a child or speaks for someone's health is never suggested.
 - **On a phone** each group is one bottom tab, with its pages as tabs above the page; the comparison becomes one card a fact.
+- **What goes in is a table, grouped by kind.** The reason is said once for the group when it is the same for everything in it, every choice is the same size in the same column, and a note appears only under a row that differs.
+- **A term is one decision.** "Control" is never one term: paying, investing and replacing whoever runs it are asked apart, because only one of them affects protection.
 
 ## Components
 

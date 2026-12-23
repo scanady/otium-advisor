@@ -101,14 +101,22 @@ export function Advice(props: PlanProps) {
       </section>
       <details className="sec es-how">
         <summary>Other kinds of trust we looked at</summary>
-        <dl className="es-kinds">
-          {otherKinds(s).map((k) => (
-            <div key={k.name}>
-              <dt>{k.name}</dt>
-              <dd>{k.why}</dd>
-            </div>
-          ))}
-        </dl>
+        <table className="es-kinds">
+          <thead>
+            <tr>
+              <th scope="col">Kind of trust</th>
+              <th scope="col">Is it for you?</th>
+            </tr>
+          </thead>
+          <tbody>
+            {otherKinds(s).map((k) => (
+              <tr key={k.name}>
+                <th scope="row">{k.name}</th>
+                <td>{k.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </details>
     </div>
   );

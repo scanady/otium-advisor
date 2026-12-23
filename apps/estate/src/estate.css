@@ -828,20 +828,31 @@ p.es-callout {
 }
 
 .es-kinds {
-  display: grid;
-  gap: 12px;
-  margin: 12px 0 0;
-}
-
-.es-kinds dt {
-  font-weight: 650;
-  color: var(--ink);
-}
-
-.es-kinds dd {
-  max-width: 76ch;
-  margin: 0;
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
   font-size: var(--text-note);
+}
+
+.es-kinds th,
+.es-kinds td {
+  padding: 11px 16px 11px 0;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.es-kinds thead th {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--grey);
+  font-weight: 600;
+}
+
+.es-kinds tbody th {
+  width: 30%;
+  color: var(--ink);
+  font-weight: 650;
 }
 
 /* ---- how it works */
@@ -1462,5 +1473,100 @@ a.es-box:hover {
 
   .es-compare__foot [role="cell"]:not([data-name]) {
     display: none;
+  }
+}
+
+/* ---- what goes in: one line a thing, the same columns throughout */
+
+.es-key--last {
+  margin-bottom: 0;
+}
+
+.es-place__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.es-place__head .sec__title {
+  margin: 0;
+}
+
+.es-place__head .num {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.es-place__why {
+  max-width: 84ch;
+  margin: 4px 0 12px;
+}
+
+.es-place__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) 7rem minmax(0, 1.1fr) 19rem;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.es-place__cols {
+  padding: 6px 0;
+  border-top: 0;
+  color: var(--grey);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.es-place__cols > :nth-child(2),
+.es-place__worth {
+  text-align: right;
+}
+
+.es-place__today {
+  font-size: var(--text-note);
+}
+
+.es-place__row select {
+  width: 100%;
+}
+
+.es-place__note {
+  grid-column: 1 / -1;
+  max-width: 84ch;
+  font-size: var(--text-note);
+}
+
+.es-foot-row--page {
+  margin-top: 4px;
+}
+
+.es-group + .es-group {
+  margin-top: 26px;
+}
+
+.es-group > .es-note {
+  margin-top: 4px;
+}
+
+@media (max-width: 1100px) {
+  .es-place__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .es-place__cols {
+    display: none;
+  }
+
+  .es-place__today,
+  .es-place__row > :nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .es-place__today::before {
+    content: attr(data-name);
+    color: var(--grey);
   }
 }
