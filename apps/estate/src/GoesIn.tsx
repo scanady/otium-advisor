@@ -35,6 +35,7 @@ export function GoesIn(props: PlanProps) {
       </section>
     );
   const groups = KINDS.map((k) => ({ ...k, things: things.filter((t) => k.sorts.includes(t.sort)) })).filter((g) => g.things.length > 0);
+  if (trust && s.planned.length > 0) groups.push({ label: "What you plan to buy", one: "What you plan to buy", sorts: [], things: s.planned });
   const total = (of: PlanThing[]) => of.reduce((a, t) => a + t.value, 0);
   const placed = (t: PlanThing) => ({ all: placesFor(t, s), now: placeOf(t, s, doc.estate) });
   const sum = (...at: Place[]) => total(things.filter((t) => at.includes(placed(t).now.place)));
@@ -43,7 +44,7 @@ export function GoesIn(props: PlanProps) {
     { id: "form", label: "Arrives by form", value: sum("form") },
     { id: "out", label: "Outside for now", value: sum("out", "later") },
   ];
-  const changed = trust && things.some((t) => placed(t).now.place !== placed(t).all[0].place);
+  const changed = trust && [...things, ...s.planned].some((t) => placed(t).now.place !== placed(t).all[0].place);
   const choose = (t: PlanThing, p: Place) => {
     const { [t.key]: _was, ...rest } = plan.places;
     setPlan(update, { places: p === placed(t).all[0].place ? rest : { ...rest, [t.key]: p } });
@@ -101,7 +102,7 @@ export function GoesIn(props: PlanProps) {
                       {money(t.value)}
                     </span>
                     <span role="cell" data-name="Today: " className="es-place__today">
-                      {goesWords(t, doc, name).text}
+                      {s.planned.includes(t) ? "Not yours yet: it's in your freedom plan" : goesWords(t, doc, name).text}
                     </span>
                     {trust && (
                       <span role="cell">

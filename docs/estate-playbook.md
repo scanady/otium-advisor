@@ -141,13 +141,27 @@ So "it's their money, they shouldn't have to explain" and "protect it" fit toget
 
 ## 6. What if
 
-The figures run one year at a time in today's dollars, before income tax.
+The figures run one year at a time in today's dollars. What people get is after the income tax they'd owe on it.
+
+**With a finished freedom plan**, the savings are that plan's own projection of the life being tried: pay, spending, Social Security, tax, life insurance, and what it buys and sells. Estate and Kumiren use the same calculation, so they give the same answer.
+
+- **They assume** each of you lives to the age your freedom plan runs to, its growth after fees, and everything it plans being spent. Once one has died, living and travel costs fall to 70% **[thumb]**.
+- **A gift at the first death** comes out of the plan as a cost that year, with the tax of taking it out.
+- **A place the plan buys later** counts from the year it's bought, and one it sells stops counting. Buy it in the trust's name: it saves a second deed.
+
+**Without one**, simpler figures stand in.
+
 
 - **They assume** the first death at 82 and the second at 90 (one person: 88), growth of 3% a year above inflation, and spending equal to that growth. All are **[thumb]** and all can be changed.
-- **Property holds its value.** It is never sold to pay for living costs.
+
+**Both ways:**
+
+- **Life insurance counts only while its cover lasts**, and its fixed payment buys less each year as prices rise (3% a year **[thumb]** without a freedom plan).
+- **Heirs' income tax** is on retirement accounts and HSAs, spread over ten years on top of $100,000 a year of their own **[thumb]**, or at the rate typed in the freedom plan. A charity owes none. Money in a trust is taken to be taxed as if it had been paid out to them; kept in the trust, it can be taxed more.
+- **Property holds its value.** It is never sold to pay for living costs, unless the freedom plan sells it.
 - **Hard events:** whoever is left marries again (everything they control goes elsewhere, the most it could be), one of the family divorces (half of what's in their own hands goes), four years of care at $120,000 a year **[thumb]**.
 - **The same life runs on all three plans**, so what each one buys is clear.
-- **Left out:** income tax, court and funeral costs, state estate tax, Social Security, and what a husband or wife can claim by law.
+- **Left out:** court and funeral costs, state estate tax, Social Security (without a freedom plan), and what a husband or wife can claim by law.
 
 ## 7. Make it real
 

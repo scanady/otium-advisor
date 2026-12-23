@@ -127,11 +127,11 @@ export class PlanFiles {
     return { household: household === null ? null : parsed(household, this.household), freedom: freedom === null ? null : parsed(freedom, this.freedom) };
   }
 
-  /** The household's facts, and which of its people and things a freedom plan uses. The made-up sample is nobody's household. */
-  async readHousehold(): Promise<{ household: Raw | null; planned: string[] }> {
+  /** The household's facts, the freedom plan that rests on them, and which people and things it uses. The made-up sample is nobody's household. */
+  async readHousehold(): Promise<{ household: Raw | null; freedom: Raw | null; planned: string[] }> {
     const { household, freedom } = await this.parts();
-    if (household === null || household.synthetic === true) return { household: null, planned: [] };
-    return { household, planned: freedom === null ? [] : resting(freedom) };
+    if (household === null || household.synthetic === true) return { household: null, freedom: null, planned: [] };
+    return { household, freedom, planned: freedom === null ? [] : resting(freedom) };
   }
 
   readEstate(): Promise<string | null> {

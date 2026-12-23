@@ -1,7 +1,7 @@
 import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
 import type { Term, TermGroup } from "@kumiren/engine/estateAdvice";
 import { live, usualLife } from "@kumiren/engine/estateLife";
-import { estimate } from "@kumiren/engine/format";
+import { estimate, fundedPercent } from "@kumiren/engine/format";
 import { Field, NumberField } from "@kumiren/ui/fields";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,14 @@ function effectOf(t: Term, value: string, { view, doc }: PlanProps): string | un
   const { s, design } = view;
   if (t.id !== "gift" && t.id !== "keepFor" && t.id !== "pay") return undefined;
   if (t.id === "pay" && value === "none") return "Our figures assume what they ask for comes to about 4% a year.";
-  const r = live(s, doc.estate, design, usualLife(s), { [t.id]: Number(value) });
+  const usual = usualLife(s);
+  // Beside a freedom plan, a gift is judged where it hurts most: a first death next year, with the rest of a life to pay for.
+  const soon = t.id === "gift" && s.money?.own === true;
+  const r = live(s, doc.estate, design, soon ? { ...usual, y1: 1 } : usual, { [t.id]: Number(value) });
+  if (soon && r.core !== null) {
+    const [dies, stays] = [s.people.find((p) => p.id === usual.first), s.people.find((p) => p.id !== usual.first)];
+    return `If ${dies?.name} died next year: ${r.gift > 0 ? `about ${estimate(r.gift)} for them then, and ` : ""}${stays?.name}'s freedom ${fundedPercent(r.core)} funded.`;
+  }
   if (t.id === "gift") return `${r.gift > 0 ? `About ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of savings." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
   if (t.id === "keepFor") return r.fund > 0 ? `Takes about ${estimate(r.fund)}.` : "Takes nothing.";
   return `About ${estimate(r.passed * (Number(value) / 100))} a year between them. ${estimate(r.atEnd)} is left 30 years later.`;
@@ -96,7 +103,7 @@ export function Terms(props: PlanProps & { at: string | null }) {
                     <div className="es-term__body">
                       <p>{t.question}</p>
                       {t.id === "keepFor" && s.place && (
-                        <Field label={`What ${s.place.called} costs a year`} hint={plan.upkeep === null ? "Taxes, insurance and repairs. We've assumed 3% of its value until you say." : "Taxes, insurance and repairs."}>
+                        <Field label={`What ${s.place.called} costs a year`} hint={plan.upkeep === null ? (s.money?.own && s.money.plan.goals.some((g) => `asset:${g.asset}` === s.place!.key && g.frequency === "recurring") ? "From your freedom plan." : "Taxes, insurance and repairs. We've assumed 3% of its value until you say.") : "Taxes, insurance and repairs."}>
                           <NumberField kind="money" value={s.upkeep} onChange={(upkeep) => setPlan(update, { upkeep })} />
                         </Field>
                       )}

@@ -454,7 +454,7 @@ function sum(arrays: Float64Array[], n: number): Float64Array {
 /** Real returns after investment and advice fees. */
 const returnBefore = (plan: Plan) => plan.assumptions.returnBefore - (plan.assumptions.fees ?? 0);
 /** In freedom, the return of the plan's own stock/bond mix (see investing.ts). */
-const returnAfter = (plan: Plan) => freedomMarkets(plan).ret - (plan.assumptions.fees ?? 0);
+export const returnAfter = (plan: Plan) => freedomMarkets(plan).ret - (plan.assumptions.fees ?? 0);
 
 /** Flows for one built-in cost, summed across both people. */
 function baselineFlows(b: BaselineCost, t: Timeline, people: Person[], recurringGoals: Float64Array): Float64Array {
@@ -1906,6 +1906,8 @@ export interface Result {
   odds: Odds;
   events: PlanEvent[];
   years: YearRow[];
+  /** The steady path's balance at the end of each month from today, today's dollars; only when asked for. */
+  monthly?: Float64Array;
   /** Every asset, in plan order; one never owned within the plan has no sale and leaves nothing. */
   assets: AssetOutlook[];
   /** What the assets still owned leave at the end, net of selling costs and loans. */
@@ -2005,6 +2007,8 @@ export interface ProjectOptions {
   skipEarliest?: boolean;
   /** Project as if one of you died early (see EarlyDeath). */
   earlyDeath?: EarlyDeath;
+  /** Keep the balance at the end of every month too (`Result.monthly`). */
+  monthly?: boolean;
 }
 
 function timelineFor(plan: Plan, today: Date, freedom: Month): Timeline {
@@ -2324,6 +2328,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
   let depletion: Month | null = null;
   let row: YearRow | null = null;
   const startYear = yearOfMonth(t.start);
+  const monthly = options.monthly ? new Float64Array(Math.max(0, t.end - t.start)) : undefined;
   for (let m = t.start; m < t.end; m++) {
     const k = m - t.start;
     const y = yearOfMonth(m);
@@ -2357,6 +2362,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
       row.withdrawals += w;
     }
     if (balance < 0 && depletion === null && m >= t.freedom) depletion = m;
+    if (monthly) monthly[k] = balance;
     row.endBalance = balance;
     row.endBalanceNominal = balance * Math.pow(1 + inflation, y - startYear + 1);
     row.assets = f.equity[k];
@@ -2483,6 +2489,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
     odds: o,
     events,
     years,
+    ...(monthly && { monthly }),
     assets: (plan.assets ?? []).map((a) => {
       const p = f.assets.find((x) => x.asset === a);
       return {

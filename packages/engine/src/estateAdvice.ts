@@ -44,8 +44,13 @@ export const FIRST_DEATH = 82;
 export const SECOND_DEATH = 90;
 export const ONLY_DEATH = 88;
 
-/** Years from now to each death, as assumed: the older of two first. */
-export function assumedLives({ people }: Situation): { first: string; y1: number; y2: number } {
+/** Years from now to each death, as assumed: the freedom plan's plan-through ages, or the older of two first. */
+export function assumedLives({ people, money }: Situation): { first: string; y1: number; y2: number } {
+  if (money?.own) {
+    // The plan runs through that age, to the birthday after it.
+    const ends = people.map((p) => ({ id: p.id, y: Math.max(1, (money.plan.people.find((x) => x.id === p.id)?.lifeExpectancy ?? ONLY_DEATH) + 1 - p.age) })).sort((a, b) => a.y - b.y);
+    return { first: ends[0].id, y1: ends[0].y, y2: ends.at(-1)!.y };
+  }
   if (people.length < 2) {
     const y = Math.max(2, ONLY_DEATH - people[0].age);
     return { first: people[0].id, y1: y, y2: y };
@@ -79,7 +84,7 @@ export function factorsOf(s: Situation, estate: Estate): Factor[] {
   if (estate.plan.blended && s.two) out.push({ id: "blended", alone: true, title: "There are children from another relationship", why: "If everything goes to whoever is left, nothing makes sure the other's children get anything." });
   if (s.place) out.push({ id: "keep", alone: true, title: `You want ${s.place.called} kept`, why: people.length > 1 ? "Left to several people, any one of them can ask a court to divide or sell it." : "Left outright, it can be sold, or lost in a divorce or a lawsuit." });
   if (s.matters.has("protect")) out.push({ id: "protect", alone: true, title: "You want what they get protected", why: "Once it's in their own hands, a divorce or a lawsuit can reach it. In a trust it is much harder to reach." });
-  if (s.elsewhere.length) out.push({ id: "elsewhere", alone: false, title: `You own property in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}`, why: "Left in your own names, it could need a second court process there. Held in a trust, it doesn't." });
+  if (s.elsewhere.length) out.push({ id: "elsewhere", alone: false, title: `You own${s.planned.length ? ", or plan to buy," : ""} property in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}`, why: "Left in your own names, it could need a second court process there. Held in a trust, it doesn't." });
   if (s.matters.has("court")) out.push({ id: "court", alone: false, title: "You want to stay out of court", why: "A will goes through court. What a trust holds doesn't." });
   return out;
 }
@@ -126,7 +131,7 @@ export function advise(s: Situation, estate: Estate): Advice | null {
   const { y2 } = assumedLives(s);
   const aged = people.filter((h) => h.age !== null).map((h) => `${h.name} would be about ${h.age! + y2}`);
   if (design === "long" && aged.length && people.some((h) => h.age !== null && h.age + y2 >= LAST_AGE))
-    why.push(`${s.two ? "If you both live into your 80s" : "If you live into your 80s"}, ${and(aged)}. Handing it over at 25, 30 and 35 would protect nothing by then. A trust that carries on still would.`);
+    why.push(`If you ${s.two ? "both " : ""}live into your ${Math.floor((Math.min(...s.people.map((p) => p.age)) + y2) / 10) * 10}s, ${and(aged)}. Handing it over at 25, 30 and 35 would protect nothing by then. A trust that carries on still would.`);
   if (design !== "will") for (const f of factors) why.push(`${f.title}. ${f.why}`);
   else for (const f of factors) why.push(`One thing to know: ${lower(f.title)}. ${f.why}`);
 
@@ -178,6 +183,11 @@ export interface PlaceOption {
 /** Where a thing could go in a plan with a trust, the suggestion first. */
 export function placesFor(t: PlanThing, s: Situation): PlaceOption[] {
   const joint = t.owners.length > 1;
+  if (s.planned.includes(t))
+    return [
+      { place: "in", label: "Buy it in the trust's name", why: `It isn't yours yet. Buying it in the trust's name saves a second deed later${s.elsewhere.includes(t) ? `, and a court process in ${stateName(t.state)}` : ""}. Ask the lender first, if there is one.` },
+      { place: "out", label: "Buy it in your own names", why: "Then it needs a new deed later, or it goes through court.", warn: true },
+    ];
   const other = s.people.find((p) => !t.owners.includes(p.id));
   const taxed = t.taxed === "no" ? "Taking it out to move it ends its tax-free growth for good." : `Taking it out to move it makes the whole ${estimate(t.value)} taxable at once.`;
   switch (t.sort) {

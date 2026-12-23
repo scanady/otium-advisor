@@ -1,5 +1,5 @@
 import { emptyEstate, normalizeEstate, type Estate } from "@kumiren/engine/estate";
-import type { Household } from "@kumiren/engine/household";
+import type { Household, Raw } from "@kumiren/engine/household";
 import { newId } from "@kumiren/engine/plan";
 
 /** Everything on screen: the household's facts, shared with the freedom app, and the estate that rests on them. */
@@ -17,6 +17,8 @@ export interface Opened {
   /** Ids of the people and things a freedom plan uses: they are removed there, not here. */
   planned: string[];
   files: string[];
+  /** The freedom plan, without the household's facts: read here, and only ever changed in Kumiren. */
+  freedom: Raw | null;
 }
 
 export const emptyHousehold = (): Household => ({
@@ -42,6 +44,8 @@ export function missing(household: Household, year: number): string | null {
 
 const DRAFT = "kumiren-estate-draft";
 let revision: string | null = null;
+/** The freedom plan as last read, to notice a change to it: a save here isn't refused over one. */
+let planRead = "null";
 
 /** Keeps what isn't saved yet in this browser, so closing the page loses nothing. */
 export function keepDraft(doc: Doc | null) {
@@ -70,17 +74,19 @@ export async function open(): Promise<Opened> {
     throw new Error(UNREACHABLE);
   });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't open your estate. Reload the page.");
-  const body = (await res.json()) as { household: Household | null; estate: unknown; planned: string[]; files: string[] };
+  const body = (await res.json()) as { household: Household | null; estate: unknown; planned: string[]; files: string[]; freedom: Raw | null };
   revision = res.headers.get("ETag");
+  planRead = JSON.stringify(body.freedom);
   const household = body.household ?? emptyHousehold();
   const kept = draft();
-  return { unsaved: kept !== null, doc: kept ?? { household, estate: body.estate === null ? emptyEstate() : normalizeEstate(body.estate, household) }, found: body.household !== null, planned: body.planned, files: body.files };
+  return { unsaved: kept !== null, doc: kept ?? { household, estate: body.estate === null ? emptyEstate() : normalizeEstate(body.estate, household) }, found: body.household !== null, planned: body.planned, files: body.files, freedom: body.freedom };
 }
 
 /** Whether the files have changed since this page last saw them. */
 export async function changedElsewhere(): Promise<boolean> {
   const res = await fetch("/api/estate").catch(() => null);
-  return res !== null && res.ok && res.headers.get("ETag") !== revision;
+  if (res === null || !res.ok) return false;
+  return res.headers.get("ETag") !== revision || JSON.stringify(((await res.json()) as { freedom: Raw | null }).freedom) !== planRead;
 }
 
 /** Lets the next save go over what changed elsewhere: the person chose what is on this page. */

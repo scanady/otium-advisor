@@ -4,7 +4,9 @@ import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsF
 import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
 import { compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan } from "./estatePlan.ts";
-import type { Household } from "./household.ts";
+import { earlyDeathCheck, project } from "./engine.ts";
+import { splitPlan, type Household, type Raw } from "./household.ts";
+import { normalizePlan, samplePlan } from "./plan.ts";
 
 const YEAR = 2026;
 const rel = (id: string, relation: Relative["relation"], age: number | null, more: Partial<Relative> = {}): Relative => ({ id, name: id, relation, birthYear: age === null ? null : YEAR - age, parent: null, benefits: false, ...more });
@@ -131,7 +133,7 @@ describe("a life on each plan", () => {
     for (const d of ["will", "stage", "long"] as const)
       for (const plan of [{}, keep, { ...keep, terms: { gift: "30" } }, { terms: { first: "all" } }]) {
         const r = run(couple(), estate({ ...plan, roles: { first: "Dana" } }), d, { ...still, y1: 0, y2: 0 });
-        expect(r.gift + r.passed + r.fund + (r.kept ? 450_000 : 0), `${d} ${JSON.stringify(plan)}`).toBeCloseTo(3_180_000, 0);
+        expect(r.gift + r.passed + r.tax + r.fund + (r.kept ? 450_000 : 0), `${d} ${JSON.stringify(plan)}`).toBeCloseTo(3_180_000, 0);
         expect(r.gets.reduce((a, x) => a + x.amount, 0)).toBeCloseTo(r.passed, 0);
       }
   });
@@ -176,7 +178,9 @@ describe("a life on each plan", () => {
   it("holds the share of someone on benefits in every trust, and hands a charity its share at once", () => {
     const e = estate({}, [rel("Kit", "child", 40, { benefits: true }), rel("Fund", "charity", null)]);
     const r = run(couple(), { ...e, plan: { ...e.plan, heirs: { first: ["Kit", "Fund"], firstShares: [75, 25], backup: [] } } }, "stage", { ...still, y1: 0, y2: 0 });
-    expect(r.inTrust / r.passed).toBeCloseTo(0.75);
+    // Kit's share is after the income tax a charity doesn't owe.
+        expect(r.inTrust / (r.passed + r.tax)).toBeCloseTo(0.75 - r.tax / (r.passed + r.tax));
+    expect(r.gets.find((g) => g.id === "Fund")!.amount).toBeCloseTo(3_180_000 * 0.25);
   });
 
   it("says when savings run out, and that giving early brings it nearer", () => {
@@ -207,6 +211,91 @@ describe("a life on each plan", () => {
   });
 });
 
+describe("life cover and heirs' tax", () => {
+  it("doesn't count cover that has ended by then, or what inflation takes from it", () => {
+    const h = couple({ policies: [{ id: "life", name: "life", insured: "sam", kind: "term", benefit: 500_000, premium: 0, ends: { type: "year", year: YEAR + 10 } }] });
+    const locked = (y1: number) => run(h, estate(), "long", { growth: 0, draw: 0, y1, y2: y1 + 5, first: "sam" }).locked;
+    expect(locked(0) - locked(12)).toBeCloseTo(500_000, 0);
+    expect(locked(9) - locked(12)).toBeCloseTo(500_000 / 1.03 ** 9, 0);
+  });
+
+  it("takes income tax from retirement accounts and not from anything else", () => {
+    const now = { growth: 0, draw: 0, y1: 0, y2: 0 };
+    const all = run(couple(), estate(), "will", now);
+    // Two people emptying $650,000 each over ten years, on top of $100,000 of their own: about 24%.
+    expect(all.tax / 1_300_000).toBeCloseTo(0.238, 2);
+    const none = couple({ savings: { ...couple().savings, accounts: [account("b", "brokerage", "joint", 350_000)] } });
+    expect(run(none, estate(), "will", now).tax).toBe(0);
+  });
+});
+
+describe("beside a freedom plan", () => {
+  const today = new Date(YEAR, 5, 1);
+  const raw = () => JSON.parse(JSON.stringify({ ...samplePlan(), synthetic: false, setupDone: true })) as Raw;
+  const kids = [rel("Sky", "child", 17), rel("Kit", "child", 21)];
+  const joined = (more: Raw = {}, plan: Partial<EstatePlan> = {}) => {
+    const whole = { ...raw(), ...more };
+    const { household, freedom } = splitPlan(whole);
+    const e = estate({ matters: { "person-1": ["keep"] }, ...plan }, kids);
+    const s = situationOf(household as unknown as Household, e, YEAR, freedom, today);
+    return { s, e, whole, go: (life: Partial<Life> = {}, tried = {}, d: Design = "long") => live(s, e, d, { ...usualLife(s), ...life }, tried) };
+  };
+
+  it("gives the freedom app's own answer for the life it plans", () => {
+    const { whole, go } = joined();
+    const kumiren = project(normalizePlan(whole), { today, runs: 0, skipEarliest: true });
+    const r = go();
+    expect(r.core).toBeCloseTo(kumiren.onPlan.coreCoverage, 1);
+    expect(r.ranOut! + YEAR).toBeCloseTo(kumiren.depletion! / 12, -0.4);
+  });
+
+  it("gives the freedom app's own answer when one of them dies early", () => {
+    const { s, whole, go } = joined();
+    const plan = normalizePlan(whole);
+    const age = 60;
+    const start = YEAR * 12 + 5;
+    const y1 = Math.round((plan.people[0].birthYear * 12 + plan.people[0].birthMonth - 1 + age * 12 - start) / 12);
+    const theirs = earlyDeathCheck(plan, { person: 0, age, spending: 0.7, pay: plan.people[0].workIncome }, today).survivor;
+    expect(go({ first: s.people[0].id, y1 }).core).toBeCloseTo(theirs.onPlan.coreCoverage, 1);
+  });
+
+  it("plans for a place they mean to buy, and doesn't count it before they do", () => {
+    const { s, go } = joined();
+    expect(s.place).toMatchObject({ label: "NC mountain retreat", value: 650_000 });
+    expect(s.total).toBe(s.things.reduce((a, t) => a + t.value, 0));
+    expect(s.upkeep).toBe(16_000);
+    expect(go({ y1: 0, y2: 0 })).toMatchObject({ place: 0, kept: false, core: null });
+    expect(go().place).toBe(650_000);
+  });
+
+  it("shows what giving something early does to whoever is left", () => {
+    const { go } = joined();
+    const early = { first: "person-1", y1: 1 };
+    const none = go(early);
+    const gave = go(early, { gift: 30 });
+    expect(gave.gift).toBeGreaterThan(100_000);
+    expect(gave.core!).toBeLessThan(none.core!);
+    expect(go({ ...early, spend: 0.7 }).core!).toBeGreaterThan(none.core!);
+    expect(go({ ...early, spend: 0.7, care: true }).savings).toBeLessThan(go({ ...early, spend: 0.7 }).savings);
+  });
+
+  it("isn't used until it's set up, and one that doesn't fit is left out rather than guessed at", () => {
+    expect(joined({ setupDone: false }).s).toMatchObject({ money: { own: false }, planned: [] });
+    const { household, freedom } = splitPlan(raw());
+    const short = { ...household, people: (household.people as Raw[]).slice(0, 1) } as unknown as Household;
+    expect(situationOf(short, estate(), YEAR, freedom, today).money?.own).toBe(false);
+  });
+
+  it("never gives a wrong number, whatever the life", () => {
+    const { go } = joined();
+    for (const y1 of [0, 1, 9, 30]) for (const gap of [0, 1, 25]) for (const d of ["will", "stage", "long"] as const) {
+      const r = go({ y1, y2: y1 + gap, care: true, again: true, split: true }, { gift: 20 }, d);
+      expect(JSON.stringify(r), `${y1} ${gap} ${d}`).not.toMatch(/NaN|Infinity/);
+      expect(r.years.every((y) => y.own >= -1 && y.locked >= -1 && y.trust >= 0 && y.hands >= 0)).toBe(true);
+    }
+  });
+});
+
 describe("a saved plan", () => {
   it("is added to an estate saved before there was one, losing nothing", () => {
     const { plan: _new, ...old } = { ...estate(), setupDone: true, wills: { sam: { document: "will" as const, held: true, first: ["Maya"], backup: [] } }, routes: { "account:k": { by: "form" as const, first: ["riley"], backup: ["Maya"] } } };
@@ -218,7 +307,9 @@ describe("a saved plan", () => {
     const plan: EstatePlan = { ...emptyEstatePlan(), aim: "last", matters: { sam: ["keep"] }, worries: { sam: "The retreat" }, blended: false, heirs: { first: ["Maya", "Owen"], firstShares: [60, 40], backup: ["Dana"] }, keep: "asset:retreat", upkeep: 14_000, design: "long", places: { "asset:retreat": "out" }, roles: { first: "Dana", next: COMPANY }, terms: { pay: "3.5" }, agreed: ["in"], done: ["trust"], letter: "Dear both", reviewed: "2026-12-01" };
     expect(normalizeEstate(JSON.parse(JSON.stringify(estate(plan))), couple()).plan).toEqual(plan);
     const gone = normalizeEstate(estate(plan, [rel("Maya", "child", 27)]), couple({ assets: [] })).plan;
-    expect(gone).toMatchObject({ heirs: { first: ["Maya"], backup: [] }, keep: null, places: {}, roles: { next: COMPANY } });
+    expect(gone).toMatchObject({ heirs: { first: ["Maya"], backup: [] }, roles: { next: COMPANY } });
+    // Something the freedom plan buys later isn't among the facts: what was said about it stays, and an old one is passed over.
+    expect(situationOf(couple({ assets: [] }), { ...estate(), plan: { ...plan, matters: { sam: ["keep"] } } }, YEAR).place).toBeNull();
     expect(gone.heirs).not.toHaveProperty("firstShares");
   });
 

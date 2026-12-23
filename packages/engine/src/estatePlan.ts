@@ -1,6 +1,6 @@
 import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.ts";
-import type { Household } from "./household.ts";
-import { ACCOUNT_KINDS } from "./plan.ts";
+import { joinPlan, type Household, type Raw } from "./household.ts";
+import { ACCOUNT_KINDS, assetLabel, normalizePlan, type Plan } from "./plan.ts";
 
 /*
  * What a household wants to happen, as against what is signed today (see estate.ts). Only what they chose is kept: where
@@ -68,6 +68,8 @@ export interface PlanThing extends Thing {
   sort: Sort;
   /** Its label inside a sentence: "the retreat", not "The retreat". */
   called: string;
+  /** Life cover: the first year it no longer pays; null when it doesn't end, or that depends on the freedom plan. */
+  until: number | null;
   /** The state it stands in; "" when not said or it doesn't matter. */
   state: string;
 }
@@ -81,12 +83,19 @@ export interface Situation {
   state: string | null;
   heirs: Heir[];
   things: PlanThing[];
+  /** What their freedom plan buys later: not theirs yet, and not in `total`. */
+  planned: PlanThing[];
+  /**
+   * The freedom plan these facts belong to, or one made of the facts alone (`own` false), which knows only their tax.
+   * Null while the facts don't make a plan.
+   */
+  money: { plan: Plan; today: Date; own: boolean } | null;
   total: number;
   /** What they mean to keep in the family, when that is one of their priorities. */
   place: PlanThing | null;
-  /** What it costs a year, theirs or 3% of its value. */
+  /** What it costs a year: theirs, the freedom plan's, or 3% of its value. */
   upkeep: number;
-  /** Property they own outside their home state. */
+  /** Property they own, or plan to buy, outside their home state. */
   elsewhere: PlanThing[];
   matters: Set<Matter>;
 }
@@ -99,13 +108,36 @@ export function heirsRule(estate: Estate): Rule {
   return estate.plan.heirs ?? { first: estate.relatives.filter((r) => r.relation === "child").map((r) => r.id), backup: [] };
 }
 
-export function situationOf(household: Household, estate: Estate, year: number): Situation {
+/** What the freedom plan spends a year on keeping something up, when it says. */
+function upkeepIn(plan: Plan, key: string): number | null {
+  const g = plan.goals.find((x) => `asset:${x.asset}` === key && x.frequency === "recurring");
+  return g ? (g.amount * g.count) / Math.max(1, g.everyYears) : null;
+}
+
+/** The household's facts joined to their freedom plan, or on their own. Null when they don't make a plan yet. */
+function moneyOf(household: Household, freedom: Raw | null, today: Date): Situation["money"] {
+  for (const own of freedom ? [true, false] : [false]) {
+    try {
+      const plan = normalizePlan(joinPlan(household as unknown as Raw, own ? freedom : null));
+      // A plan still being set up has nothing to go by yet.
+      if (own && !plan.setupDone) continue;
+      return { plan, today, own };
+    } catch {
+      // The facts and the plan don't fit together (someone just removed, or no birth year yet): the facts alone, then nothing.
+    }
+  }
+  return null;
+}
+
+/** `freedom` is the freedom plan as saved, without the household's facts; null for a household that has none. */
+export function situationOf(household: Household, estate: Estate, year: number, freedom: Raw | null = null, today = new Date(year, 0, 1)): Situation {
   const { plan } = estate;
   const mainHome = household.assets.find((a) => a.kind === "home")?.id;
+  const inside = (label: string) => label.replace(/^(The|Our|My|A|An) /, (w) => w.toLowerCase());
   const things = thingsOf(household, estate, year).map((thing): PlanThing => {
-    const t = { ...thing, called: thing.label.replace(/^(The|Our|My|A|An) /, (w) => w.toLowerCase()) };
+    const t = { ...thing, called: inside(thing.label), until: null };
     const id = t.key.slice(t.key.indexOf(":") + 1);
-    if (t.what === "policy") return { ...t, sort: "policy", state: "" };
+    if (t.what === "policy") return { ...t, sort: "policy", state: "", until: household.policies.find((x) => x.id === id)?.ends?.year ?? null };
     if (t.what === "asset") {
       const a = household.assets.find((x) => x.id === id)!;
       // A second home is a property to keep or not, like any other.
@@ -116,13 +148,23 @@ export function situationOf(household: Household, estate: Estate, year: number):
     const { bucket } = ACCOUNT_KINDS[account.kind];
     return { ...t, sort: bucket === "taxable" ? "investments" : bucket === "cash" ? "cash" : "retirement", state: "" };
   });
+  const money = moneyOf(household, freedom, today);
+  const ids = household.people.map((p) => p.id);
+  const planned = !money?.own ? [] : money.plan.assets.flatMap((a): PlanThing[] => {
+    const buys = a.purchaseGoal === null ? undefined : money.plan.goals.find((g) => g.id === a.purchaseGoal);
+    if (!buys) return [];
+    const label = assetLabel(a, money.plan);
+    const owners = a.owner === "joint" ? ids : [ids[a.owner] ?? ids[0]];
+    // The home a downsize moves to is the home they live in by then.
+    return [{ key: `asset:${a.id}`, label, called: inside(label), what: "asset", value: buys.amount * buys.count, owners, taxed: "no", ways: ["owner"], route: { by: "owner", first: [], backup: [] }, said: false, until: null, sort: a.kind === "home" ? (a.replaces ? "home" : "property") : a.kind, state: a.state }];
+  });
   const rule = heirsRule(estate);
   const people = household.people.map((p, i) => ({ id: p.id, name: p.name.trim() || `Person ${i + 1}`, age: year - p.birthYear }));
   const matters = new Set(people.flatMap((p) => plan.matters[p.id] ?? []));
   const named = rule.first.flatMap((id) => estate.relatives.find((r) => r.id === id) ?? []);
   const parts = named.map((r) => (rule.firstShares?.length === rule.first.length ? rule.firstShares[rule.first.indexOf(r.id)] : 1));
   const whole = parts.reduce((a, x) => a + x, 0);
-  const candidates = keepable(things);
+  const candidates = keepable([...things, ...planned]);
   const place = matters.has("keep") ? (candidates.find((t) => t.key === plan.keep) ?? candidates[0] ?? null) : null;
   return {
     year,
@@ -132,11 +174,13 @@ export function situationOf(household: Household, estate: Estate, year: number):
     state: household.state,
     heirs: named.map((r, i) => ({ id: r.id, name: r.name.trim() || "Someone with no name yet", share: whole > 0 ? parts[i] / whole : 1 / named.length, age: r.birthYear === null ? null : year - r.birthYear, benefits: r.benefits, charity: r.relation === "charity" })).filter((h) => h.share > 0),
     things,
+    planned,
+    money,
     total: things.reduce((a, t) => a + t.value, 0),
     place,
-    upkeep: plan.upkeep ?? Math.round(((place?.value ?? 0) * 0.03) / 100) * 100,
+    upkeep: plan.upkeep ?? (money?.own && place ? upkeepIn(money.plan, place.key) : null) ?? Math.round(((place?.value ?? 0) * 0.03) / 100) * 100,
     // Two places both "somewhere else" may be in the same state: that isn't known, so it isn't said.
-    elsewhere: things.filter((t) => t.sort === "property" && t.state !== "" && household.state !== null && t.state !== household.state),
+    elsewhere: [...things, ...planned].filter((t) => t.sort === "property" && t.state !== "" && household.state !== null && t.state !== household.state),
     matters,
   };
 }
@@ -170,6 +214,8 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
   const p = isObject(input) ? input : {};
   const by = <T>(v: unknown, keep: (id: string) => boolean, read: (x: unknown) => T | null): Record<string, T> =>
     Object.fromEntries(Object.entries(isObject(v) ? v : {}).flatMap(([k, x]) => { const y = keep(k) ? read(x) : null; return y === null ? [] : [[k, y]]; }));
+  // Something the freedom plan buys later isn't among the household's things, so an asset not found here may still be one.
+  const thing = (k: string) => known.things.has(k) || k.startsWith("asset:");
   const heirs = isObject(p.heirs) ? rule(p.heirs) : null;
   if (heirs) {
     // Only someone who isn't one of the two of them can be who it ends with.
@@ -185,10 +231,10 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
     worries: by(p.worries, (id) => known.people.has(id), (x) => (typeof x === "string" ? x : null)),
     blended: typeof p.blended === "boolean" ? p.blended : null,
     heirs,
-    keep: typeof p.keep === "string" && known.things.has(p.keep) ? p.keep : null,
+    keep: typeof p.keep === "string" && thing(p.keep) ? p.keep : null,
     upkeep: typeof p.upkeep === "number" && Number.isFinite(p.upkeep) && p.upkeep >= 0 ? p.upkeep : null,
     design: one(p.design, ["will", "stage", "long"]),
-    places: by(p.places, (k) => known.things.has(k), (x) => one<Place>(x, ["in", "form", "later", "out"])),
+    places: by(p.places, thing, (x) => one<Place>(x, ["in", "form", "later", "out"])),
     roles: by(p.roles, (k) => ROLES.includes(k as Role), (x) => (x === COMPANY || known.relatives.has(x as string) ? (x as string) : null)),
     terms: by(splitJoin(p.terms), (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
     agreed: strings(p.agreed),

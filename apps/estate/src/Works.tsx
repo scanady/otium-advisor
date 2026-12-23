@@ -68,7 +68,7 @@ export function Works(props: PlanProps) {
   const life = usualLife(s);
   const gone = you.find((p) => p.id === life.first)!;
   const left = you.find((p) => p.id !== life.first);
-  const place = (key: string) => placeOf(s.things.find((t) => t.key === key)!, s, doc.estate).place;
+  const place = (key: string) => placeOf([...s.things, ...s.planned].find((t) => t.key === key)!, s, doc.estate).place;
   const sum = (test: (t: (typeof s.things)[number]) => boolean) => s.things.filter(test).reduce((a, t) => a + t.value, 0);
   const inside = trust ? sum((t) => place(t.key) === "in") : 0;
   const term = (id: string) => { const t = terms.find((x) => x.id === id); return t ? termOf(t, doc.estate).value : null; };
@@ -76,7 +76,8 @@ export function Works(props: PlanProps) {
   const runner: Box = { title: first ? cap(first) : "Not chosen yet", face: first ? { letter: letter(cap(first)), tone: 4 } : undefined, text: "", at: "#/who" };
   const open = term("extra") === "alone";
   const locks = trust && s.two && term("first") === "income";
-  const kept = s.place !== null && trust && place(s.place.key) === "in";
+  // Something they only plan to buy isn't in a picture of today.
+  const kept = s.place !== null && trust && today.place > 0 && place(s.place.key) === "in";
   const heirs = heirWords(s);
   const court = sum((t) => t.sort !== "retirement" && t.sort !== "policy" && t.route.by !== "form");
   const outside: Box[] = [
@@ -177,7 +178,7 @@ export function Works(props: PlanProps) {
           )}
         </div>
         <p>
-          <b>{now.says}</b> {at !== "now" && <span className="es-dim">Amounts are as if it happened today{at === "later" ? `, then ${LATER} more years` : ""}.</span>}
+          <b>{now.says}</b> {at !== "now" && <span className="es-dim">Amounts are as if it happened today{at === "later" ? `, then ${LATER} more years` : ""}{at === "gone" || at === "later" ? ", after the income tax they'd owe" : ""}.{s.place && s.planned.includes(s.place) ? ` ${cap(s.place.called)} isn't here because you don't own it yet. What if includes it.` : ""}</span>}
         </p>
       </section>
       <div className="es-split">

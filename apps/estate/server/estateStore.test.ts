@@ -81,6 +81,15 @@ describe("an estate beside a freedom plan", () => {
     });
   }
 
+  it("gives the freedom plan to read, and never takes one back", async () => {
+    await kumiren.save(plan());
+    const { household: facts, freedom } = (await (await fetch(url)).json()) as { household: Household; freedom: Raw };
+    expect(freedom.goals).toEqual(plan().goals);
+    const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ household: facts, estate: emptyEstate(), freedom: { ...freedom, goals: [] } }) });
+    expect(res.status).toBe(204);
+    expect(await whole()).toEqual(plan());
+  });
+
   it("refuses to take away someone or something the freedom plan uses", async () => {
     await kumiren.save(plan());
     const { household: facts } = await get();
