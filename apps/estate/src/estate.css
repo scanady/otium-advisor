@@ -1424,75 +1424,171 @@ a.es-box:hover {
   color: var(--amber);
 }
 
-.es-details {
-  max-width: 48rem;
+/* ---- important details: the sheet itself, filled in where it stands */
+
+.es-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  max-width: none;
+  min-height: 64px;
 }
 
-.es-details__group {
+.es-head p {
+  margin-top: 4px;
+}
+
+.es-head .btn {
+  flex: none;
+}
+
+.es-sheet {
   display: grid;
-  gap: 10px;
-  margin-top: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
 }
 
-.es-lines {
+.es-entries {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.es-lines > li + li {
-  border-top: 1px solid var(--line);
+.es-entry {
+  border-top: 1px solid var(--rule);
 }
 
-.es-line {
+.es-entry:first-child {
+  border-top: 0;
+}
+
+.es-entry__head {
   display: grid;
-  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
-  gap: 2px 20px;
-  width: 100%;
-  min-height: 44px;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;
   align-items: center;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 48px;
   padding: 8px 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: var(--text);
   font: inherit;
+  line-height: var(--lh-snug);
   text-align: left;
   cursor: pointer;
 }
 
-.es-line b {
+.es-entry__head:hover .es-entry__label {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.es-entry[data-open="true"] .es-entry__label {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.es-entry__said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  min-width: 0;
+}
+
+.es-entry__said b {
+  color: var(--ink);
+  font-weight: 650;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.es-line b[data-empty="true"],
-.es-line:hover b {
+.es-entry__need {
+  color: var(--amber);
+  font-size: var(--text-note);
+}
+
+.es-entry__do {
+  justify-self: end;
+  color: var(--grey);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+/* Only what matters most asks for attention. */
+.es-entry[data-first="true"] .es-entry__do,
+.es-entry__head:hover .es-entry__do {
   color: var(--primary-ink);
 }
 
-.es-ask {
-  display: grid;
-  gap: 8px;
-  padding: 14px 0;
+.es-entry__do svg {
+  display: block;
+  color: var(--grey);
+  transition: transform 160ms var(--ease);
 }
 
-.es-ask .btn {
+.es-entry[data-open="true"] .es-entry__do svg {
+  transform: rotate(180deg);
+}
+
+.es-entry__body {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+}
+
+.es-entry__body .btn {
   justify-self: start;
 }
 
-.es-ask__fields {
-  display: grid;
-  gap: 8px;
+.es-entry__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.es-ask__fields[data-kind="person"] {
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+.es-entry__fields > * {
+  flex: 1 1 9rem;
+}
+
+.es-entry__fields > :first-child {
+  flex: 2 1 14rem;
+}
+
+@media (max-width: 1180px) {
+  .es-sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 860px) {
-  .es-line {
-    grid-template-columns: minmax(0, 1fr);
+  .es-head {
+    flex-wrap: wrap;
+  }
+
+  .es-entry__head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .es-entry__said {
+    grid-row: 2;
+  }
+
+  .es-entry__said:empty {
+    display: none;
+  }
+
+  .es-entry__do {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }
 
@@ -1547,6 +1643,20 @@ a.es-box:hover {
 
   .es-print-only {
     display: block;
+  }
+
+  .es-sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* What wasn't answered isn't printed, except a line to write on for what matters most. */
+  .es-entry[data-empty="true"][data-first="false"] {
+    display: none;
+  }
+
+  .es-entry[data-empty="true"] .es-entry__said {
+    min-height: 28px;
+    border-bottom: 1px solid var(--line-strong);
   }
 
   .es-start-list {
