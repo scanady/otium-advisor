@@ -1881,3 +1881,7 @@ a.es-box:hover {
     color: var(--grey);
   }
 }
+
+.es-gate-proof {
+  color: var(--ink);
+}
