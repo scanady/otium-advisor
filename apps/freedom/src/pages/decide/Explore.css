@@ -119,11 +119,11 @@
   background: var(--hero-glass-strong);
 }
 
-/* Nothing to keep yet: glass with the words still readable, not a faded white slab. */
+/* Nothing to keep yet: a solid neutral with its words readable, never a faded blue. */
 .wi-hero .btn:disabled,
 .wi-hero__bar .btn:disabled {
-  background: var(--hero-glass);
-  color: var(--on-hero-2);
+  background: var(--wash-2);
+  color: var(--text);
   box-shadow: none;
 }
 
@@ -713,5 +713,58 @@
   .wi-control .seg__opt,
   .wi-check {
     min-height: 44px;
+  }
+}
+
+/* What the change means is read, not glanced at: on a plain card, not over the hero's fade. */
+.wi-hero > .comment {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.wi-hero > .comment b {
+  color: var(--ink);
+}
+
+/* A phone opens on where things stand, then what can be changed; the words and the picture follow. Until something has
+   changed there is nothing to reset or keep, so the bar that does it waits, and then stays in reach. */
+@media (max-width: 760px) {
+  .wi-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wi-side,
+  .wi-side__inner {
+    display: contents;
+  }
+
+  .wi-side .outcome {
+    order: 1;
+  }
+
+  .wi-controls {
+    order: 2;
+  }
+
+  .wi-side .wi-hero {
+    order: 3;
+  }
+
+  .wi-side .wi-chartw {
+    order: 4;
+  }
+
+  .wi-side__inner > .wi-hero__bar {
+    position: sticky;
+    top: calc(var(--topbar-h, 0px) + 8px);
+    z-index: 5;
+    order: 0;
+  }
+
+  .wi-side__inner > .wi-hero__bar[data-active="false"],
+  .wi-hero:not(:has(.wi-hero__changes)) > .comment {
+    display: none;
   }
 }

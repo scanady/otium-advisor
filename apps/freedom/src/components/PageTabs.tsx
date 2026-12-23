@@ -4,6 +4,8 @@ import type { PageId } from "../pages/types";
 interface Tab<T extends string> {
   id: T;
   label: string;
+  /** The label on a phone, short enough that every tab of the page is in sight at once; the full one stays its accessible name. */
+  short?: string;
   count?: number;
   /** A word beside the label, e.g. "Draft". */
   note?: string;
@@ -25,10 +27,19 @@ export function PageTabs<T extends string>({ page, tabs, current, label }: { pag
   }, [current]);
 
   return (
-    <nav className="page-tabs" aria-label={label} ref={nav}>
+    <nav className={`page-tabs${tabs.some((t) => t.short) ? " page-tabs--short" : ""}`} aria-label={label} ref={nav}>
       {tabs.map((t) => (
         <a key={t.id} href={t.href ?? `#/${page}/${t.id}`} className="page-tab" aria-current={t.id === current ? "page" : undefined}>
-          {t.label}
+          {t.short ? (
+            <>
+              <span className="page-tab__full">{t.label}</span>
+              <span className="page-tab__short" aria-hidden>
+                {t.short}
+              </span>
+            </>
+          ) : (
+            t.label
+          )}
           {t.count !== undefined && (
             <span className="page-tab__count">
               <span className="sr-only">, </span>

@@ -56,7 +56,7 @@ function decide(ctx: DecisionContext): Decision[] {
           return { recommended: first.option.id, reason, flip };
         },
         urgency: "soon",
-        questions: ["What would we each give up to keep this?", "Is the difference about the goal itself, or about its size or timing?"],
+        questions: [`What would we each give up to keep ${g.name.trim() || "this goal"}?`, `On ${g.name.trim() || "this goal"}, do we differ about the goal itself, or its size or timing?`],
         basisOf: ({ plan: q }) => {
           const x = q.goals.find((y) => y.id === g.id);
           return JSON.stringify(x ? [r2(x.amount * x.count), x.frequency, x.everyYears, x.start, x.end] : null);

@@ -1,3 +1,4 @@
+import "./PhoneFold.css";
 import type { Funding, MarketPick, Result } from "@kumiren/engine";
 import { estimate, percent } from "@kumiren/engine/format";
 import "./MarketTable.css";

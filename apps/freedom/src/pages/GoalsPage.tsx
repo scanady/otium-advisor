@@ -42,6 +42,7 @@ import {
 import { addFromTemplate, removeGoal as removeGoalAndAsset } from "@kumiren/engine/assets";
 import { hrefTo } from "../routes";
 import type { PageProps, UpdatePlan } from "./types";
+import { PhoneFold } from "../components/PhoneFold";
 import "./GoalsPage.css";
 
 type Mode = "together" | "each";
@@ -68,10 +69,10 @@ function baselineWords(b: BaselineCost, people: number): string {
 
 /** The Goals page's tabs: one kind of goal each. */
 export const GOALS_TABS = [
-  { id: "words", label: "In your own words" },
-  { id: "built-in", label: "Built-in costs" },
-  { id: "goals", label: "Needs, wants and wishes" },
-  { id: "legacy", label: "What you leave" },
+  { id: "words", label: "In your own words", short: "Words" },
+  { id: "built-in", label: "Built-in costs", short: "Built-in" },
+  { id: "goals", label: "Needs, wants and wishes", short: "Goals" },
+  { id: "legacy", label: "What you leave", short: "Leave" },
 ] as const;
 
 export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
@@ -483,6 +484,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             })}
           </div>
           {!blank && (
+            <PhoneFold label="How these figures add up">
             <p className="note ge-reconcile">
               Each tier's "a year" is what its goals cost in the first year of freedom. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
               freedom date, with its share of the tax paid to draw it from savings. Tax is only paid on what savings cover after income, so a goal's total moves a
@@ -492,6 +494,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                 See the built-in costs
               </a>
             </p>
+            </PhoneFold>
           )}
 
           <section className="sec ge-cut" aria-labelledby="ge-cut">
@@ -663,7 +666,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, totalShare
               {cost > 0 ? (
                 <>
                   <b className="num">{estimate(cost)}</b>
-                  <small>with its share of the tax</small>
+                  <small className="ge-goal__what">with tax</small>
                   {totalShare > 0 && <small>{percent(cost / totalShare)} of all goals</small>}
                 </>
               ) : (

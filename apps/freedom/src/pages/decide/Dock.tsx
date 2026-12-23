@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from "react";
 import { nameOf } from "@kumiren/engine/people";
+import { usePhone } from "../../components/PhoneFold";
 import type { Plan } from "@kumiren/engine/plan";
 
 interface Props {
@@ -69,19 +70,6 @@ function useClearance(els: RefObject<HTMLElement | null>[], rebuilt: unknown) {
     // The refs are stable objects; what is measured changes when the signing part comes or goes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebuilt]);
-}
-
-/** Whether the viewport is a phone's, where the ticks sit in the bar with the button that records. */
-export function usePhone(): boolean {
-  const query = "(max-width: 860px)";
-  const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const on = () => setPhone(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return phone;
 }
 
 /**

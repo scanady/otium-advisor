@@ -366,7 +366,11 @@ export function buildAgenda(input: AgendaInput): Agenda {
       view: goalViews[0],
       views: open.length ? open : goalViews,
       members: goalViews.map((v) => v.decision.key),
-      questions: goalViews[0].decision.questions ?? [],
+      // One goal is asked about by name; several are asked about together, never as if the first were the only one.
+      questions:
+        open.length > 1
+          ? [`What would we each give up to keep the ${open.length} goals we see differently?`, "Where we differ, is it about the goal itself, or its size or timing?"]
+          : ((open[0] ?? goalViews[0]).decision.questions ?? []),
       recommended: null,
       revisit: open.find((v) => v.status.record)?.status.revisit[0] ?? raisedWhy ?? null,
       decidedOn: dates.at(-1) ?? null,

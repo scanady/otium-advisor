@@ -952,14 +952,6 @@
   list-style: none;
 }
 
-.gd-opt__fold > summary {
-  min-height: 32px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
 .gd-opt__open > p {
   margin: 0;
 }

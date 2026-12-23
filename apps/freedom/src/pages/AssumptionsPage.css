@@ -260,9 +260,68 @@
 }
 
 @media (max-width: 760px) {
+  /* One line a number: its name and its figure. What it means and what a change does open beneath. */
+  .as-rows {
+    gap: 0;
+  }
+
   .as-row {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 12px 0 4px;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    background: none;
+  }
+
+  .as-row__what {
+    grid-column: auto;
+    padding: 0;
+  }
+
+  .as-row__what h3 {
+    font-size: var(--text-base);
+    font-weight: 650;
+  }
+
+  .as-row__input {
+    justify-items: end;
+    gap: 4px;
+    padding: 0;
+    background: none;
+  }
+
+  .as-row__input .as-same,
+  .as-row .as-meter {
+    display: none;
+  }
+
+  .as-row__worth {
+    margin: 2px 0 0;
+    font-size: var(--text-sm);
+    line-height: var(--lh-snug);
+    color: var(--grey);
+  }
+
+  .as-row > .pfold {
+    grid-column: 1 / -1;
+  }
+
+  .as-row .pfold .comment {
+    margin: 0 0 8px;
+    font-size: var(--text-note);
+    line-height: var(--lh-body);
+  }
+
+  .as-row .pfold .as-row__sens {
+    margin: 8px 0 12px;
+    background: var(--wash);
+  }
+
+  /* A preset's own four numbers show on the one in use; the others say in words what they are for. */
+  .as-card[data-checked="false"] .as-vals {
+    display: none;
   }
 
   .as-how {

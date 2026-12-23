@@ -1514,6 +1514,10 @@ details > summary::-webkit-details-marker {
   border-bottom: 1px solid var(--line);
 }
 
+.page-tab__short {
+  display: none;
+}
+
 .page-tab {
   display: inline-flex;
   align-items: center;
@@ -1584,6 +1588,29 @@ details > summary::-webkit-details-marker {
     flex: none;
     padding: 0 12px;
     scroll-snap-align: start;
+  }
+
+  /* Short names fit all of a page's tabs across a phone: none is ever out of sight. The full name is still read out. */
+  .page-tabs--short .page-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 6px;
+  }
+
+  .page-tab__full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .page-tab__short {
+    display: inline;
+  }
+
+  .page-tabs--short .page-tab__count {
+    display: none;
   }
 }
 
