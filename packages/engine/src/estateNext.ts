@@ -1,5 +1,5 @@
 import { toSettle, type Estate } from "./estate.ts";
-import { and, heirWords, placeOf, roleOf, rolesFor, stateName } from "./estateAdvice.ts";
+import { and, heirWords, lower, placeOf, roleOf, rolesFor, stateName, termOf, termsFor } from "./estateAdvice.ts";
 import type { Household } from "./household.ts";
 import { live, usualLife, type Outcome } from "./estateLife.ts";
 import { COMPANY, needGuardian, type Design, type Role, type Situation } from "./estatePlan.ts";
@@ -136,7 +136,7 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
       title: "Then",
       todos: [
         { id: "tell", text: "Tell people where the papers are", why: "Whoever takes over needs to find them without you." },
-        { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/real/letter" },
+        { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/letter" },
       ],
     },
   ];
@@ -165,6 +165,56 @@ export function questionsFor(s: Situation, estate: Estate, design: Design): stri
     "What have we missed?",
   ];
 }
+
+/* ------------------------------------------------------------------ the letter */
+
+/** Something worth saying to the family, and a first sentence to make their own. */
+export interface LetterTopic {
+  id: string;
+  title: string;
+  /** What to think about. */
+  think: string;
+  start: string;
+}
+
+/** What to write about, from what this plan would leave people wondering. `design` is null while there is no plan to explain. */
+export function letterTopics(s: Situation, estate: Estate, design: Design | null): LetterTopic[] {
+  const [we, We, our] = s.two ? ["we", "We", "Our"] : ["I", "I", "My"];
+  const people = s.heirs.filter((h) => !h.charity);
+  const terms = design ? termsFor(s, estate, design) : [];
+  const ages = terms.find((t) => t.id === "ages");
+  const first = design ? roleOf(rolesFor(s, estate, design)[0], estate) : null;
+  const helped = people.filter((h) => h.benefits).map((h) => h.name);
+  const uneven = people.some((h) => Math.abs(h.share - people[0].share) > 0.001);
+  const why =
+    design === "long"
+      ? `${We} put this in a trust for you. That isn't about whether ${we} trust you. It's so that a divorce, a lawsuit or one bad year can't undo it.`
+      : design === "stage"
+        ? `Your share will be yours in time: ${lower(termOf(ages!, estate).label)}. That isn't about whether ${we} trust you. It's so that one bad year can't undo it all.`
+        : design === "will"
+          ? `${We} kept this simple on purpose, so that you could get on with your lives.`
+          : null;
+  return [
+    { id: "love", title: "What you want them to know", think: "Start here. If they only read one paragraph, which should it be?", start: `What ${we} most want you to know is ` },
+    ...(why ? [{ id: "why", title: "Why you did it this way", think: "People often mind a surprise more than the decision. A reason leaves less to argue about.", start: why }] : []),
+    ...(uneven ? [{ id: "uneven", title: "Why the shares are different", think: "They will notice. Tell them why yourself, so nobody has to guess, or blame each other.", start: `You'll see that ${we} didn't divide things equally. ${We} did that because ` }] : []),
+    ...(helped.length ? [{ id: "helped", title: `Why ${and(helped)}'s share is held`, think: "The others may think it's unfair, or that they have to look after it.", start: `${and(helped)}'s share is held in a separate trust so that it doesn't end the help they already get. ` }] : []),
+    ...(first && first !== COMPANY ? [{ id: "charge", title: `Why you chose ${nameIn(estate, first)}`, think: "Whoever is in charge will have to say no to someone. Your backing makes that easier.", start: `${We} asked ${nameIn(estate, first)} to take charge because ` }] : []),
+    ...(s.place ? [{ id: "place", title: `What ${s.place.called} means to you`, think: "And whether it's all right to let it go one day. Without that, they may keep it out of guilt.", start: `${We} hope you'll enjoy ${s.place.called} for as long as it brings you together. If the day comes when it doesn't, it's all right to let it go. ` }] : []),
+    { id: "hope", title: "What you hope they'll do with it", think: "Hopes, not rules. A home, time with their children, something brave.", start: `If ${we} could choose what this makes possible for you, it would be ` },
+    { id: "learned", title: "What you'd pass on besides money", think: "A story, something you got wrong, what got you through a hard time.", start: `Something ${we} learned the hard way is ` },
+    { id: "each", title: people.length > 1 ? "Something for each of them" : "Something only they would know", think: people.length > 1 ? "A line or two each. About the same length: they will compare." : "A memory of the two of you says more than advice.", start: people.length > 0 ? people.map((h) => `${h.name}, `).join("\n\n") : "I remember " },
+    { id: "days", title: "The first few days", think: "Who to call first, and where the papers are. Say that nothing has to be decided quickly.", start: `Nothing has to be decided this week. ${first && first !== COMPANY ? `Start by calling ${nameIn(estate, first)}. ` : ""}${our} papers are in ` },
+    { id: "thanks", title: "Anything left unsaid", think: `Thanks, an apology, or something they've never asked about.`, start: `One thing ${we} never said often enough is ` },
+  ];
+}
+
+/** How to write it, and what to leave out of it. */
+export const LETTER_ADVICE = {
+  why: "Your documents say what happens. They can't say why, or how you felt about anyone. When people are grieving, they fill that silence with guesses, and guesses are where families fall out. This is also the one page they're likely to read again.",
+  how: ["Write the way you talk. A plain page beats a perfect one you never finish.", "Do one part now and come back. It saves as you type.", "Think about giving it to them now. You'd get to hear what they say."],
+  avoid: ["Passwords and account numbers. It will be copied and passed around.", "Anything that disagrees with your documents. The letter isn't binding, but it can start an argument. Show it to your attorney.", "Blame, or a last word in an old argument. They can't answer you."],
+};
 
 /* ------------------------------------------------------------------ later */
 

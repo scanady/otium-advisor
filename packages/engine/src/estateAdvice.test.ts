@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyEstate, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
 import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
-import { compare, questionsFor, todosFor } from "./estateNext.ts";
+import { compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan } from "./estatePlan.ts";
 import type { Household } from "./household.ts";
 
@@ -256,6 +256,20 @@ describe("what follows from a plan", () => {
     expect(ids(setup({ places: { "account:k": "in" } }), "long")).not.toContain("move-account:k");
     expect(ids(long, "will")).not.toContain("trust");
     expect(ids(setup({}, [rel("Kid", "child", 5, { benefits: true })]), "stage")).toEqual(expect.arrayContaining(["choose-guardian", "special"]));
+  });
+
+  it("suggests writing about what this plan would leave people wondering", () => {
+    const about = (plan: Partial<EstatePlan>, d: Design | null, relatives = family) => { const { s, e } = setup(plan, relatives); return letterTopics(s, e, d); };
+    const long = about(keep, "long");
+    expect(long.map((t) => t.id)).toEqual(expect.arrayContaining(["why", "charge", "place"]));
+    expect(long.map((t) => t.id)).not.toContain("uneven");
+    expect(long.find((t) => t.id === "charge")!.start).toContain("Dana");
+    expect(about({ heirs: { first: ["Maya", "Owen"], firstShares: [70, 30], backup: [] } }, "will").map((t) => t.id)).toContain("uneven");
+    expect(about({}, "stage", [rel("Kit", "child", 40, { benefits: true })]).map((t) => t.id)).toContain("helped");
+    // Before there is a plan, nothing claims to explain one.
+    expect(about({}, null, []).map((t) => t.id)).toEqual(["love", "hope", "learned", "each", "days", "thanks"]);
+    // Each first line is its own, so one added is never mistaken for another.
+    expect(new Set(long.map((t) => t.start.trim())).size).toBe(long.length);
   });
 
   it("asks the attorney only what applies", () => {
