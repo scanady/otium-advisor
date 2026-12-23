@@ -35,10 +35,12 @@ A fresh reviewer rejected the first version.
 
 ## Pictures
 ![Desktop, full: the choices for a couple](2026-12-23-decide-choices/full.webp)
-![Desktop: another choice picked and agreed](2026-12-23-decide-choices/chosen.webp)
+![Desktop: the suggestion and the chosen row](2026-12-23-decide-choices/chosen.webp)
 ![Phone, dark: the same decision](2026-12-23-decide-choices/phone-dark.webp)
 ![Desktop, empty: nothing entered yet](2026-12-23-decide-choices/empty.webp)
 ![Desktop: when no date in reach pays for needs](2026-12-23-decide-choices/out-of-reach.webp)
 ![Desktop: Social Security](2026-12-23-decide-choices/social-security.webp)
 
 ## Seen first
+Shown: 2026-12-23
+They said: "Much better."
