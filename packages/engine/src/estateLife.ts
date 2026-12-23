@@ -357,9 +357,10 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
       if (fund > -1) out.fundYears = Math.min(AFTER, y - y2 + 1);
       fund = Math.max(0, fund);
     }
-    const paying = before ? 0 : pay;
-    held.forEach((h) => {
-      if (!before && y < y2 + AFTER) out.paid += (h.trust + h.hands) * paying;
+    held.forEach((h, i) => {
+      // A special needs trust makes no regular payments.
+      const paying = !before && !s.heirs[i].benefits ? pay : 0;
+      if (y < y2 + AFTER) out.paid += (h.trust + h.hands) * paying;
       h.trust *= 1 + g - cost - paying;
       h.hands *= 1 + g - paying;
     });

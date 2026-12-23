@@ -1,5 +1,5 @@
 import { AIMS, DESIGN, MATTER, placeOf, placesFor, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
-import { CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
+import { beforeYes, CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
 import { dateLong, estimate, money, percent } from "@kumiren/engine/format";
 import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
@@ -258,10 +258,9 @@ function PeopleSheets({ view, doc }: PlanProps) {
           </ul>
           <h3>Before you say yes</h3>
           <ul>
-            <li>Could you find the time, perhaps a few hours a month for a year or more?</li>
-            {p.roles.some((r) => r === "first" || r === "next" || r === "ill") && <li>Would you keep careful records, and keep their money apart from yours?</li>}
-            {p.roles.some((r) => r === "health") && <li>Could you speak up for what they'd want, even if you'd choose differently?</li>}
-            <li>Could you work with the others they've named?</li>
+            {beforeYes(s, doc.estate, design, p.roles).map((q) => (
+              <li key={q}>{q}</li>
+            ))}
           </ul>
           <p>
             <b>You can say no.</b> Saying it now is far better than stepping away later. You can be paid for your time, and you can hire help.

@@ -1,5 +1,6 @@
 import { DESIGN, otherKinds } from "@kumiren/engine/estateAdvice";
-import { compare, DESIGNS, type Mark } from "@kumiren/engine/estateNext";
+import { asides, compare, DESIGNS, type Mark } from "@kumiren/engine/estateNext";
+import { isSigned } from "@kumiren/engine/estateAfter";
 import type { Design } from "@kumiren/engine/estatePlan";
 import { usualLife } from "@kumiren/engine/estateLife";
 import { Check, CircleAlert, X } from "lucide-react";
@@ -19,6 +20,9 @@ export function Advice(props: PlanProps) {
   const life = usualLife(s);
   const age = (id: string, y: number) => { const p = s.people.find((x) => x.id === id)!; return `${s.two ? `${p.name} dies` : "you die"} at ${p.age + y}`; };
   const other = s.people.find((p) => p.id !== life.first);
+  const signed = plan.design === advice.design && isSigned(doc.estate, advice.design);
+  /** The kind they went with, once they have. */
+  const kept = plan.design !== null && plan.agreed.includes("advice") ? plan.design : null;
   const choose = (design: Design) => {
     // Changing kind changes what follows, so those pages are gone through again; choosing the same one keeps them.
     setPlan(update, { design, agreed: [...new Set([...(plan.design === null || plan.design === design ? plan.agreed : []), "matters", "advice"])] });
@@ -27,7 +31,7 @@ export function Advice(props: PlanProps) {
   return (
     <div className="stack">
       <section className="es-verdict">
-        <p>Our advice{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
+        <p>{signed ? "You've signed this. Our advice" : "Our advice"}{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
         <h1>{advice.headline}</h1>
         <p>{advice.summary}</p>
       </section>
@@ -45,7 +49,11 @@ export function Advice(props: PlanProps) {
           <p>
             <b>{advice.sure === "clear" ? "A clear call." : "A close call."}</b> {advice.turn}
           </p>
-          <p className="es-note">{advice.aside}</p>
+          {asides(s, doc.estate, advice.design).map((a) => (
+            <p key={a} className="es-note">
+              {a}
+            </p>
+          ))}
         </section>
       </div>
       <section className="sec" aria-label="Next to the alternatives">
@@ -64,7 +72,7 @@ export function Advice(props: PlanProps) {
             </span>
             {order.map((d) => (
               <div role="columnheader" key={d} data-on={d === advice.design}>
-                {d === advice.design && <span className="es-tag">Suggested</span>}
+                {kept === d ? <span className="es-tag">Your plan</span> : d === advice.design && <span className="es-tag">Suggested</span>}
                 <b>{DESIGN[d].name}</b>
                 <small>{DESIGN[d].type}</small>
               </div>
@@ -91,8 +99,8 @@ export function Advice(props: PlanProps) {
             <span role="cell" />
             {order.map((d) => (
               <div role="cell" key={d} data-on={d === advice.design} data-name={DESIGN[d].name}>
-                <button type="button" className={d === advice.design ? "btn" : "btn btn--line"} aria-label={`${d === (plan.design ?? "") ? "Keep" : "Go with"} ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
-                  {d === plan.design ? "Keep this" : d === advice.design ? "Go with this" : "Use this instead"}
+                <button type="button" className={d === (kept ?? advice.design) ? "btn" : "btn btn--line"} aria-label={d === kept ? "See how it works" : `Go with ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
+                  {d === kept ? "See how it works" : d === advice.design ? "Go with this" : "Use this instead"}
                 </button>
               </div>
             ))}

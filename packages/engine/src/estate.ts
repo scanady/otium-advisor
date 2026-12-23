@@ -280,6 +280,8 @@ export interface Settle {
   /** People, relatives or thing keys it is about. */
   about: string[];
   amount: number;
+  /** It only comes up if both of them die. */
+  both?: true;
 }
 
 /** The cases every household is tried against: each person alone, then everyone together. */
@@ -299,9 +301,11 @@ export function toSettle(things: Thing[], household: Household, estate: Estate, 
     }
   };
   const people = new Set(household.people.map((p) => p.id));
+  const alone = new Set<string>();
   const relative = new Map(estate.relatives.map((r) => [r.id, r]));
 
   for (const dead of usualCases(household.people)) {
+    const known = new Set(found.keys());
     const gifts = whoGetsWhat(things, estate, new Set(dead), year);
     const young = new Map<string, number>();
     for (const r of receiptsOf(gifts)) {
@@ -328,6 +332,8 @@ export function toSettle(things: Thing[], household: Household, estate: Estate, 
       const taxable = gifts.filter((g) => g.from === from && relative.get(g.to)?.relation !== "charity" && !(people.has(g.to) && estate.married)).reduce((a, g) => a + g.amount, 0);
       if (taxable > estateTaxFree(year)) add("tax", from, taxable);
     }
+    if (dead.length < 2) for (const id of found.keys()) alone.add(id);
+    else if (household.people.length > 1) for (const [id, s] of found) if (!known.has(id) && !alone.has(id)) s.both = true;
   }
   for (const t of things) {
     if (t.route.by !== "form" || t.value <= 0) continue;

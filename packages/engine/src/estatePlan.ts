@@ -16,7 +16,7 @@ export type Matter = "secure" | "keep" | "protect" | "peace" | "simple" | "court
 /** `in`: moved into the trust now. `form`: arrives by a form on it. `later`: moved in by whoever is left. `out`: stays outside. */
 export type Place = "in" | "form" | "later" | "out";
 export type Role = "ill" | "health" | "first" | "next" | "guardian" | "guardianNext";
-export type TermId = "first" | "gift" | "purpose" | "ages" | "pay" | "extra" | "invest" | "replace" | "keepFor" | "sell" | "proceeds" | "child" | "end" | "fix";
+export type TermId = "first" | "gift" | "purpose" | "ages" | "special" | "pay" | "extra" | "invest" | "replace" | "keepFor" | "sell" | "proceeds" | "child" | "end" | "fix";
 
 /** A trust company, wherever a person could be named. */
 export const COMPANY = "company";
@@ -202,7 +202,7 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string =>
 
 export const MATTERS: readonly Matter[] = ["secure", "keep", "protect", "peace", "simple", "court", "sooner", "giving"];
 const ROLES: readonly Role[] = ["ill", "health", "first", "next", "guardian", "guardianNext"];
-const TERMS: readonly TermId[] = ["first", "gift", "purpose", "ages", "pay", "extra", "invest", "replace", "keepFor", "sell", "proceeds", "child", "end", "fix"];
+const TERMS: readonly TermId[] = ["first", "gift", "purpose", "ages", "special", "pay", "extra", "invest", "replace", "keepFor", "sell", "proceeds", "child", "end", "fix"];
 
 /** "Who controls each share" was one answer; it is now who agrees payments and who invests. What was chosen is kept. */
 function splitJoin(v: unknown): unknown {

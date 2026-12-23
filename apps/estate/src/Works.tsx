@@ -1,3 +1,4 @@
+import { isSigned } from "@kumiren/engine/estateAfter";
 import { DESIGN, heirWords, placeOf, termOf } from "@kumiren/engine/estateAdvice";
 import { live, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
@@ -145,13 +146,13 @@ export function Works(props: PlanProps) {
       says: design === "long" ? open ? "Still working, but no more protected than their own money." : "Still working, and still protected." : trust ? (y.trust > 1 ? "It lasts for as long as someone needs it." : "The trust did its job.") : s.place && s.heirs.length > 1 ? `Any one of them could have asked a court to sell ${s.place.called} by now.` : "What they have now is up to them.",
     },
   };
-  const LABEL: Record<Moment, string> = { now: "Today", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };
+  const LABEL: Record<Moment, string> = { now: isSigned(doc.estate, design) ? "Today" : "Once it's signed", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };
   const moments = (Object.keys(LABEL) as Moment[]).filter((m) => m !== "one" || two);
   const now = scene[at];
   const next = nextStep(props);
   return (
     <div className="stack">
-      <Head title={trust ? "How your trust works" : s.two ? "How your wills work" : "How your will works"}>Move through time to see who is in charge, who benefits and what is protected. Open any part to change it.</Head>
+      <Head title={trust ? "How your trust works" : s.two ? "How your wills work" : "How your will works"}>{trust && !isSigned(doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
       <section className="sec" aria-label="How it works">
         <fieldset className="es-side">
           <legend className="sr-only">When</legend>

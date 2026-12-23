@@ -40,7 +40,7 @@ export function GoesIn(props: PlanProps) {
   const placed = (t: PlanThing) => ({ all: placesFor(t, s), now: placeOf(t, s, doc.estate) });
   const sum = (...at: Place[]) => total(things.filter((t) => at.includes(placed(t).now.place)));
   const parts = [
-    { id: "in", label: "In now", value: sum("in") },
+    { id: "in", label: "Goes in now", value: sum("in") },
     { id: "form", label: "Arrives by form", value: sum("form") },
     { id: "out", label: "Outside for now", value: sum("out", "later") },
   ];

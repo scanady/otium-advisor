@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyEstate, normalizeEstate, type Estate, type Relative } from "./estate.ts";
+import { emptyEstate, emptyWill, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
 import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
 import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
-import { compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
-import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan } from "./estatePlan.ts";
+import { asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
+import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan, type Role } from "./estatePlan.ts";
 import { earlyDeathCheck, project } from "./engine.ts";
 import { splitPlan, type Household, type Raw } from "./household.ts";
 import { normalizePlan, samplePlan } from "./plan.ts";
@@ -62,8 +62,14 @@ describe("will or trust, and which", () => {
     const long = ask(couple(), estate({ aim: "last", matters: { sam: ["simple"] } }))!;
     expect(long.why.join()).toContain("Maya would be about 61 and Owen would be about 56");
     expect(long.sure).toBe("close");
-    expect(long.aside).toMatch(/^Not a reason/);
-    expect(ask(couple({ assets: [asset("house", "home", "joint", 28_000_000)] }), estate({ aim: "last" }))!.aside).toMatch(/^Ask about federal estate tax/);
+    expect(asides(situationOf(couple(), estate({ aim: "last" }), YEAR), estate({ aim: "last" }), "long").at(-1)).toMatch(/^Not a reason/);
+    const rich = couple({ assets: [asset("house", "home", "joint", 28_000_000)] });
+    expect(asides(situationOf(rich, estate({ aim: "last" }), YEAR), estate({ aim: "last" }), "long").at(-1)).toMatch(/^Ask about federal estate tax/);
+    // Under the limit today, and over it by the end of a long life.
+    const whole = JSON.parse(JSON.stringify({ ...samplePlan(), synthetic: false, setupDone: true })) as Raw;
+    const { household, freedom } = splitPlan({ ...whole, savings: { ...(whole.savings as Raw), balance: 18_000_000 } });
+    const e = estate({ aim: "last" });
+    expect(asides(situationOf(household as unknown as Household, e, YEAR, freedom, new Date(YEAR, 5, 1)), e, "long").at(-1)).toMatch(/could become one/);
   });
 
   it("tells a couple who aren't married what the law leaves a partner", () => {
@@ -298,8 +304,8 @@ describe("beside a freedom plan", () => {
 });
 
 describe("after a death", () => {
-  const steps = (plan: Partial<EstatePlan>, d: Design, after: string, relatives = family, h = couple(), married: boolean | null = true) => {
-    const e = estate(plan, relatives, married);
+  const steps = (plan: Partial<EstatePlan>, d: Design, after: string, relatives = family, h = couple(), married: boolean | null = true, signed = true) => {
+    const e = estate({ design: d, ...plan, ...(signed && { done: ["trust", "wills"] }) }, relatives, married);
     const g = guideAfter(situationOf(h, e, YEAR), e, d, after);
     return { ...g, all: Object.fromEntries(g.stages.flatMap((x) => x.steps).map((x) => [x.id, x])) };
   };
@@ -373,6 +379,30 @@ describe("after a death", () => {
     expect(saved.plan.start).toEqual({ attorney: { what: "Pat Lee", phone: "555" }, "job:Dana": { what: "", phone: "556" } });
   });
 
+  it("goes by the papers there are until the plan is signed", () => {
+    const now = (document: "trust" | "will" | "none" | null, after = "sam") => {
+      const e: Estate = { ...estate({ ...keep, design: "long" }), wills: document ? { sam: { ...emptyWill(), document } } : {} };
+      const g = guideAfter(situationOf(couple(), e, YEAR), e, "long", after);
+      return { ...g, text: JSON.stringify(g.stages), all: Object.fromEntries(g.stages.flatMap((x) => x.steps).map((x) => [x.id, x])) };
+    };
+    for (const document of ["trust", "will", "none", null] as const) for (const after of ["sam", LAST]) {
+      const g = now(document, after);
+      // Nothing the unsigned plan says: who runs it, what locks, whose trust.
+      expect(g.text, `${document} ${after}`).not.toMatch(/Dana|locks now, and has|their own trust|Maya and Owen/);
+    }
+    expect(now("trust").all.trust.text).toBe("Ask the attorney what the trust does now");
+    expect(now("will").all).not.toHaveProperty("trust");
+    expect(now("none").all.attorney.why).toMatch(/state law/);
+    expect(now(null).all.will.text).toBe("Look for Sam's will or trust");
+  });
+
+  it("is there for someone who never made a plan", () => {
+    const e = estate({}, []);
+    const g = guideAfter(situationOf(couple(), e, YEAR), e, "will", "sam");
+    expect(g.stages[0].steps.length).toBeGreaterThan(2);
+    expect(JSON.stringify(g.stages)).toMatch(/Social Security/);
+  });
+
   it("reads as written for every household", () => {
     const one = couple({ people: [couple().people[0]], assets: [], policies: [], savings: { ...couple().savings, accounts: [account("k", "401k", "sam", 900_000)] } });
     for (const h of [couple(), one, couple({ assets: [], policies: [], savings: { ...couple().savings, accounts: [] } })]) for (const d of ["will", "stage", "long"] as const) for (const people of [family, []]) {
@@ -381,9 +411,47 @@ describe("after a death", () => {
         const g = guideAfter(s, estate({}, people), d, after);
         const ids = g.stages.flatMap((x) => x.steps).map((x) => x.id);
         expect(new Set(ids).size).toBe(ids.length);
-        expect(JSON.stringify(g)).not.toMatch(/undefined|NaN|null|  |\. \.|: \.|"\. /);
+        expect(JSON.stringify(g.stages)).not.toMatch(/undefined|NaN|null|  |\. \.|: \.|"\. /);
       }
     }
+  });
+});
+
+describe("what could mislead", () => {
+  const helpedFamily = [rel("Maya", "child", 27), rel("Ellis", "child", 30, { benefits: true }), rel("Dana", "sibling", 54)];
+  const rowsOf = (plan: Partial<EstatePlan>, relatives = family, h = couple()) => { const e = estate(plan, relatives); return Object.fromEntries(compare(situationOf(h, e, YEAR), e).map((r) => [r.about, r.says])); };
+
+  it("never says a will protects anything from a divorce, even with nothing left", () => {
+    const poor = couple({ assets: [], policies: [], savings: { ...couple().savings, accounts: [account("c", "cash", "joint", 0)] } });
+    const row = Object.entries(rowsOf({ aim: "last" })).find(([k]) => /divorces/.test(k))![1];
+    expect(row.will.mark).toBe("costs");
+    expect(row.long.mark).toBe("good");
+    expect(Object.keys(rowsOf({ aim: "last" }, family, poor)).join()).not.toMatch(/divorces/);
+    const alone = Object.entries(rowsOf({ aim: "last", terms: { extra: "alone" } })).find(([k]) => /divorces/.test(k))![1];
+    expect(alone.long.mark).toBe("costs");
+  });
+
+  it("never pays someone on SSI or Medicaid like the others", () => {
+    const rows = rowsOf({ aim: "last" }, helpedFamily);
+    expect(rows["What Ellis gets"].long.text).toMatch(/special needs trust.*No regular payments/);
+    expect(rows["What Maya gets"].long.text).toMatch(/a year/);
+    const e = estate({ aim: "last" }, helpedFamily);
+    const s = situationOf(couple(), e, YEAR);
+    const says = (x: Estate, d: Design) => termsFor(s, x, d).map((t) => termOf(t, x).says);
+    expect(says(e, "long")).toContain("Pay each person except Ellis about 4% of their share every year.");
+    expect(says(e, "stage").join()).toMatch(/Hold Ellis's share in a special needs trust/);
+    expect(advise(s, e)!.summary).toMatch(/Ellis's share goes in a special needs trust/);
+    // With only Ellis, there is nobody to pay regularly.
+    const only = estate({ aim: "last" }, [helpedFamily[1], helpedFamily[2]]);
+    expect(termsFor(situationOf(couple(), only, YEAR), only, "long").map((t) => t.id)).not.toContain("pay");
+  });
+
+  it("asks someone to do the job there really is", () => {
+    const asks = (d: Design, roles: Role[] = ["first"]) => { const e = estate({}); return beforeYes(situationOf(couple(), e, YEAR), e, d, roles).join(" "); };
+    expect(asks("long")).toMatch(/decades.*trust company/);
+    expect(asks("stage")).toMatch(/about 13 years/);
+    expect(asks("will")).toMatch(/about a year/);
+    expect(asks("long", ["health"])).not.toMatch(/decades|records/);
   });
 });
 
@@ -425,7 +493,7 @@ describe("what follows from a plan", () => {
     const { s, e } = setup(keep);
     const rows = compare(s, e);
     expect(rows.map((r) => r.about)).toEqual(["If one of you is ill", "Court, once you've both died", "If Riley marries again", s.place!.label, "What each person gets", "If Owen later divorces", "What it takes"]);
-    expect(rows[1].says.will.text).toBe("$1.38M goes through court, in more than one state");
+    expect(rows[1].says.will.text).toBe("$1.38M, at today's values, goes through court, in more than one state");
     expect(rows[3].says).toMatchObject({ will: { mark: "costs" }, long: { mark: "good", text: "Kept, with money to run it for 30 years" } });
     expect(rows[5].says).toMatchObject({ stage: { mark: "costs" }, long: { mark: "good" } });
     expect(JSON.stringify(rows)).not.toMatch(/NaN|undefined|null/);

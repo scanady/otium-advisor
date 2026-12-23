@@ -1,4 +1,5 @@
 import { estateTaxFree, isMinor, receiptsOf, toSettle, whoGetsWhat, type Gift, type Receipt, type Settle } from "@kumiren/engine/estate";
+import { isSigned } from "@kumiren/engine/estateAfter";
 import { estimate, percent } from "@kumiren/engine/format";
 import { useState } from "react";
 import { listed, namer, settleAt, taxer, willOf, type PageProps } from "./model";
@@ -45,6 +46,8 @@ function Row({ receipt, tax, props, name }: { receipt: Receipt; tax: number | nu
 
 function settleWords(s: Settle, { doc, things, today }: PageProps, name: (id: string) => string): { title: string; why: string; action: string; pro: boolean } {
   const who = name(s.about[0]);
+  /** When it comes up, so a figure here doesn't seem to argue with the one above. */
+  const if2 = (text: string) => (s.both ? `If you both died, ${text.charAt(0).toLowerCase() + text.slice(1)}` : text);
   const labels = s.about.map((k) => things.find((t) => t.key === k)?.label ?? "");
   const some = labels.length > 3 ? `${labels.slice(0, 2).join(", ")} and ${labels.length - 2} more` : listed(labels);
   switch (s.kind) {
@@ -53,10 +56,10 @@ function settleWords(s: Settle, { doc, things, today }: PageProps, name: (id: st
     case "minor":
       return { title: `Decide who looks after the money for ${listed(s.about.map(name))}`, why: `${estimate(s.amount)} would go straight to ${s.about.length > 1 ? "children" : "a child"} under 18. A court usually has to put someone in charge of it, and it is all theirs at 18 or soon after. A trust lets you choose who, and until when; then each form names the trust instead.`, action: "See what's signed", pro: true };
     case "state":
-      return { title: `${who} has no will`, why: `State law would decide who gets ${estimate(s.amount)}. It may not be who you'd choose${doc.estate.married === false ? ", and it usually gives nothing to a partner you aren't married to" : ""}.`, action: "See what's signed", pro: true };
+      return { title: `${who} has no will`, why: `${s.both ? "If you both died, state" : "State"} law would decide who gets ${estimate(s.amount)}. It may not be who you'd choose${doc.estate.married === false ? ", and it usually gives nothing to a partner you aren't married to" : ""}.`, action: "See what's signed", pro: true };
     case "will":
-      if (willOf(doc.estate, s.about[0]).document !== null) return { title: `Say who ${who}'s ${willOf(doc.estate, s.about[0]).document} names`, why: `${estimate(s.amount)} goes to whoever it says.`, action: "Say who", pro: false };
-      return { title: `Say what ${who} has signed`, why: `${estimate(s.amount)} goes by ${who}'s will or trust, or by state law if there isn't one.`, action: "Say what's signed", pro: false };
+      if (willOf(doc.estate, s.about[0]).document !== null) return { title: `Say who ${who}'s ${willOf(doc.estate, s.about[0]).document} names`, why: if2(`${estimate(s.amount)} would go to whoever it says.`), action: "Say who", pro: false };
+      return { title: `Say what ${who} has signed`, why: if2(`${estimate(s.amount)} ${doc.household.people.length > 1 && s.both ? `(${who}'s half of what you own together, and anything in ${who}'s name alone) ` : ""}would go by ${who}'s will or trust, or by state law if there isn't one.`), action: "Say what's signed", pro: false };
     case "form":
       return { title: labels.length === 1 ? `Say who gets ${labels[0]}` : `Say who gets ${labels.length} accounts and policies`, why: `${some}: ${estimate(s.amount)} goes to whoever the form names, whatever a will says.`, action: "Say who", pro: false };
     case "lapsed":
@@ -71,6 +74,7 @@ function settleWords(s: Settle, { doc, things, today }: PageProps, name: (id: st
 /** The page the app is for: who gets what if someone dies, and what to settle first. */
 export function WhatIf(props: PageProps & { at: string | null }) {
   const { doc, things, today, at } = props;
+  const signed = doc.estate.plan.design !== null && isSigned(doc.estate, doc.estate.plan.design);
   const { people } = doc.household;
   const { relatives } = doc.estate;
   const name = namer(doc);
@@ -111,7 +115,16 @@ export function WhatIf(props: PageProps & { at: string | null }) {
     <div className="stack">
       <header className="page-head">
         <h1>As signed today</h1>
-        <p>What would happen now, before your plan is signed. At today's values.</p>
+        {signed ? (
+          <p>
+            You've ticked your new plan as signed. This page still goes by the wills and trusts you entered before.{" "}
+            <a className="link" href="#/things/wills">
+              Bring them up to date
+            </a>
+          </p>
+        ) : (
+          <p>What would happen now, before your plan is signed. At today's values.</p>
+        )}
       </header>
       <section className="sec es-answer" aria-label="Who gets what">
         {cases.length > 1 && (
@@ -127,7 +140,9 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           {total === 0
             ? `If ${who} died today, nothing would change hands.`
             : chosen <= 0
-              ? `If ${who} died today, nobody you've chosen would get anything yet.`
+              ? sum("unsaid") > 0
+                ? `We can't say yet who would get ${estimate(sum("unsaid"))} if ${who} died today.`
+                : `If ${who} died today, nobody you've chosen would get anything.`
               : `If ${who} died today, ${listed(people3.slice(0, 3).map((r) => `${estimate(r.total)} would go to ${name(r.to)}`))}${people3.length > 3 ? `, and more to ${people3.length - 3} others` : ""}.`}
           {sum("state") > 0 && <span className="es-answer__warn"> State law would decide {estimate(sum("state"))}.</span>}
           {sum("unsaid") > 0 && chosen > 0 && <span className="es-answer__warn"> You haven't said about {estimate(sum("unsaid"))}.</span>}

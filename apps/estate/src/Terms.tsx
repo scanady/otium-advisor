@@ -84,7 +84,7 @@ export function Terms(props: PlanProps & { at: string | null }) {
           {GROUPS.map((g) => ({ ...g, terms: terms.filter((t) => t.group === g.id) })).filter((g) => g.terms.length > 0).map((g) => (
           <div key={g.id} className="es-group">
           <h2 className="es-block__title">{g.id === "first" ? "When the first of you dies" : g.id === "shares" ? (s.heirs.length > 1 ? (design === "long" ? "Each person's trust" : "Each person's share") : "What they get") : g.id === "place" ? cap(s.place?.label ?? "") : "Later on"}</h2>
-          {g.id === "shares" && design === "long" && <p className="es-note">Whoever runs a trust is called the trustee. It's really separate jobs: paying people, investing the money and doing the paperwork. You can give {listed(s.heirs.map((h) => h.name))} some of them and still keep it protected.</p>}
+          {g.id === "shares" && design === "long" && <p className="es-note">Whoever runs a trust is called the trustee. It's really separate jobs: paying people, investing the money and doing the paperwork. You can give {listed(s.heirs.filter((h) => !h.benefits).map((h) => h.name)) || "them"} some of them and still keep it protected.</p>}
           <ul className="es-rows">
             {g.terms.map((t) => {
               const now = termOf(t, doc.estate);

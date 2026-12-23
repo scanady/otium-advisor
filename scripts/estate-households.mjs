@@ -20,6 +20,12 @@ export const HOUSEHOLDS = [
     plan: withAccounts(accounts),
     estate: estate({ relatives: kids }, { aim: "last", design: "long", matters: { "person-1": ["keep"] }, agreed: ["matters", "advice"], letter: "What we most want you to know is that you were loved.", start: { call: { what: "Morgan Reyes", phone: "555-0101" }, originals: { what: "Fireproof box, study", phone: "" }, "job:d": { what: "", phone: "555-0102" } } }),
   },
+  {
+    // Signed, and one of them has died: the guide with dates, on the plan's own terms.
+    id: "after-a-death",
+    plan: withAccounts(accounts),
+    estate: estate({ relatives: [...kids, relative("e", "Ellis", "child", 30, { benefits: true })], wills: { "person-1": { document: "trust", first: [], backup: [] }, "person-2": { document: "trust", first: [], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice"], done: ["trust", "wills", "after:person-1:someone"], died: { "person-1": new Date(Date.now() - 75 * 86_400_000).toISOString().slice(0, 10) }, start: { call: { what: "Morgan Reyes", phone: "555-0101" }, attorney: { what: "Pat Lee, Lee Law", phone: "555-0100" }, originals: { what: "Fireproof box, study", phone: "" } } }),
+  },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
     id: "one-person-will",
