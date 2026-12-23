@@ -135,6 +135,9 @@ function savesWithinReach(plan: Plan, to: Plan, today: Date): boolean {
   return then <= now * 3 && (pay === null || then - now <= pay / 2);
 }
 
+/** Leaving a goal out is never suggested for a need: needs must happen, and the plan never cuts them. Whether it is one is for the two of you to say, on Goals. */
+const dropsNeed = (plan: Plan, key: string) => key.startsWith("goal-priority:") && plan.goals.some((g) => `goal-priority:${g.id}` === key && g.priority === "need");
+
 /** An option is a move when it changes something: a goal's priority only counts when it leaves the goal out. */
 const isMoveOption = (key: string, id: string) => !key.startsWith("goal-priority:") || id === "skip";
 
@@ -170,7 +173,7 @@ function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limi
   const found: { move: TryMove; worse: MarketFunds; planShort: boolean; spending: boolean }[] = [];
   for (const d of decisionsFor(plan, today)) {
     const at = priced[d.key];
-    if (!at || !isMove(d.key)) continue;
+    if (!at || !isMove(d.key) || dropsNeed(plan, d.key)) continue;
     const current = d.options.find((o) => o.current);
     const base = current && at[current.id];
     if (!base) continue;

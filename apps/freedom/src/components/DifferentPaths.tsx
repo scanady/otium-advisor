@@ -92,7 +92,7 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
           No single move closes that gap: <a href={hrefTo("decide")}>weigh the date, saving and goals together in Decide</a>.
         </p>
       ) : (
-        <p className="note">{advisor ? "Nothing you could change does better in a worse market." : "Working out what you could change…"}</p>
+        <p className="note">{advisor ? <>None of the changes Kumiren has priced does better in a worse market. Spending less can: <a href={hrefTo("decide", "explore")}>try it in Explore</a>.</> : "Working out what you could change…"}</p>
       )
     ) : (
       <>
@@ -102,7 +102,7 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
             <li key={`${mv.key}:${mv.option}`}>
               <a className="dp__move" href={hrefTo("decide", mv.itemId)}>
                 <b>{mv.label}</b>
-                <em className={short && !isGain(mv.gain) ? "dp__effect--small" : undefined}>{short && mv.onPlan ? mv.onPlan : `In a worse market, ${mv.effect}`}</em>
+                <em className={short ? "dp__effect--small" : undefined}>{short && mv.onPlan ? `On your plan, ${mv.onPlan}. In a worse market, ${mv.effect.split(";")[0]}` : `In a worse market, ${mv.effect}`}</em>
                 <ChevronRight size={16} aria-hidden className="dp__go" />
               </a>
             </li>

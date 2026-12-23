@@ -336,7 +336,7 @@ export function compareReturn(plan: Plan, today: Date): ReturnComparison | null 
   if (tax === null || income === null || income <= 0) return null;
   const paid = tax / income;
   const tp = taxPlan(plan, today);
-  const planned = plan.assumptions.withdrawalTaxAuto ? tp.effectiveRate : plan.assumptions.withdrawalTax;
+  const planned = plan.assumptions.withdrawalTaxAuto ? tp.taxShare : plan.assumptions.withdrawalTax;
   const own = !plan.assumptions.withdrawalTaxAuto;
   const rows = tp.years.filter((r) => r.year >= yearOfMonth(freedomMonth(plan))).slice(0, FREEDOM_YEARS);
   const agi = rows.reduce((t, r) => t + r.agi, 0);

@@ -6,11 +6,18 @@ import { type Plan } from "@kumiren/engine/plan";
 import { r2, setBaseline } from "./helpers";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
 
-/** The years under 59½ at freedom, and roughly what they cost beyond income, to the nearest thousand. */
+/** The years until everyone is 59½, and what the plan takes from savings in them (its yearly rows, one-off purchases included), to the nearest thousand. */
 const bridgeOf = ({ early, result: r, timeline: t }: DecisionContext) => {
   if (!early.length) return { years: 0, bridge: 0 };
   const years = Math.max(...early.map((p) => 59.5 - ageAt(p, t.freedom)));
-  return { years, bridge: Math.round(Math.max(0, years * (r.spendingAtFreedom - r.incomeAtFreedom)) / 1_000) * 1_000 };
+  const until = Math.max(t.freedom, t.start) + Math.max(0, years * 12);
+  let bridge = 0;
+  for (const row of r.onPlan.years) {
+    const from = Math.max(row.year * 12, t.freedom, t.start);
+    const months = row.year * 12 + 12 - from;
+    if (months > 0) bridge += Math.max(0, row.withdrawals) * Math.min(1, Math.max(0, until - from) / months);
+  }
+  return { years, bridge: Math.round(bridge / 1_000) * 1_000 };
 };
 
 function decide(ctx: DecisionContext): Decision[] {
@@ -19,8 +26,8 @@ function decide(ctx: DecisionContext): Decision[] {
 
   /* --- bridge to 59½ and 65 */
 
-  if (early.length) {
-    const { years, bridge } = bridgeOf(ctx);
+  const { years, bridge } = bridgeOf(ctx);
+  if (bridge > 0) {
     const reachable = reachableEarly(plan.savings);
     const short = reachable === null ? null : Math.max(0, bridge - reachable);
     const at55 = early.filter((p) => p.retireAge >= 55);
@@ -51,7 +58,7 @@ function decide(ctx: DecisionContext): Decision[] {
       key: "bridge-59",
       stage: "bridge",
       question: "How will you reach your money before 59½?",
-      why: `${early.map((p) => nameOf(p, plan.people.indexOf(p))).join(" and ")} will be under 59½ at freedom: about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} of spending, roughly ${estimate(bridge)}. Retirement accounts generally charge 10% on top of tax before then.`,
+      why: `${early.map((p) => nameOf(p, plan.people.indexOf(p))).join(" and ")} will be under 59½ at freedom: about ${Math.ceil(years)} ${Math.ceil(years) === 1 ? "year" : "years"} in which the plan takes about ${estimate(bridge)} from savings. Retirement accounts generally charge 10% on top of tax before then.`,
       advisor: "tax",
       needs: ["savings", "spending"],
       after: ["freedom-date"],

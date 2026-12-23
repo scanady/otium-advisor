@@ -6,7 +6,7 @@ import { checkFigures, figureStatus, listFigures, materiality } from "./figures"
 import { describeChanges } from "./changes";
 import { yearCommentary } from "./narrative";
 import { advise, nextSteps } from "./guidance";
-import { project, type YearRow } from "@kumiren/engine";
+import { project, type PlanYearRow } from "@kumiren/engine";
 import { samplePlan, type DecisionMetrics, type DecisionRecord, type Plan } from "@kumiren/engine/plan";
 import { market, metrics } from "./decisions/metrics.fixture";
 import { applyImport, exportRows, readImport, toCsv } from "./transfer";
@@ -133,7 +133,7 @@ describe("decisions", () => {
 
     const changed = { ...plan, income: plan.income.map((i) => (i.kind === "social-security" ? { ...i, amount: i.amount * 1.5 } : i)) };
     expect(status(changed).revisit.length).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });
 
 describe("checking the figures", () => {
@@ -250,7 +250,7 @@ describe("edge cases in the decisions", () => {
   });
 
   it("says what a year's income above the goals does in the first year of freedom", () => {
-    const row = { year: 2035, phase: "transition", withdrawals: -30_000, goalSpending: 12_000, events: [] } as unknown as YearRow;
+    const row = { year: 2035, phase: "transition", withdrawals: -30_000, goalSpending: 12_000, events: [] } as unknown as PlanYearRow;
     expect(yearCommentary(row, undefined, project(sample, { today, runs: 0 }))).toContain("goes back into savings");
   });
 

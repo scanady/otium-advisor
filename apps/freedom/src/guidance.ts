@@ -108,7 +108,9 @@ export function advise(plan: Plan, r: Result, today: Date): Recommendation[] {
 
   // The reminder is about a bad start, which only the core's share of market runs can show; what it says and how urgent it is are in the product's two figures:
   // the core funded on your plan (coverage), and needs lasting to the end in a share of market runs against the household's bar.
-  if (markets && markets.coreHolds < 0.8) {
+  // While the plan can't pay for needs even in steady markets, the shortfall is the problem, not a bad start.
+  const needsOnPlan = r.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1;
+  if (markets && markets.coreHolds < 0.8 && needsOnPlan >= 0.995) {
     const bar = plan.objective.needsHold;
     const needsMet = markets.needsHold >= bar - 1e-9;
     const coreFunded = r.onPlan.coreCoverage >= 1 - 1e-9;

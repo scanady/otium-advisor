@@ -110,7 +110,7 @@ export const GLOSSARY = {
   },
   savingNeeded: {
     say: "saving needed",
-    means: "the least saving a month, from today, at which the steady path funds the core at the freedom date: your first bar, \"to fund the core on your plan\". Needs lasting to the end in a worse market, your second bar, can take more; that is \"saving to meet both bars\".",
+    means: "the least saving a month, from today, at which the steady path funds the core at the freedom date: your first bar, \"to fund the core on your plan\". Needs lasting to the end in enough market runs, your second bar, can take more; that is \"saving to meet both bars\".",
     never: ["required saving", "required contribution", "monthly saving needed", "savings target"],
   },
   savingBothBars: {

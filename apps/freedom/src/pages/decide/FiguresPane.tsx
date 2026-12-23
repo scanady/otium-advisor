@@ -5,7 +5,9 @@ import type { AgendaItem } from "../../decide/agenda";
 import type { Parking } from "../../decide/parking";
 import { OPEN_WHERE, figureStatus, isoDay, listFigures, type Check, type Figure } from "../../figures";
 import { money, pointsEither } from "@kumiren/engine/format";
-import type { Plan, SourceKind } from "@kumiren/engine/plan";
+import { setSavings } from "@kumiren/engine/accounts";
+import { nameOf } from "@kumiren/engine/people";
+import type { PersonIndex, Plan, SourceKind } from "@kumiren/engine/plan";
 import type { PageProps } from "../types";
 import { hrefTo } from "../../routes";
 
@@ -86,6 +88,8 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
             const fig = c.figure ? figures.get(c.figure) : undefined;
             const source = fig ? plan.sources[fig.key] : undefined;
             const status = fig ? figureStatus(source, today) : "unchecked";
+            // An account that can't be joint: the answer is whose it is, never "it's right".
+            const jointIn = c.id.startsWith("joint-") ? c.id.slice("joint-".length) : null;
             const isDeferred = deferred(c);
             const done = settled(c);
             const pts = fig ? material?.get(fig.key) : undefined;
@@ -103,7 +107,19 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                   </span>
                 )}
                 <div className="gd-figrow__act">
-                  {fig && !done && (
+                  {jointIn && !done && (
+                    <span className="gd-figrow__btns">
+                      {plan.people.map((p, i) => (
+                        <button key={i} type="button" className="btn btn--line btn--sm" onClick={() => {
+                          update((q) => setSavings(q, (x) => ({ ...x, accounts: x.accounts.map((a) => (a.id === jointIn ? { ...a, owner: i as PersonIndex } : a)) })), { undo: `Made it ${nameOf(p, i)}'s` });
+                          finishIfLast(c);
+                        }}>
+                          It's {nameOf(p, i)}'s
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                  {fig && !done && !jointIn && (
                     <span className="gd-figrow__source">
                       <Segmented
                         size="sm"
@@ -147,7 +163,7 @@ export function FiguresPane({ item, plan, update, today, material, parking, onDo
                           {OPEN_WHERE[c.where.page]}
                         </a>
                       )}
-                      {fig && (
+                      {fig && !jointIn && (
                         <button
                           type="button"
                           className="btn btn--line btn--sm"

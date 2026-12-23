@@ -416,7 +416,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       </div>
                       {covered < 0.995 && (
                         <p className="ge-tierhead__why">
-                          {priority === "need" ? "The money runs out before every need is met." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, in the order below.`}{" "}
+                          {priority === "need" ? "The money runs out before every need is met." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, starting with the last one listed.`}{" "}
                           <a className="link" href="#/decide">
                             See what would fund {covered <= 0.005 ? "them" : "the rest"}
                           </a>

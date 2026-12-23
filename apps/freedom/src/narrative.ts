@@ -1,4 +1,4 @@
-import { yearOfMonth, type Funding, type MarketPick, type Month, type OnPlan, type Result, type YearRow } from "@kumiren/engine";
+import { yearOfMonth, type Funding, type MarketPick, type Month, type OnPlan, type Result, type PlanYearRow } from "@kumiren/engine";
 import { chancePercent, estimate, fundedPercent, monthLabelLong, percent } from "@kumiren/engine/format";
 import { define } from "./glossary";
 import type { Plan } from "@kumiren/engine/plan";
@@ -47,7 +47,7 @@ export function assumptionsName(plan: Plan): string {
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** "A, B and 3 more": at most `limit` names. */
-const named = (names: string[], limit: number) => (names.length <= limit ? listed(names) : `${names.slice(0, limit - 1).join(", ")} and ${names.length - limit + 1} more`);
+export const named = (names: string[], limit: number) => (names.length <= limit ? listed(names) : `${names.slice(0, limit - 1).join(", ")} and ${names.length - limit + 1} more`);
 
 const nameOfFunding = (f: Funding) => (f.kind === "leave" ? "what you leave" : f.name.trim() || "an unnamed goal");
 
@@ -233,8 +233,9 @@ export function betterSegments(r: Result): Segment[] {
 export function worseCuts(r: Result): { month: Month; line: string } | null {
   const m = r.odds.markets;
   if (!m || m.worse.cutsFrom === null) return null;
-  const when = `In a worse market, cutting starts in ${monthLabelLong(m.worse.cutsFrom)}.`;
-  if (m.worse.needs || m.worse.needsFrom === null) return { month: m.worse.cutsFrom, line: `${when} ${changes(m.worse, r.onPlan)}`.trim() };
+  // The date is when paying for everything first fails; which goals go is worked out over the whole plan, so they don't "start" then.
+  const when = `In a worse market, paying for everything you want would first fall short in ${monthLabelLong(m.worse.cutsFrom)}.`;
+  if (m.worse.needs || m.worse.needsFrom === null) return { month: m.worse.cutsFrom, line: `${when} ${changes(m.worse, r.onPlan).replace(/^Cut: /, "What it can't pay for in full: ")}`.trim() };
   const needsFrom = m.worse.needsFrom === m.worse.cutsFrom ? " Built-in costs and needs fall short from then." : ` Everything beyond built-in costs and needs goes, and those fall short from ${monthLabelLong(m.worse.needsFrom)}.`;
   return { month: m.worse.cutsFrom, line: `${when}${needsFrom}` };
 }
@@ -247,10 +248,11 @@ export function warningSentence(r: Result): string | null {
   const m = r.odds.markets;
   if (!m) return null;
   const c = m.warning.callout;
-  if (!c) return "A worse market never pulls your nest egg far enough under your plan to warn about.";
+  if (!c) return "No single year gives a clear early warning on this plan. Kumiren compares your nest egg with the plan at each check-in.";
   const free = yearOfMonth(r.timeline.freedom);
   const gap = c.year - free;
-  const when = r.timeline.freedom <= r.timeline.start ? ", two years from now" : gap > 0 ? `, ${gap === 1 ? "a year" : `${gap} years`} into freedom` : "";
+  const away = c.year - yearOfMonth(r.timeline.start);
+  const when = r.timeline.freedom <= r.timeline.start ? `, ${COUNT_WORD[away] ?? away} years from now` : gap > 0 ? `, ${gap === 1 ? "a year" : `${gap} years`} into freedom` : "";
   return `If the nest egg is under ${estimate(c.amount)} in ${c.year}${when}, you're tracking a worse market. Kumiren checks this at each check-in.`;
 }
 
@@ -287,7 +289,7 @@ export function movesTitle(n: number): string {
 }
 
 /** One line of commentary for a year in the year-by-year view. */
-export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Result): string {
+export function yearCommentary(row: PlanYearRow, prev: PlanYearRow | undefined, r: Result): string {
   const parts: string[] = [];
   const kinds = new Set(row.events.map((e) => e.kind));
   if (row.phase === "saving") {
@@ -299,13 +301,13 @@ export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Resul
   } else if (row.phase === "transition") {
     parts.push(row.withdrawals < 0 ? `Freedom begins. Income covers every goal; ${estimate(-row.withdrawals)} goes back into savings.` : `Freedom begins. ${estimate(row.withdrawals)} withdrawn this year for ${estimate(row.goalSpending)} of goals.`);
   } else if (row.endBalance <= 0) {
-    parts.push(`Goals of ${estimate(row.goalSpending)} with ${row.income > 0 ? `${estimate(row.income)} of income` : "no income"} and nothing left to draw on.`);
+    parts.push(`Costs of ${estimate(row.goalSpending)} with ${row.income > 0 ? `${estimate(row.income)} of income` : "no income"} and nothing left to draw on.`);
   } else {
     const covered = row.goalSpending > 0 ? Math.min(1, row.income / row.goalSpending) : 0;
     parts.push(
       row.withdrawals < 0
         ? `Income covers every goal; ${estimate(-row.withdrawals)} goes back into savings.`
-        : `Draw ${estimate(row.withdrawals)}${covered > 0 ? `; income covers ${percent(covered)} of goals` : ""}.`,
+        : `Draw ${estimate(row.withdrawals)}${covered > 0 ? `; income covers ${percent(covered)} of the year's costs` : ""}.`,
     );
   }
   if (kinds.has("sale")) {
@@ -314,6 +316,9 @@ export function yearCommentary(row: YearRow, prev: YearRow | undefined, r: Resul
     parts.push(net > 0 ? `A sale brings ${estimate(net)} into savings after costs, loans and tax.` : "A sale clears what's owed on it.");
   }
   if (kinds.has("purchase")) parts.push("A large one-time cost lands this year.");
-  if (kinds.has("depletion") && r.depletion !== null) parts.push("On the steady path the money runs out here.");
+  if (row.withdrawals > 0 && row.tax > 20_000 && row.tax > row.withdrawals * 0.25) parts.push(`About ${estimate(row.tax)} of it is tax.`);
+  if (kinds.has("depletion")) parts.push("On your plan the money runs out here.");
+  // Only between whole years: the first year holds only the months left in it.
+  if (prev?.phase === "freedom" && prev.year > yearOfMonth(r.timeline.start) && row.builtIn > prev.builtIn * 1.5 && row.builtIn - prev.builtIn > 10_000) parts.push(`Built-in costs, such as health and long-term care, rise to ${estimate(row.builtIn)} from ${estimate(prev.builtIn)}.`);
   return parts.join(" ");
 }
