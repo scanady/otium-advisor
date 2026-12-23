@@ -11,7 +11,7 @@ export function MattersFields(props: PlanProps) {
   const { doc, update, view } = props;
   const { s, plan } = view;
   const name = namer(doc);
-  const candidates = keepable(s.things);
+  const candidates = keepable([...s.things, ...s.planned]);
   const children = doc.estate.relatives.some((r) => r.relation === "child");
   return (
     <>
@@ -61,6 +61,7 @@ export function MattersFields(props: PlanProps) {
               {candidates.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
+                  {s.planned.includes(t) ? " (planned)" : ""}
                 </option>
               ))}
             </select>

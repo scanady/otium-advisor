@@ -148,7 +148,7 @@ function Settings({ files }: { files: string[] }) {
           <p className="settings__title">Settings</p>
           <Appearance />
           <p className="es-note">
-            Saved as <code>{files[0]}</code> and <code>{files[1]}</code> in the Kumiren folder, on this computer. Your freedom plan uses the first one too. A copy of each is kept in the backups folder beside them every time the app starts.
+            Saved as <code>{files[0]}</code> and <code>{files[1]}</code> in the Kumiren folder, on this computer. Your freedom plan uses the first one too. Estate reads that plan to work out what a death would do to it, and never changes it. A copy of each is kept in the backups folder beside them every time the app starts.
           </p>
         </div>
       )}
@@ -251,7 +251,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   }, [unready, page]);
 
   const things = useMemo(() => thingsIn(doc, today), [doc, today]);
-  const view = useMemo(() => viewOf(doc, today), [doc, today]);
+  const view = useMemo(() => viewOf(doc, today, opened.freedom), [doc, today, opened]);
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.

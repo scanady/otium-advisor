@@ -1,6 +1,7 @@
 import type { Rule } from "@kumiren/engine/estate";
 import { advise, roleOf, rolesFor, termsFor, type Advice, type RoleInfo, type Term } from "@kumiren/engine/estateAdvice";
 import { COMPANY, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
+import type { Raw } from "@kumiren/engine/household";
 import { namer, type PageProps, type Update } from "./model";
 import type { Doc } from "./store";
 
@@ -25,8 +26,8 @@ export interface PlanProps extends PageProps {
   view: View;
 }
 
-export function viewOf(doc: Doc, today: Date): View {
-  const s = situationOf(doc.household, doc.estate, today.getFullYear());
+export function viewOf(doc: Doc, today: Date, freedom: Raw | null): View {
+  const s = situationOf(doc.household, doc.estate, today.getFullYear(), freedom, today);
   const { plan } = doc.estate;
   const advice = advise(s, doc.estate);
   const design = plan.design ?? advice?.design ?? "will";

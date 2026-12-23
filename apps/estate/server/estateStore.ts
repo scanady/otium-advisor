@@ -15,14 +15,14 @@ const isEstate = (v: unknown): v is Raw => isRaw(v) && v.version === 1 && Array.
 
 /**
  * Serves /api/estate from the Kumiren folder: GET and PUT the estate together with the household's facts it rests on,
- * which it shares with the freedom app. A save says which revision of the two it was based on (If-Match) and is refused
+ * which it shares with the freedom app. GET adds the freedom plan itself, to read and never to save. A save says which revision of the two it was based on (If-Match) and is refused
  * with 409 when either has changed since, in this app or the other. `folder` is what the reply names the files from.
  */
 export function estateStore(files: PlanFiles, folder: string): Plugin {
   const named = [files.household, files.estate].map((file) => path.relative(folder, file).split(path.sep).join("/"));
 
   const read = async () => {
-    const [{ household, planned }, text] = await Promise.all([files.readHousehold(), files.readEstate()]);
+    const [{ household, freedom, planned }, text] = await Promise.all([files.readHousehold(), files.readEstate()]);
     let estate: unknown = null;
     try {
       estate = text === null ? null : JSON.parse(text);
@@ -30,7 +30,7 @@ export function estateStore(files: PlanFiles, folder: string): Plugin {
       throw new Error("estate.json can't be read, so it wasn't opened or changed. Put one of the copies in the backups folder in its place, named estate.json.");
     }
     if (isRaw(estate) && estate.version !== 1) throw new Error("estate.json was saved by a different version of Kumiren, so it wasn't opened or changed.");
-    return { household, planned, estate };
+    return { household, freedom, planned, estate };
   };
   const revision = ({ household, estate }: { household: unknown; estate: unknown }) => revisionOf(household === null && estate === null ? null : JSON.stringify([household, estate]));
 

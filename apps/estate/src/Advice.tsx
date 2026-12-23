@@ -51,7 +51,7 @@ export function Advice(props: PlanProps) {
       <section className="sec" aria-label="Next to the alternatives">
         <h2 className="sec__title">Next to the alternatives</h2>
         <p className="es-note">
-          The same life on each, assuming {age(life.first, life.y1)}
+          The same life on each{s.money?.own ? ", from your freedom plan" : ""}, assuming {age(life.first, life.y1)}
           {other ? `, then ${age(other.id, life.y2)}` : ""}.{" "}
           <a className="link" href="#/try">
             Try another life

@@ -70,12 +70,12 @@ A companion app (`apps/estate`) for the same people, and for anyone who wants on
 
 - **It advises first.** From what the money should do once they're gone, and who and what they have, it suggests wills, a living trust that finishes or one that carries on: why, beside the alternatives, and what would change its mind. Telling someone they don't need a trust is a good result.
 - **The plan is one thing they can see and change:** how it works at each moment, what goes in, who runs it, and its terms. Every part starts with a suggestion. A choice against one is allowed, and goes in the attorney's brief.
-- **It can be tried on a life:** lifespans, spending, a new marriage, a divorce, years of care, with the same life on all three kinds of plan.
+- **It can be tried on a life:** lifespans, spending, a new marriage, a divorce, years of care, with the same life on all three kinds of plan. Beside a finished freedom plan it runs that plan's own projection, so it says how funded whoever is left would be, and what a gift at the first death would cost them. Without one, simpler figures stand in.
 - **It ends in something to do:** a list in order, a brief for the attorney, a page for each person named, a letter, and a yearly look.
 - **What is signed today stays apart from what they want.** There, no will is "state law decides" and no answer is "you haven't said yet".
 - **The advice is rules, written down with sources** in the [estate playbook](docs/estate-playbook.md). No model writes it. No attorney has reviewed it yet.
-- It shares the household's facts with the freedom app and changes nothing else in the plan. What it knows about people and wishes stays in its own file, outside assistant access.
-- It is planning help. It doesn't draft documents, work out what state law would do, or price a gift against the freedom plan.
+- It shares the household's facts with the freedom app, reads the rest of the plan, and changes none of it. What it knows about people and wishes stays in its own file, outside assistant access.
+- It is planning help. It doesn't draft documents or work out what state law would do.
 
 ## Evidence on Hand
 

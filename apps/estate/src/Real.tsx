@@ -216,6 +216,7 @@ function Brief(props: PlanProps) {
           </li>
         ))}
       </ul>
+      {s.planned.length > 0 && <p>Planned, not bought yet: {listed(s.planned.map((t) => `${t.called}, about ${estimate(t.value)}${trust ? ` (${placeOf(t, s, doc.estate).label.toLowerCase()})` : ""}`))}.</p>}
       <p>
         Signed today:{" "}
         {listed(s.people.map((p) => { const d = willOf(doc.estate, p.id).document; return `${p.name}, ${d === null ? "not said" : d === "none" ? "nothing" : d === "will" ? "a will" : "a living trust"}`; }))}.
