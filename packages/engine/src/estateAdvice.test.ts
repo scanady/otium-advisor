@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyEstate, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
-import { deathsOf, dueOn, guideAfter, LAST } from "./estateAfter.ts";
+import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
 import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
 import { compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan } from "./estatePlan.ts";
@@ -350,6 +350,26 @@ describe("after a death", () => {
     const other = steps(keep, "long", "sam", family, couple({ state: "OH" }));
     expect(other.all.will.due).toBeUndefined();
     expect(other.all).not.toHaveProperty("rights");
+  });
+
+  it("asks who to call and where things are, about what this plan holds and who it names", () => {
+    const asks = (h: Household, d: Design) => { const e = estate(keep, family); return startAsks(situationOf(h, e, YEAR), e, d); };
+    const all = asks(couple(), "long");
+    expect(all[0].asks.map((a) => a.id)).toEqual(["call", "attorney", "originals"]);
+    expect(all[1].asks.find((a) => a.id === "job:Dana")).toMatchObject({ label: "Dana", kind: "phone" });
+    expect(all[2].asks.map((a) => a.id)).toEqual(expect.arrayContaining(["policies", "deeds"]));
+    const bare = asks(couple({ assets: [], policies: [] }), "will");
+    expect(bare[2].asks.map((a) => a.id)).not.toEqual(expect.arrayContaining(["policies"]));
+    expect(bare[2].asks.map((a) => a.id)).not.toContain("deeds");
+    // Someone already named needs only a number; a number alone doesn't say who the attorney is.
+    expect(answered(all[1].asks.find((a) => a.id === "job:Dana")!, { "job:Dana": { what: "", phone: "555" } })).toBe(true);
+    expect(answered(all[0].asks[1], { attorney: { what: " ", phone: "555" } })).toBe(false);
+  });
+
+  it("keeps the answers, and drops the number of someone no longer listed", () => {
+    const start = { attorney: { what: "Pat Lee", phone: "555" }, "job:Dana": { what: "", phone: "556" }, "job:Gone": { what: "", phone: "557" }, tax: { what: "", phone: "" }, money: "x" };
+    const saved = normalizeEstate({ ...estate(), plan: { ...emptyEstatePlan(), start } }, couple());
+    expect(saved.plan.start).toEqual({ attorney: { what: "Pat Lee", phone: "555" }, "job:Dana": { what: "", phone: "556" } });
   });
 
   it("reads as written for every household", () => {

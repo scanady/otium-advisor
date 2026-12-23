@@ -235,6 +235,8 @@
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 550;
+  gap: 5px;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -1422,11 +1424,114 @@ a.es-box:hover {
   color: var(--amber);
 }
 
+.es-details {
+  max-width: 48rem;
+}
+
+.es-details__group {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.es-lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.es-lines > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.es-line {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: 2px 20px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.es-line b {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.es-line b[data-empty="true"],
+.es-line:hover b {
+  color: var(--primary-ink);
+}
+
+.es-ask {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+}
+
+.es-ask .btn {
+  justify-self: start;
+}
+
+.es-ask__fields {
+  display: grid;
+  gap: 8px;
+}
+
+.es-ask__fields[data-kind="person"] {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+@media (max-width: 860px) {
+  .es-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.es-start-list + .link {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.es-start-list {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.es-start-list dt {
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+.es-start-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.es-start-list dd[data-empty="true"] {
+  color: var(--grey);
+  font-weight: 400;
+}
+
+.es-print-only {
+  display: none;
+}
+
 .es-app textarea.es-papers {
   padding: 10px 12px;
   max-width: none;
-  min-height: 10rem;
-  margin: 10px 0 14px;
   field-sizing: content;
 }
 
@@ -1436,9 +1541,21 @@ a.es-box:hover {
 }
 
 @media print {
-  .es-app .es-letter__box,
-  .es-app .es-papers {
+  .es-app .es-letter__box {
     display: none;
+  }
+
+  .es-print-only {
+    display: block;
+  }
+
+  .es-start-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .es-start-list dd[data-empty="true"] {
+    min-height: 28px;
+    border-bottom: 1px solid var(--line);
   }
 
   /* Who to call comes before what to do. */

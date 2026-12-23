@@ -44,7 +44,9 @@ export interface EstatePlan {
   agreed: string[];
   /** To-dos done, by id. */
   done: string[];
-  /** Where the papers are and who to call, for whoever has to find them. */
+  /** Who to call and where things are, by question (see startAsks): a name or a place, and a phone number. */
+  start: Record<string, { what: string; phone: string }>;
+  /** Anything else whoever is left would need to know. */
   papers: string;
   /** When someone died (YYYY-MM-DD), by person, or "last" once nobody is left: only for the dates in the guide. */
   died: Record<string, string>;
@@ -54,7 +56,7 @@ export interface EstatePlan {
   reviewed: string | null;
 }
 
-export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], papers: "", died: {}, letter: "", reviewed: null });
+export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], start: {}, papers: "", died: {}, letter: "", reviewed: null });
 
 /** Someone who shares it in the end. */
 export interface Heir {
@@ -243,6 +245,11 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
     terms: by(splitJoin(p.terms), (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
     agreed: strings(p.agreed),
     done: strings(p.done),
+    start: by(p.start, (k) => !k.startsWith("job:") || known.relatives.has(k.slice(4)), (v) => {
+      const text = (x: unknown) => (typeof x === "string" ? x : "");
+      const kept = isObject(v) ? { what: text(v.what), phone: text(v.phone) } : null;
+      return kept && (kept.what || kept.phone) ? kept : null;
+    }),
     papers: typeof p.papers === "string" ? p.papers : "",
     died: by(p.died, (k) => k === "last" || known.people.has(k), (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null)),
     letter: typeof p.letter === "string" ? p.letter : "",

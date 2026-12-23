@@ -3,6 +3,7 @@ import { dateLong } from "@kumiren/engine/format";
 import { listed } from "./model";
 import { Head, NotYet } from "./parts";
 import { PrintIt } from "./Real";
+import { DetailsCard } from "./Details";
 import { setPlan, type PlanProps } from "./view";
 
 /** What to do after a death: written to whoever will be doing it, to print now or tick off then. */
@@ -80,13 +81,9 @@ export function After({ view, doc, update, today, at }: PlanProps & { at: string
           ))}
         </section>
         <div className="stack es-after__side">
-          <section className="sec" aria-label="Where to start">
-            <h2 className="sec__title">
-              <label htmlFor="es-papers">Where the papers are, and who to call</label>
-            </h2>
-            <p className="es-note no-print">The one part only you can write. The attorney, the accountant, a friend, where the originals are kept, who has a key. No passwords: it will be printed.</p>
-            <textarea id="es-papers" className="text-input es-papers" rows={7} value={plan.papers} placeholder={"Originals: the grey box in the study\nAttorney: name, phone\nCall first: name, phone"} onChange={(e) => setPlan(update, { papers: e.target.value })} />
-            <p className="es-letter__print">{plan.papers || "\n\n\n\n"}</p>
+          <section className="sec" aria-label="Who to call, and where things are">
+            <h2 className="sec__title">Who to call, and where things are</h2>
+            <DetailsCard view={view} doc={doc} />
             <PrintIt />
           </section>
           <section className="sec no-print" aria-label="If this has happened">
