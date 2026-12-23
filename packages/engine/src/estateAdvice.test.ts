@@ -104,10 +104,17 @@ describe("what goes in, who runs it and the terms", () => {
   it("asks only the terms the plan needs", () => {
     const ids = (d: Design, plan: Partial<EstatePlan> = {}, h = couple()) => { const e = estate(plan); return termsFor(situationOf(h, e, YEAR), e, d).map((t) => t.id); };
     expect(ids("will")).toEqual([]);
-    expect(ids("long", keep)).toEqual(["first", "gift", "purpose", "pay", "join", "keepFor", "sell", "proceeds", "child", "end", "fix"]);
-    expect(ids("stage")).toEqual(["first", "gift", "purpose", "ages", "child", "fix"]);
+    expect(ids("long", keep)).toEqual(["first", "gift", "pay", "extra", "purpose", "invest", "replace", "keepFor", "sell", "proceeds", "child", "end", "fix"]);
+    expect(ids("stage")).toEqual(["first", "gift", "ages", "purpose", "child", "fix"]);
     expect(ids("long", { ...keep, places: { "asset:retreat": "out" } })).not.toContain("sell");
     expect(ids("stage", {}, couple({ people: [couple().people[0]] }))).not.toContain("gift");
+  });
+
+  it("lets them say nothing about what it's for, unless someone decides their own payments", () => {
+    const purpose = (d: Design, terms: EstatePlan["terms"] = {}) => { const e = estate({ terms }); return termsFor(situationOf(couple(), e, YEAR), e, d).find((t) => t.id === "purpose"); };
+    expect(purpose("long")!.suggested).toBe("open");
+    expect(purpose("stage")!.suggested).toBe("hems");
+    expect(purpose("long", { extra: "own" })).toBeUndefined();
   });
 
   it("keeps a figure tried on What if as one of the choices", () => {
@@ -159,6 +166,13 @@ describe("a life on each plan", () => {
     expect(run(couple(), estate(), "stage", { ...still, y1: 0, y2: 0 }).inTrust).toBeGreaterThan(0);
   });
 
+  it("counts a trust someone can empty as theirs, and one that only pays on request like any other", () => {
+    const split = { ...still, split: true };
+    const alone = run(couple(), estate({ terms: { extra: "alone" } }), "long", split);
+    expect(alone.lostSplit).toBeGreaterThan(0);
+    expect(run(couple(), estate({ terms: { pay: "none" } }), "long")).toEqual(run(couple(), estate(), "long"));
+  });
+
   it("holds the share of someone on benefits in every trust, and hands a charity its share at once", () => {
     const e = estate({}, [rel("Kit", "child", 40, { benefits: true }), rel("Fund", "charity", null)]);
     const r = run(couple(), { ...e, plan: { ...e.plan, heirs: { first: ["Kit", "Fund"], firstShares: [75, 25], backup: [] } } }, "stage", { ...still, y1: 0, y2: 0 });
@@ -206,6 +220,13 @@ describe("a saved plan", () => {
     const gone = normalizeEstate(estate(plan, [rel("Maya", "child", 27)]), couple({ assets: [] })).plan;
     expect(gone).toMatchObject({ heirs: { first: ["Maya"], backup: [] }, keep: null, places: {}, roles: { next: COMPANY } });
     expect(gone.heirs).not.toHaveProperty("firstShares");
+  });
+
+  it("keeps an earlier answer about who controls a share, as the two answers it became", () => {
+    const terms = (old: Record<string, string>) => normalizeEstate({ ...estate(), plan: { terms: old } }, couple()).plan.terms;
+    expect(terms({ join: "never", purpose: "any" })).toEqual({ extra: "ask", invest: "trustee", purpose: "open" });
+    expect(terms({ join: "alone", pay: "3" })).toEqual({ extra: "alone", invest: "them", pay: "3" });
+    expect(terms({ join: "30" })).toEqual({});
   });
 
   it("reads nonsense as nothing said", () => {

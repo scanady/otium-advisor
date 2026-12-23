@@ -1,5 +1,5 @@
 import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
-import type { Term } from "@kumiren/engine/estateAdvice";
+import type { Term, TermGroup } from "@kumiren/engine/estateAdvice";
 import { live, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
 import { Field, NumberField } from "@kumiren/ui/fields";
@@ -13,11 +13,14 @@ import { agree, cap, setPlan, type PlanProps } from "./view";
 function effectOf(t: Term, value: string, { view, doc }: PlanProps): string | undefined {
   const { s, design } = view;
   if (t.id !== "gift" && t.id !== "keepFor" && t.id !== "pay") return undefined;
+  if (t.id === "pay" && value === "none") return "Our figures assume what they ask for comes to about 4% a year.";
   const r = live(s, doc.estate, design, usualLife(s), { [t.id]: Number(value) });
   if (t.id === "gift") return `${r.gift > 0 ? `About ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of savings." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
   if (t.id === "keepFor") return r.fund > 0 ? `Takes about ${estimate(r.fund)}.` : "Takes nothing.";
   return `About ${estimate(r.passed * (Number(value) / 100))} a year between them. ${estimate(r.atEnd)} is left 30 years later.`;
 }
+
+const GROUPS: { id: TermGroup }[] = [{ id: "first" }, { id: "shares" }, { id: "place" }, { id: "later" }];
 
 /** The instructions someone will follow when they can't be asked. */
 export function Terms(props: PlanProps & { at: string | null }) {
@@ -71,8 +74,12 @@ export function Terms(props: PlanProps & { at: string | null }) {
       <Head title="The terms">The instructions someone will follow when you can't be asked. We've filled in what we'd suggest.</Head>
       <div className="es-split">
         <section className="sec" aria-label="Each term">
+          {GROUPS.map((g) => ({ ...g, terms: terms.filter((t) => t.group === g.id) })).filter((g) => g.terms.length > 0).map((g) => (
+          <div key={g.id} className="es-group">
+          <h2 className="es-block__title">{g.id === "first" ? "When the first of you dies" : g.id === "shares" ? (s.heirs.length > 1 ? (design === "long" ? "Each person's trust" : "Each person's share") : "What they get") : g.id === "place" ? cap(s.place?.label ?? "") : "Later on"}</h2>
+          {g.id === "shares" && design === "long" && <p className="es-note">Whoever runs a trust is called the trustee. It's really separate jobs: paying people, investing the money and doing the paperwork. You can give {listed(s.heirs.map((h) => h.name))} some of them and still keep it protected.</p>}
           <ul className="es-rows">
-            {terms.map((t) => {
+            {g.terms.map((t) => {
               const now = termOf(t, doc.estate);
               const isOpen = open === t.id;
               return (
@@ -100,6 +107,8 @@ export function Terms(props: PlanProps & { at: string | null }) {
               );
             })}
           </ul>
+          </div>
+          ))}
           {design === "stage" && grown.length > 0 && grown.every((h) => h.age! + life.y2 >= last) && (
             <p className="es-callout">
               <b>Worth knowing:</b> if you live a long life, {listed(grown.map((h) => `${h.name} would be ${h.age! + life.y2}`))} by then. The ages above would be long past, and they'd own it all on the first day. To protect it then too, look at{" "}

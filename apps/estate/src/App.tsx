@@ -1,4 +1,5 @@
 import { toSettle } from "@kumiren/engine/estate";
+import { todosFor } from "@kumiren/engine/estateNext";
 import { count } from "@kumiren/engine/format";
 import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
@@ -250,6 +251,15 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const things = useMemo(() => thingsIn(doc, today), [doc, today]);
   const view = useMemo(() => viewOf(doc, today), [doc, today]);
   const props: PlanProps = { doc, update, today, things, planned, view };
+  const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
+  // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
+  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : view.plan.agreed.includes(id));
+  const was = useRef(page);
+  useEffect(() => {
+    const left = was.current;
+    was.current = page;
+    if ((left === "plan" || left === "try") && left !== page && latest.current.estate.plan.design !== null && !latest.current.estate.plan.agreed.includes(left)) update((d) => ({ ...d, estate: { ...d.estate, plan: { ...d.estate.plan, agreed: [...d.estate.plan.agreed, left] } } }));
+  }, [page, update]);
   const named = (p: Page) => (!view.trust && p.will ? p.will : p.label);
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page));
   const open = useMemo(() => (fresh ? 0 : toSettle(things, doc.household, doc.estate, today.getFullYear()).length), [fresh, things, doc, today]);
@@ -291,7 +301,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
                                 {count}
                               </span>
                             )}
-                            {view.plan.agreed.includes(p.id) && <Check className="es-agreed" size={16} strokeWidth={2.6} aria-label="Gone through" />}
+                            {gone(p.id) && <Check className="es-agreed" size={16} strokeWidth={2.6} aria-label="Gone through" />}
                           </span>
                           <span className="nav__label">{named(p)}</span>
                           <span className="es-short">{g.short}</span>

@@ -178,13 +178,12 @@ export interface PlaceOption {
 /** Where a thing could go in a plan with a trust, the suggestion first. */
 export function placesFor(t: PlanThing, s: Situation): PlaceOption[] {
   const joint = t.owners.length > 1;
-  const owner = s.people.find((p) => p.id === t.owners[0]);
   const other = s.people.find((p) => !t.owners.includes(p.id));
   const taxed = t.taxed === "no" ? "Taking it out to move it ends its tax-free growth for good." : `Taking it out to move it makes the whole ${estimate(t.value)} taxable at once.`;
   switch (t.sort) {
     case "retirement":
       return [
-        { place: "form", label: other ? `${other.name} first, then the trust` : "The trust, by form", why: `Stays in ${other ? `${owner?.name}'s` : "your"} name. ${other && s.married ? `${other.name} can treat it as their own. ` : ""}The trust is ${other ? "the backup" : "named on the form"}, so your rules cover it${other ? " after you both" : ""}.` },
+        { place: "form", label: other ? `${other.name} first, then the trust` : "The trust, by form", why: other ? `Stays in its owner's name.${s.married ? " Whoever is left can treat it as their own." : ""} The trust is the backup, so your rules cover it after you both.` : "Stays in your name. The form names the trust, so your rules cover it." },
         { place: "in", label: "Move it in now", why: `Don't. ${taxed}`, warn: true },
       ];
     case "policy":
@@ -292,8 +291,11 @@ export interface TermOption {
   /** What the trust would say. */
   says: string;
 }
+/** What a term is about; they are shown together. */
+export type TermGroup = "first" | "shares" | "place" | "later";
 export interface Term {
   id: TermId;
+  group: TermGroup;
   title: string;
   question: string;
   options: TermOption[];
@@ -316,13 +318,14 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
   const set = estate.plan.terms;
   const names = heirWords(s);
   const many = s.heirs.length > 1;
-  const share = many ? "each person's share" : "it";
+  // Deciding your own payments is only protected within set purposes, so what it is for isn't a question then.
+  const extra = set.extra === "own" || set.extra === "alone" ? set.extra : "ask";
   const kept = s.place !== null && placeOf(s.place, s, estate).place === "in" ? s.place : null;
   const cost = estimate(s.upkeep);
   const all: (Term | null)[] = [
     s.two
       ? {
-          id: "first", title: "When the first of you dies", question: "What does whoever is left get from the locked part?", suggested: "income",
+          id: "first", group: "first", title: "What whoever is left gets", question: "What does whoever is left get from the locked part?", suggested: "income",
           options: [
             { value: "income", label: "All the income, and more if they need it", why: `They live as they do now. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
             { value: "all", label: "Everything, with no strings", why: "Then nothing is locked. A new husband or wife, or a new will, could change where it goes.", warn: true, says: "Give whoever is left everything, free of the trust." },
@@ -331,7 +334,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     s.two
       ? {
-          id: "gift", title: "Something for the family at the first death", question: `Does ${names} get anything while one of you is still living?`, suggested: "0",
+          id: "gift", group: "first", title: "Something for the family at the first death", question: `Does ${names} get anything while one of you is still living?`, suggested: "0",
           options: own(
             [
               { value: "0", label: "Nothing yet", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
@@ -343,29 +346,22 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
           ),
         }
       : null,
-    {
-      id: "purpose", title: "What it can pay for", question: "What may it be used for while it's held?", suggested: "hems",
-      options: [
-        { value: "hems", label: "Health, school, a home and living costs", why: "The usual wording. Clear enough to use, tight enough to protect it.", says: "Pay for health, education, a home and support." },
-        { value: "any", label: "Anything an independent trustee agrees to", why: "The strongest protection and the most flexible, but everything rests on that person.", says: "Pay for whatever an independent trustee thinks is wise." },
-        { value: "list", label: "Only a list you write", why: "Life never matches the list.", warn: true, says: "Pay only for what is on our list." },
-      ],
-    },
     long
       ? {
-          id: "pay", title: "How much each year", question: "How much may be paid out each year?", suggested: "4",
+          id: "pay", group: "shares", title: many ? "What each person is paid every year" : `What ${names} is paid every year`, question: "A regular payment from their trust, theirs to spend on anything. How much?", suggested: "4",
           options: own(
             [
-              { value: "4", label: "About 4%", why: "A real help each year, and still there for decades.", says: `Aim to pay out about 4% of ${share} a year, and more for a real need.` },
-              { value: "3", label: "About 3%", why: "Likely to outlast them, for their children.", says: `Aim to pay out about 3% of ${share} a year, and more for a real need.` },
-              { value: "6", label: "About 6%", why: "More now. It shrinks steadily.", warn: true, says: `Aim to pay out about 6% of ${share} a year, and more for a real need.` },
+              { value: "4", label: "About 4% of it", why: "A real help each year, and still there for decades.", says: `Pay each person about 4% of their share every year.` },
+              { value: "3", label: "About 3% of it", why: "Likely to outlast them, for their children.", says: `Pay each person about 3% of their share every year.` },
+              { value: "6", label: "About 6% of it", why: "More now. It shrinks steadily.", warn: true, says: `Pay each person about 6% of their share every year.` },
+              { value: "none", label: "Nothing regular", why: "They're only paid when they want something. Most flexible, and it can keep growing.", says: "Make no regular payment. Pay each person when they ask." },
             ],
             set.pay,
-            (n) => ({ label: `About ${n}%`, says: `Aim to pay out about ${n}% of ${share} a year, and more for a real need.` }),
+            (n) => ({ label: `About ${n}% of it`, says: `Pay each person about ${n}% of their share every year.` }),
           ),
         }
       : {
-          id: "ages", title: "When they own it outright", question: "At what ages is it handed over?", suggested: "25,30,35",
+          id: "ages", group: "shares", title: "When they own it outright", question: "At what ages is it handed over?", suggested: "25,30,35",
           options: [
             { value: "25,30,35", label: "A third at 25, 30 and 35", why: "A mistake costs a part, not all of it.", says: "Hand over a third at 25, half of the rest at 30, and what is left at 35." },
             { value: "30,35,40", label: "A third at 30, 35 and 40", why: "More time, and more years of cost.", says: "Hand over a third at 30, half of the rest at 35, and what is left at 40." },
@@ -374,17 +370,47 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
         },
     long
       ? {
-          id: "join", title: many ? "Who controls each person's share" : "Who controls it", question: `How much say ${many ? `do ${names}` : `does ${names}`} have?`, suggested: "30",
+          id: "extra", group: "shares", title: "When they want more than that", question: "A car, a business, a hard year. Who says yes to money beyond the regular payment?", suggested: "ask",
           options: [
-            { value: "30", label: "They join at 30, beside someone independent", why: "They help run their own share. The independent one decides anything out of the ordinary, which helps keep it protected.", says: "From 30, each person helps run their own share, beside an independent trustee." },
-            { value: "never", label: "Someone else always decides", why: "Strong, but they may resent asking at 55.", warn: true, says: "An independent trustee decides, always." },
-            { value: "alone", label: "They run it alone", why: "Comfortable, but a court may treat it as simply theirs.", warn: true, says: "Each person runs their own share alone." },
+            { value: "ask", label: "They ask, and someone independent agrees", why: "They don't have to justify it, and you can say the answer should usually be yes. The strongest protection, because nobody can force a payment.", says: "Pay more when they ask and an independent trustee agrees. We'd like the answer to be yes unless it would harm them." },
+            { value: "own", label: "They decide, for health, school, a home and living costs", why: "Nobody to ask. The law protects it only while they keep to those four, so anything else needs someone independent.", says: "Let each person pay themselves more for health, education, a home and support. Anything else needs an independent trustee." },
+            { value: "alone", label: "They decide, for any reason", why: "Then it is theirs in all but name, and a divorce or a lawsuit can probably reach it. If this is what you want, the trust that finishes does it with less cost.", warn: true, says: "Let each person take as much as they want, at any time." },
+          ],
+        }
+      : null,
+    !long || extra === "ask"
+      ? {
+          id: "purpose", group: "shares", title: "Whether you say what it's for", question: long ? "Do you want to say what extra money may be used for?" : "Until they own it, do you want to say what it may be used for?", suggested: long ? "open" : "hems",
+          options: [
+            { value: "open", label: "No. It's their money", why: long ? "They don't have to give a reason. It's just as protected, because someone independent still agrees each payment." : "Whoever runs it decides, with nothing from you to go on.", says: "Nobody has to say what the money is for." },
+            { value: "hems", label: "Health, school, a home and living costs", why: long ? "Gives whoever agrees it something to go on, but it can also be a reason to say no." : "Gives whoever runs it something to go on while they're young.", says: "Use it for health, education, a home and support." },
+            { value: "list", label: "Only a list you write", why: "Life never matches the list.", warn: true, says: "Pay only for what is on our list." },
+          ],
+        }
+      : null,
+    long
+      ? {
+          id: "invest", group: "shares", title: "Who decides how it's invested", question: "This is only about investing. It doesn't change what they're paid, or how protected it is.", suggested: "them",
+          options: [
+            { value: "them", label: "They do, from 30", why: "It's their future, and they can hire help. Whoever runs the trust does it until then.", says: "From 30, let each person decide how their own share is invested." },
+            { value: "adviser", label: "A professional adviser they can change", why: "No skill needed. Usually costs up to 1% a year more, which isn't in our figures.", says: "Have a professional adviser invest each share. Each person can change who that is." },
+            { value: "trustee", label: "Whoever runs the trust", why: "Simple while they're young. They have no say later.", says: "Whoever runs the trust decides how it is invested." },
+          ],
+        }
+      : null,
+    long
+      ? {
+          id: "replace", group: "shares", title: "Who can replace whoever runs it", question: "If the person or company in charge is slow, costly or unfair, who can change them?", suggested: "them",
+          options: [
+            { value: "them", label: "They can, for someone else independent", why: "They're never stuck with someone. The new one can't be family or someone who works for them, which is what keeps it protected.", says: "Let each person replace whoever runs their share, with someone who isn't related to them and doesn't work for them." },
+            { value: "protector", label: "Only the person you name to fix it", why: "Someone else judges whether the complaint is fair. See “Who can fix it later”.", says: "Only our protector can replace whoever runs a share." },
+            { value: "court", label: "Only a court", why: "Slow and costly, and it needs a reason.", warn: true, says: "Only a court can replace whoever runs a share." },
           ],
         }
       : null,
     kept
       ? {
-          id: "keepFor", title: `Money to keep ${kept.called} going`, question: `It costs about ${cost} a year. How long should the money set aside last?`, suggested: "30",
+          id: "keepFor", group: "place", title: `Money to keep ${kept.called} going`, question: `It costs about ${cost} a year. How long should the money set aside last?`, suggested: "30",
           options: own(
             [
               { value: "30", label: "About 30 years", why: "Long enough for one generation to settle into it.", says: `Set aside enough to run ${kept.called} for about 30 years.` },
@@ -398,7 +424,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     kept
       ? {
-          id: "sell", title: `When ${kept.called} can be sold`, question: "What would end it?", suggested: "unused",
+          id: "sell", group: "place", title: `When ${kept.called} can be sold`, question: "What would end it?", suggested: "unused",
           options: [
             { value: "unused", label: many ? "If all agree, or nobody uses it for three years" : "If they choose, or nobody uses it for three years", why: "It's kept for as long as it's loved, and not a day longer.", says: `Sell ${kept.called} if ${many ? "all of them agree" : "they choose to"}, or if nobody has used it for three years.` },
             { value: "all", label: many ? "Only if all agree" : "Only if they choose", why: many ? "One person can block it for good." : "Nothing prompts the question if it's going to ruin.", warn: true, says: `Sell ${kept.called} only if ${many ? "all of them agree" : "they choose to"}.` },
@@ -408,7 +434,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     kept
       ? {
-          id: "proceeds", title: "Where that money goes", question: `If ${kept.called} is sold, who gets the money?`, suggested: "family",
+          id: "proceeds", group: "place", title: "Where that money goes", question: `If ${kept.called} is sold, who gets the money?`, suggested: "family",
           options: [
             { value: "family", label: "The family, in the same shares", why: "It follows the rest.", says: "If it is sold, share the money the same way as the rest." },
             { value: "charity", label: "A cause you choose", why: "It ends as a gift in your name, and nobody gains by selling.", says: "If it is sold, give the money to the charity we name." },
@@ -417,7 +443,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
         }
       : null,
     {
-      id: "child", title: "If one of them has died", question: "Who gets the share of someone who died before you?", suggested: "branch",
+      id: "child", group: "later", title: "If one of them has died", question: "Who gets the share of someone who died before you?", suggested: "branch",
       options: [
         { value: "branch", label: "Their own children", why: "A grandchild is never left out by accident. With no children, it goes to the others.", says: "If someone has died, give their share to their children, or to the others if they had none." },
         { value: "others", label: "The others", why: "Their children get nothing.", warn: true, says: "If someone has died, share their part among the others, even if they had children." },
@@ -425,15 +451,16 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
     },
     long
       ? {
-          id: "end", title: "How it ends", question: "What happens when one of them dies?", suggested: "on",
+          id: "end", group: "later", title: "How it ends", question: "What happens when one of them dies?", suggested: "on",
           options: [
             { value: "on", label: "It carries on for their children", why: "It can close once it's too small to be worth running.", says: "When someone dies, carry on for their children. Close any trust too small to be worth running." },
+            { value: "choose", label: "They choose, in their own will", why: "They can leave it to family or a charity, in whatever shares they think right by then. The most say you can give them without losing the protection.", says: "Let each person say in their will which of our family, or which charity, gets what is left. If they don't, carry on for their children." },
             { value: "stop", label: "It's shared out and closed", why: "Their children get it outright.", says: "When someone dies, share what is left among their children and close it." },
           ],
         }
       : null,
     {
-      id: "fix", title: "Who can fix it later", question: "Laws and families change. Who may adjust it when you can't?", suggested: "protector",
+      id: "fix", group: "later", title: "Who can fix it later", question: "Laws and families change. Who may adjust it when you can't?", suggested: "protector",
       options: [
         { value: "protector", label: "Someone you name, within limits", why: "Often called a trust protector. They can replace the trustee and update the wording, but never change who benefits.", says: "Name a protector who can replace the trustee and update the wording, but not change who benefits." },
         { value: "court", label: "Only a court", why: "Slow and costly, and it may be 40 years from now.", warn: true, says: "Only a court can change it." },

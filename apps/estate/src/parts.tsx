@@ -68,7 +68,7 @@ export function SoFar({ view, doc }: PlanProps) {
         ["Holds now", estimate(inside)],
         ["Runs it", [s.two ? "You both" : "You", ...line].join(", then ")],
         ...(s.two ? [["First death", term("first")?.value === "income" ? "Whoever is left is looked after, and part of it is locked" : "Whoever is left gets everything"] as [string, string]] : []),
-        [s.two ? "After you both" : "After you", design === "long" ? `A trust each for ${heirs}, ${term("pay")?.label.toLowerCase()} a year` : `${cap(heirs)}: ${term("ages")?.label.toLowerCase()}`],
+        [s.two ? "After you both" : "After you", design === "long" ? `A trust each for ${heirs}, paid ${term("pay")?.value === "none" ? "when they ask" : `${term("pay")?.label.toLowerCase()} a year`}` : `${cap(heirs)}: ${term("ages")?.label.toLowerCase()}`],
         ...(s.place && kept ? [[cap(s.place.called), kept.value === "0" ? "Kept, with no money set aside" : `Kept, with money for ${kept.label.toLowerCase()}`] as [string, string]] : []),
       ]
     : [

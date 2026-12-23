@@ -88,10 +88,13 @@ export type Tried = Partial<Record<Extract<TermId, "gift" | "keepFor" | "pay">, 
 
 export function live(s: Situation, estate: Estate, design: Design, life: Life, tried: Tried = {}): Outcome {
   const terms = new Map(termsFor(s, estate, design).map((t) => [t.id, termOf(t, estate).value]));
-  const number = (id: keyof Tried, otherwise: number) => tried[id] ?? (terms.has(id) ? Number(terms.get(id)) : otherwise);
+  const number = (id: keyof Tried, otherwise: number) => { const n = tried[id] ?? Number(terms.get(id) ?? otherwise); return Number.isFinite(n) ? n : otherwise; };
   const trust = design !== "will";
   const cost = trust ? costOf(roleOf(rolesFor(s, estate, design)[0], estate)) : 0;
+  // With no regular payment, what they ask for is taken to come to the same.
   const pay = design === "long" ? number("pay", 4) / 100 : 0.04;
+  /** Held in name only: whoever can take it all at any time can lose it like anything else of theirs. */
+  const theirsToTake = design === "long" && terms.get("extra") === "alone";
   const g = life.growth;
   const { first, y1, y2 } = life;
   const at = (key: string) => { const t = s.things.find((x) => x.key === key)!; return trust ? placeOf(t, s, estate).place : null; };
@@ -175,8 +178,10 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
         held[i].hands += part;
       });
     if (life.split && y === y2 + SPLIT_AFTER && youngest >= 0) {
-      out.lostSplit = held[youngest].hands / 2;
-      held[youngest].hands /= 2;
+      const h = held[youngest];
+      out.lostSplit = (h.hands + (theirsToTake ? h.trust : 0)) / 2;
+      h.hands /= 2;
+      if (theirsToTake) h.trust /= 2;
     }
     const before = y < y2;
     const survived = s.two && y >= y1;

@@ -81,6 +81,8 @@ export function WhatIf(props: PageProps & { at: string | null }) {
   const gone = also.filter((id) => relatives.some((r) => r.id === id));
   const gifts = whoGetsWhat(things, doc.estate, new Set([...now.dead, ...gone]), year);
   const receipts = receiptsOf(gifts);
+  const usual = receiptsOf(whoGetsWhat(things, doc.estate, new Set(now.dead), year));
+  const shifts = [...new Set([...receipts, ...usual].map((r) => r.to))].map((to) => ({ to, by: (receipts.find((r) => r.to === to)?.total ?? 0) - (usual.find((r) => r.to === to)?.total ?? 0) })).filter((x) => Math.abs(x.by) >= 1 && !gone.includes(x.to)).sort((a, b) => a.by - b.by);
   const taxOf = taxer(doc, today);
   const taxed = (r: Receipt, kind: Gift["taxed"]) => r.gifts.filter((g) => g.taxed === kind).reduce((a, g) => a + g.amount, 0);
   const total = receipts.reduce((a, r) => a + r.total, 0);
@@ -145,7 +147,8 @@ export function WhatIf(props: PageProps & { at: string | null }) {
         {relatives.some((r) => r.relation !== "charity") && (
           <div className="es-also">
           <fieldset className="es-side">
-            <legend>And if someone else had already died?</legend>
+            <legend>Test your backups</legend>
+            <p className="es-note">Your wills and forms were written expecting everyone to be alive. Choose someone below to see who would get their share if they had died before {people.length > 1 ? (now.id === "both" ? "both of you" : name(now.id)) : "you"}.</p>
             <div className="es-chips">
               {relatives
                 .filter((r) => r.relation !== "charity")
@@ -156,6 +159,22 @@ export function WhatIf(props: PageProps & { at: string | null }) {
                   </label>
                 ))}
             </div>
+            {gone.length > 0 && (
+              <div className="es-callout" aria-live="polite">
+                <p>
+                  <b>If {listed(gone.map(name))} had already died:</b> {shifts.length === 0 ? "nothing changes. Nothing was going to them in this case." : ""}
+                </p>
+                {shifts.length > 0 && (
+                  <ul className="es-bullets">
+                    {shifts.map((x) => (
+                      <li key={x.to} className={x.to === "state" && x.by > 0 ? "es-warn" : undefined}>
+                        {x.to === "state" && x.by > 0 ? `State law would decide who gets ${estimate(x.by)}, because nobody else living is named for it. Add a backup.` : `${x.to === "state" ? "State law would decide" : x.to === "unsaid" ? "You haven't said who gets" : `${name(x.to)} would get`} ${estimate(Math.abs(x.by))} ${x.by > 0 ? "more" : "less"}.`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </fieldset>
           </div>
         )}
