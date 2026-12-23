@@ -1,0 +1,115 @@
+import { DESIGN, otherKinds } from "@kumiren/engine/estateAdvice";
+import { compare, DESIGNS, type Mark } from "@kumiren/engine/estateNext";
+import type { Design } from "@kumiren/engine/estatePlan";
+import { usualLife } from "@kumiren/engine/estateLife";
+import { Check, CircleAlert, X } from "lucide-react";
+import { useMemo } from "react";
+import { NotYet } from "./parts";
+import { setPlan, type PlanProps } from "./view";
+
+const MARK: Record<Mark, { icon: typeof Check; says: string }> = { good: { icon: Check, says: "Good" }, check: { icon: CircleAlert, says: "Look at this" }, costs: { icon: X, says: "Costs you" } };
+
+/** The recommendation: what to have, why, what would change it, and the others beside it. */
+export function Advice(props: PlanProps) {
+  const { view, doc, update } = props;
+  const { s, advice, plan } = view;
+  const rows = useMemo(() => (advice ? compare(s, doc.estate) : []), [advice, s, doc.estate]);
+  if (!advice) return <NotYet title="Our advice" view={view} />;
+  const order = [advice.design, ...DESIGNS.filter((d) => d !== advice.design)];
+  const life = usualLife(s);
+  const age = (id: string, y: number) => { const p = s.people.find((x) => x.id === id)!; return `${s.two ? `${p.name} dies` : "you die"} at ${p.age + y}`; };
+  const other = s.people.find((p) => p.id !== life.first);
+  const choose = (design: Design) => {
+    // Changing kind changes what follows, so those pages are gone through again; choosing the same one keeps them.
+    setPlan(update, { design, agreed: [...new Set([...(plan.design === null || plan.design === design ? plan.agreed : []), "matters", "advice"])] });
+    location.hash = "#/plan";
+  };
+  return (
+    <div className="stack">
+      <section className="es-verdict">
+        <p>Our advice{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
+        <h1>{advice.headline}</h1>
+        <p>{advice.summary}</p>
+      </section>
+      <div className="es-split">
+        <section className="sec" aria-label="Why this one">
+          <h2 className="sec__title">Why this one</h2>
+          <ul className="es-bullets">
+            {advice.why.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </section>
+        <section className="sec" aria-label="What would change our advice">
+          <h2 className="sec__title">What would change it</h2>
+          <p>
+            <b>{advice.sure === "clear" ? "A clear call." : "A close call."}</b> {advice.turn}
+          </p>
+          <p className="es-note">{advice.aside}</p>
+        </section>
+      </div>
+      <section className="sec" aria-label="Next to the alternatives">
+        <h2 className="sec__title">Next to the alternatives</h2>
+        <p className="es-note">
+          The same life on each, assuming {age(life.first, life.y1)}
+          {other ? `, then ${age(other.id, life.y2)}` : ""}.{" "}
+          <a className="link" href="#/try">
+            Try another life
+          </a>
+        </p>
+        <div className="es-compare" role="table" aria-label="The three kinds of plan">
+          <div role="row" className="es-compare__head">
+            <span role="columnheader" className="sr-only">
+              About
+            </span>
+            {order.map((d) => (
+              <div role="columnheader" key={d} data-on={d === advice.design}>
+                {d === advice.design && <span className="es-tag">Suggested</span>}
+                <b>{DESIGN[d].name}</b>
+                <small>{DESIGN[d].type}</small>
+              </div>
+            ))}
+          </div>
+          {rows.map((r) => (
+            <div role="row" key={r.about}>
+              <div role="rowheader">{r.about}</div>
+              {order.map((d) => {
+                const { mark, text } = r.says[d];
+                const Icon = MARK[mark].icon;
+                return (
+                  <div role="cell" key={d} data-on={d === advice.design} data-name={DESIGN[d].name}>
+                    <span className={`es-mark es-mark--${mark}`}>
+                      <Icon size={16} strokeWidth={2.6} aria-label={MARK[mark].says} />
+                      <span>{text}</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          <div role="row" className="es-compare__foot">
+            <span role="cell" />
+            {order.map((d) => (
+              <div role="cell" key={d} data-on={d === advice.design} data-name={DESIGN[d].name}>
+                <button type="button" className={d === advice.design ? "btn" : "btn btn--line"} aria-label={`${d === (plan.design ?? "") ? "Keep" : "Go with"} ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
+                  {d === plan.design ? "Keep this" : d === advice.design ? "Go with this" : "Use this instead"}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <details className="sec es-how">
+        <summary>Other kinds of trust we looked at</summary>
+        <dl className="es-kinds">
+          {otherKinds(s).map((k) => (
+            <div key={k.name}>
+              <dt>{k.name}</dt>
+              <dd>{k.why}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </div>
+  );
+}

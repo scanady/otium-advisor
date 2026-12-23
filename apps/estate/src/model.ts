@@ -1,4 +1,4 @@
-import { emptyRule, emptyWill, isMinor, thingsOf, trustOf, type Estate, type Relation, type Relative, type Route, type Rule, type Settle, type Thing, type Will } from "@kumiren/engine/estate";
+import { emptyRule, emptyWill, isMinor, normalizeEstate, thingsOf, trustOf, type Estate, type Relation, type Relative, type Route, type Rule, type Settle, type Thing, type Will } from "@kumiren/engine/estate";
 import { joinPlan, type Household, type Raw } from "@kumiren/engine/household";
 import { monthOf } from "@kumiren/engine";
 import { normalizePlan, type AccountKind } from "@kumiren/engine/plan";
@@ -93,7 +93,9 @@ export function withoutRelative(doc: Doc, id: string): Doc {
     return { ...rest, first: rule.first.filter((x) => x !== id), backup: rule.backup.filter((x) => x !== id), ...(first && { firstShares: first }), ...(backup && { backupShares: backup }) } as T;
   };
   const each = <T extends Rule>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, clean(v)]));
-  return { ...doc, estate: { ...doc.estate, relatives: doc.estate.relatives.filter((r) => r.id !== id).map((r) => (r.parent === id ? { ...r, parent: null } : r)), wills: each(doc.estate.wills), routes: each(doc.estate.routes) } };
+  const next = { ...doc.estate, relatives: doc.estate.relatives.filter((r) => r.id !== id).map((r) => (r.parent === id ? { ...r, parent: null } : r)), wills: each(doc.estate.wills), routes: each(doc.estate.routes) };
+  // What the plan says about them goes the same way as when a file is opened.
+  return { ...doc, estate: { ...next, plan: normalizeEstate(next, doc.household).plan } };
 }
 
 /** The household as one person: what was held together, and the cover on both, becomes the first person's. */

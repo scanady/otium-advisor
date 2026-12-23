@@ -1,4 +1,5 @@
 import { accountLabel } from "./accounts.ts";
+import { emptyEstatePlan, normalizeEstatePlan, type EstatePlan } from "./estatePlan.ts";
 import type { Household } from "./household.ts";
 import { ACCOUNT_KINDS, assetLabel, policyLabel, type Account, type Asset, type Policy } from "./plan.ts";
 
@@ -60,12 +61,14 @@ export interface Estate {
   wills: Record<string, Will>;
   /** By thing key (`account:<id>`, `asset:<id>`, `policy:<id>`), for each one the household has said something about. */
   routes: Record<string, Route>;
+  /** What they want to happen, as against what is signed: see estatePlan.ts. */
+  plan: EstatePlan;
   setupDone: boolean;
 }
 
 export const emptyRule = (): Rule => ({ first: [], backup: [] });
 export const emptyWill = (): Will => ({ document: null, held: false, ...emptyRule() });
-export const emptyEstate = (): Estate => ({ version: 1, married: null, relatives: [], wills: {}, routes: {}, setupDone: false });
+export const emptyEstate = (): Estate => ({ version: 1, married: null, relatives: [], wills: {}, routes: {}, plan: emptyEstatePlan(), setupDone: false });
 
 export const trustOf = (person: string) => `trust:${person}`;
 
@@ -383,6 +386,7 @@ export function normalizeEstate(input: unknown, household: Household | null): Es
     relatives: relatives.map((r) => (r.parent !== null && !relatives.some((x) => x.id === r.parent) ? { ...r, parent: null } : r)),
     wills,
     routes,
+    plan: normalizeEstatePlan(saved.plan, { people, relatives: new Set(relatives.map((r) => r.id)), things: keys }, rule),
     setupDone: saved.setupDone === true,
   };
 }

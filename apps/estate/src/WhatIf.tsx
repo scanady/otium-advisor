@@ -94,7 +94,7 @@ export function WhatIf(props: PageProps & { at: string | null }) {
   if (things.length === 0)
     return (
       <>
-        <h1 className="sr-only">What happens if</h1>
+        <h1 className="sr-only">As signed today</h1>
         <section className="sec es-start">
           <h2 className="sec__title">Nothing to show yet</h2>
           <p>Add what you own and who each thing goes to, and this page shows who would get what.</p>
@@ -108,8 +108,8 @@ export function WhatIf(props: PageProps & { at: string | null }) {
   return (
     <div className="stack">
       <header className="page-head">
-        <h1>What happens if</h1>
-        <p>As things are signed today, at today's values.</p>
+        <h1>As signed today</h1>
+        <p>What would happen now, before your plan is signed. At today's values.</p>
       </header>
       <section className="sec es-answer" aria-label="Who gets what">
         {cases.length > 1 && (

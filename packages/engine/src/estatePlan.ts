@@ -1,0 +1,188 @@
+import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.ts";
+import type { Household } from "./household.ts";
+import { ACCOUNT_KINDS } from "./plan.ts";
+
+/*
+ * What a household wants to happen, as against what is signed today (see estate.ts). Only what they chose is kept: where
+ * they haven't chosen, the suggestion in estateAdvice.ts stands, so it follows their answers as those change.
+ * The rules behind the suggestions, with sources: docs/estate-playbook.md.
+ */
+
+/** `will`: wills alone. `stage`: a living trust that hands over at set ages. `long`: one that carries on. */
+export type Design = "will" | "stage" | "long";
+/** What the money should do once they're gone. */
+export type Aim = "finish" | "start" | "last";
+export type Matter = "secure" | "keep" | "protect" | "peace" | "simple" | "court" | "sooner" | "giving";
+/** `in`: moved into the trust now. `form`: arrives by a form on it. `later`: moved in by whoever is left. `out`: stays outside. */
+export type Place = "in" | "form" | "later" | "out";
+export type Role = "ill" | "health" | "first" | "next" | "guardian" | "guardianNext";
+export type TermId = "first" | "gift" | "purpose" | "ages" | "pay" | "join" | "keepFor" | "sell" | "proceeds" | "child" | "end" | "fix";
+
+/** A trust company, wherever a person could be named. */
+export const COMPANY = "company";
+
+export interface EstatePlan {
+  aim: Aim | null;
+  /** By person id, at most three each. */
+  matters: Record<string, Matter[]>;
+  /** By person id, in their own words. */
+  worries: Record<string, string>;
+  /** Either has children from another relationship; null until they've said. */
+  blended: boolean | null;
+  /** Who shares it in the end, and who if none of them is living. Null: their children, equally. */
+  heirs: Rule | null;
+  /** The property or business to keep: a thing key, or null for the one worth the most. */
+  keep: string | null;
+  /** What it costs a year; null until they've said. */
+  upkeep: number | null;
+  design: Design | null;
+  /** By thing key. */
+  places: Record<string, Place>;
+  roles: Partial<Record<Role, string>>;
+  terms: Partial<Record<TermId, string>>;
+  /** Pages they have been through and agreed. */
+  agreed: string[];
+  /** To-dos done, by id. */
+  done: string[];
+  /** To the family, in their own words. */
+  letter: string;
+  /** The day they last looked it over, as YYYY-MM-DD. */
+  reviewed: string | null;
+}
+
+export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], letter: "", reviewed: null });
+
+/** Someone who shares it in the end. */
+export interface Heir {
+  id: string;
+  name: string;
+  /** Of the whole, 0 to 1. */
+  share: number;
+  age: number | null;
+  benefits: boolean;
+  charity: boolean;
+}
+
+export type Sort = "retirement" | "policy" | "home" | "property" | "business" | "other" | "investments" | "cash" | "lump";
+export interface PlanThing extends Thing {
+  sort: Sort;
+  /** Its label inside a sentence: "the retreat", not "The retreat". */
+  called: string;
+  /** The state it stands in; "" when not said or it doesn't matter. */
+  state: string;
+}
+
+/** The facts the advice turns on, worked out once. */
+export interface Situation {
+  year: number;
+  people: { id: string; name: string; age: number }[];
+  two: boolean;
+  married: boolean;
+  state: string | null;
+  heirs: Heir[];
+  things: PlanThing[];
+  total: number;
+  /** What they mean to keep in the family, when that is one of their priorities. */
+  place: PlanThing | null;
+  /** What it costs a year, theirs or 3% of its value. */
+  upkeep: number;
+  /** Property they own outside their home state. */
+  elsewhere: PlanThing[];
+  matters: Set<Matter>;
+}
+
+/** What could be kept in the family: anything they own but the home they live in, the most valuable first. */
+export const keepable = (things: PlanThing[]) => things.filter((t) => t.sort === "property" || t.sort === "business").sort((a, b) => b.value - a.value);
+
+/** Who shares it in the end: whom they said, or their children equally. */
+export function heirsRule(estate: Estate): Rule {
+  return estate.plan.heirs ?? { first: estate.relatives.filter((r) => r.relation === "child").map((r) => r.id), backup: [] };
+}
+
+export function situationOf(household: Household, estate: Estate, year: number): Situation {
+  const { plan } = estate;
+  const mainHome = household.assets.find((a) => a.kind === "home")?.id;
+  const things = thingsOf(household, estate, year).map((thing): PlanThing => {
+    const t = { ...thing, called: thing.label.replace(/^(The|Our|My|A|An) /, (w) => w.toLowerCase()) };
+    const id = t.key.slice(t.key.indexOf(":") + 1);
+    if (t.what === "policy") return { ...t, sort: "policy", state: "" };
+    if (t.what === "asset") {
+      const a = household.assets.find((x) => x.id === id)!;
+      // A second home is a property to keep or not, like any other.
+      return { ...t, sort: a.kind === "home" ? (id === mainHome ? "home" : "property") : a.kind, state: a.state || (id === mainHome ? (household.state ?? "") : "") };
+    }
+    const account = household.savings.accounts.find((x) => x.id === id);
+    if (!account || t.key === "savings") return { ...t, sort: "lump", state: "" };
+    const { bucket } = ACCOUNT_KINDS[account.kind];
+    return { ...t, sort: bucket === "taxable" ? "investments" : bucket === "cash" ? "cash" : "retirement", state: "" };
+  });
+  const rule = heirsRule(estate);
+  const people = household.people.map((p, i) => ({ id: p.id, name: p.name.trim() || `Person ${i + 1}`, age: year - p.birthYear }));
+  const matters = new Set(people.flatMap((p) => plan.matters[p.id] ?? []));
+  const named = rule.first.flatMap((id) => estate.relatives.find((r) => r.id === id) ?? []);
+  const parts = named.map((r) => (rule.firstShares?.length === rule.first.length ? rule.firstShares[rule.first.indexOf(r.id)] : 1));
+  const whole = parts.reduce((a, x) => a + x, 0);
+  const candidates = keepable(things);
+  const place = matters.has("keep") ? (candidates.find((t) => t.key === plan.keep) ?? candidates[0] ?? null) : null;
+  return {
+    year,
+    people,
+    two: people.length > 1,
+    married: people.length > 1 && estate.married === true,
+    state: household.state,
+    heirs: named.map((r, i) => ({ id: r.id, name: r.name.trim() || "Someone with no name yet", share: whole > 0 ? parts[i] / whole : 1 / named.length, age: r.birthYear === null ? null : year - r.birthYear, benefits: r.benefits, charity: r.relation === "charity" })).filter((h) => h.share > 0),
+    things,
+    total: things.reduce((a, t) => a + t.value, 0),
+    place,
+    upkeep: plan.upkeep ?? Math.round(((place?.value ?? 0) * 0.03) / 100) * 100,
+    // Two places both "somewhere else" may be in the same state: that isn't known, so it isn't said.
+    elsewhere: things.filter((t) => t.sort === "property" && t.state !== "" && household.state !== null && t.state !== household.state),
+    matters,
+  };
+}
+
+/** Children of theirs who still need someone to raise them. */
+export const needGuardian = (estate: Estate, year: number) => estate.relatives.filter((r) => r.relation === "child" && isMinor(r, year));
+
+/* ------------------------------------------------------------------ loading */
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const one = <T extends string>(v: unknown, all: readonly T[]): T | null => (all.includes(v as T) ? (v as T) : null);
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+export const MATTERS: readonly Matter[] = ["secure", "keep", "protect", "peace", "simple", "court", "sooner", "giving"];
+const ROLES: readonly Role[] = ["ill", "health", "first", "next", "guardian", "guardianNext"];
+const TERMS: readonly TermId[] = ["first", "gift", "purpose", "ages", "pay", "join", "keepFor", "sell", "proceeds", "child", "end", "fix"];
+
+/** A saved plan made fit to use: what names a person or thing no longer there is dropped, and its suggestion stands again. */
+export function normalizeEstatePlan(input: unknown, known: { people: Set<string>; relatives: Set<string>; things: Set<string> }, rule: (v: Record<string, unknown>) => Rule): EstatePlan {
+  const p = isObject(input) ? input : {};
+  const by = <T>(v: unknown, keep: (id: string) => boolean, read: (x: unknown) => T | null): Record<string, T> =>
+    Object.fromEntries(Object.entries(isObject(v) ? v : {}).flatMap(([k, x]) => { const y = keep(k) ? read(x) : null; return y === null ? [] : [[k, y]]; }));
+  const heirs = isObject(p.heirs) ? rule(p.heirs) : null;
+  if (heirs) {
+    // Only someone who isn't one of the two of them can be who it ends with.
+    for (const side of ["first", "backup"] as const) {
+      const kept = heirs[side].filter((id) => known.relatives.has(id));
+      if (kept.length !== heirs[side].length) delete heirs[`${side}Shares`];
+      heirs[side] = kept;
+    }
+  }
+  return {
+    aim: one(p.aim, ["finish", "start", "last"]),
+    matters: by(p.matters, (id) => known.people.has(id), (x) => strings(x).filter((m): m is Matter => MATTERS.includes(m as Matter)).slice(0, 3)),
+    worries: by(p.worries, (id) => known.people.has(id), (x) => (typeof x === "string" ? x : null)),
+    blended: typeof p.blended === "boolean" ? p.blended : null,
+    heirs,
+    keep: typeof p.keep === "string" && known.things.has(p.keep) ? p.keep : null,
+    upkeep: typeof p.upkeep === "number" && Number.isFinite(p.upkeep) && p.upkeep >= 0 ? p.upkeep : null,
+    design: one(p.design, ["will", "stage", "long"]),
+    places: by(p.places, (k) => known.things.has(k), (x) => one<Place>(x, ["in", "form", "later", "out"])),
+    roles: by(p.roles, (k) => ROLES.includes(k as Role), (x) => (x === COMPANY || known.relatives.has(x as string) ? (x as string) : null)),
+    terms: by(p.terms, (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
+    agreed: strings(p.agreed),
+    done: strings(p.done),
+    letter: typeof p.letter === "string" ? p.letter : "",
+    reviewed: typeof p.reviewed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.reviewed) ? p.reviewed : null,
+  };
+}
