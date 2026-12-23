@@ -1367,14 +1367,67 @@ a.es-box:hover {
   font-size: var(--text-note);
 }
 
+.es-letter {
+  display: grid;
+  gap: 12px;
+}
+
+.es-letter__to,
+.es-letter__from {
+  color: var(--ink);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+/* As tall as what is in it, so the page scrolls and the box never does. */
+.es-app textarea.es-letter__box {
+  max-width: none;
+  min-height: 24rem;
+  padding: 16px 18px;
+  field-sizing: content;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: var(--lh-body);
+}
+
+.es-topic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.es-topic p {
+  font-size: var(--text-note);
+}
+
+.es-topic__in {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
 .es-letter__print {
   display: none;
   white-space: pre-wrap;
 }
 
 @media print {
-  .es-app .es-letter {
+  .es-app .es-letter__box {
     display: none;
+  }
+
+  .es-app .es-split {
+    display: block;
+  }
+
+  .es-letter {
+    border: 0;
   }
 
   .es-letter__print {

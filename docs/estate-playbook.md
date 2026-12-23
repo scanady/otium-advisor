@@ -155,6 +155,12 @@ In this order: fix the forms that are wrong today, sign with an attorney, move t
 
 **Documents stay with the attorney.** Kumiren writes the brief: what you want and why, what you turned down, where you differ from the suggestion, everything you own with how it passes today, and what only they can answer.
 
+**The letter is theirs alone.** Documents say what happens, not why. A letter fills that silence, and gives whoever is in charge something to stand on. **[thumb]**
+
+- Kumiren suggests what to write about from what the plan would leave people wondering: why a trust, why different shares, why this person is in charge, whether a loved place may be sold.
+- It offers a first line to change. It never puts words in the letter unasked.
+- **Leave out** passwords, blame, and anything that disagrees with the documents. The letter isn't binding, but it can start an argument, so the attorney should see it.
+
 ## Sources
 
 Read or checked in search in December 2026.

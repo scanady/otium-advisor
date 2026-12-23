@@ -1,18 +1,17 @@
-import { AIMS, DESIGN, heirWords, MATTER, placeOf, placesFor, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
+import { AIMS, DESIGN, MATTER, placeOf, placesFor, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
 import { CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
 import { dateLong, estimate, money, percent } from "@kumiren/engine/format";
 import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { goesWords, listed, namer, RELATION, willOf } from "./model";
 import { Head, NotYet } from "./parts";
-import { cap, setPlan, type PlanProps } from "./view";
+import { setPlan, type PlanProps } from "./view";
 
 const TABS = [
   { id: "todo", label: "What to do" },
   { id: "plan", label: "In plain words" },
   { id: "brief", label: "For your attorney" },
   { id: "people", label: "For the people you name" },
-  { id: "letter", label: "To your family" },
   { id: "keep", label: "Keep it current" },
 ] as const;
 
@@ -26,7 +25,7 @@ function Paper({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const PrintIt = () => (
+export const PrintIt = () => (
   <div className="no-print">
     <button type="button" className="btn btn--line" onClick={() => print()}>
       <Printer size={16} strokeWidth={2} aria-hidden /> Print this
@@ -273,32 +272,6 @@ function PeopleSheets({ view, doc }: PlanProps) {
   );
 }
 
-function Letter({ view, update, doc }: PlanProps) {
-  const { s, plan, who, trust, design, terms } = view;
-  const stage = terms.find((t) => t.id === "ages");
-  const first = who("first");
-  return (
-    <Paper title={`To ${heirWords(s)}`}>
-      <p>
-        If you're reading this, we can't tell you ourselves. {first ? `Start by calling ${first}.` : ""} Our attorney has the signed papers.
-      </p>
-      {trust && (
-        <p>
-          <b>Why we did it this way.</b> {s.place ? `${cap(s.place.called)} means more to us than what it's worth, so we made sure it can stay with you. ` : ""}
-          {design === "long" ? "It's held in trust for you. That isn't about whether we trust you. It's so that a divorce, a lawsuit or one bad year can't undo it." : `You'll own it ${termOf(stage!, doc.estate).label.toLowerCase()}. That isn't about whether we trust you. It's so that one bad year can't undo it all.`}
-        </p>
-      )}
-      <label className="field__label no-print" htmlFor="es-letter">
-        Your own words
-      </label>
-      <textarea id="es-letter" className="text-input es-letter" rows={9} value={plan.letter} placeholder="What you hope they'll do with it. What you'd want them to know. This is the part they'll keep." onChange={(e) => setPlan(update, { letter: e.target.value })} />
-      <p className="es-letter__print">{plan.letter}</p>
-      <p>{listed(s.people.map((p) => p.name))}</p>
-      <PrintIt />
-    </Paper>
-  );
-}
-
 function Keep({ view, update, today, at }: PlanProps & { at: string | null }) {
   const { plan } = view;
   const change = CHANGES.find((c) => c.id === at);
@@ -366,7 +339,6 @@ export function Real(props: PlanProps & { at: string | null; sub: string | null 
       {tab === "plan" && <PlainWords {...props} />}
       {tab === "brief" && <Brief {...props} />}
       {tab === "people" && <PeopleSheets {...props} />}
-      {tab === "letter" && <Letter {...props} />}
       {tab === "keep" && <Keep {...props} at={sub} />}
     </div>
   );
