@@ -1,0 +1,61 @@
+import type { Rule } from "@kumiren/engine/estate";
+import { advise, roleOf, rolesFor, termsFor, type Advice, type RoleInfo, type Term } from "@kumiren/engine/estateAdvice";
+import { COMPANY, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
+import { namer, type PageProps, type Update } from "./model";
+import type { Doc } from "./store";
+
+/** The plan as it stands, worked out from what they've said: suggestions where they haven't chosen. */
+export interface View {
+  s: Situation;
+  plan: EstatePlan;
+  advice: Advice | null;
+  /** Theirs, or the one suggested. */
+  design: Design;
+  trust: boolean;
+  roles: RoleInfo[];
+  terms: Term[];
+  name: (id: string) => string;
+  /** Who has a job: a name, "a trust company", or null. */
+  who: (role: RoleInfo["role"]) => string | null;
+  /** What is still missing before there is anything to advise on, and where to say it. */
+  blocked: { why: string; at: string; action: string } | null;
+}
+
+export interface PlanProps extends PageProps {
+  view: View;
+}
+
+export function viewOf(doc: Doc, today: Date): View {
+  const s = situationOf(doc.household, doc.estate, today.getFullYear());
+  const { plan } = doc.estate;
+  const advice = advise(s, doc.estate);
+  const design = plan.design ?? advice?.design ?? "will";
+  const roles = rolesFor(s, doc.estate, design);
+  const known = namer(doc);
+  const name = (id: string) => (id === COMPANY ? "a trust company" : known(id));
+  const others = doc.estate.relatives.length > 0;
+  return {
+    s, plan, advice, design, trust: design !== "will", roles, terms: termsFor(s, doc.estate, design), name,
+    who: (role) => { const info = roles.find((r) => r.role === role); const id = info ? roleOf(info, doc.estate) : null; return id === null ? null : name(id); },
+    blocked:
+      s.heirs.length === 0
+        ? others
+          ? { why: "Say who it should go to in the end, and there's something to advise on.", at: "#/matters", action: "Say who it goes to" }
+          : { why: "There's nobody listed yet for it to go to. Add the people in your life, or a charity.", at: "#/people", action: "Add someone" }
+        : plan.aim === null
+          ? { why: "One answer decides most of it: what the money should do once you're gone.", at: "#/matters", action: "Start with what matters" }
+          : null,
+  };
+}
+
+export const setPlan = (update: Update, patch: Partial<EstatePlan>, undo?: string) => update((d) => ({ ...d, estate: { ...d.estate, plan: { ...d.estate.plan, ...patch } } }), undo ? { undo } : undefined);
+/** Marks a page as gone through, and moves on. */
+export function agree({ update, view }: PlanProps, page: string, next: string) {
+  if (!view.plan.agreed.includes(page)) setPlan(update, { agreed: [...view.plan.agreed, page] });
+  location.hash = next;
+}
+
+/** A capital to start a sentence or stand as a label. */
+export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Who shares it in the end, as they've said or as assumed. */
+export const heirsOf = (doc: Doc): Rule => heirsRule(doc.estate);

@@ -65,11 +65,14 @@ Planning toward a destination. A navy navigation rail, a cool periwinkle ground 
 
 ### Kumiren Estate
 
-Three pages and a four-step set-up built from the same editors, so nothing is learned twice.
+Eleven pages in four groups, and a four-step set-up built from the same editors. The advice on them comes from the engine (`estateAdvice.ts`, `estateNext.ts`), which follows the [estate playbook](docs/estate-playbook.md): a page never adds advice of its own.
 
-- **What happens if.** *Who gets what if one or both of us die, and what should we settle first?* One tab per case, each with an address; the answer in a sentence, a bar of what is chosen, left to state law and not said, then each person with what they get and how it reaches them. Below, what to settle, the most pressing first and the only primary button.
-- **People.** *Whose estate is this, and who could it go to?*
-- **What you own.** *What is there, and where does each thing go today?* A row says what it's worth and where it goes; opening it changes either.
+- **Think it through.** *What matters*: what is this for, and who does it go to? *Our advice*: what should we have, why, and what would change that? The suggestion first, on the hero, then the three kinds side by side with the same facts in the same place.
+- **Your plan.** *How it works*: what happens at each moment? A chart, and the one next step. *What goes in*, *Who runs it*, *The terms*: each part filled in with a suggestion marked as one, or as "Your choice", beside the plan so far. With wills alone these pages are renamed and say what a will can and can't do.
+- **Before you sign.** *What if*: does it hold up in a harder life? Trying saves nothing until a term is taken into the plan. *Make it real*: what has to be done, and what do we hand over? One tab per page to print, and Keep it current.
+- **Where you are now.** *As signed today*: who gets what if one or both of us die now, and what should we settle first? *People* and *What you own*: the facts.
+- **People choose people.** A suggestion for who handles money says why. Who raises a child or speaks for someone's health is never suggested.
+- **On a phone** each group is one bottom tab, with its pages as tabs above the page; the comparison becomes one card a fact.
 
 ## Components
 

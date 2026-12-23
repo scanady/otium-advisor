@@ -48,7 +48,7 @@ function Side({ legend, hint, who, shares, options, name, onChange }: { legend: 
 }
 
 /** Who gets it, and who if they have died. `options` are everyone it could name. */
-export function RuleEditor({ rule, options, shortcuts, name, onChange }: { rule: Rule; options: string[]; shortcuts: { label: string; rule: Rule }[]; name: (id: string) => string; onChange: (rule: Rule) => void }) {
+export function RuleEditor({ rule, options, shortcuts, name, last = false, onChange }: { rule: Rule; options: string[]; shortcuts: { label: string; rule: Rule }[]; name: (id: string) => string; /** Who it ends with, rather than who one thing goes to. */ last?: boolean; onChange: (rule: Rule) => void }) {
   const set = (side: "first" | "backup", who: string[], shares: number[] | undefined) => {
     const next: Rule = { first: rule.first, backup: rule.backup, ...(rule.firstShares && { firstShares: rule.firstShares }), ...(rule.backupShares && { backupShares: rule.backupShares }), [side]: who };
     if (shares) next[`${side}Shares`] = shares;
@@ -82,9 +82,9 @@ export function RuleEditor({ rule, options, shortcuts, name, onChange }: { rule:
           ))}
         </p>
       )}
-      <Side legend="Who gets it" who={rule.first} shares={rule.firstShares} options={options} name={name} onChange={(w, s) => set("first", w, s)} />
+      <Side legend={last ? "Shared by" : "Who gets it"} who={rule.first} shares={rule.firstShares} options={options} name={name} onChange={(w, s) => set("first", w, s)} />
       {rule.first.length > 0 && options.some((id) => !rule.first.includes(id)) && (
-        <Side legend={rule.first.length > 1 ? "And if none of them is living" : `And if ${name(rule.first[0])} has died`} who={rule.backup} shares={rule.backupShares} options={options.filter((id) => !rule.first.includes(id))} name={name} onChange={(w, s) => set("backup", w, s)} />
+        <Side legend={last ? "And if none of them, or their children, is living" : rule.first.length > 1 ? "And if none of them is living" : `And if ${name(rule.first[0])} has died`} who={rule.backup} shares={rule.backupShares} options={options.filter((id) => !rule.first.includes(id))} name={name} onChange={(w, s) => set("backup", w, s)} />
       )}
     </div>
   );

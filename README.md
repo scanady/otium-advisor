@@ -161,13 +161,13 @@ Without Compose: `docker build -t kumiren . && docker run -d --init -p 127.0.0.1
 
 ## Kumiren Estate
 
-A second app on the same folder: who gets what if one or both of you die, as things are signed today, and what to settle first. It works with or without a freedom plan. Where you have one, it already knows your people, accounts and home.
+A second app on the same folder, for what happens to what you have. It suggests wills or a trust and says why, shows how the plan would work through time, lets you try it on a hard life, and ends with a to-do list and a brief for your attorney. It works with or without a freedom plan. Where you have one, it already knows your people, accounts and home.
 
 ```sh
 npm run estate     # http://127.0.0.1:5321
 ```
 
-`docker compose up -d` starts both. It is planning help, not legal advice, and it doesn't write wills or trusts: an estate attorney does that. It is an early version.
+`docker compose up -d` starts both. It is planning help, not legal advice, and it doesn't write wills or trusts: an estate attorney does that. Its advice follows the [estate playbook](docs/estate-playbook.md), which no attorney has reviewed yet.
 
 ## Contributing
 

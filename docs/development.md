@@ -36,7 +36,7 @@ One repository, npm workspaces. Run every command from the project folder.
 | Folder | What it is |
 |---|---|
 | `apps/freedom/` | Kumiren itself: pages, decisions, the plan store and assistant access |
-| `apps/estate/` | Kumiren Estate: who gets what, on the household facts the two apps share |
+| `apps/estate/` | Kumiren Estate: what should happen to what they have, on the household facts the two apps share |
 | `packages/engine/` (`@kumiren/engine`) | The plan and the figures worked out from it. No React, browser or file access. The server loads it straight into Node, so its imports name the file (`./tax.ts`) and its TypeScript is only types to strip; `npm run typecheck` enforces it |
 | `packages/local-server/` (`@kumiren/local-server`) | The household's files, their backups and lock, and answering this machine only. Loaded straight into Node, like the engine |
 | `packages/ui/` (`@kumiren/ui`) | Tokens (`theme.css`), controls (`controls.css`), the shell and page styles (`app.css`), and components that know nothing of a plan |
@@ -56,7 +56,8 @@ Apps import packages; packages never import an app. A piece moves to `packages/u
 | Pages and guided setup | `apps/freedom/src/pages/`, `apps/freedom/src/pages/setup/` |
 | Spreadsheet import and export | `apps/freedom/src/transfer.ts`, `apps/freedom/src/components/ImportExport.tsx` |
 | What belongs to the household and what to the freedom plan | `packages/engine/src/household.ts` |
-| Who gets what, and what to settle | `packages/engine/src/estate.ts` |
+| Who gets what as signed today, and what to settle | `packages/engine/src/estate.ts` |
+| The estate plan: what they chose, what Kumiren suggests, a life lived on it, what to do next | `packages/engine/src/estatePlan.ts`, `estateAdvice.ts`, `estateLife.ts`, `estateNext.ts`, from the [estate playbook](estate-playbook.md) |
 | The files on disk, shared by both apps | `packages/local-server/src/planFiles.ts` |
 | Saving the plan and backups over HTTP (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
 | Assistant access: the MCP endpoint, tools, proposals store | `apps/freedom/server/assistant/`, `scripts/mcp-bridge.mjs` |
