@@ -7,7 +7,7 @@ import { leaveClause } from "../../decisions/answer";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
 import { VERDICT_LABEL } from "../../decide/review";
-import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural, points } from "@kumiren/engine/format";
+import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
 import { yearOfMonth, type Result } from "@kumiren/engine";
 import { barsSet, confirmedSaving, type DecisionMetrics, type Objective, type Plan } from "@kumiren/engine/plan";
@@ -64,13 +64,6 @@ function withDraftDates(plan: Plan, draft: Plan): Plan | null {
 }
 /** How many of what an option changes are listed under it; the rest are counted. */
 const SHOWN_CHANGES = 6;
-/** A change against what the plan does today: better in green, worse only as a plain figure, never an alarm on a choice you are weighing. */
-function Change({ value, format, better }: { value: number; format: (n: number) => string; better: "up" | "down" }) {
-  if (Math.abs(value) < 0.5) return null;
-  const good = better === "up" ? value > 0 : value < 0;
-  return <span className={`gd-chg${good ? " gd-chg--good" : ""}`}>{format(value)}</span>;
-}
-
 /** The columns options are compared in. The last is the date, or what heirs get where every option has the same date. */
 const COLUMNS = ["Core funded", "Needs last to the end", "Freedom date"] as const;
 const HEIRS = "Left for heirs";
@@ -91,42 +84,39 @@ function PriceCell({ label, cell, markets, children }: { label: string; cell: Ce
  * field saves as you type everywhere else, but here the first digit would set the limit and rule the option out mid-word.
  * It starts at what you save now, the one figure known to be possible. Outside the option's label, so it isn't part of its name.
  */
-function CapField({ start, onSet, ask }: { /** What is being asked, when it isn't the usual. */ ask?: string; start: number; onSet: (n: number) => void }) {
+function CapField({ start, now, onSet, ask }: { /** What is saved today. */ now: number; /** What is being asked, when it isn't the usual. */ ask?: string; start: number; onSet: (n: number) => void }) {
   const [value, setValue] = useState(start);
   return (
     <div className="gd-opt__cap">
       <p className="note gd-opt__out">{ask ?? "This is more than you save now, and nobody has said how much you could. Say the most you could save a month, and the advisor can weigh it."}</p>
       <span className="gd-opt__capfield">
-        <span>The most we could save a month</span>
+        {!ask && <span>The most we could save a month</span>}
         <NumberField kind="money" label="The most we could save a month" value={value} min={0} width="9rem" onChange={setValue} />
       </span>
       <button type="button" className="btn btn--line btn--sm" onClick={() => onSet(value)}>
         {ask ? "Yes, up to this" : "Use this limit"}
       </button>
-      <button type="button" className="link" onClick={() => onSet(start)}>
+      <button type="button" className="link" onClick={() => onSet(now)}>
         No more than we save now
       </button>
     </div>
   );
 }
 
-/** The three figures options are compared on, with what each changes on the option being weighed. What lies behind them opens with the row. */
-function Figures({ m, base, objective, others, heirs }: { m: DecisionMetrics; base: DecisionMetrics | null; objective: Objective; /** When the rest of you stop, if later than the first. */ others?: string | null; /** Every option has the same date: show what tells them apart. */ heirs?: boolean }) {
+/** The three figures options are compared on: the plan as it stands is a row of its own to read them against. What lies behind them opens with the row. */
+function Figures({ m, objective, others, heirs }: { m: DecisionMetrics; objective: Objective; /** When the rest of you stop, if later than the first. */ others?: string | null; /** Every option has the same date: show what tells them apart. */ heirs?: boolean }) {
   const w = m.worse;
   return (
     <span className="gd-opt__figs">
       <PriceCell label={COLUMNS[0]} cell={{ text: coreFunded(m) ? "✓ in full" : `✗ ${fundedPercent(m.coreOnPlan)}`, tone: coreFunded(m) ? "good" : "plain" }}>
-        {base && <Change value={(m.coreOnPlan - base.coreOnPlan) * 100} format={points} better="up" />}
       </PriceCell>
       <PriceCell label={COLUMNS[1]} cell={needsCell(m, objective)} markets>
-        {base && <Change value={(m.needsHold - base.needsHold) * 100} format={points} better="up" />}
         <small>{worseShort(w)}</small>
       </PriceCell>
       {heirs ? (
         <PriceCell label={HEIRS} cell={{ text: m.needsOnPlan >= 0.995 ? estimate(m.legacy) : "No savings", tone: "plain" }} />
       ) : (
         <PriceCell label={COLUMNS[2]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
-          {base && <Change value={m.freedom - base.freedom} format={(n) => `${duration(Math.abs(n))} ${n < 0 ? "sooner" : "later"}`} better="down" />}
           {others && <small>{others}</small>}
         </PriceCell>
       )}
@@ -155,10 +145,10 @@ function Folded({ children }: { children: ReactNode }) {
 }
 
 /** What the chosen option holds, opened under its row across the full width: what changes, then what it does that the three figures don't say. */
-function Opened({ option: o, m, changes, children }: { option: Option; m: DecisionMetrics | null; changes: string[]; children?: ReactNode }) {
+function Opened({ option: o, m, changes, tax, children }: { option: Option; /** The decision is about tax, so its share is said. */ tax?: boolean; m: DecisionMetrics | null; changes: string[]; children?: ReactNode }) {
   const cuts = m?.planCuts.filter((x) => x.id !== "@leave") ?? [];
   const warnings = [o.confirm, o.caveat && !changes.length ? o.caveat : null].filter(Boolean);
-  if (!m && !changes.length && !warnings.length && !o.basis && !children) return null;
+  if (!m && !changes.length && !warnings.length && !children) return null;
   return (
     <div className="gd-opt__open">
       <Folded>
@@ -173,13 +163,12 @@ function Opened({ option: o, m, changes, children }: { option: Option; m: Decisi
             </ul>
           </Line>
         )}
-        {o.basis && <Line about="Why these figures">{o.basis}</Line>}
         {cuts.length > 0 && <Line about="On your plan">Can't fully pay for {listNames(cuts, 4)}.</Line>}
         {/* The row already says the year the money runs out. */}
         {m && (m.worse.needs || m.worse.needsFrom === null) && <Line about="In a worse market" markets>{worseText(m.worse)}</Line>}
         {m && m.better.core && m.better.adds.length > 0 && <Line about="In a better market" markets>Also pays for {listNames(m.better.adds, 4)}.</Line>}
         {m && <Line about="For your heirs">{heirsText(m)}</Line>}
-        {m?.taxRate !== undefined && <Line about="Tax">{percent(m.taxRate)} of what you take out of savings.</Line>}
+        {tax && m?.taxRate !== undefined && <Line about="Tax">{percent(m.taxRate)} of what you take out of savings.</Line>}
         {m?.cutShare !== undefined && m.cutShare > 0.005 && <Line about="Trims">In {percent(m.cutShare)} of years.</Line>}
       </dl>
       </Folded>
@@ -378,6 +367,11 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     d.key === "freedom-date" && suggested?.metrics && meetsBars(suggested.metrics, plan.objective)
       ? evaluated.filter((e) => e.metrics && !e.option.ruledOut && !e.option.needsCap && meetsBars(e.metrics, plan.objective) && e.metrics.freedom < suggested.metrics!.freedom).sort((a, b) => a.metrics!.freedom - b.metrics!.freedom)[0]
       : undefined;
+  // A suggestion that meets both bars, against a named rival: one sentence says that and how sure it is, so the reason isn't said twice.
+  const sure =
+    confidence && (confidence.kind === "close" || confidence.kind === "clear") && suggested?.metrics && meetsBars(suggested.metrics, plan.objective)
+      ? { ...confidence, label: `It meets both your bars, ${confidence.kind === "close" ? "but it's a close call" : "and it's a clear call"}`, text: confidence.text.replace(/^Equal on both bars\. /, "") }
+      : confidence;
   const beside = [confidence?.runner, sooner?.option.id].filter((id): id is string => !!id);
   // The saving a suggestion rests on is the plan's own guess from your pay until one of you says it.
   const asked = evaluated.find((e) => e.option.id === (advice.recommended ?? shortfall?.compromise))?.option;
@@ -407,8 +401,6 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   // The suggestion says its first sentence; the comparisons that follow it are in "Behind this suggestion".
   const reasonLead = firstSentence(advice.reason);
   const reasonRest = advice.reason.slice(reasonLead.length).trim();
-  // What the selected option changes, on its own row: not for the plan as it stands.
-  const weighing = (id: string, m: DecisionMetrics | null) => (picked === id && m && base && !d.options.find((o) => o.id === id)?.current ? base : null);
   const hasDetails = !!((pickedOption?.actions && pickedOption.actions.length) || item.questions.length || d.advisor !== "you");
 
   return (
@@ -579,13 +571,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 </p>
               </section>
             ) : (
-              <Suggestion sure={confidence} action={sooner && (
+              <Suggestion sure={sure} action={sooner && (
                 <p className="gd-suggest__sure">
-                  <b>Sooner is possible:</b> {monthLabel(sooner.metrics!.freedom)}, {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} earlier, with "{sooner.option.lead ?? sooner.option.label}".
+                  Sooner is possible: {monthLabel(sooner.metrics!.freedom)}, {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} earlier, with "{sooner.option.lead ?? sooner.option.label}".
                 </p>
               )} rests={<RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>
-                <b>{recommendedLabel ? `Suggested: ${recommendedLabel}.` : "Our view:"}</b> {/* How sure it is says the comparison in its own words: the reason is said first only when it adds to that. */}
-                {confidence?.runner && suggested?.metrics && meetsBars(suggested.metrics, plan.objective) ? "It meets both your bars." : reasonLead}
+                <b>{recommendedLabel ? `We suggest: ${inSentence(recommendedLabel, plan)}` : "Our view"}</b>
+                {sure === confidence && <span>{reasonLead}</span>}
               </Suggestion>
             )
           )}
@@ -618,7 +610,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     </span>
                     <span className="gd-opt__asks">{asksOf(plan, draftPlan!) ?? draftOption.label}</span>
                   </span>
-                  <Figures m={draftMetrics} base={picked === DRAFT ? base : null} objective={plan.objective} others={othersStop(draftPlan!)} />
+                  <Figures m={draftMetrics} objective={plan.objective} others={othersStop(draftPlan!)} />
                 </label>
                 {picked === DRAFT && <Opened option={draftOption} m={draftMetrics} changes={changes} />}
               </div>
@@ -639,19 +631,19 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                           <span className="gd-opt__label">
                             <b>{o.lead ?? o.label}</b>
                             {o.current && <span className="tag">Now</span>}
-                            {advice.recommended === o.id && <span className="tag gd-tag--rec">Advisor suggests</span>}
-                            {shortfall?.compromise === o.id && !hopeless && <span className="tag gd-tag--short">Best compromise</span>}
+                            {advice.recommended === o.id && <span className="tag gd-tag--rec">Suggested</span>}
+                            {shortfall?.compromise === o.id && !hopeless && <span className="tag">Best compromise</span>}
                           </span>
                           {asks && <span className="gd-opt__asks">{asks}</span>}
                           {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                           {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
                         </span>
-                        {d.priced && metrics && <Figures m={metrics} base={weighing(o.id, metrics)} objective={plan.objective} heirs={sameDate} others={othersStop(o.apply?.(plan) ?? plan)} />}
+                        {d.priced && metrics && <Figures m={metrics} objective={plan.objective} heirs={sameDate} others={othersStop(o.apply?.(plan) ?? plan)} />}
                       </label>
                       {on && (
-                        <Opened option={asksSaving !== null && asked?.id === o.id ? { ...o, confirm: undefined } : o} m={d.priced ? metrics : null} changes={changes}>
-                          {asksSaving !== null && asked?.id === o.id && <CapField ask={`Could you save ${estimate(asksSaving)} a month? It's worked out from your pay, and is ${estimate(asksSaving - confirmedSaving(plan))} more than you've confirmed saving.`} start={asksSaving} onSet={setMaxSaving} />}
-                          {o.needsCap && <CapField start={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
+                        <Opened option={asksSaving !== null && asked?.id === o.id ? { ...o, confirm: undefined } : o} m={d.priced ? metrics : null} changes={changes} tax={d.advisor === "tax"}>
+                          {asksSaving !== null && asked?.id === o.id && <CapField ask={`Could you save ${estimate(asksSaving)} a month? It's worked out from your pay, and is ${estimate(asksSaving - confirmedSaving(plan))} more than you've confirmed saving.`} start={asksSaving} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
+                          {o.needsCap && <CapField start={Math.round(plan.savings.monthlyContribution)} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
                         </Opened>
                       )}
                     </div>
@@ -675,7 +667,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     <span className="gd-opt__asks">{onBetween ? spec.label(dial) : "Stop anywhere between the options above, and see what the plan does."}</span>
                   </span>
                 </label>
-                {onBetween && betweenMetrics && <Figures m={betweenMetrics} base={base} objective={plan.objective} heirs={sameDate} others={draft ? othersStop(draft) : null} />}
+                {onBetween && betweenMetrics && <Figures m={betweenMetrics} objective={plan.objective} heirs={sameDate} others={draft ? othersStop(draft) : null} />}
                 {onBetween && <div className="gd-dials">{spec.controls(dial, (patch) => setDial((v) => ({ ...v, ...patch })))}</div>}
               </div>
             )}
@@ -687,8 +679,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           )}
           {onBetween && settling && <p className="note">Working out the market runs for this point…</p>}
 
-          {(reasonRest || confidence?.flip || spots.length > 0 || unasked > 0 || hasDetails || tryable) && (
+          {(reasonRest || pickedOption?.basis || confidence?.flip || spots.length > 0 || unasked > 0 || hasDetails || tryable) && (
             <Behind open={item.state === "asked"}>
+              {pickedOption?.basis && (
+                <BehindPart title="Where your choice's figures come from">
+                  <p className="note">{pickedOption.basis}</p>
+                </BehindPart>
+              )}
               {reasonRest && (
                 <BehindPart title="Why this one">
                   <p className="note">{reasonRest}</p>

@@ -13,7 +13,8 @@ export interface Sure {
 
 /**
  * Our suggestion, said before the choices it is about: the one tinted block on an item. How sure it
- * is, and the unchecked figures it rests on, are part of it rather than notes under the options.
+ * is, and the unchecked figures it rests on, are part of it rather than notes under the options. One bold line, one text
+ * style and links: nothing else in it is coloured or bold, or everything shouts and nothing is heard.
  */
 export function Suggestion({ children, sure, rests, action }: { children: ReactNode; sure?: Sure | null; rests?: ReactNode; action?: ReactNode }) {
   return (
@@ -21,11 +22,11 @@ export function Suggestion({ children, sure, rests, action }: { children: ReactN
       <p className="gd-suggest__what">{children}</p>
       {sure && (
         <p className="gd-suggest__sure">
-          <span className={`tag gd-sure__tag gd-sure__tag--${sure.kind}`}>{sure.label}</span> {sure.text}
+          {sure.label}. {sure.text}
         </p>
       )}
-      {rests}
       {action}
+      {rests}
     </section>
   );
 }

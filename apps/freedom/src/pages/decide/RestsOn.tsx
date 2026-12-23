@@ -1,7 +1,7 @@
 import { Check as CheckIcon } from "lucide-react";
 import { FIGURES_ID } from "../../decide/agenda";
 import { figureStatus, isoDay, listFigures, type Check } from "../../figures";
-import { money, plural } from "@kumiren/engine/format";
+import { money } from "@kumiren/engine/format";
 import type { PageProps } from "../types";
 import { hrefTo } from "../../routes";
 import { plainLabel } from "./FiguresPane";
@@ -21,7 +21,7 @@ export function RestsOn({ checks, plan, update, today, hrefOf }: { checks: Check
   return (
     <details className="gd-rests">
       <summary>
-        It rests on {checks.length} {plural(checks.length, "figure", "figures")} you haven't checked. If one is off, the suggestion may change.
+        Check the {checks.length === 1 ? "figure" : `${checks.length} figures`} it rests on
       </summary>
       <ul>
         {shown.map((c) => {

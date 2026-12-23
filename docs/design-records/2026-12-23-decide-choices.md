@@ -31,6 +31,7 @@ A fresh reviewer rejected the first version.
 | The agree bar didn't name what was agreed | Fixed: "Your choice: …" beside the ticks |
 | On a phone two choices never fit together | Fixed: detail folds. Left: a choice still takes over a third of the screen |
 | Dark tick boxes looked switched off; count hard to read | Fixed: drawn with a clear outline, and a darker count |
+| From the household, shown the first version: too many fonts, colours and bold in the blue cards | Fixed: one bold line, one text style and links. Only the suggestion is tinted; the chosen row is outlined. Coloured tags, green and amber text and the change chips are gone |
 
 ## Pictures
 ![Desktop, full: the choices for a couple](2026-12-23-decide-choices/full.webp)
