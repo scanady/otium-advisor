@@ -72,6 +72,7 @@ A companion app (`apps/estate`) for the same people, and for anyone who wants on
 - **The plan is one thing they can see and change:** how it works at each moment, what goes in, who runs it, and its terms. Every part starts with a suggestion. A choice against one is allowed, and goes in the attorney's brief.
 - **It can be tried on a life:** lifespans, spending, a new marriage, a divorce, years of care, with the same life on all three kinds of plan. Beside a finished freedom plan it runs that plan's own projection, so it says how funded whoever is left would be, and what a gift at the first death would cost them. Without one, simpler figures stand in.
 - **It ends in something to do:** a list in order, a brief for the attorney, a page for each person named, a letter, and a yearly look.
+- **It helps whoever is left.** A guide to what to do after a death, in order, written to the person who will be doing it. Given the date, it works out the deadlines. It records nothing else about the death, and changes no plan.
 - **What is signed today stays apart from what they want.** There, no will is "state law decides" and no answer is "you haven't said yet".
 - **The advice is rules, written down with sources** in the [estate playbook](docs/estate-playbook.md). No model writes it. No attorney has reviewed it yet.
 - It shares the household's facts with the freedom app, reads the rest of the plan, and changes none of it. What it knows about people and wishes stays in its own file, outside assistant access.

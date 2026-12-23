@@ -136,7 +136,7 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
       title: "Then",
       todos: [
         ...(trust ? s.planned.filter((t) => placeOf(t, s, estate).place === "in").map((t) => ({ id: `move-${t.key}`, text: `When you buy ${t.called}, buy it in the trust's name`, why: "It saves a second deed. Ask the lender first, if there is one." })) : []),
-        { id: "tell", text: "Tell people where the papers are", why: "Whoever takes over needs to find them without you." },
+        { id: "tell", text: "Say where the papers are, and print the guide", why: "Whoever takes over needs to find them without you, and to know what to do first.", at: "#/after" },
         { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/letter" },
       ],
     },
@@ -226,5 +226,5 @@ export const CHANGES: { id: string; label: string; does: string[]; at: string }[
   { id: "move", label: "We're moving to another state", does: ["Have an attorney there read everything. Rules on homes, wills and health papers differ."], at: "#/advice" },
   { id: "role", label: "Someone we named can't do it", does: ["Move the backup up, and name a new one.", "Give them their page and ask them."], at: "#/who" },
   { id: "account", label: "We opened, moved or bought something", does: ["A new account starts with a blank form. Name someone on the first day, or put it in the trust."], at: "#/in" },
-  { id: "death", label: "Someone has died", does: ["Take a few days. Almost nothing here is due today.", "If it's one of you, call the attorney before moving any money.", "If it's someone you named, choose again."], at: "#/real" },
+  { id: "death", label: "Someone has died", does: ["Take a few days. Almost nothing here is due today.", "If it's one of you, call the attorney before moving any money.", "If it's someone you named, choose again."], at: "#/after" },
 ];

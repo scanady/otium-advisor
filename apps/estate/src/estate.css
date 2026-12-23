@@ -1311,7 +1311,8 @@ a.es-box:hover {
   cursor: pointer;
 }
 
-.es-todo label span {
+.es-todo label span,
+.es-todo > div > span {
   display: grid;
 }
 
@@ -1412,14 +1413,44 @@ a.es-box:hover {
   font-weight: 650;
 }
 
+.es-due {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.es-due[data-late="true"] {
+  color: var(--amber);
+}
+
+.es-app textarea.es-papers {
+  padding: 10px 12px;
+  max-width: none;
+  min-height: 10rem;
+  margin: 10px 0 14px;
+  field-sizing: content;
+}
+
 .es-letter__print {
   display: none;
   white-space: pre-wrap;
 }
 
 @media print {
-  .es-app .es-letter__box {
+  .es-app .es-letter__box,
+  .es-app .es-papers {
     display: none;
+  }
+
+  /* Who to call comes before what to do. */
+  .es-app .es-split:has(.es-after) {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+
+  .es-after .es-row {
+    break-inside: avoid;
   }
 
   .es-app .es-split {
