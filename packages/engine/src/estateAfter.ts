@@ -1,6 +1,7 @@
 import type { Estate } from "./estate.ts";
 import { and, heirWords, placeOf, roleOf, rolesFor, stateName, termOf, termsFor } from "./estateAdvice.ts";
-import { COMPANY, needGuardian, type Design, type PlanThing, type Situation } from "./estatePlan.ts";
+import { jobs } from "./estateNext.ts";
+import { COMPANY, needGuardian, type Design, type EstatePlan, type PlanThing, type Role, type Situation } from "./estatePlan.ts";
 
 /*
  * What to do after a death, for whoever is left to do it: written to them, from this plan's own accounts, places and
@@ -170,3 +171,71 @@ export function guideAfter(s: Situation, estate: Estate, design: Design, after: 
 }
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/* ------------------------------------------------------------------ who to call, and where things are */
+
+/** One thing only they can answer, for whoever has to find it without them. */
+export interface StartAsk {
+  id: string;
+  label: string;
+  why: string;
+  /** `person`: a name and a phone number. `phone`: someone already named, so only the number. `place`: where it is. */
+  kind: "person" | "phone" | "place";
+  example: string;
+}
+export interface StartGroup {
+  id: "first" | "people" | "papers";
+  title: string;
+  note: string;
+  asks: StartAsk[];
+}
+
+const JOB: Record<Role, string> = { first: "in charge after you", next: "the backup", ill: "looks after money if you can't", health: "speaks to doctors", guardian: "would raise the children", guardianNext: "would raise the children, as the backup" };
+
+/** What to write down now, from what this plan holds and who it names: the three that matter most, then the rest. */
+export function startAsks(s: Situation, estate: Estate, design: Design): StartGroup[] {
+  const trust = design !== "will";
+  const things = s.things.filter((t) => t.value > 0);
+  const policies = things.filter((t) => t.sort === "policy");
+  const property = things.filter((t) => t.sort === "home" || t.sort === "property");
+  const accounts = things.filter((t) => t.what === "account");
+  const several = s.two ? "s" : "";
+  const papers: (StartAsk | false)[] = [
+    { id: "powers", kind: "place", label: "Powers of attorney and health papers", why: "Needed if one of you is ill, long before anyone dies.", example: "Same folder. The doctor has a copy" },
+    policies.length > 0 && { id: "policies", kind: "place", label: policies.length > 1 ? "Life insurance policies" : "Life insurance policy", why: `${cap(names(policies))}. Nobody is paid until someone claims.`, example: "Blue folder, top drawer" },
+    accounts.length > 0 && { id: "accounts", kind: "place", label: accounts.length > 1 ? "A list of your accounts" : "Your account statement", why: accounts.length > 1 ? `You've listed ${accounts.length}. A recent statement from each is enough.` : "A recent statement is enough.", example: "Statements, in the desk" },
+    property.length > 0 && { id: "deeds", kind: "place", label: "Deeds, loans and home insurance", why: `For ${names(property)}.`, example: "Fireproof box" },
+    { id: "taxes", kind: "place", label: "Your last tax returns", why: "They show every account and income someone might miss.", example: "With the accountant" },
+    { id: "certificates", kind: "place", label: s.married ? "Birth and marriage certificates" : "Birth certificate and ID", why: "Social Security and insurers ask for them.", example: "Fireproof box" },
+    { id: "keys", kind: "place", label: "Safe or deposit box, and who has the key", why: "A bank may not open a box for someone who isn't on its list.", example: "First Bank, Main St. Key in the desk" },
+    { id: "devices", kind: "place", label: "How to get into your phones and computers", why: "Say where the instructions are kept. Never write a password here.", example: "Sealed envelope with the attorney" },
+    { id: "wishes", kind: "place", label: "Your wishes for a funeral", why: "It's the first decision, and the hardest one to guess.", example: "One page, with the wills" },
+  ];
+  return [
+    {
+      id: "first",
+      title: "Start with these three",
+      note: "If you do nothing else, do these. They're what someone needs in the first two weeks.",
+      asks: [
+        { id: "call", kind: "person", label: "Who should be called first?", why: "Someone steady, who would come over that day.", example: "Name" },
+        { id: "attorney", kind: "person", label: "Who is your estate attorney?", why: "They get the second call, before any money moves. Leave it until you've chosen one.", example: "Name and firm" },
+        { id: "originals", kind: "place", label: `Where ${s.two || trust ? "are" : "is"} the signed original will${several}${trust ? " and trust" : ""}?`, why: "The originals, not copies. The court will ask for them.", example: "Attorney's safe, or a fireproof box at home" },
+      ],
+    },
+    {
+      id: "people",
+      title: "Other people who can help",
+      note: "Leave out anyone you don't have.",
+      asks: [
+        ...jobs(s, estate, design).map((j): StartAsk => ({ id: `job:${j.id}`, kind: "phone", label: j.name, why: `${cap(and(j.roles.map((r) => JOB[r])))}.`, example: "Phone" })),
+        { id: "tax", kind: "person", label: "Who does your taxes", why: "There's a last return to file, and perhaps one for the estate.", example: "Name" },
+        { id: "money", kind: "person", label: "Your financial advisor", why: "They can help move accounts. No decisions are needed at first.", example: "Name and firm" },
+        ...s.people.map((p): StartAsk => ({ id: `work:${p.id}`, kind: "person", label: `${p.name}'s work`, why: "Last pay, insurance and savings held there. Skip it if there isn't one.", example: "Company, and who to ask for" })),
+      ],
+    },
+    { id: "papers", title: "Where everything else is", note: "A few words each: the room, the drawer, the folder.", asks: papers.filter((x): x is StartAsk => x !== false) },
+  ];
+}
+
+/** Whether a question has been answered. */
+export const answered = (a: StartAsk, start: EstatePlan["start"]) => (start[a.id]?.[a.kind === "phone" ? "phone" : "what"] ?? "").trim() !== "";

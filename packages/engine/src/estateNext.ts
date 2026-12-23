@@ -136,7 +136,7 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
       title: "Then",
       todos: [
         ...(trust ? s.planned.filter((t) => placeOf(t, s, estate).place === "in").map((t) => ({ id: `move-${t.key}`, text: `When you buy ${t.called}, buy it in the trust's name`, why: "It saves a second deed. Ask the lender first, if there is one." })) : []),
-        { id: "tell", text: "Say where the papers are, and print the guide", why: "Whoever takes over needs to find them without you, and to know what to do first.", at: "#/after" },
+        { id: "tell", text: "Say who to call and where things are, then print the guide", why: "Whoever takes over needs to find them without you, and to know what to do first.", at: "#/after/start" },
         { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/letter" },
       ],
     },

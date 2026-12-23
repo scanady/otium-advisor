@@ -184,6 +184,8 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 - **Nothing that can't be undone for about a year.** **[thumb]**
 - **It follows the plan being made.** Until that is signed, the papers signed today decide, and the page says so.
 
+- **Who to call and where things are is asked, not left to a blank page.** Three first: who to call, the attorney, and where the signed originals are. The rest comes from what the plan holds and who it names. **[thumb]** Never a password: ask where the instructions are kept.
+
 | By when | What | |
 |---|---|---|
 | 10 days from hearing | Florida: whoever holds the original will gives it to the court clerk | [law, 15] |

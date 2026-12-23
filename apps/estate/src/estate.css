@@ -1422,10 +1422,66 @@ a.es-box:hover {
   color: var(--amber);
 }
 
+.es-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 8px 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.es-ask__fields {
+  display: grid;
+  gap: 8px;
+}
+
+.es-ask__fields[data-kind="person"] {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+@media (max-width: 860px) {
+  .es-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.es-start-list + .link {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.es-start-list {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.es-start-list dt {
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+.es-start-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.es-start-list dd[data-empty="true"] {
+  color: var(--grey);
+  font-weight: 400;
+}
+
+.es-print-only {
+  display: none;
+}
+
 .es-app textarea.es-papers {
   padding: 10px 12px;
   max-width: none;
-  min-height: 10rem;
   margin: 10px 0 14px;
   field-sizing: content;
 }
@@ -1436,9 +1492,21 @@ a.es-box:hover {
 }
 
 @media print {
-  .es-app .es-letter__box,
-  .es-app .es-papers {
+  .es-app .es-letter__box {
     display: none;
+  }
+
+  .es-print-only {
+    display: block;
+  }
+
+  .es-start-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .es-start-list dd[data-empty="true"] {
+    min-height: 28px;
+    border-bottom: 1px solid var(--line);
   }
 
   /* Who to call comes before what to do. */
