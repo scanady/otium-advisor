@@ -5,9 +5,10 @@ import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
-import { Check, FileSignature, HousePlus, Landmark, Lightbulb, ListTodo, Lock, Milestone, Network, PenLine, ScrollText, Settings as Gear, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { Check, FileSignature, HousePlus, Landmark, Lightbulb, ListTodo, Lock, Milestone, Network, PenLine, ScrollText, Settings as Gear, LifeBuoy, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Advice } from "./Advice";
+import { After } from "./After";
 import { GoesIn } from "./GoesIn";
 import { Matters, MattersFields } from "./Matters";
 import { Letter } from "./Letter";
@@ -23,7 +24,7 @@ import { viewOf, type PlanProps } from "./view";
 import { WhatIf } from "./WhatIf";
 import { Works } from "./Works";
 
-type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "what-if" | "people" | "things";
+type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "what-if" | "people" | "things";
 interface Page {
   id: PageId;
   label: string;
@@ -50,11 +51,12 @@ const GROUPS: { label: string; short: string; icon: LucideIcon; pages: Page[] }[
     ],
   },
   {
-    label: "Before you sign", short: "Sign", icon: FileSignature,
+    label: "Get it ready", short: "Ready", icon: FileSignature,
     pages: [
       { id: "try", label: "What if", icon: SlidersHorizontal },
       { id: "real", label: "Make it real", icon: ListTodo },
       { id: "letter", label: "Family letter", icon: PenLine },
+      { id: "after", label: "After a death", icon: LifeBuoy },
     ],
   },
   {
@@ -255,7 +257,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "after" ? view.plan.papers.trim() !== "" : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
@@ -346,6 +348,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           {page === "terms" && !unready && <Terms {...props} at={at.at} />}
           {page === "try" && !unready && <TryLife {...props} />}
           {page === "letter" && !unready && <Letter {...props} />}
+          {page === "after" && !unready && <After {...props} at={at.at} />}
           {page === "real" && !unready && <Real {...props} at={at.at} sub={at.sub} />}
           {page === "setup" && (
             <Setup

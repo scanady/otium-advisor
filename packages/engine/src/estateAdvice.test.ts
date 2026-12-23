@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyEstate, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { deathsOf, dueOn, guideAfter, LAST } from "./estateAfter.ts";
 import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
 import { compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan } from "./estatePlan.ts";
@@ -292,6 +293,75 @@ describe("beside a freedom plan", () => {
       const r = go({ y1, y2: y1 + gap, care: true, again: true, split: true }, { gift: 20 }, d);
       expect(JSON.stringify(r), `${y1} ${gap} ${d}`).not.toMatch(/NaN|Infinity/);
       expect(r.years.every((y) => y.own >= -1 && y.locked >= -1 && y.trust >= 0 && y.hands >= 0)).toBe(true);
+    }
+  });
+});
+
+describe("after a death", () => {
+  const steps = (plan: Partial<EstatePlan>, d: Design, after: string, relatives = family, h = couple(), married: boolean | null = true) => {
+    const e = estate(plan, relatives, married);
+    const g = guideAfter(situationOf(h, e, YEAR), e, d, after);
+    return { ...g, all: Object.fromEntries(g.stages.flatMap((x) => x.steps).map((x) => [x.id, x])) };
+  };
+
+  it("counts deadlines to the right day", () => {
+    const day = (d: Date | null) => d && [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-");
+    expect(day(dueOn({ words: "", months: 9 }, "2026-05-31"))).toBe("2027-2-28");
+    expect(day(dueOn({ words: "", months: 24 }, "2028-02-29"))).toBe("2030-2-28");
+    expect(day(dueOn({ words: "", days: 10 }, "2026-12-25"))).toBe("2027-1-4");
+    expect(day(dueOn({ words: "", april: true }, "2026-01-02"))).toBe("2027-4-15");
+    expect(dueOn({ words: "By December 31" }, "2026-01-02")).toBeNull();
+  });
+
+  it("speaks to whoever is left, about what the one who died owned", () => {
+    const g = steps(keep, "long", "sam");
+    expect(g.reader).toBe("Riley");
+    expect(g.all.insurance.why).toMatch(/^Life\./);
+    expect(g.all.accounts.why).toMatch(/treat them as your own/);
+    expect(g.all.trust.why).toMatch(/Sam's part locks now.*goes in the locked part first/);
+    // Riley's own account, and what they own together, need nothing done to them.
+    expect(g.all.accounts.why).not.toMatch(/\bira\b/i);
+    expect(g.all.court).toBeUndefined();
+    expect(steps(keep, "long", "riley").all.insurance).toBeUndefined();
+  });
+
+  it("tells whoever is in charge what to do once both have died", () => {
+    const g = steps(keep, "long", LAST);
+    expect(g.reader).toBe("Dana");
+    expect(g.all.accounts.why).toMatch(/tenth year/);
+    expect(g.all.trust.text).toBe("Dana takes over the trust");
+    expect(g.all).not.toHaveProperty("rights");
+    // Only the everyday account, which the plan leaves out of the trust.
+    expect(g.all.court.why).toMatch(/^C isn't covered/);
+    const wills = steps({}, "will", LAST);
+    expect(wills.all).not.toHaveProperty("trust");
+    expect(wills.all.court.why).toMatch(/North Carolina needs its own/);
+    expect(steps({}, "will", LAST, [...family, rel("Kit", "child", 9)]).all).toHaveProperty("children");
+  });
+
+  it("gives a husband's or wife's rights only to one, and each state's own rules", () => {
+    const g = steps(keep, "long", "sam", family, couple(), false);
+    expect(g.all).not.toHaveProperty("rights");
+    expect(g.all).not.toHaveProperty("benefits");
+    expect(g.all.accounts.why).toMatch(/tenth year/);
+    expect(g.all["income-tax"].why).not.toMatch(/together/);
+    expect(steps(keep, "long", "sam").all.will.due).toMatchObject({ days: 10 });
+    expect(steps(keep, "long", "sam", family, couple({ state: "NC" })).all.rights.why).toContain("$60,000");
+    const other = steps(keep, "long", "sam", family, couple({ state: "OH" }));
+    expect(other.all.will.due).toBeUndefined();
+    expect(other.all).not.toHaveProperty("rights");
+  });
+
+  it("reads as written for every household", () => {
+    const one = couple({ people: [couple().people[0]], assets: [], policies: [], savings: { ...couple().savings, accounts: [account("k", "401k", "sam", 900_000)] } });
+    for (const h of [couple(), one, couple({ assets: [], policies: [], savings: { ...couple().savings, accounts: [] } })]) for (const d of ["will", "stage", "long"] as const) for (const people of [family, []]) {
+      const s = situationOf(h, estate({}, people), YEAR);
+      for (const after of deathsOf(s)) {
+        const g = guideAfter(s, estate({}, people), d, after);
+        const ids = g.stages.flatMap((x) => x.steps).map((x) => x.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(JSON.stringify(g)).not.toMatch(/undefined|NaN|null|  |\. \.|: \.|"\. /);
+      }
     }
   });
 });

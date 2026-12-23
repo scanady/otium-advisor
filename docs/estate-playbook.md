@@ -175,6 +175,32 @@ In this order: fix the forms that are wrong today, sign with an attorney, move t
 - It offers a first line to change. It never puts words in the letter unasked.
 - **Leave out** passwords, blame, and anything that disagrees with the documents. The letter isn't binding, but it can start an argument, so the attorney should see it.
 
+## 8. After a death
+
+A guide for whoever is left to do it: the survivor of a couple, or whoever is in charge once nobody is. It is written to that person, from this plan's own accounts, places and people. Steps that don't apply are left out.
+
+- **Kind first.** Someone with them, any children safe, a funeral home. Almost nothing else is due in the first days. **[thumb]**
+- **Don't move money before the attorney has been called.** Accepting something can end the chance to turn it down. **[law, 14]**
+- **Nothing that can't be undone for about a year.** **[thumb]**
+- **It follows the plan being made.** Until that is signed, the papers signed today decide, and the page says so.
+
+| By when | What | |
+|---|---|---|
+| 10 days from hearing | Florida: whoever holds the original will gives it to the court clerk | [law, 15] |
+| 60 days | North Carolina: after this, someone other than the person named can ask to prove the will | [law, 16] |
+| 60 days | Florida: whoever runs a trust that can no longer be changed tells those it is for. A notice of trust also goes to the court | [law, 17] |
+| 60 days from losing cover or the notice | Keep the health insurance (COBRA) or buy a Marketplace plan | [law, 18] |
+| December 31 | The rest of that year's required withdrawal. The penalty is waived if it's taken by the end of the next year, or the tax deadline if later | [law, 19] |
+| 6 months | Florida: a husband's or wife's choice about a home in the other's name alone. The share they can claim: 6 months from the court's notice, and never more than 2 years from the death | [law, 20] |
+| 6 months from the court's letter | North Carolina: the $60,000 allowance and the share a husband or wife can claim | [law, 21] |
+| 9 months | Turning something down | [law, 14] |
+| 9 months, or 15 with an extension | Estate tax return. For a couple it also passes on the unused limit; if none was required, up to 5 years | [law, 22] |
+| April 15 after | The last income tax return. A trust or estate that earns $600 or more files its own | [law, 23] |
+| 2 years | The $255 from Social Security | [law, 24] |
+| 2 years | Selling the home with up to $500,000 of gain free of tax | [law, 25] |
+
+**Kept short on purpose:** vehicles, benefits for veterans, pensions, a business, and state estate tax are left to the attorney.
+
 ## Sources
 
 Read or checked in search in December 2026.
@@ -194,6 +220,20 @@ Read or checked in search in December 2026.
 | 11 | [N.C.G.S. §36C-5-502](http://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-5-502.html) | Shares that can't be promised or taken |
 | 12 | [Fla. Stat. §736.0504](https://www.flsenate.gov/Laws/Statutes/2026/0736.0504) | Payments up to a trustee can't be forced. Read in search, not in full |
 | 13 | [26 U.S.C. §2041(b)(1)](https://uscode.house.gov/us/usc/119-124/t26/s2041) | Taking for any reason counts as owning it. Taking for health, education, support or maintenance doesn't |
+| 14 | [26 U.S.C. §2518](https://www.law.cornell.edu/uscode/text/26/2518) | Turning something down: in writing, within 9 months, before accepting any of it |
+| 15 | [Fla. Stat. §732.901](https://www.flsenate.gov/Laws/Statutes/2026/732.901) | The will goes to the clerk within 10 days |
+| 16 | [N.C.G.S. §28A-2A-2](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_28A/GS_28A-2A-2.html) | Others may apply after 60 days |
+| 17 | [Fla. Stat. §736.0813](https://www.flsenate.gov/Laws/Statutes/2026/736.0813) and [§736.05055](https://www.flsenate.gov/Laws/Statutes/2026/736.05055); [N.C.G.S. §36C-8-813](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-8-813.html) | Telling those a trust is for. North Carolina sets no number of days |
+| 18 | [29 U.S.C. §1165](https://www.law.cornell.edu/uscode/text/29/1165); [HealthCare.gov](https://www.healthcare.gov/coverage-outside-open-enrollment/special-enrollment-period/) | 60 days to choose |
+| 19 | [26 CFR §54.4974-1(g)(3)](https://www.ecfr.gov/current/title-26/section-54.4974-1) | The waiver for the year of the death |
+| 20 | [Fla. Stat. §732.401](https://www.flsenate.gov/Laws/Statutes/2026/732.401) and [§732.2135](https://www.flsenate.gov/Laws/Statutes/2026/732.2135) | A husband's or wife's time limits |
+| 21 | [N.C.G.S. §30-15](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_30/GS_30-15.html) and [§30-3.4](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_30/GS_30-3.4.html) | The allowance and the share |
+| 22 | [Form 706 instructions](https://www.irs.gov/instructions/i706); [Rev. Proc. 2022-32](https://www.irs.gov/pub/irs-drop/rp-22-32.pdf) | 9 months, a 6-month extension, and 5 years to pass on the unused limit |
+| 23 | [IRS: final returns](https://www.irs.gov/individuals/file-the-final-income-tax-returns-of-a-deceased-person); [Form 1041 instructions](https://www.irs.gov/instructions/i1041); [Tax Topic 356](https://www.irs.gov/taxtopics/tc356) | The last return, a joint return for that year, and a trust's own |
+| 24 | [Social Security: when someone dies](https://www.ssa.gov/personal-record/when-someone-dies); [20 CFR §404.392](https://www.law.cornell.edu/cfr/text/20/404.392) | Who reports it, $255, and 2 years |
+| 25 | [26 U.S.C. §121(b)(4)](https://www.law.cornell.edu/uscode/text/26/121) | The home sale limit for a surviving husband or wife |
+| 26 | [FTC: debts and deceased relatives](https://consumer.ftc.gov/articles/debts-and-deceased-relatives); [Fla. Stat. §733.702](https://www.flsenate.gov/Laws/Statutes/2026/733.702); [N.C.G.S. §28A-14-1](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_28A/GS_28A-14-1.html) | Family usually don't owe the debts. About 3 months for claims after notice |
+| | Not opened for this review: the FTC Funeral Rule (prices by phone and in writing), Social Security's age rules for survivors, and that life insurance isn't usually taxed as income | |
 
 ## For the attorney who reviews this
 
@@ -202,3 +242,4 @@ Read or checked in search in December 2026.
 3. Is a marital trust the right default below the federal limit, given the return it needs?
 4. How should the trust be named on retirement accounts, given the 10-year rule?
 5. Do the three answers on extra money give the protection we describe, in Florida and North Carolina? Does being able to replace the trustee with someone independent weaken it?
+6. Is the order in section 8 right for a couple with a joint trust in Florida, and what would you add in the first two weeks?
