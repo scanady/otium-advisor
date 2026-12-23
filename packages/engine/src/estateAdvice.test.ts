@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { emptyEstate, emptyWill, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
 import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
-import { AFTER, live, usualLife, type Life } from "./estateLife.ts";
-import { asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
+import { AFTER, live, usualLife, type Life, type Outcome } from "./estateLife.ts";
+import { answerOf, asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan, type Role } from "./estatePlan.ts";
 import { earlyDeathCheck, project } from "./engine.ts";
 import { splitPlan, type Household, type Raw } from "./household.ts";
@@ -444,6 +444,27 @@ describe("what could mislead", () => {
     // With only Ellis, there is nobody to pay regularly.
     const only = estate({ aim: "last" }, [helpedFamily[1], helpedFamily[2]]);
     expect(termsFor(situationOf(couple(), only, YEAR), only, "long").map((t) => t.id)).not.toContain("pay");
+  });
+
+  it("answers a life for the person it happens to", () => {
+    const say = (r: Partial<Outcome>, life: Partial<Life>, h = couple()) => {
+      const s = situationOf(h, estate({}), YEAR);
+      return answerOf(s, { ...live(s, estate({}), "long", { ...usualLife(s), ...life }), ...r });
+    };
+    const sam = { first: "sam", y1: 10, y2: 30 };
+    expect(say({ ranOut: 8 }, sam)).toEqual({ holds: false, text: "Your savings would run out in 8 years, while you're both living." });
+    expect(say({ ranOut: 15 }, sam).text).toBe("Riley's savings would run out at 71, 5 years after Sam dies.");
+    const lasts = say({ ranOut: null, savings: 500_000 }, { ...sam, draw: 0 });
+    expect(lasts).toEqual({ holds: true, text: "Riley's savings would last, with $500,000 left at 86." });
+    // What is locked can outlast what Riley controls, and that isn't the same as being fine.
+    const years = Array.from({ length: 61 }, (_, i) => ({ own: i < 20 ? 100 : 0, property: 0, locked: 100, place: 0, trust: 0, hands: 0 }));
+    expect(say({ ranOut: null, savings: 500_000, years }, sam).text).toMatch(/own savings would last to 76\. After that the locked part/);
+  });
+
+  it("holds the share of someone on SSI or Medicaid in trust under every kind of plan", () => {
+    const e = estate({ aim: "last" }, [rel("Ellis", "child", 30, { benefits: true })]);
+    const s = situationOf(couple(), e, YEAR);
+    for (const d of ["will", "stage", "long"] as const) { const r = live(s, e, d, usualLife(s)); expect(r.inTrust, d).toBeCloseTo(r.passed, 0); }
   });
 
   it("asks someone to do the job there really is", () => {

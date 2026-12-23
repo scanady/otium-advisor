@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function measure(phone) {
   const out = [];
   const all = [...document.querySelectorAll("body *")];
-  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && !el.closest(".skip-link, .visually-hidden, .sr-only"); };
+  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && el.checkVisibility() && !el.closest(".skip-link, .visually-hidden, .sr-only"); };
   const words = (el) => (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const who = (el) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : ""}`;
   const add = (check, what, eg = "") => out.push({ check, what, eg });

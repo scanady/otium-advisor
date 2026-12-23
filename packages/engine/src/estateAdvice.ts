@@ -340,17 +340,17 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       ? {
           id: "first", group: "first", title: "What whoever is left gets", question: "What does whoever is left get from the locked part?", suggested: "income",
           options: [
-            { value: "income", label: "All the income, and more if they need it", why: `They live as they do now. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
+            { value: "income", label: "All the income, and more if they need it", why: `All the income from the locked part, and more for health and living costs. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
             { value: "all", label: "Everything, with no strings", why: "Then nothing is locked. A new husband or wife, or a new will, could change where it goes.", warn: true, says: "Give whoever is left everything, free of the trust." },
           ],
         }
       : null,
     s.two
       ? {
-          id: "gift", group: "first", title: "Something for the family at the first death", question: `Does ${names} get anything while one of you is still living?`, suggested: "0",
+          id: "gift", group: "first", title: "Something for the family at the first death", question: `${s.heirs.length > 1 ? "Do" : "Does"} ${names} get anything while one of you is still living?`, suggested: "0",
           options: own(
             [
-              { value: "0", label: "Nothing yet", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
+              { value: "0", label: s.two ? "Nothing until you've both died" : "Nothing", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
               { value: "10", label: "10% of the savings", why: "A start, while they can use it.", says: "At the first death, set 10% of our savings aside for the family." },
               { value: "30", label: "30% of the savings", why: "A real share early, and less for whoever is left.", says: "At the first death, set 30% of our savings aside for the family." },
             ],

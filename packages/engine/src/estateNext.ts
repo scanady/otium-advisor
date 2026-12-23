@@ -125,6 +125,25 @@ export function asides(s: Situation, estate: Estate, design: Design): string[] {
   ];
 }
 
+/** One life in a sentence: whether the money lasts, for whom, and until when. */
+export function answerOf(s: Situation, r: Outcome): { holds: boolean; text: string } {
+  const first = s.people.find((p) => p.id === r.life.first)!;
+  const left = s.people.find((p) => p.id !== r.life.first);
+  const years = (n: number) => `${n} ${n === 1 ? "year" : "years"}`;
+  if (r.ranOut !== null) {
+    if (!left) return { holds: false, text: `Your savings would run out in ${years(r.ranOut)}, at ${first.age + r.ranOut}.` };
+    // Running out in the year of the first death is still while both were living.
+    if (r.ranOut <= r.life.y1) return { holds: false, text: `Your savings would run out in ${years(r.ranOut)}, while you're both living.` };
+    return { holds: false, text: `${left.name}'s savings would run out at ${left.age + r.ranOut}, ${years(r.ranOut - r.life.y1)} after ${first.name} dies.` };
+  }
+  if (!left) return { holds: true, text: `Your savings would last, with ${estimate(r.savings)} left at ${first.age + r.life.y2}.` };
+  // What they control can go long before what is locked for them does.
+  const own = r.years.findIndex((y, i) => i > r.life.y1 && i < r.life.y2 && y.own < 1);
+  if (own > 0 && r.savings > 1) return { holds: true, text: `${left.name}'s own savings would last to ${left.age + own}. After that the locked part supports them, with ${estimate(r.savings)} left in it at ${left.age + r.life.y2}.` };
+  if (r.life.y1 === r.life.y2) return { holds: true, text: `You'd leave ${estimate(r.savings)} in savings.` };
+  return { holds: true, text: `${left.name}'s savings would last, with ${estimate(r.savings)} left at ${left.age + r.life.y2}.` };
+}
+
 /** What someone should ask themselves before taking a job on: how long it could last comes from the kind of plan. */
 export function beforeYes(s: Situation, estate: Estate, design: Design, roles: Role[]): string[] {
   const runs = roles.some((r) => r === "first" || r === "next");

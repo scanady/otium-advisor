@@ -205,6 +205,8 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 
 **Kept short on purpose:** vehicles, benefits for veterans, pensions, a business, and state estate tax are left to the attorney.
 
+**A will can set up a trust when someone dies.** Kumiren's wills are the simple kind, so the page says what a simple will won't do, not what no will can. **[thumb]**; not checked against a source for this review.
+
 **Federal estate tax is tested twice:** on what they have today, and on what a long life would leave. **[thumb]** for the second.
 
 **What each job asks** is said by the kind of plan, on the page for the person named: a trust that carries on can last for decades, one that finishes lasts until the youngest reaches the last age, and wills take about a year. **[thumb]**

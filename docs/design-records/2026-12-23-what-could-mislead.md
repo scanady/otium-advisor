@@ -29,7 +29,7 @@ The folding list. Someone grieving needs the next few things, not thirty. It goe
 | Social Security for a disabled grown child left out | Fixed: added, with its source |
 | Whoever runs a special needs trust isn't told | Fixed: asked on their page |
 | "It's done" above "she gets nothing" | Fixed: says the savings run out first, and drops the divorce row |
-| A child's safety listed second | Fixed: first |
+| A child's safety listed second | Fixed: it now comes before everything else |
 | On a phone the first step was a screen down | Fixed: one line of who to call, then the guide |
 | Entering a death changes nothing else in the app | Left: a bigger decision for the household, and the page says so |
 

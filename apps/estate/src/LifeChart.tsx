@@ -3,14 +3,15 @@ import { axisMoney } from "@kumiren/engine/format";
 import { useEffect, useRef, useState } from "react";
 
 const LAYERS: { id: keyof Year; label: (left: string | null) => string }[] = [
-  { id: "own", label: (left) => (left ? `Yours, then ${left}'s` : "Yours") },
+  { id: "property", label: (left) => (left ? "Homes and property" : "Home and property") },
+  { id: "own", label: (left) => (left ? `Savings: yours, then ${left}'s` : "Your savings") },
   { id: "locked", label: () => "Locked for the family" },
   { id: "place", label: () => "The place you keep" },
   { id: "trust", label: () => "In trust for them" },
   { id: "hands", label: () => "In their own hands" },
 ];
 const H = 250;
-const M = { top: 34, right: 14, bottom: 38, left: 52 };
+const M = { top: 50, right: 14, bottom: 38, left: 52 };
 
 /** Who holds the money, year by year: one band each, stepping where someone dies. */
 export function LifeChart({ out, names, marker }: { out: Outcome; names: { first: string; left: string | null }; marker: { name: string; age: number } | null }) {
@@ -42,10 +43,12 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
   }).filter((b) => b.shown);
   const every = width < 480 ? 20 : 10;
   const ticks = years.flatMap((_, i) => (i % every === 0 ? [i] : []));
-  const deaths = names.left === null || life.y1 === life.y2 ? [{ at: life.y2, says: names.left === null ? "You die" : "You both die" }] : [{ at: life.y1, says: `${names.first} dies` }, { at: life.y2, says: `${names.left} dies` }];
+  // A very long name would run off the chart; the first part says who.
+  const short = (n: string) => (n.length > 14 ? n.split(" ")[0] : n);
+  const deaths = names.left === null || life.y1 === life.y2 ? [{ at: life.y2, says: names.left === null ? "You die" : "You both die" }] : [{ at: life.y1, says: `${short(names.first)} dies` }, { at: life.y2, says: `${short(names.left)} dies` }];
   return (
     <div ref={wrap}>
-      <svg className="es-life" width={width} height={H} role="img" aria-label={`Who holds the money over ${years.length - 1} years. The figures are below.`}>
+      <svg className="es-life" width={width} height={H} role="img" aria-label={`Who holds the money over ${years.length - 1} years.${out.ranOut !== null ? ` Savings run out in ${out.ranOut} years.` : ""}`}>
         {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((v) => (
           <g key={v}>
             <line className="es-life__grid" x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} />
@@ -68,6 +71,14 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
             </g>
           );
         })}
+        {out.ranOut !== null && (
+          <g>
+            <line className="es-life__out" x1={x(out.ranOut)} x2={x(out.ranOut)} y1={42} y2={H - M.bottom} />
+            <text className="es-life__says es-life__says--out" x={x(out.ranOut) + (x(out.ranOut) > width - 150 ? -5 : 5)} y={46} textAnchor={x(out.ranOut) > width - 150 ? "end" : "start"}>
+              Savings run out
+            </text>
+          </g>
+        )}
         {ticks.map((t) => (
           <text key={t} x={x(t)} y={H - M.bottom + 16} textAnchor={t === years.length - 1 ? "end" : "middle"}>
             {t === 0 ? "Now" : `${t} yr`}
@@ -75,7 +86,6 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
         ))}
         {marker && ticks.slice(1).map((t) => (
           <text key={t} x={x(t)} y={H - M.bottom + 31} textAnchor={t === years.length - 1 ? "end" : "middle"}>
-            {t === ticks[1] ? `${marker.name} ` : ""}
             {marker.age + t}
           </text>
         ))}
@@ -86,6 +96,7 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
             {b.label(names.left)}
           </li>
         ))}
+        {marker && <li className="es-key__age">Lower row: {marker.name}'s age</li>}
       </ul>
     </div>
   );

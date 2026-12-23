@@ -1,6 +1,6 @@
 import { DESIGN, termOf } from "@kumiren/engine/estateAdvice";
 import { CARE_A_YEAR, live, usualLife, type Life, type Outcome, type Tried } from "@kumiren/engine/estateLife";
-import { DESIGNS } from "@kumiren/engine/estateNext";
+import { answerOf, DESIGNS } from "@kumiren/engine/estateNext";
 import { estimate, fundedPercent, percent, plural } from "@kumiren/engine/format";
 import { Segmented } from "@kumiren/ui/fields";
 import { useMemo, useState, type CSSProperties } from "react";
@@ -45,78 +45,150 @@ export function TryLife(props: PlanProps) {
   const value = (id: (typeof TRIED)[number]) => tried[id] ?? agreed(id) ?? 0;
   const changed = TRIED.filter((id) => agreed(id) !== null && tried[id] !== undefined && tried[id] !== agreed(id));
   const isUsual = JSON.stringify(life) === JSON.stringify(usual) && changed.length === 0;
-  const each = (r: Outcome) => (people.length === 0 ? r.passed : r.gets.filter((g) => people.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0) / people.length);
+  const others = people.filter((h) => !h.benefits);
+  const who = others.length ? others : people;
+  const each = (r: Outcome) => (who.length === 0 ? r.passed : r.gets.filter((g) => who.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0) / who.length);
   const savings = (r: Outcome) => (r.ranOut !== null ? `Run out in ${r.ranOut} ${plural(r.ranOut, "year", "years")}` : `${estimate(r.savings)} left`);
-  const place = (r: Outcome) => (r.place === 0 ? "Not yours by then" : r.placeLost ? "Could be lost" : !r.kept ? "No rules, no money" : r.fundYears >= 30 ? "Kept for 30 years" : r.fundYears > 0 ? `Paid for ${r.fundYears} years` : "Kept, unpaid for");
-  const owner = left ? `${left.name}'s savings` : "Your savings";
-  const freedom = left ? `${left.name}'s freedom` : "Your freedom";
-  const figures: { label: string; now: string; was: string; bad?: boolean }[] = [
-    ...(now.core !== null && before.core !== null ? [{ label: freedom, now: `${fundedPercent(now.core)} funded`, was: fundedPercent(before.core), bad: now.core < Math.min(0.995, before.core - 0.005) }] : []),
-    { label: owner, now: savings(now), was: savings(before), bad: now.ranOut !== null },
-    { label: people.length > 1 ? "Each person gets" : "They get", now: estimate(each(now)), was: estimate(each(before)) },
-    { label: "Held in trust then", now: estimate(now.inTrust), was: estimate(before.inTrust) },
-    ...(s.place ? [{ label: s.place.label, now: place(now), was: place(before), bad: now.placeLost }] : []),
+  const helped = plan.terms.special === "same" ? [] : people.filter((h) => h.benefits);
+  const sumOf = (r: Outcome, of: typeof people) => r.gets.filter((g) => of.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0);
+  /** A kept place is held apart, so a share says whether it counts it: the figures are compared side by side. */
+  const withPlace = (r: Outcome) => (!s.place || r.place === 0 || r.placeLost ? "" : r.kept ? `, plus ${s.place.called}` : `, ${s.place.called} included`);
+  const gets = (r: Outcome) => (each(r) < 1 ? "Nothing" : `${estimate(each(r))}${r.inTrust - sumOf(r, helped) > sumOf(r, who) / 2 ? " in trust" : " outright"}${withPlace(r)}`);
+  const place = (r: Outcome) => (r.place === 0 ? "Not yours by then" : r.placeLost ? "Could be lost" : !r.kept ? (people.length > 1 ? "Any of them can force a sale" : "Theirs to sell") : r.fundYears >= 30 ? "Kept, paid for 30 years" : r.fundYears > 0 ? `Kept, paid for ${r.fundYears} years` : "Kept, with nothing set aside");
+  const lost = (r: Outcome) => (r.lostAgain + r.lostSplit > 1 ? `Up to ${estimate(r.lostAgain + r.lostSplit)}${r.lostAgain > 1 ? "" : ", if it's mixed with shared money"}` : r.passed < 1 ? "Nothing left to reach" : "Much harder to reach, in trust");
+  /** The facts of a life, the same ones for this life, the plan's, and each kind of plan. */
+  const facts: { label: string; of: (r: Outcome) => string; bad: (r: Outcome) => boolean }[] = [
+    ...(now.core !== null && before.core !== null ? [{ label: left ? "Freedom, for whoever is left" : "Your freedom", of: (r: Outcome) => (r.core === null ? "" : `${fundedPercent(r.core)} funded`), bad: (r: Outcome) => (r.core ?? 1) < Math.min(0.995, before.core! - 0.005) }] : []),
+    { label: "Savings at the end", of: savings, bad: (r) => r.ranOut !== null },
+    ...(people.length ? [{ label: who.length > 1 ? "Each person gets" : `${who[0].name} gets`, of: gets, bad: (r: Outcome) => each(r) < 1 }] : []),
+    ...(helped.length ? [{ label: `${helped.map((h) => h.name).join(" and ")} ${helped.length > 1 ? "get" : "gets"}`, of: (r: Outcome) => `${estimate(sumOf(r, helped) / helped.length)}${helped.length > 1 ? " each" : ""} in a special needs trust`, bad: () => false }] : []),
+    ...(s.place ? [{ label: s.place.label, of: place, bad: (r: Outcome) => r.placeLost }] : []),
+    ...(life.again || life.split ? [{ label: life.again ? "At risk in a marriage or divorce" : "At risk in a divorce", of: lost, bad: (r: Outcome) => r.lostAgain + r.lostSplit > 1 }] : []),
   ];
+  const answer = answerOf(s, now);
   const says: { bad: boolean; text: string }[] = [];
-  if (now.core !== null && before.core !== null && Math.abs(now.core - before.core) >= 0.005) says.push({ bad: now.core < before.core, text: `${left ? left.name : "You"} would have ${fundedPercent(now.core)} of the freedom you planned, against ${fundedPercent(before.core)} on your plan as it stands.${now.core < before.core && now.core < 0.995 ? (value("gift") > 0 ? " Giving the family less at the first death would help most." : left ? " More life insurance, spending less, or a later freedom date would each help. Try them in Kumiren." : " Spending less, or a later freedom date, would each help. Try them in Kumiren.") : ""}` });
-  if (now.ranOut !== null) says.push({ bad: true, text: `${left ? left.name : "You"} would run out of savings${left ? "" : " while you're still living"}. ${value("gift") > 0 ? "Giving the family less at the first death would help most." : planned ? "" : "Taking less each year would help most."} Any home or property is still there.` });
+  if (now.core !== null && now.core < 0.995) says.push({ bad: false, text: `${left ? "The freedom you planned" : "Your freedom"} would be ${fundedPercent(now.core)} funded${left && now.ranOut === null ? ` for ${left.name}` : ""}.` });
+  if (!answer.holds) {
+    // Life insurance pays when someone dies, so it can't help while both are living.
+    const helps = [left && now.ranOut! > life.y1 ? "more life insurance" : "", value("gift") > 0 ? "giving the family less at the first death" : "", "spending less", planned ? "a later freedom date" : ""].filter(Boolean);
+    const list = helps.length > 1 ? `${helps.slice(0, -1).join(", ")} or ${helps.at(-1)}` : helps[0];
+    says.push({ bad: false, text: `${list.charAt(0).toUpperCase() + list.slice(1)} would help. Any home or property would still be there.` });
+  }
   if (life.again && left) says.push(now.locked > 1 ? { bad: false, text: `What ${left.name} controls, about ${estimate(now.lostAgain)}, could go to someone new. The locked part still reaches the family.` } : { bad: true, text: `Nothing stops ${left.name} leaving it all to someone new: about ${estimate(now.lostAgain)}.` });
   if (life.again && now.placeLost && now.locked > 1 && s.place) says.push({ bad: true, text: `Not all of ${s.place.called} is in the locked part, so it isn't safe.` });
-  if (life.split && splits) says.push(now.lostSplit > 1 ? { bad: true, text: `${splits.name} could lose up to ${estimate(now.lostSplit)}, ${now.inTrust > 1 && design === "long" ? "because they can take it at any time" : "because it's in their own hands and could be mixed with shared money"}.` } : { bad: false, text: `${splits.name}'s share is still in trust, so it is much harder to reach.` });
-  if (life.care) says.push({ bad: false, text: `Four years of care is counted at ${estimate(CARE_A_YEAR)} a year. ${now.ranOut === null ? `${left ? left.name : "You"} can pay for it.` : ""}` });
+  if (life.split && splits) says.push(now.lostSplit > 1 ? { bad: true, text: `${splits.name} could lose up to ${estimate(now.lostSplit)}, ${now.inTrust > 1 && design === "long" ? "because they can take it at any time" : "because it's in their own hands and could be mixed with shared money"}.` } : now.inTrust > 1 ? { bad: false, text: `${splits.name}'s share is still in trust, so it is much harder to reach.` } : { bad: false, text: `${splits.name} would have nothing from you to lose.` });
+  if (life.care) says.push({ bad: false, text: `Four years of care is counted at ${estimate(CARE_A_YEAR)} a year.` });
   if (now.kept && now.fundYears < 20 && s.place) says.push({ bad: false, text: `The money for ${s.place.called} lasts ${now.fundYears} years. After that they find ${estimate(s.upkeep)} a year themselves.` });
   if (design === "stage" && now.passed > 1 && now.inTrust < 1) says.push({ bad: false, text: "Everyone is past every age you set, so it's all handed over at once." });
-  if (says.length === 0) says.push({ bad: false, text: left ? "The plan holds. Try something harder: a new marriage, years of care, or an early death." : "The plan holds. Try something harder: years of care, or a longer life." });
+  /** Only what the kind of plan changes, in this life. */
+  const order = [design, ...DESIGNS.filter((d) => d !== design)];
+  const differ = facts.filter((f) => new Set(DESIGNS.map((d) => f.of(runs[d]))).size > 1);
+  const lives = left ? s.people.map((p) => ({ label: `${p.name} dies next year`, on: life.first === p.id && life.y1 === 1 && life.y2 > 1, patch: { first: p.id, y1: 1, y2: Math.max(2, longest(s.people.find((x) => x.id !== p.id)!.id)) } })) : [{ label: "You die next year", on: life.y2 === 1, patch: { y1: 1, y2: 1 } }];
+  const ages = { first: usual.first, y1: usual.y1, y2: usual.y2 };
+  const longLife = life.first === ages.first && life.y1 === ages.y1 && life.y2 === ages.y2;
   const maxDraw = Math.max(20_000, Math.ceil((usual.draw * 4) / 10_000) * 10_000);
   const maxY = Math.max(45, usual.y2 + 5);
   return (
     <div className="stack">
-      <Head title="What if">{planned ? "Try a life on your plan and your freedom plan together. Nothing here is saved unless you say so." : "Try a life on your plan. Nothing here is saved unless you say so."}</Head>
+      <Head title="What if">Try a life, and see if the plan holds. Nothing is saved unless you say so.</Head>
+      <section className="sec" aria-label="The life you're trying">
+        <div className="es-lives">
+          <fieldset className="es-side">
+            <legend>What happens?</legend>
+            <div className="es-chips">
+              {[{ label: left ? "You both live long lives" : "You live a long life", on: longLife, patch: ages }, ...lives].map((c) => (
+                <button key={c.label} type="button" className="es-chip" data-checked={c.on} aria-pressed={c.on} onClick={() => set(c.patch)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="es-side">
+            <legend>And then?</legend>
+            <div className="es-chips">
+              {([left && ["again", `${left.name} marries again`], splits && ["split", `${splits.name} divorces`], ["care", `${left ? left.name : "You"} need${left ? "s" : ""} years of care`]] as const).flatMap((x) => (x ? [x] : [])).map(([id, label]) => (
+                <label key={id} className="es-chip" data-checked={life[id as "again"]}>
+                  <input type="checkbox" className="sr-only" checked={life[id as "again"]} onChange={() => set({ [id]: !life[id as "again"] })} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+        <div aria-live="polite" className="es-says">
+          <h2 className="es-answer__words" data-holds={answer.holds}>
+            {answer.text}
+          </h2>
+          {says.map((x) => (
+            <p key={x.text} className={x.bad ? "is-bad" : undefined}>
+              {x.text}
+            </p>
+          ))}
+        </div>
+        {!answer.holds && (planned ? life.spend > 0.55 : life.draw > 1000) && (
+          <div className="es-foot-row">
+            <button type="button" className="btn" onClick={() => set(planned ? { spend: Math.round((life.spend - 0.1) * 100) / 100 } : { draw: Math.round((life.draw * 0.9) / 1000) * 1000 })}>
+              {planned ? `Try spending ${percent(1.1 - life.spend)} less` : "Try taking 10% less"}
+            </button>
+            {planned && life.spend < 1 && <span className="es-note">To keep it, change what you spend in your freedom plan.</span>}
+          </div>
+        )}
+        <table className="es-life-facts" data-was={!isUsual}>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="sr-only">Fact</span>
+              </th>
+              <th scope="col">{isUsual ? "On your plan" : "This life"}</th>
+              {!isUsual && <th scope="col">On your plan</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {facts.map((f) => (
+              <tr key={f.label}>
+                <th scope="row">{f.label}</th>
+                <td className={f.bad(now) ? "is-bad" : undefined}>{f.of(now)}</td>
+                {!isUsual && <td>{f.of(before)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       <div className="es-split es-split--try">
-        <div className="stack">
+        <div className="stack es-try__main">
           <section className="sec" aria-label="Who holds the money">
             <h2 className="sec__title">Who holds the money</h2>
             <LifeChart out={now} names={{ first: first.name, left: left?.name ?? null }} marker={splits && splits.age !== null ? { name: splits.name, age: splits.age } : null} />
-            <dl className="es-figures">
-              {figures.map((f) => (
-                <div key={f.label}>
-                  <dt>{f.label}</dt>
-                  <dd className={f.bad ? "is-bad" : undefined}>
-                    <b className="num">{f.now}</b>
-                    {f.now !== f.was && <small>{f.was} in your plan</small>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div aria-live="polite" className="es-says">
-              {says.map((x) => (
-                <p key={x.text} className={x.bad ? "is-bad" : undefined}>
-                  {x.text}
-                </p>
-              ))}
-            </div>
           </section>
-          <section className="sec" aria-label="The same life on each kind of plan">
-            <h2 className="sec__title">The same life on each kind of plan</h2>
-            <ul className="es-same">
-              {DESIGNS.map((d) => {
-                const r = runs[d];
-                const lost = r.lostAgain + r.lostSplit;
-                return (
-                  <li key={d} data-on={d === design}>
-                    <b>
-                      {DESIGN[d].name} {d === design && <span className="es-tag">Yours</span>}
-                    </b>
-                    <dl>
-                      <div><dt>{owner}</dt><dd className={r.ranOut !== null ? "is-bad" : undefined}>{savings(r)}</dd></div>
-                      <div><dt>{people.length > 1 ? "Each person gets" : "They get"}</dt><dd>{estimate(each(r))}{r.passed > 1 ? (r.inTrust > (each(r) * Math.max(1, people.length)) / 2 ? " in trust" : " outright") : ""}</dd></div>
-                      <div><dt>Lost to a marriage or divorce</dt><dd className={lost > 1 ? "is-bad" : undefined}>{lost > 1 ? `Up to ${estimate(lost)}` : "Nothing"}</dd></div>
-                      {s.place && <div><dt>{s.place.label}</dt><dd className={r.placeLost ? "is-bad" : undefined}>{r.place === 0 ? "Not yours by then" : r.placeLost ? "Could be lost" : r.kept ? "Kept" : people.length > 1 ? "Anyone can force a sale" : "Theirs to sell"}</dd></div>}
-                    </dl>
-                  </li>
-                );
-              })}
-            </ul>
+          <section className="sec" aria-label="Would another kind of plan change it?">
+            <h2 className="sec__title">Would another kind of plan change it?</h2>
+            {differ.length === 0 ? (
+              <p>No. This life comes out the same on all three.</p>
+            ) : (
+              <div className="es-compare" role="table" aria-label="This life on each kind of plan">
+                <div role="row" className="es-compare__head">
+                  <span role="columnheader" className="sr-only">
+                    About
+                  </span>
+                  {order.map((d) => (
+                    <div role="columnheader" key={d} data-on={d === design}>
+                      {d === design && <span className="es-tag">Your plan</span>}
+                      <b>{DESIGN[d].name}</b>
+                    </div>
+                  ))}
+                </div>
+                {differ.map((f) => (
+                  <div role="row" key={f.label}>
+                    <div role="rowheader">{f.label}</div>
+                    {order.map((d) => (
+                      <div role="cell" key={d} data-on={d === design} data-name={DESIGN[d].name}>
+                        <span className={f.bad(runs[d]) ? "is-bad" : undefined}>{f.of(runs[d])}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
           <details className="sec es-how">
             <summary>What this assumes, and leaves out</summary>
@@ -134,21 +206,18 @@ export function TryLife(props: PlanProps) {
             </ul>
           </details>
         </div>
-        <section className="sec es-try" aria-label="Try a life">
+        <section className="sec es-try" aria-label="Change the details">
+          {/* On a phone the answer is above, out of sight while a slider moves: this line stays with it. */}
+          <p className="es-try__answer" aria-hidden data-holds={answer.holds}>
+            {answer.text}
+          </p>
           <div className="es-try__head">
-            <h2 className="sec__title">Try a life</h2>
+            <h2 className="sec__title">Change the details</h2>
             {!isUsual && (
               <button type="button" className="btn btn--quiet btn--sm" onClick={() => { setLife(usual); setTried({}); }}>
                 Start again
               </button>
             )}
-          </div>
-          <div className="es-chips">
-            {[...(left ? s.people.map((p) => ({ label: `${p.name} dies next year`, on: life.first === p.id && life.y1 === 1 && life.y2 > 1, patch: { first: p.id, y1: 1, y2: Math.max(2, longest(s.people.find((x) => x.id !== p.id)!.id)) } })) : [{ label: "You die next year", on: life.y2 === 1, patch: { y1: 1, y2: 1 } }])].map((c) => (
-              <button key={c.label} type="button" className="es-chip" data-checked={c.on} aria-pressed={c.on} onClick={() => set(c.patch)}>
-                {c.label}
-              </button>
-            ))}
           </div>
           {left && (
             <div className="field">
@@ -170,24 +239,13 @@ export function TryLife(props: PlanProps) {
             <Slide label="Taken from savings" says={`${estimate(life.draw)} a year`} min={0} max={maxDraw} step={1000} value={life.draw} onChange={(draw) => set({ draw })} />
           )}
           <Slide label="Growth above inflation" says={`${Math.round(life.growth * 1000) / 10}% a year`} min={0} max={0.08} step={planned ? 0.001 : 0.005} value={life.growth} onChange={(growth) => set({ growth })} />
-          <fieldset className="es-side">
-            <legend>And something hard happens</legend>
-            <div className="es-chips">
-              {([left && ["again", `${left.name} marries again`], splits && ["split", `${splits.name} divorces`], ["care", `${left ? left.name : "You"} need${left ? "s" : ""} years of care`]] as const).flatMap((x) => (x ? [x] : [])).map(([id, label]) => (
-                <label key={id} className="es-chip" data-checked={life[id as "again"]}>
-                  <input type="checkbox" className="sr-only" checked={life[id as "again"]} onChange={() => set({ [id]: !life[id as "again"] })} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
           {trust && terms.some((t) => (TRIED as readonly string[]).includes(t.id)) && (
-            <>
-              <h3 className="es-sub">Try different terms</h3>
+            <details className="es-try__terms" open={changed.length > 0 || undefined}>
+              <summary>Try different terms</summary>
               {agreed("gift") !== null && <Slide label="To the family at the first death" says={percent(value("gift") / 100)} min={0} max={50} step={5} value={value("gift")} onChange={(gift) => setTried((t) => ({ ...t, gift }))} />}
               {agreed("keepFor") !== null && <Slide label={`Money to run ${s.place!.called}`} says={value("keepFor") === 0 ? "None" : `${value("keepFor")} years, ${estimate(now.fund)}`} min={0} max={40} step={5} value={value("keepFor")} onChange={(keepFor) => setTried((t) => ({ ...t, keepFor }))} />}
               {agreed("pay") !== null && <Slide label="Paid out each year" says={`${value("pay")}%`} min={2} max={8} step={0.5} value={value("pay")} onChange={(pay) => setTried((t) => ({ ...t, pay }))} />}
-            </>
+            </details>
           )}
           <div className="es-foot-row">
             {changed.length > 0 ? (
@@ -204,7 +262,7 @@ export function TryLife(props: PlanProps) {
                 Use these terms in the plan
               </button>
             ) : (
-              <button type="button" className="btn" onClick={() => agree(props, "try", "#/real")}>
+              <button type="button" className={answer.holds ? "btn" : "btn btn--line"} onClick={() => agree(props, "try", "#/real")}>
                 Go on to make it real
               </button>
             )}
