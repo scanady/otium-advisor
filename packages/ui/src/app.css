@@ -142,7 +142,7 @@
 
 .nav a[aria-current="page"] .nav__count {
   background: var(--on-accent);
-  color: var(--primary-ink);
+  color: var(--primary);
 }
 
 /* The one count on the nav: neutral, because an open decision is an invitation, not an alarm. */

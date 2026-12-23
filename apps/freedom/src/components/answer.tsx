@@ -297,7 +297,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
       </div>
       <div className="outcome__item" data-markets>
         <span className="outcome__label">
-          {begun ? "Freedom" : "Earliest freedom, fully funded"}
+          {begun ? "Freedom" : "Earliest at today's saving"}
           {!begun && (
             <>
               {" "}

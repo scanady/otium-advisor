@@ -17,6 +17,8 @@ export interface Confidence {
   text: string;
   /** The single change that would flip it; null when nothing short of a different preference would. */
   flip: string | null;
+  /** The option it was compared with: always in sight, since the words name it. */
+  runner?: string;
 }
 
 /** How many points of a share, funded or of markets that hold, make a call clear rather than close. */
@@ -36,7 +38,7 @@ function behind(x: DecisionMetrics, y: DecisionMetrics, name: string): string | 
 function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolean; text: string } | null {
   const x = a.metrics!;
   const y = b.metrics!;
-  const name = `"${b.option.label}"`;
+  const name = `"${b.option.lead ?? b.option.label}"`;
   const mx = meetsBars(x, obj);
   if (mx !== meetsBars(y, obj) || (!mx && closenessDiffers(x, y))) {
     const clear = x.coreOnPlan - y.coreOnPlan >= CLEAR_POINTS || x.needsHold - y.needsHold >= CLEAR_POINTS;
@@ -45,14 +47,14 @@ function separation(a: Evaluated, b: Evaluated, obj: Objective): { clear: boolea
   }
   if (Math.abs(x.worse.funds - y.worse.funds) >= 0.01) {
     const gain = worseGap(x.worse, y.worse);
-    const text = gain ? `Level on the bars. In ${WORSE} it ${gain}, compared with ${name}.` : `Level on the bars. In ${WORSE} it funds a little more than ${name}.`;
+    const text = gain ? `Equal on both bars. In ${WORSE} it ${gain}, compared with ${name}.` : `Equal on both bars. In ${WORSE} it funds a little more than ${name}.`;
     return { clear: x.worse.funds - y.worse.funds >= 1, text };
   }
-  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Level on the bars and in the worse market. Freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
+  if (x.freedom !== y.freedom) return { clear: y.freedom - x.freedom >= CLEAR_MONTHS, text: `Equal on both bars and in the worse market. Freedom comes ${duration(Math.abs(y.freedom - x.freedom))} ${x.freedom < y.freedom ? "sooner" : "later"} than with ${name}.` };
   const [ax, ay] = [addsOf(x.better), addsOf(y.better)];
-  if (Math.abs(ax - ay) >= 0.01) return { clear: ax - ay >= 1, text: `Level on the bars, the worse market and the date. In ${BETTER} it adds ${x.better.adds.length ? listNames(x.better.adds) : "nothing"}. ${name} adds ${y.better.adds.length ? listNames(y.better.adds) : "nothing"}.` };
+  if (Math.abs(ax - ay) >= 0.01) return { clear: ax - ay >= 1, text: `Equal on both bars, the worse market and the date. In ${BETTER} it adds ${x.better.adds.length ? listNames(x.better.adds) : "nothing"}. ${name} adds ${y.better.adds.length ? listNames(y.better.adds) : "nothing"}.` };
   const gap = x.legacy - y.legacy;
-  if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Level on everything but heirs. It leaves them about ${estimate(x.legacy)} after their tax. ${name} leaves ${estimate(y.legacy)}.` };
+  if (Math.abs(gap) > Math.max(10_000, x.legacy * 0.01)) return { clear: gap > Math.max(10_000, x.legacy * 0.1), text: `Equal on everything but heirs. It leaves them about ${estimate(x.legacy)} after their tax. ${name} leaves ${estimate(y.legacy)}.` };
   return null;
 }
 
@@ -85,9 +87,9 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
   // (more for heirs, more in a worse market): meeting the bars is enough, and the advisor stops there (freedom.ts).
   if (meetsBars(rec.metrics, obj) && compareMetrics(rec.metrics, runner.metrics!, obj) > 0) {
     const lead = rec.option.current ? "It already meets both bars, so nothing asks you to change it." : "It meets both bars, which is enough.";
-    return { kind: "level", label: "Good enough", text: `${lead} "${runner.option.label}" would too, and scores higher on the finer points.`, flip: advice.flip };
+    return { kind: "level", label: "Good enough", text: `${lead} "${runner.option.lead ?? runner.option.label}" would too, and scores higher on the finer points.`, flip: advice.flip, runner: runner.option.id };
   }
-  const name = `"${runner.option.label}"`;
+  const name = `"${runner.option.lead ?? runner.option.label}"`;
   if (compareMetrics(rec.metrics, runner.metrics!, obj) > 0) {
     return { kind: "preference", label: "Your preference", text: `It follows your own preference; ${name} scores higher on the objective, so weigh the two.`, flip: advice.flip };
   }
@@ -101,7 +103,7 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
       flip = `Lower your bar for needs lasting to the end from ${chancePercent(obj.needsHold)} to ${chancePercent(runner.metrics!.needsHold)} of market runs and ${name} would be the pick.`;
     }
   }
-  return by.clear ? { kind: "clear", label: "Clear call", text: by.text, flip } : { kind: "close", label: "Close call", text: by.text, flip };
+  return by.clear ? { kind: "clear", label: "Clear call", text: by.text, flip, runner: runner.option.id } : { kind: "close", label: "Close call", text: by.text, flip, runner: runner.option.id };
 }
 
 /** What a decision's answer can't see, beyond the figures it rests on: rules the model leaves out. */

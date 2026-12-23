@@ -33,6 +33,13 @@ describe("the options as listed when nothing meets both bars", () => {
     expect(other.hidden).toBe(pool.length - 4);
   });
 
+  it("puts what is out of reach last and says so, when nothing within reach meets the bars", () => {
+    const beyond = pool.map((e) => (e.option.id === "meets" ? { ...e, option: { ...e.option, ruledOut: "More than all the pay entered." } } : e));
+    const { groups } = layoutOptions({ pool: beyond, advice: advice(shortfall), objective: obj, picked: "best", expanded: false });
+    expect(groups.map((g) => g.rows.map((e) => e.option.id))).toEqual([["best", "keep"], ["meets"]]);
+    expect(groups[1].title).toContain("out of reach");
+  });
+
   it("never renders a heading with no rows, and lists everything once expanded", () => {
     const noneMeet = pool.slice(0, 5);
     const { groups } = layoutOptions({ pool: noneMeet, advice: advice({ ...shortfall, reaches: ["gone"] }), objective: obj, picked: "best", expanded: false });

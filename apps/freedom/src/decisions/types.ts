@@ -23,6 +23,8 @@ export interface Option {
   /** What choosing this means in the household's own terms ("Work longer to keep your goals"), said before its figures. */
   lead?: string;
   detail: string;
+  /** Where its figures come from, in one sentence, when the row says the rest ("The least saving that meets both bars."). */
+  basis?: string;
   /** The plan with this option taken; omitted when it changes no figure (only actions follow). */
   apply?: (plan: Plan) => Plan;
   /** What the plan does today. */
