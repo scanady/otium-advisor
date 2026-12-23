@@ -235,6 +235,8 @@
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 550;
+  gap: 5px;
+  font-family: inherit;
   cursor: pointer;
 }
 
@@ -1422,13 +1424,61 @@ a.es-box:hover {
   color: var(--amber);
 }
 
+.es-details {
+  max-width: 48rem;
+}
+
+.es-details__group {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.es-lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.es-lines > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.es-line {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: 2px 20px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.es-line b {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.es-line b[data-empty="true"],
+.es-line:hover b {
+  color: var(--primary-ink);
+}
+
 .es-ask {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: 8px 24px;
+  gap: 8px;
   padding: 14px 0;
-  border-top: 1px solid var(--line);
+}
+
+.es-ask .btn {
+  justify-self: start;
 }
 
 .es-ask__fields {
@@ -1441,7 +1491,7 @@ a.es-box:hover {
 }
 
 @media (max-width: 860px) {
-  .es-ask {
+  .es-line {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1482,7 +1532,6 @@ a.es-box:hover {
 .es-app textarea.es-papers {
   padding: 10px 12px;
   max-width: none;
-  margin: 10px 0 14px;
   field-sizing: content;
 }
 

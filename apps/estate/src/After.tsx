@@ -3,24 +3,19 @@ import { dateLong } from "@kumiren/engine/format";
 import { listed } from "./model";
 import { Head, NotYet } from "./parts";
 import { PrintIt } from "./Real";
-import { StartCard, StartHere } from "./StartHere";
+import { DetailsCard } from "./Details";
 import { setPlan, type PlanProps } from "./view";
 
-/** The first tab: what only they can say, before the guide that uses it. */
-const START = "start";
-
 /** What to do after a death: written to whoever will be doing it, to print now or tick off then. */
-export function After(props: PlanProps & { at: string | null }) {
-  const { view, doc, update, today, at } = props;
+export function After({ view, doc, update, today, at }: PlanProps & { at: string | null }) {
   if (view.blocked) return <NotYet title="After a death" view={view} />;
   const { s, plan, design, trust } = view;
   const cases = deathsOf(s);
-  const asked = cases.find((c) => c === at) ?? (at === START ? undefined : cases.find((c) => plan.died[c]));
-  const which = asked ?? cases[0];
+  const which = cases.find((c) => c === at) ?? cases.find((c) => plan.died[c]) ?? cases[0];
   const { reader, stages } = guideAfter(s, doc.estate, design, which);
   const both = listed(s.people.map((p) => p.name));
   const person = s.people.find((p) => p.id === which);
-  const label = (c: string) => (c === LAST ? (s.two ? "Once you've both died" : "What to do") : `If ${s.people.find((p) => p.id === c)?.name} dies first`);
+  const label = (c: string) => (c === LAST ? "Once you've both died" : `If ${s.people.find((p) => p.id === c)?.name} dies first`);
   const title = person ? `For ${reader}, when ${person.name} has died` : `For ${reader || "whoever is in charge"}, once ${both} ${s.two ? "have both" : "has"} died`;
   const died = plan.died[which] ?? "";
   const signed = plan.done.includes(trust ? "trust" : "wills");
@@ -33,18 +28,17 @@ export function After(props: PlanProps & { at: string | null }) {
   return (
     <div className="stack">
       <div className="no-print">
-        <Head title="After a death">What to do and when, for whoever is left to do it. Fill in what only you know, then print it and keep it with your papers.</Head>
+        <Head title="After a death">What to do and when, for whoever is left to do it. Print it now and keep it with your papers.</Head>
       </div>
-      <nav className="page-tabs no-print" aria-label="After a death">
-        {[START, ...cases].map((c) => (
-          <a key={c} className="page-tab" href={`#/after/${c}`} aria-current={c === (asked ?? START) ? "page" : undefined}>
-            {c === START ? "Fill this in first" : label(c)}
-          </a>
-        ))}
-      </nav>
-      {asked === undefined ? (
-        <StartHere {...props} next={`#/after/${cases[0]}`} />
-      ) : (
+      {cases.length > 1 && (
+        <nav className="page-tabs no-print" aria-label="Which death">
+          {cases.map((c) => (
+            <a key={c} className="page-tab" href={`#/after/${c}`} aria-current={c === which ? "page" : undefined}>
+              {label(c)}
+            </a>
+          ))}
+        </nav>
+      )}
       <div className="es-split">
         <section className="sec es-after" aria-label={title}>
           <h2 className="es-paper__title">{title}</h2>
@@ -89,7 +83,7 @@ export function After(props: PlanProps & { at: string | null }) {
         <div className="stack es-after__side">
           <section className="sec" aria-label="Who to call, and where things are">
             <h2 className="sec__title">Who to call, and where things are</h2>
-            <StartCard view={view} doc={doc} />
+            <DetailsCard view={view} doc={doc} />
             <PrintIt />
           </section>
           <section className="sec no-print" aria-label="If this has happened">
@@ -103,7 +97,6 @@ export function After(props: PlanProps & { at: string | null }) {
           </section>
         </div>
       </div>
-      )}
     </div>
   );
 }

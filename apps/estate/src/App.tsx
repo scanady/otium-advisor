@@ -6,10 +6,11 @@ import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
-import { Check, FileSignature, HousePlus, Landmark, Lightbulb, ListTodo, Lock, Milestone, Network, PenLine, ScrollText, Settings as Gear, LifeBuoy, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { Check, FileSignature, HousePlus, Landmark, Lightbulb, ListTodo, Lock, Milestone, Network, PenLine, ScrollText, Settings as Gear, LifeBuoy, Phone, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Advice } from "./Advice";
 import { After } from "./After";
+import { Details } from "./Details";
 import { GoesIn } from "./GoesIn";
 import { Matters, MattersFields } from "./Matters";
 import { Letter } from "./Letter";
@@ -25,7 +26,7 @@ import { viewOf, type PlanProps } from "./view";
 import { WhatIf } from "./WhatIf";
 import { Works } from "./Works";
 
-type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "what-if" | "people" | "things";
+type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
 interface Page {
   id: PageId;
   label: string;
@@ -65,6 +66,7 @@ const GROUPS: { label: string; short: string; icon: LucideIcon; pages: Page[] }[
     pages: [
       { id: "what-if", label: "As signed today", icon: Milestone },
       { id: "people", label: "People", icon: UsersRound },
+      { id: "details", label: "Important details", icon: Phone },
       { id: "things", label: "What you own", icon: HousePlus },
     ],
   },
@@ -258,12 +260,12 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "after" ? !view.blocked && startAsks(view.s, doc.estate, view.design)[0].asks.every((a) => answered(a, view.plan.start)) : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design)[0].asks.every((a) => answered(a, view.plan.start)) : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
     was.current = page;
-    if ((left === "plan" || left === "try") && left !== page && latest.current.estate.plan.design !== null && !latest.current.estate.plan.agreed.includes(left)) update((d) => ({ ...d, estate: { ...d.estate, plan: { ...d.estate.plan, agreed: [...d.estate.plan.agreed, left] } } }));
+    if ((left === "plan" || left === "try" || left === "after") && left !== page && latest.current.estate.plan.design !== null && !latest.current.estate.plan.agreed.includes(left)) update((d) => ({ ...d, estate: { ...d.estate, plan: { ...d.estate.plan, agreed: [...d.estate.plan.agreed, left] } } }));
   }, [page, update]);
   const named = (p: Page) => (!view.trust && p.will ? p.will : p.label);
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page));
@@ -349,6 +351,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           {page === "terms" && !unready && <Terms {...props} at={at.at} />}
           {page === "try" && !unready && <TryLife {...props} />}
           {page === "letter" && !unready && <Letter {...props} />}
+          {page === "details" && !unready && <Details {...props} />}
           {page === "after" && !unready && <After {...props} at={at.at} />}
           {page === "real" && !unready && <Real {...props} at={at.at} sub={at.sub} />}
           {page === "setup" && (
