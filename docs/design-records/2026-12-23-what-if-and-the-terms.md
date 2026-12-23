@@ -42,3 +42,5 @@ After the review: ticking a choice no longer moves the others, and a place that 
 ![Desktop: what a simple will does](2026-12-23-what-if-and-the-terms/terms-will.webp)
 
 ## Seen first
+Shown: 2026-12-23
+They said: "I liked the Estate pages."

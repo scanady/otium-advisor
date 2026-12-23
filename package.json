@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "start": "vite apps/freedom --open",
-    "sample": "PLAN_FILE=.sample/plan.json vite apps/freedom --port 5318 --strictPort --open false --bypass-lock",
+    "sample": "PLAN_FILE=.sample/plan.json vite apps/freedom --port 5318 --strictPort --bypass-lock",
     "estate": "vite apps/estate --open",
     "build": "npm run typecheck && vite build apps/freedom && vite build apps/estate",
     "typecheck": "npm run typecheck --workspaces",

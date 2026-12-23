@@ -42,3 +42,5 @@ The folding list. Someone grieving needs the next few things, not thirty. It goe
 ![Desktop: the page for someone named](2026-12-23-what-could-mislead/people-you-name.webp)
 
 ## Seen first
+Shown: 2026-12-23
+They said: "I liked the Estate pages."

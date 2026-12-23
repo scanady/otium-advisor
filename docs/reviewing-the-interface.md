@@ -19,7 +19,7 @@ A second recipe further down, *Checks mode*, measures every household instead of
 
 ```sh
 mkdir -p /tmp/kumiren-capture
-PLAN_FILE=/tmp/kumiren-capture/plan.json npx vite apps/freedom --port 5330 --strictPort --open false --bypass-lock &
+PLAN_FILE=/tmp/kumiren-capture/plan.json npx vite apps/freedom --port 5330 --strictPort --bypass-lock &
 ```
 
 (The server reads the plan file on every request, so the recipe swaps households by rewriting it. Never point
@@ -221,7 +221,7 @@ What each column means (a failure names the page and the element):
 
 ```sh
 mkdir -p /tmp/kumiren-checks
-PLAN_FILE=/tmp/kumiren-checks/plan.json npx vite apps/freedom --port 5420 --strictPort --open false --bypass-lock &
+PLAN_FILE=/tmp/kumiren-checks/plan.json npx vite apps/freedom --port 5420 --strictPort --bypass-lock &
 ```
 
 (The same note as in step 1 applies: the headless-browser daemon needs its empty folder to exist.)

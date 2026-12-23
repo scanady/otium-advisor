@@ -28,7 +28,7 @@ const chrome = process.env.CHROME_PATH ?? ["/usr/bin/google-chrome-stable", "/us
 if (!chrome) { console.error("check:pages: no Chrome found. Set CHROME_PATH."); process.exit(1); }
 
 const dir = mkdtempSync(join(tmpdir(), "kumiren-pages-"));
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "apps/estate", "--port", String(PORT), "--strictPort", "--open", "false", "--bypass-lock"], { env: { ...process.env, PLAN_FILE: join(dir, "plan.json") }, stdio: ["ignore", "ignore", "pipe"] });
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "apps/estate", "--port", String(PORT), "--strictPort", "--bypass-lock"], { env: { ...process.env, BROWSER: "none", PLAN_FILE: join(dir, "plan.json") }, stdio: ["ignore", "ignore", "pipe"] });
 let said = "";
 server.stderr.on("data", (d) => { said += d; });
 let browser;
