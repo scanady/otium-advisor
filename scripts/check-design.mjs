@@ -17,11 +17,12 @@ export const SMALL = 40;
 /** What is missing from a record. `exists` says whether a picture, by its path from the project folder, is there. */
 export function missingFrom(text, path, lines, exists) {
   const out = [];
-  const section = (name) => { const m = text.match(new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m")); return m ? m[1].replace(/<!--[\s\S]*?-->/g, "").trim() : ""; };
+  const section = (name) => { const m = text.match(new RegExp(`^## ${name}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m")); return m ? m[1].trim() : ""; };
   const rows = (body) => body.split("\n").filter((l) => /^\s*\|/.test(l) && !/^\s*\|[\s:|-]+\|\s*$/.test(l)).slice(1).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
   const small = /^Size: small\s*$/m.test(text);
   if (!small && !/^Size: full\s*$/m.test(text)) out.push('say "Size: full" or "Size: small"');
   if (small && lines > SMALL) out.push(`"Size: small" is for ${SMALL} changed lines or fewer, and this changes ${lines}`);
+  if (text.includes("<!--")) out.push("a hidden comment is still in it");
   if (/\b(TODO|TBD|FIXME)\b/.test(text)) out.push("something is still marked TODO");
   if (section("The job").length < 40) out.push('"The job": who is on this screen, and what they came to do');
   const pictures = [...section("Pictures").matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)/g)].map((m) => ({ alt: m[1].toLowerCase(), file: normalize(join(dirname(path), m[2])) }));
