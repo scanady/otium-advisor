@@ -53,3 +53,5 @@ A fresh reviewer rejected Explore and Goals in the first version.
 ![Phone, empty: Goals with nothing entered](2026-12-23-phone-pages/goals-empty.webp)
 
 ## Seen first
+Shown: 2026-12-23
+They said: "Looks good."
