@@ -185,16 +185,20 @@ export interface StartAsk {
   /** `person`: a name and a phone number. `phone`: someone already named, so only the number. `place`: where it is. */
   kind: "person" | "phone" | "place";
   example: string;
+  /** One of the few someone needs in the first two weeks. */
+  first: boolean;
 }
 export interface StartGroup {
-  id: "first" | "people" | "papers";
+  id: "people" | "papers";
   title: string;
   asks: StartAsk[];
 }
 
 const JOB: Record<Role, string> = { first: "in charge after you", next: "the backup", ill: "looks after money if you can't", health: "speaks to doctors", guardian: "would raise the children", guardianNext: "would raise the children, as the backup" };
 
-/** What to write down now, from what this plan holds and who it names: the three that matter most, then the rest. */
+type Ask = Omit<StartAsk, "first"> & { first?: true };
+
+/** What to write down now, from what this plan holds and who it names: who to call, and where things are. */
 export function startAsks(s: Situation, estate: Estate, design: Design): StartGroup[] {
   const trust = design !== "will";
   const things = s.things.filter((t) => t.value > 0);
@@ -202,39 +206,34 @@ export function startAsks(s: Situation, estate: Estate, design: Design): StartGr
   const property = things.filter((t) => t.sort === "home" || t.sort === "property");
   const accounts = things.filter((t) => t.what === "account");
   const several = s.two ? "s" : "";
-  const papers: (StartAsk | false)[] = [
-    { id: "powers", short: "Powers of attorney, health papers", kind: "place", label: "Powers of attorney and health papers", why: "Needed if one of you is ill, long before anyone dies.", example: "Same folder. The doctor has a copy" },
+  const papers: (Ask | false)[] = [
+    { first: true, id: "originals", short: trust ? `Original will${several} and trust` : `Original will${several}`, kind: "place", label: `Where ${s.two || trust ? "are" : "is"} the signed original will${several}${trust ? " and trust" : ""}?`, why: "The originals, not copies. The court will ask for them.", example: "Attorney's safe, or a fireproof box at home" },
+    { id: "powers", short: "Powers of attorney", kind: "place", label: "Powers of attorney and health papers", why: `And your health papers. They're needed if ${s.two ? "one of you is" : "you're"} ill, long before ${s.two ? "anyone dies" : "you die"}.`, example: "Same folder. The doctor has a copy" },
     policies.length > 0 && { id: "policies", short: "Life insurance", kind: "place", label: policies.length > 1 ? "Life insurance policies" : "Life insurance policy", why: `${cap(names(policies))}. Nobody is paid until someone claims.`, example: "Blue folder, top drawer" },
     accounts.length > 0 && { id: "accounts", short: "Account statements", kind: "place", label: accounts.length > 1 ? "A list of your accounts" : "Your account statement", why: accounts.length > 1 ? `You've listed ${accounts.length}. A recent statement from each is enough.` : "A recent statement is enough.", example: "Statements, in the desk" },
-    property.length > 0 && { id: "deeds", short: "Deeds, loans, home insurance", kind: "place", label: "Deeds, loans and home insurance", why: `For ${names(property)}.`, example: "Fireproof box" },
+    property.length > 0 && { id: "deeds", short: "Home papers", kind: "place", label: "Deeds, loans and home insurance", why: `Deeds, loans and insurance for ${names(property)}.`, example: "Fireproof box" },
     { id: "taxes", short: "Tax returns", kind: "place", label: "Your last tax returns", why: "They show every account and income someone might miss.", example: "With the accountant" },
-    { id: "certificates", short: s.married ? "Birth, marriage certificates" : "Birth certificate, ID", kind: "place", label: s.married ? "Birth and marriage certificates" : "Birth certificate and ID", why: "Social Security and insurers ask for them.", example: "Fireproof box" },
-    { id: "keys", short: "Safe or deposit box", kind: "place", label: "Safe or deposit box, and who has the key", why: "A bank may not open a box for someone who isn't on its list.", example: "First Bank, Main St. Key in the desk" },
-    { id: "devices", short: "Getting into phones, computers", kind: "place", label: "How to get into your phones and computers", why: "Say where the instructions are kept. Never write a password here.", example: "Sealed envelope with the attorney" },
+    { id: "certificates", short: "Certificates", kind: "place", label: s.married ? "Birth and marriage certificates" : "Birth certificate and ID", why: `Birth${s.married ? " and marriage" : ""}. Social Security and insurers ask for them.`, example: "Fireproof box" },
+    { id: "keys", short: "Safe or deposit box", kind: "place", label: "Safe or deposit box, and who has the key", why: "And who has the key. A bank may not open a box for someone who isn't on its list.", example: "First Bank, Main St. Key in the desk" },
+    { id: "devices", short: "Phones and computers", kind: "place", label: "How to get into your phones and computers", why: "Where the instructions for getting in are kept. Never write a password here.", example: "Sealed envelope with the attorney" },
     { id: "wishes", short: "Funeral wishes", kind: "place", label: "Your wishes for a funeral", why: "It's the first decision, and the hardest one to guess.", example: "One page, with the wills" },
   ];
-  return [
-    {
-      id: "first",
-      title: "The three that matter most",
-      asks: [
-        { id: "call", short: "Call first", kind: "person", label: "Who should be called first?", why: "Someone steady, who would come over that day.", example: "Name" },
-        { id: "attorney", short: "Estate attorney", kind: "person", label: "Who is your estate attorney?", why: "They get the second call, before any money moves. Leave it until you've chosen one.", example: "Name and firm" },
-        { id: "originals", short: trust ? `Original will${several} and trust` : `Original will${several}`, kind: "place", label: `Where ${s.two || trust ? "are" : "is"} the signed original will${several}${trust ? " and trust" : ""}?`, why: "The originals, not copies. The court will ask for them.", example: "Attorney's safe, or a fireproof box at home" },
-      ],
-    },
+  const groups: { id: StartGroup["id"]; title: string; asks: Ask[] }[] = [
     {
       id: "people",
-      title: "People who can help",
+      title: "Who to call",
       asks: [
-        ...jobs(s, estate, design).map((j): StartAsk => ({ id: `job:${j.id}`, short: j.name, kind: "phone", label: j.name, why: `${cap(and(j.roles.map((r) => JOB[r])))}.`, example: "Phone" })),
+        { first: true, id: "call", short: "Who to call first", kind: "person", label: "Who should be called first?", why: "Someone steady, who would come over that day.", example: "Name" },
+        { first: true, id: "attorney", short: "Estate attorney", kind: "person", label: "Who is your estate attorney?", why: "They get the second call, before any money moves. Leave it until you've chosen one.", example: "Name and firm" },
+        ...jobs(s, estate, design).map((j): Ask => ({ id: `job:${j.id}`, short: j.name, kind: "phone", label: j.name, why: `${cap(and(j.roles.map((r) => JOB[r])))}.`, example: "" })),
         { id: "tax", short: "Tax preparer", kind: "person", label: "Who does your taxes?", why: "There's a last return to file, and perhaps one for the estate.", example: "Name" },
         { id: "money", short: "Financial advisor", kind: "person", label: "Who is your financial advisor?", why: "They can help move accounts. No decisions are needed at first.", example: "Name and firm" },
-        ...s.people.map((p): StartAsk => ({ id: `work:${p.id}`, short: `${p.name}'s work`, kind: "person", label: `${p.name}'s work`, why: "Last pay, insurance and savings held there. Skip it if there isn't one.", example: "Company, and who to ask for" })),
+        ...s.people.map((p): Ask => ({ id: `work:${p.id}`, short: `${p.name}'s work`, kind: "person", label: `${p.name}'s work`, why: "Last pay, insurance and savings held there. Skip it if there isn't one.", example: "Company, and who to ask for" })),
       ],
     },
-    { id: "papers", title: "Where things are", asks: papers.filter((x): x is StartAsk => x !== false) },
+    { id: "papers", title: "Where things are", asks: papers.filter((x): x is Ask => x !== false) },
   ];
+  return groups.map((g) => ({ ...g, asks: g.asks.map((a) => ({ first: false, ...a })) }));
 }
 
 /** Whether a question has been answered. */

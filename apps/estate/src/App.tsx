@@ -260,7 +260,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design)[0].asks.every((a) => answered(a, view.plan.start)) : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
@@ -351,7 +351,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           {page === "terms" && !unready && <Terms {...props} at={at.at} />}
           {page === "try" && !unready && <TryLife {...props} />}
           {page === "letter" && !unready && <Letter {...props} />}
-          {page === "details" && !unready && <Details {...props} />}
+          {page === "details" && !unready && <Details {...props} at={at.at} />}
           {page === "after" && !unready && <After {...props} at={at.at} />}
           {page === "real" && !unready && <Real {...props} at={at.at} sub={at.sub} />}
           {page === "setup" && (

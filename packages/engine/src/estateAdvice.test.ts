@@ -354,16 +354,17 @@ describe("after a death", () => {
 
   it("asks who to call and where things are, about what this plan holds and who it names", () => {
     const asks = (h: Household, d: Design) => { const e = estate(keep, family); return startAsks(situationOf(h, e, YEAR), e, d); };
-    const all = asks(couple(), "long");
-    expect(all[0].asks.map((a) => a.id)).toEqual(["call", "attorney", "originals"]);
-    expect(all[1].asks.find((a) => a.id === "job:Dana")).toMatchObject({ label: "Dana", kind: "phone" });
-    expect(all[2].asks.map((a) => a.id)).toEqual(expect.arrayContaining(["policies", "deeds"]));
-    const bare = asks(couple({ assets: [], policies: [] }), "will");
-    expect(bare[2].asks.map((a) => a.id)).not.toEqual(expect.arrayContaining(["policies"]));
-    expect(bare[2].asks.map((a) => a.id)).not.toContain("deeds");
+    const [people, papers] = asks(couple(), "long").map((g) => g.asks);
+    expect([...people, ...papers].filter((a) => a.first).map((a) => a.id)).toEqual(["call", "attorney", "originals"]);
+    const dana = people.find((a) => a.id === "job:Dana")!;
+    expect(dana).toMatchObject({ label: "Dana", kind: "phone" });
+    expect(papers.map((a) => a.id)).toEqual(expect.arrayContaining(["policies", "deeds"]));
+    const bare = asks(couple({ assets: [], policies: [] }), "will")[1].asks.map((a) => a.id);
+    expect(bare).not.toContain("policies");
+    expect(bare).not.toContain("deeds");
     // Someone already named needs only a number; a number alone doesn't say who the attorney is.
-    expect(answered(all[1].asks.find((a) => a.id === "job:Dana")!, { "job:Dana": { what: "", phone: "555" } })).toBe(true);
-    expect(answered(all[0].asks[1], { attorney: { what: " ", phone: "555" } })).toBe(false);
+    expect(answered(dana, { "job:Dana": { what: "", phone: "555" } })).toBe(true);
+    expect(answered(people.find((a) => a.id === "attorney")!, { attorney: { what: " ", phone: "555" } })).toBe(false);
   });
 
   it("keeps the answers, and drops the number of someone no longer listed", () => {
