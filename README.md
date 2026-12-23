@@ -159,6 +159,16 @@ Kumiren is then at `https://<this-computer>.<your-tailnet>.ts.net:5317` on every
 
 Without Compose: `docker build -t kumiren . && docker run -d --init -p 127.0.0.1:5317:5317 -v "$PWD/data:/app/data" kumiren`.
 
+## Kumiren Estate
+
+A second app on the same folder: who gets what if one or both of you die, as things are signed today, and what to settle first. It works with or without a freedom plan. Where you have one, it already knows your people, accounts and home.
+
+```sh
+npm run estate     # http://127.0.0.1:5321
+```
+
+`docker compose up -d` starts both. It is planning help, not legal advice, and it doesn't write wills or trusts: an estate attorney does that. It is an early version.
+
 ## Contributing
 
 Kumiren is young and there's real work to do. Contributions are welcome, especially if you know personal finance, tax or US state rules. Good places to start:

@@ -3,8 +3,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin, PreviewServer, ViteDevServer } from "vite";
 import { normalizePlan, type Plan } from "@kumiren/engine/plan";
 import type { AssistantState, Proposal } from "../../src/assistant/types";
-import { fail, isLocalRequest, readBody, revisionOf, send } from "../planStore";
-import type { PlanFiles } from "../planFiles";
+import { fail, isLocalRequest, readBody, revisionOf, send } from "@kumiren/local-server/http";
+import type { PlanFiles } from "@kumiren/local-server/planFiles";
 import { AssistantStore } from "./store";
 import { assistantServer } from "./tools";
 

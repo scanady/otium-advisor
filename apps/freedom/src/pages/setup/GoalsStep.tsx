@@ -1,7 +1,8 @@
 import { Building2, Car, GraduationCap, Gift, HandHeart, Home, MessageCircle, Plane, Plus, ShoppingBasket, Sparkles, Tent, Trash2, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "@kumiren/engine/assets";
-import { CharCount, Field, NumberField, Segmented, WhenPicker } from "../../components/fields";
+import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
+import { CharCount, WhenPicker } from "../../components/fields";
 import { Avatar } from "../../components/Avatar";
 import { costWords } from "../../goaltext";
 import { estimate } from "@kumiren/engine/format";

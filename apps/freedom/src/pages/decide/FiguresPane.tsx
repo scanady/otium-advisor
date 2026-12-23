@@ -1,6 +1,6 @@
 import { Check as CheckIcon } from "lucide-react";
 import { useRef } from "react";
-import { Segmented } from "../../components/fields";
+import { Segmented } from "@kumiren/ui/fields";
 import type { AgendaItem } from "../../decide/agenda";
 import type { Parking } from "../../decide/parking";
 import { OPEN_WHERE, figureStatus, isoDay, listFigures, type Check, type Figure } from "../../figures";

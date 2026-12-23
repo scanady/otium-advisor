@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Segmented } from "../../../components/fields";
+import { Segmented } from "@kumiren/ui/fields";
 import { describeChanges } from "../../../changes";
 import { type Result } from "@kumiren/engine";
 import { type LifeState } from "./draft";

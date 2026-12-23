@@ -3,7 +3,7 @@ import { percent } from "@kumiren/engine/format";
 import type { Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { taxPlan } from "@kumiren/engine/taxplan";
-import { NumberField } from "./fields";
+import { NumberField } from "@kumiren/ui/fields";
 import { LawNote } from "./LawNote";
 import { useToday } from "./today";
 

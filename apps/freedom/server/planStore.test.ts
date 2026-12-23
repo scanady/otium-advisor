@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { samplePlan } from "@kumiren/engine/plan";
-import { BACKUPS_KEPT, MAX_BODY_BYTES, backUpPlan, planStore } from "./planStore";
-import { PlanFiles } from "./planFiles";
+import { BACKUPS_KEPT, backUpPlan } from "@kumiren/local-server/backups";
+import { MAX_BODY_BYTES } from "@kumiren/local-server/http";
+import { PlanFiles } from "@kumiren/local-server/planFiles";
+import { planStore } from "./planStore";
 
 let dir: string;
 let server: Server;
@@ -29,6 +31,8 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   url = `http://127.0.0.1:${port}/api/plan`;
+  // Answered once the start-up backup is done, so it can't pick up what a test is about to write.
+  await fetch(url);
 });
 
 afterEach(async () => {
@@ -46,7 +50,7 @@ describe("saving the plan file", () => {
     expect(replies.map((r) => r.status)).toEqual(sent.map(() => 204));
     const saved = await (await fetch(url)).json();
     expect(sent.map((b) => JSON.parse(b))).toContainEqual(saved);
-    expect((await readdir(dir)).sort()).toEqual(["freedom.json", "household.json"]);
+    expect((await readdir(dir)).filter((f) => !f.startsWith(".")).sort()).toEqual(["freedom.json", "household.json"]);
   });
 
   it("says why a body can't be saved, and leaves the saved plan alone", async () => {

@@ -1,0 +1,19 @@
+{
+  "name": "@kumiren/estate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Who gets what: the Kumiren Estate app.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@kumiren/engine": "*",
+    "@kumiren/local-server": "*",
+    "@kumiren/ui": "*",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

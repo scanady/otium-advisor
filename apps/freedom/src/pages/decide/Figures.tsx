@@ -1,6 +1,7 @@
 import { Check as CheckIcon, CircleAlert, Info } from "lucide-react";
 import { useMemo } from "react";
-import { NumberField, Segmented, WhenPicker } from "../../components/fields";
+import { NumberField, Segmented } from "@kumiren/ui/fields";
+import { WhenPicker } from "../../components/fields";
 import { LastReturnFields, TaxableNowField } from "../../components/TaxBasics";
 import { FIGURE_KIND_LABEL, OPEN_WHERE, figureStatus, isoDay, type Check, type Figure } from "../../figures";
 import { estimate, money, percent, pointsEither } from "@kumiren/engine/format";

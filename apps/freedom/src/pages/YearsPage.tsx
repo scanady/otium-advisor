@@ -3,7 +3,7 @@ import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
 import { pathMarkers, pathSeries } from "../components/DifferentPaths";
-import { Segmented } from "../components/fields";
+import { Segmented } from "@kumiren/ui/fields";
 import { PageTabs } from "../components/PageTabs";
 import { PlanFlow } from "../components/PlanFlow";
 import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type Result, type YearRow } from "@kumiren/engine";

@@ -17,7 +17,7 @@ const RULES = [
 /** Files allowed to break a rule, and why. */
 const ALLOW = {
   "packages/engine/src/format.ts": "the formatters themselves",
-  "apps/freedom/src/components/fields.tsx": "Intl for the digits shown inside an input while it isn't focused",
+  "packages/ui/src/fields.tsx": "Intl for the digits shown inside an input while it isn't focused",
   "apps/freedom/src/components/BalanceChart.tsx": "toFixed for SVG path coordinates, not text",
   "packages/ui/src/Ring.tsx": "toFixed for SVG path coordinates, not text",
 };

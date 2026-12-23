@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { samplePlan } from "@kumiren/engine/plan";
-import { revisionOf } from "../planStore";
+import { revisionOf } from "@kumiren/local-server/http";
 import { AssistantStore, MOST_PENDING } from "./store";
 import { assistantServer } from "./tools";
 

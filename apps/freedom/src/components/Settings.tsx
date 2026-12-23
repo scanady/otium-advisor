@@ -5,7 +5,7 @@ import type { UpdatePlan } from "../pages/types";
 import { blankFor } from "../pages/setup/plan-edits";
 import { getPlanInfo, planCopyName, type PlanInfo } from "../persist";
 import type { Plan } from "@kumiren/engine/plan";
-import { Appearance } from "./Appearance";
+import { Appearance } from "@kumiren/ui/Appearance";
 import { AssistantAccess } from "./AssistantAccess";
 
 /** How many earlier copies the panel lists; the server keeps more. */

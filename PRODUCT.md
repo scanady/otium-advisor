@@ -64,6 +64,14 @@ Used occasionally and deliberately, often by two people at one screen, revisitin
 - Assistant access (off by default): an MCP endpoint (`/mcp`, bearer token) beside the plan store lets an assistant read the plan, price typed changes (`what_if`) and propose them (`propose_changes`). Proposals are kept in `data/assistant-proposals.json`, never in the plan; approving one on Decide records a decision (`assistant:<id>`) with who agreed and can be undone like any other. Every call is logged to `data/assistant-log.jsonl`.
 - No network requests at runtime beyond localhost. No third-party fonts, scripts, or analytics. What the browser keeps is listed under Positioning, and the app says so in Settings and in its footer.
 
+## Kumiren Estate
+
+A companion app (`apps/estate`) for the same people, and for anyone who wants only this: it needs no freedom plan. It answers one question, **what happens if one or both of you die**, as things are signed today and at today's values: who gets what, after the income tax they'd owe, and what to settle first.
+
+- It says what is true, never what is hoped: no will is "state law decides", no answer is "you haven't said yet".
+- It shares the household's facts with the freedom app and changes nothing else in the plan. What it knows about people and wishes stays in its own file, outside assistant access.
+- It is planning help. It doesn't draft documents, work out what state law would do, or value an estate for tax.
+
 ## Evidence on Hand
 
 None. All shipped example data is synthetic and must be labelled as such. No real figures, testimonials, or performance claims.

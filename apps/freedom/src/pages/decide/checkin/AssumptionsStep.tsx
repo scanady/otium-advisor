@@ -1,4 +1,5 @@
-import { AnnualAmount, NumberField } from "../../../components/fields";
+import { NumberField } from "@kumiren/ui/fields";
+import { AnnualAmount } from "../../../components/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { Switch } from "@kumiren/ui/Switch";
 import { WithdrawalTax } from "../../../components/WithdrawalTax";

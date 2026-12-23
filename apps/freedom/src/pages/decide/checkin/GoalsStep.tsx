@@ -1,7 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "../../../components/Avatar";
-import { Segmented } from "../../../components/fields";
+import { Segmented } from "@kumiren/ui/fields";
 import { plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
 import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "@kumiren/engine/plan";

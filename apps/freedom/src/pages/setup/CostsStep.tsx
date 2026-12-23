@@ -1,5 +1,6 @@
 import { HandHeart, HeartPulse, Stethoscope, Umbrella, type LucideIcon } from "lucide-react";
-import { AnnualAmount, Field, NumberField } from "../../components/fields";
+import { Field, NumberField } from "@kumiren/ui/fields";
+import { AnnualAmount } from "../../components/fields";
 import { Switch } from "@kumiren/ui/Switch";
 import { type Result } from "@kumiren/engine";
 import { estimate, money } from "@kumiren/engine/format";

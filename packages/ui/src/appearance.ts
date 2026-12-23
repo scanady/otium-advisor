@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 /**
  * How the app looks: a UI preference kept in this browser only (never in the plan file).
  * `data-theme` ("light" | "dark", already resolved) goes on <html>;
- * styles.css does the rest. index.html repeats the first-paint half of this in a tiny inline
+ * theme.css does the rest. Each app's index.html repeats the first-paint half of this in a tiny inline
  * script so there is no flash; keep the keys and rules in step with it.
  */
 export type Theme = "system" | "light" | "dark";

@@ -4,7 +4,7 @@ import { money } from "@kumiren/engine/format";
 import type { Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { STATES, STATE_CHOICES, stateRules } from "@kumiren/engine/states";
-import { Field, NumberField } from "./fields";
+import { Field, NumberField } from "@kumiren/ui/fields";
 import "./LawNote.css";
 import { useToday } from "./today";
 import { useMemo } from "react";

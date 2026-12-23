@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSaver, planCopyName, readPlanFile, type SaveReport } from "./persist";
+import { createSaver, type SaveReport } from "@kumiren/ui/saver";
+import { planCopyName, readPlanFile } from "./persist";
 import { samplePlan, type Plan } from "@kumiren/engine/plan";
 
 const named = (name: string): Plan => ({ ...samplePlan(), people: samplePlan().people.map((p) => ({ ...p, name })) });

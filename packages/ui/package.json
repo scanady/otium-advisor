@@ -7,12 +7,15 @@
   "exports": {
     "./*.css": "./src/*.css",
     "./usePopover": "./src/usePopover.ts",
+    "./appearance": "./src/appearance.ts",
+    "./saver": "./src/saver.ts",
     "./*": "./src/*.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@kumiren/engine": "*",
     "lucide-react": "^1.84.0",
     "react": "^19.3.1"
   }

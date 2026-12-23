@@ -2,7 +2,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { assistant } from "./server/assistant/plugin.ts";
-import { PlanFiles } from "./server/planFiles.ts";
+import { PlanFiles } from "@kumiren/local-server/planFiles";
 import { planStore } from "./server/planStore.ts";
 
 /** The Kumiren folder: where data/ and scripts/ are, whichever folder the app is started from. */

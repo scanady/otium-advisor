@@ -149,6 +149,10 @@ export function joinPlan(household: Raw, freedom: Raw | null): Raw {
   const at = new Map(people.map((p, i) => [p.id, i]));
   const pointed = (items: Raw[], who: string) => items.map((x) => (who in x ? { ...x, [who]: at.get(x[who]) ?? x[who] } : x));
 
+  // An end date the household's facts give is the one that stands.
+  const dated = new Set(list(household.policies).filter((p) => "ends" in p).map((p) => p.id));
+  const policies = list(plan.policies).map((p) => (dated.has(p.id) ? part(p, ["ends"])[1] : p));
+
   const savings = obj(household.savings);
   const planSavings = obj(plan.savings);
   const homes = list(obj(plan.tax).homes);
@@ -161,7 +165,7 @@ export function joinPlan(household: Raw, freedom: Raw | null): Raw {
     people,
     savings: { ...savings, ...planSavings, accounts: join(pointed(list(savings.accounts), "owner"), list(planSavings.accounts)) },
     assets: join(pointed(list(household.assets), "owner"), list(plan.assets)),
-    policies: join(pointed(list(household.policies), "insured"), list(plan.policies)),
+    policies: join(pointed(list(household.policies), "insured"), policies),
     ...(tax === undefined ? {} : { tax }),
     sources: { ...obj(household.sources), ...obj(plan.sources) },
   };

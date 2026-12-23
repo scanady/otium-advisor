@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Avatar } from "../../components/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
-import { AnnualField, Field } from "../../components/fields";
+import { Field } from "@kumiren/ui/fields";
+import { AnnualField } from "../../components/fields";
 import { MIN_BIRTH_YEAR } from "./shared";
 import { nameOf, oneOfYou } from "@kumiren/engine/people";
 import { HomeStateField } from "../../components/TaxBasics";

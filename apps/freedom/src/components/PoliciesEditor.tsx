@@ -5,7 +5,8 @@ import { estimate, money, monthLabelLong } from "@kumiren/engine/format";
 import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
-import { AnnualField, AutoName, Field, NumberField, Segmented, WhenPicker } from "./fields";
+import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
+import { AnnualField, AutoName, WhenPicker } from "./fields";
 import { AddRow } from "@kumiren/ui/AddRow";
 import "./PoliciesEditor.css";
 
