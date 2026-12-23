@@ -798,14 +798,7 @@
 
 /* A sentence, not a row of flex items: the closing ". You can still…" must wrap with the words before it. */
 .gd-after {
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--wash);
-}
-
-.gd-after svg {
-  vertical-align: -2px;
-  margin-right: 2px;
+  margin: 0;
 }
 
 .gd-record {
@@ -856,7 +849,7 @@
 /* ---- The options, priced side by side */
 
 .gd-options {
-  --gd-cols: 22px minmax(0, 1.4fr) minmax(0, 2.6fr);
+  --gd-cols: 22px minmax(0, 1fr) minmax(0, 1.15fr);
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -890,18 +883,85 @@
 }
 
 .gd-opt__figs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 1fr);
 }
 
 /* Options are white rows with a hairline, not grey blocks: the tags inside them ("Now", "Advisor suggests") stay readable. */
 .gd-opt {
-  align-items: start;
   padding: 12px 14px;
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
-  cursor: pointer;
   transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+
+/* The whole row picks it; what opens beneath is for reading. */
+.gd-opt__row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  gap: 4px 14px;
+  align-items: start;
+  cursor: pointer;
+}
+
+/* What it asks of you: read before any figure. */
+.gd-opt__asks {
+  font-size: var(--text-sm);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.gd-opt__open {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.gd-opt__open dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.gd-opt__open dl > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 2px 14px;
+  font-size: var(--text-sm);
+  line-height: var(--lh-body);
+}
+
+.gd-opt__open dt {
+  color: var(--grey);
+}
+
+.gd-opt__open dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.gd-opt__open ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gd-opt__fold > summary {
+  min-height: 32px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--primary-ink);
+  cursor: pointer;
+}
+
+.gd-opt__open > p {
+  margin: 0;
 }
 
 .gd-opt:hover {
@@ -918,12 +978,52 @@
   color: var(--grey);
 }
 
+/* Drawn rather than native: the browser's own dark boxes are a grey that reads as switched off on navy. */
+.gd-opt input[type="radio"],
+.dc-agree input {
+  display: grid;
+  place-items: center;
+  appearance: none;
+  border: 1.5px solid var(--grey);
+  background: var(--surface);
+  cursor: pointer;
+}
+
 .gd-opt input[type="radio"] {
   width: 18px;
   height: 18px;
   margin: 1px 0 0;
-  accent-color: var(--primary);
-  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+.dc-agree input {
+  border-radius: var(--radius-xs);
+}
+
+.gd-opt input[type="radio"]:checked,
+.dc-agree input:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.gd-opt input[type="radio"]:checked::before,
+.dc-agree input:checked::before {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--on-accent);
+  content: "";
+}
+
+.dc-agree input:checked::before {
+  width: 11px;
+  height: 11px;
+  border-radius: 0;
+  clip-path: polygon(14% 47%, 4% 60%, 39% 93%, 98% 20%, 86% 9%, 38% 69%);
+}
+
+.dc-agree input:disabled {
+  opacity: 0.55;
 }
 
 .gd-opt__main {
@@ -965,8 +1065,6 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px 12px;
-  /* Under the option it belongs to, in line with the option's words rather than its radio. */
-  padding: 2px 16px 10px 52px;
 }
 
 .gd-opt__cap > p {
@@ -1080,7 +1178,7 @@
 }
 
 .gd-opt__fig small {
-  font-size: var(--text-note);
+  font-size: var(--text-sm);
   line-height: var(--lh-body);
   color: var(--grey);
 }
@@ -1097,27 +1195,6 @@
 
 .gd-opt__fig--short b {
   color: var(--amber-ink);
-}
-
-/* Secondary figures sit beneath the three that tell options apart. Cuts are a count, never amber: amber means a want. */
-.gd-opt__more {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: 3px;
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
-.gd-opt__cuts summary {
-  cursor: pointer;
-  font-size: var(--text-note);
-  line-height: var(--lh-body);
-  color: var(--text);
-}
-
-.gd-opt__cuts small {
-  display: block;
-  margin-top: 2px;
 }
 
 .gd-opts__more {
@@ -1412,6 +1489,20 @@
   gap: 6px 18px;
 }
 
+/* What the ticks agree to, by name, on a row of its own. */
+.gd-dock__what {
+  flex: 1 1 100%;
+  order: -2;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--lh-snug);
+  color: var(--grey);
+}
+
+.gd-dock__what b {
+  color: var(--ink);
+}
+
 .gd-dock__note {
   flex: 1 1 14rem;
   min-width: 0;
@@ -1436,18 +1527,6 @@
   white-space: normal;
 }
 
-/* Why the button can't be pressed yet, said beside it: a disabled button with no visible reason reads as broken. */
-.gd-dock__hint {
-  font-size: var(--text-note);
-  color: var(--text);
-  text-align: right;
-}
-
-.gd-opt__changes b {
-  font-weight: 650;
-  color: var(--ink);
-}
-
 .gd-dock__go {
   display: flex;
   flex-wrap: wrap;
@@ -1462,16 +1541,38 @@
   gap: 8px;
 }
 
-/* On a wide screen the dock is two short rows: who agrees, with the button that records it on the right (its reason
-   beside it, not under it); then the quiet ways out, and on a reminder its one primary on the right. */
+/* On a wide screen the dock is one row: who agrees, the quiet ways out, and the button that records it on the right. A
+   note takes a row of its own above them. */
 @media (min-width: 861px) {
-  .gd-dock__decide {
-    flex-wrap: nowrap;
+  .gd-dock {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 8px 16px;
   }
 
-  .gd-dock__hint {
+  .gd-dock__sign {
+    display: contents;
+  }
+
+  .gd-dock__note {
     order: -1;
+    flex: 1 1 100%;
+  }
+
+  .gd-dock__go {
+    order: 1;
+  }
+
+  .gd-dock__go:only-child {
+    flex: 1;
+  }
+
+  .gd-dock__decide {
+    order: 2;
+    flex: 1 1 14rem;
+    flex-wrap: nowrap;
+    align-items: center;
   }
 
   .gd-dock .btn--quiet {
@@ -1777,8 +1878,8 @@
   /* Each name gets half the row or the whole of it; a long name wraps beside its box. */
   .gd-dock__agree {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-    gap: 0 18px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0 14px;
   }
 
   .gd-dock__agree .dc-agree,
@@ -1812,16 +1913,6 @@
   .gd-dock__button {
     width: 100%;
     min-height: 44px;
-  }
-
-  .gd-dock__hint {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-    text-align: center;
   }
 
   /* A reminder has three ways to set it down: they wrap onto a second row rather than push the page sideways. */
@@ -2122,9 +2213,9 @@
   min-height: calc(var(--text-base) * 8);
 }
 
-/* A settled row is about ten lines tall; the first, which is selected and lists what it changes, about twenty. */
+/* A settled row is about five lines tall; the first, which is selected and open, about twenty. */
 .gd-opt--wait {
-  min-height: calc(var(--text-base) * 10.5);
+  min-height: calc(var(--text-base) * 5.5);
   cursor: default;
 }
 
@@ -2152,13 +2243,21 @@
     display: block;
   }
 
-  /* Stacked, a settled row is about twenty lines; the first, about thirty-five. */
+  /* Stacked, a settled row is about ten lines; the first, about thirty-five. */
   .gd-opt--wait {
-    min-height: calc(var(--text-base) * 21);
+    min-height: calc(var(--text-base) * 10);
   }
 
   .gd-options__cols + .gd-opt--wait {
     min-height: calc(var(--text-base) * 37);
+  }
+
+  .gd-opt__open {
+    grid-column: 1 / -1;
+  }
+
+  .gd-opt__open dl > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .gd-dials {
@@ -2233,6 +2332,3 @@
   margin-top: 8px;
 }
 
-.gd-opt__exact {
-  color: var(--ink-soft, var(--grey));
-}

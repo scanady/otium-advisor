@@ -220,12 +220,16 @@ function decide(ctx: DecisionContext): Decision[] {
   // Pay is known only when every one of you still working has given take-home pay.
   const takeHome = working.length && working.every((p) => p.workIncome > 0) ? working.reduce((s, p) => s + p.workIncome, 0) / 12 : null;
   /** Why saving this much can't be the recommendation, when it can't. */
+  // Some of you still working has no pay entered: what is entered still says a great deal about what can be saved.
+  const payEntered = working.reduce((s, p) => s + p.workIncome, 0) / 12;
   const savingRuledOut = (need: number) =>
     need > contribution && max !== null && need > max
       ? `More than the ${maxText(max)} a month ${maxFrom}.`
       : need > contribution && takeHome !== null && need - contribution > takeHome
         ? `${estimate(need - contribution)} more a month is more than you take home (${estimate(takeHome)} a month).`
-        : undefined;
+        : need > contribution && takeHome === null && payEntered > 0 && need - contribution > payEntered
+          ? `${estimate(need - contribution)} more a month is more than all the pay entered (${estimate(payEntered)} a month). If there is other pay, add it on Money.`
+          : undefined;
   let offeredSaving: number | null = null;
   if (r.requiredMonthly !== null && Math.abs(r.requiredMonthly - contribution) >= 100) {
     // Up to the next step, never down: what it says is what funds everything.
@@ -377,6 +381,11 @@ function decide(ctx: DecisionContext): Decision[] {
       wantsNote = `Wants are not where the gap is: leaving out every one would bring freedom ${months > 0 ? `only ${duration(months)} sooner` : "no sooner"}, ${saving > contribution ? "even at the most you could save" : "at today's saving"}.`;
     }
   }
+  // Needs are beyond the plan and no date funds it all: one more year says nothing, so what a long working life does is priced too.
+  const to70 = working.length ? monthAtAge(plan.people[firstRetiree(plan.people)], 70) - t.freedom : 0;
+  if (spend?.needs && r.earliestFreedom === null && to70 > 12) {
+    freedomOptions.push({ id: "to-70", label: `Freedom in ${monthLabel(t.freedom + to70)}, saving ${money(contribution)} a month`, detail: withStopAges(`${duration(to70)} later, at today's saving`, plan, shiftRetirement(plan, to70, today)), apply: (p) => shiftRetirement(p, to70, today) });
+  }
   if (working.length && !freedomOptions.some((o) => o.id === "date" && r.earliestFreedom === t.freedom + 12)) {
     freedomOptions.push({ id: "later", label: `One year later, ${monthLabel(t.freedom + 12)}`, detail: withStopAges("Each of you works a year more, at today's saving", plan, shiftRetirement(plan, 12, today)), apply: (p) => shiftRetirement(p, 12, today) });
   }
@@ -392,11 +401,25 @@ function decide(ctx: DecisionContext): Decision[] {
     "trim-wants": "Spend less on wants to keep your date",
     "leave-wants": "Leave out the wants to keep your date",
     "trim-stretch": "Spend less on wants, save more, and move the date",
+    "to-70": couple ? "Work until the first of you is 70" : "Work until 70",
     later: "Work one more year",
+  };
+  const bases: Record<string, string> = {
+    date: "The date everything is funded at today's saving.",
+    saving: "The least saving that funds the core on your plan.",
+    stretch: `The most ${maxFrom}, and the date everything is funded then.`,
+    "safe-date": "The earliest freedom that meets both your bars.",
+    "safe-saving": "The least saving that meets both your bars.",
+    "safe-trim": "The least cut that meets both your bars.",
+    "trim-wants": "The least cut to wants that funds the core on your plan.",
+    "leave-wants": "Cutting wants any less leaves the core short.",
+    "leave-goal": "Leaving out this one alone funds the core; the rest of your wants stay.",
+    "trim-stretch": "The least cut to wants that brings freedom at least a year sooner, and the date everything is funded then.",
   };
   const seen = confirmedSaving(plan);
   for (const o of freedomOptions) {
     o.lead = o.current ? "Keep your date and today's plan" : o.id === "leave-goal" ? `Leave out ${spend?.goal?.name.trim() || "one goal"} to keep your date` : o.id === "saving" && o.savesLess ? "Save less and still keep your date" : leads[o.id];
+    o.basis = bases[o.id];
     const to = o.apply?.(plan).savings.monthlyContribution;
     if (to !== undefined && to - seen >= 50) o.confirm = `${estimate(to - seen)} a month more than the ${money(seen)} you've confirmed saving. Confirm where it will come from before you agree.`;
   }

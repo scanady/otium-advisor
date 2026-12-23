@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "@kumiren/engine/plan";
-import { betterCell, cutsText, leaveClause, listNames, marketChange, needsCell, needsHeld, planCell, worseCell, worseGap } from "./answer";
+import { cutsText, leaveClause, listNames, needsCell, needsHeld, planCell, worseCell, worseGap } from "./answer";
 import { buildContext } from "./context";
 import { market, metrics } from "./metrics.fixture";
 import { stampBasis, statusOf } from "./status";
@@ -45,12 +45,7 @@ describe("the price columns, in goals", () => {
     expect(worseCell(metrics({ needsHold: 0.8, worse: missed }), obj).tone).toBe("short");
   });
 
-  it("lists what a better market adds, and what a market changes against another", () => {
-    expect(betterCell(metrics({ better: market({ adds: [item("Big trips", 1), item("Second home", 1)] }) })).text).toBe("+ Big trips and Second home");
-    expect(betterCell(metrics()).text).toBe("nothing more");
-    const from = market({ cuts: [item("Small trips")] });
-    const to = market({ cuts: [item("Car")] });
-    expect(marketChange(from, to, "worse")).toEqual([{ text: "also cuts Car", good: false }, { text: "no longer cuts Small trips", good: true }]);
+  it("says what one worse market keeps that another cuts", () => {
     expect(worseGap(market({ leave: { amount: 1_500_000, planned: 2_000_000 } }), market({ cuts: [item("Small trips")], leave: { amount: 1_300_000, planned: 2_000_000 } }))).toBe("keeps Small trips and $200,000 more of what you leave");
     expect(worseGap(market({ leave: { amount: 1_500_000, planned: 2_000_000 } }), market({ leave: { amount: 1_300_000, planned: 2_000_000 } }))).toBe("keeps $200,000 more of what you leave");
     expect(worseGap(market({ leave: { amount: 1_300_000, planned: 2_000_000 } }), market({ leave: { amount: 1_500_000, planned: 2_000_000 } }))).toBeNull();

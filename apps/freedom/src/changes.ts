@@ -1,8 +1,9 @@
 import { nameOf } from "@kumiren/engine/people";
 import { accountLabel } from "@kumiren/engine/accounts";
 import { downsizeOf } from "@kumiren/engine/assets";
-import { TIER_LABEL, monthAtAge, socialSecurityFactor } from "@kumiren/engine";
+import { TIER_LABEL, freedomMonth, retireMonth, monthAtAge, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, estimate, money, monthLabel, percent, rate } from "@kumiren/engine/format";
+import { named } from "./narrative";
 import { PRESET_KEYS, matchingPreset, sameNumber } from "./presets";
 import {
   BASELINE_INFO,
@@ -62,6 +63,39 @@ function legacyText(l: Plan["legacy"]): string {
   return l.mode === "preserve" ? "living off the returns" : l.mode === "target" ? `leaving ${money(l.target)}` : "spending it all";
 }
 
+
+/**
+ * What a change asks of the household, in one short line read before any figure: years of work, saving, and what goes from
+ * the goals ("You both work 7½ years longer, and save $3,400 a month more"). Null when it asks none of these.
+ */
+export function asksOf(plan: Plan, s: Plan): string | null {
+  const parts: string[] = [];
+  const years = (n: number) => { const text = ageLabel(Math.abs(n)); return `${text} ${text === "1" ? "year" : "years"} ${n > 0 ? "longer" : "less"}`; };
+  const shifts = s.people.map((p, i) => p.retireAge - (plan.people[i]?.retireAge ?? p.retireAge));
+  const one = s.people.length === 1;
+  if (!one && shifts[0] !== 0 && shifts.every((n) => Math.abs(n - shifts[0]) < 0.01)) parts.push(`you both work ${years(shifts[0])}`);
+  else shifts.forEach((n, i) => { if (n !== 0) parts.push(`${one ? "you work" : `${nameOf(s.people[i], i)} works`} ${years(n)}`); });
+  const more = s.savings.monthlyContribution - plan.savings.monthlyContribution;
+  if (Math.abs(more) >= 1) parts.push(`save ${estimate(s.savings.monthlyContribution)} a month (${estimate(Math.abs(more))} ${more > 0 ? "more" : "less"})`);
+  const cost = (g: Goal | undefined) => (g ? g.amount * g.count : 0);
+  const cut = plan.goals.filter((g) => cost(s.goals.find((x) => x.id === g.id)) < cost(g));
+  const gone = cut.filter((g) => cost(s.goals.find((x) => x.id === g.id)) === 0);
+  if (cut.length) {
+    const some = gone.length === cut.length ? gone : cut;
+    const what = named(some.map((g) => g.name.trim() || "an unnamed goal"), 3);
+    parts.push(`${some === gone ? "leave out" : "spend less on"} ${what}`);
+  }
+  if (!parts.length) return null;
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** When the others of you stop, after the first: a freedom date is one person's, so the rest are said beside it. Null when nobody works past it. */
+export function othersStop(s: Plan): string | null {
+  const first = freedomMonth(s);
+  const later = s.people.flatMap((p, i) => (retireMonth(p) > first ? [`${nameOf(p, i)} ${monthLabel(retireMonth(p))}`] : []));
+  return later.length ? later.join(", ") : null;
+}
 
 /** Plain sentences for everything that differs between `plan` and `s`. */
 export function describeChanges(plan: Plan, s: Plan): string[] {

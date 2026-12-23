@@ -13,7 +13,7 @@ export const FIGURES = {
   "core-funded": { name: "How much of the core your plan funds", metric: "coverage", means: DEFINITIONS.onYourPlan },
   "needs-last": { name: "How often needs last to the end", metric: "holds", means: DEFINITIONS.holds },
   "saving-needed": { name: "Saving needed a month", metric: "monthly", means: DEFINITIONS.monthly },
-  "earliest-freedom": { name: "Earliest freedom, fully funded", metric: "earliest", means: DEFINITIONS.earliest },
+  "earliest-freedom": { name: "Earliest freedom at today's saving", metric: "earliest", means: DEFINITIONS.earliest },
   "nest-egg": { name: "The nest egg at freedom", metric: "nestEgg", means: DEFINITIONS.nestEgg },
   "money-runs-out": { name: "When the money runs out", metric: "runsOut", means: DEFINITIONS.runsOut },
 } as const satisfies Record<string, { name: string; metric: Metric; means: string }>;

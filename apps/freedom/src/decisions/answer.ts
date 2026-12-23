@@ -117,25 +117,3 @@ export function needsCell(m: DecisionMetrics, obj: Objective): Cell {
   const held = needsHeld(m, obj);
   return { text: `${held ? "✓" : "✗"} ${chancePercent(m.needsHold)} of runs`, tone: held ? "good" : "plain" };
 }
-
-/** Better market: the wishes it adds. */
-export function betterCell(m: DecisionMetrics): Cell {
-  const b = m.better;
-  if (!b.core) {
-    const goals = goalCuts(b);
-    return { text: goals.length ? `cuts ${listNames(goals)}` : (leaveClause(b) ?? "cuts nothing"), sub: goals.length ? (leaveClause(b) ?? undefined) : undefined, tone: "short" };
-  }
-  if (b.adds.length) return { text: `+ ${listNames(b.adds)}`, tone: "good" };
-  return { text: "nothing more", tone: "plain" };
-}
-
-/** What a market does differently from the same market on the plan it is weighed against: the goals it newly cuts or keeps, newly adds or drops. */
-export function marketChange(from: MarketFunds, to: MarketFunds, market: "worse" | "better"): { text: string; good: boolean }[] {
-  const has = (xs: MetricItem[], x: MetricItem) => xs.some((y) => y.id === x.id);
-  const [lostFrom, gainedFrom] = market === "worse" ? [to.cuts.filter((x) => !has(from.cuts, x)), from.cuts.filter((x) => !has(to.cuts, x))] : // What the plan itself now funds is no loss: only what this market now cuts.
-    [from.adds.filter((x) => !has(to.adds, x) && has(to.cuts, x)), to.adds.filter((x) => !has(from.adds, x))];
-  const out: { text: string; good: boolean }[] = [];
-  if (lostFrom.length) out.push({ text: `${market === "worse" ? "also cuts" : "no longer adds"} ${listNames(lostFrom)}`, good: false });
-  if (gainedFrom.length) out.push({ text: `${market === "worse" ? "no longer cuts" : "adds"} ${listNames(gainedFrom)}`, good: true });
-  return out;
-}

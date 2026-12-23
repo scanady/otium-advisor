@@ -40,11 +40,11 @@ async function visits(app) {
   const [{ HOUSEHOLDS }, { PAGES }, { SETUP_STEPS }] = await Promise.all([freedom("fixtures/households.ts"), freedom("pages/types.ts"), freedom("pages/setup/steps.ts")]);
   const main = PAGES.map((p) => p.id);
   // Every tab and step once, on the sample; the other households show the main pages in their own states.
-  const every = [...main, ...["words", "built-in", "goals", "legacy"].map((t) => `goals/${t}`), ...["people", "assets", "income", "protection"].map((t) => `money/${t}`), "decide/explore", "decide/questions"];
+  const every = [...main, ...["words", "built-in", "goals", "legacy"].map((t) => `goals/${t}`), ...["people", "assets", "income", "protection"].map((t) => `money/${t}`), "decide/explore", "decide/questions", "decide/freedom-date", "decide/social-security"];
   // The sample can't go past the first step of setting up, so the steps are opened on a household of its own.
   const steps = SETUP_STEPS.map((x) => `setup/${x.id}`);
   const today = new Date();
-  return HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, ...steps] : main, dark: h.id === "sample" }));
+  return HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, "decide/freedom-date", ...steps] : h.id === "single" ? [...main, "decide/freedom-date"] : main, dark: h.id === "sample" }));
 }
 
 /** Any port nobody is using. */

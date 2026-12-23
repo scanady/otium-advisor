@@ -18,6 +18,8 @@ interface Props {
   onAgree: (agreed: boolean[]) => void;
   note: string;
   onNote: (note: string) => void;
+  /** The option on the table, by name: what the ticks agree to, said beside them. */
+  choosing?: string | null;
   /** The button that records it, naming what it applies, and why it can't yet. */
   decideLabel: string;
   canDecide: boolean;
@@ -70,7 +72,7 @@ function useClearance(els: RefObject<HTMLElement | null>[], rebuilt: unknown) {
 }
 
 /** Whether the viewport is a phone's, where the ticks sit in the bar with the button that records. */
-function usePhone(): boolean {
+export function usePhone(): boolean {
   const query = "(max-width: 860px)";
   const [phone, setPhone] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
@@ -96,6 +98,7 @@ export function Dock({
   onAgree,
   note,
   onNote,
+  choosing,
   decideLabel,
   canDecide,
   hint,
@@ -137,6 +140,11 @@ export function Dock({
     <div className="gd-dock no-print" ref={dock}>
       {signing && (
         <div className="gd-dock__sign">
+          {!phone && choosing && !canDecide && (
+            <p className="gd-dock__what">
+              Your choice: <b>{choosing}</b>
+            </p>
+          )}
           {!phone && ticks}
           {(noting || note) && (
             <input
@@ -156,24 +164,22 @@ export function Dock({
             />
           )}
           <span className="gd-dock__decide" ref={decide}>
+            {phone && choosing && !canDecide && (
+              <p className="gd-dock__what">
+                Your choice: <b>{choosing}</b>
+              </p>
+            )}
             {phone && ticks}
             {more}
-            {/* On a wide screen the reason it can't be pressed yet is the button's own words ("Each of you ticks…"), so
-                the row stays one line; on a phone the ticks are right above the button, so the reason sits under it. */}
+            {/* Why it can't be pressed yet is the button's own words ("Each of you ticks…"): one thing to read, not two. */}
             <button
               type="button"
               className="btn gd-dock__button"
               disabled={!canDecide}
               onClick={onDecide}
-              aria-describedby={hint && phone ? "gd-dock-hint" : undefined}
             >
-              {!canDecide && hint && !phone ? hint : decideLabel}
+              {!canDecide && hint ? hint : decideLabel}
             </button>
-            {phone && hint && (
-              <span className="gd-dock__hint note" id="gd-dock-hint">
-                {hint}
-              </span>
-            )}
           </span>
         </div>
       )}
