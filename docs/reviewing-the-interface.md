@@ -1,5 +1,7 @@
 # Reviewing the interface
 
+**Start with `npm run check:pages`.** It opens every page of both apps in a headless browser and fails on faults that can be measured; `-- --shots <folder>` also saves a picture of each. The recipes below go further, for Kumiren alone.
+
 [← Back to the README](../README.md)
 
 ## Capturing every test household
