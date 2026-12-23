@@ -1,6 +1,6 @@
 import { estateTaxFree, isMinor, type Estate } from "./estate.ts";
 import { COMPANY, needGuardian, type Design, type Matter, type Place, type PlanThing, type Role, type Situation, type TermId } from "./estatePlan.ts";
-import { estimate, money } from "./format.ts";
+import { estimate } from "./format.ts";
 
 /*
  * What Kumiren suggests for an estate, and why, in the words the household reads. Every rule here is written down, with
@@ -98,8 +98,6 @@ export interface Advice {
   why: string[];
   /** What would change the advice. */
   turn: string;
-  /** What they can stop worrying about, or should ask about first. */
-  aside: string;
 }
 
 /** The kind of plan to have, or null while there is nobody for it to go to or no aim. */
@@ -135,16 +133,17 @@ export function advise(s: Situation, estate: Estate): Advice | null {
   if (design !== "will") for (const f of factors) why.push(`${f.title}. ${f.why}`);
   else for (const f of factors) why.push(`One thing to know: ${lower(f.title)}. ${f.why}`);
 
-  const free = estateTaxFree(s.year);
   const simple = s.matters.has("simple");
+  const helped = people.filter((h) => h.benefits).map((h) => h.name);
+  const helpedToo = helped.length ? ` ${and(helped)}'s share goes in a special needs trust, so it doesn't end their benefits.` : "";
   return {
     design,
     sure: (simple && design !== "will") || (design === "will" && factors.length > 0) || (aim === "last" && design === "stage") ? "close" : "clear",
     headline: { long: "Set up a living trust that becomes a long-term trust for your family", stage: "Set up a living trust that hands over when they're ready", will: s.two ? "You don't need a trust. Two good wills will do" : "You don't need a trust. A good will is enough" }[design],
     summary: {
-      long: `While you live it's yours to change and use. ${s.two ? "When the first of you dies, part of it locks. After you both" : "After you"}, it becomes a protected trust for each person${s.place ? `, and one for ${s.place.called}` : ""}.`,
-      stage: `While you live it's yours to change and use. ${s.two ? "When the first of you dies, part of it locks. After you both" : "After you"}, each person gets their share at the ages you choose, and it ends.`,
-      will: `${s.two ? "Leave everything to each other, then" : "Leave everything"} to ${heirWords(s)}. Keep the form on every account up to date, and it's done.`,
+      long: `While you live it's yours to change and use. ${s.two ? "When the first of you dies, part of it locks. After you both" : "After you"}, it becomes a protected trust for each person${s.place ? `, and one for ${s.place.called}` : ""}.${helpedToo}`,
+      stage: `While you live it's yours to change and use. ${s.two ? "When the first of you dies, part of it locks. After you both" : "After you"}, each person gets their share at the ages you choose, and it ends.${helpedToo}`,
+      will: `${s.two ? "Leave everything to each other, then" : "Leave everything"} to ${heirWords(s)}. Keep the form on every account up to date, and it's done.${helpedToo}`,
     }[design],
     why,
     turn: {
@@ -152,7 +151,6 @@ export function advise(s: Situation, estate: Estate): Advice | null {
       stage: aim === "last" ? "If you expect to leave a good deal more, the one that carries on becomes worth its cost." : needs && aim === "finish" ? "If you can live without that, wills would do." : `If you want it protected from a divorce or a lawsuit after they turn ${LAST_AGE}, choose the one that carries on.`,
       will: people.length === 0 ? "If you want someone in the family looked after first, that needs another look." : "If a place has to stay in the family, or you want what they get protected, you need a trust.",
     }[design],
-    aside: s.total > free * (s.two ? 2 : 1) * 0.8 ? `Ask about federal estate tax first: you have about ${estimate(s.total)}, and one person can leave ${money(free)} free of it. That could change this advice.` : `Not a reason: federal estate tax. You have about ${estimate(s.total)}, and one person can leave ${money(free)} free of it.`,
   };
 }
 
@@ -328,6 +326,11 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
   const set = estate.plan.terms;
   const names = heirWords(s);
   const many = s.heirs.length > 1;
+  const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
+  /** Whoever the ordinary terms are for: someone on SSI or Medicaid has their own, unless they've said otherwise. */
+  const apart = helped.length > 0 && set.special !== "same";
+  const others = s.heirs.filter((h) => !h.charity && !(apart && h.benefits));
+  const each = apart && others.length ? `each person except ${and(helped)}` : "each person";
   // Deciding your own payments is only protected within set purposes, so what it is for isn't a question then.
   const extra = set.extra === "own" || set.extra === "alone" ? set.extra : "ask";
   const kept = s.place !== null && placeOf(s.place, s, estate).place === "in" ? s.place : null;
@@ -337,17 +340,17 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       ? {
           id: "first", group: "first", title: "What whoever is left gets", question: "What does whoever is left get from the locked part?", suggested: "income",
           options: [
-            { value: "income", label: "All the income, and more if they need it", why: `They live as they do now. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
+            { value: "income", label: "All the income, and more if they need it", why: `All the income from the locked part, and more for health and living costs. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
             { value: "all", label: "Everything, with no strings", why: "Then nothing is locked. A new husband or wife, or a new will, could change where it goes.", warn: true, says: "Give whoever is left everything, free of the trust." },
           ],
         }
       : null,
     s.two
       ? {
-          id: "gift", group: "first", title: "Something for the family at the first death", question: `Does ${names} get anything while one of you is still living?`, suggested: "0",
+          id: "gift", group: "first", title: "Something for the family at the first death", question: `${s.heirs.length > 1 ? "Do" : "Does"} ${names} get anything while one of you is still living?`, suggested: "0",
           options: own(
             [
-              { value: "0", label: "Nothing yet", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
+              { value: "0", label: s.two ? "Nothing until you've both died" : "Nothing", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
               { value: "10", label: "10% of the savings", why: "A start, while they can use it.", says: "At the first death, set 10% of our savings aside for the family." },
               { value: "30", label: "30% of the savings", why: "A real share early, and less for whoever is left.", says: "At the first death, set 30% of our savings aside for the family." },
             ],
@@ -356,18 +359,27 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
           ),
         }
       : null,
+    helped.length
+      ? {
+          id: "special", group: "shares", title: `How ${and(helped)}'s share is held`, question: `${and(helped)} ${helped.length > 1 ? "get" : "gets"} SSI or Medicaid. Money paid to them can end it. How should their share be held?`, suggested: "special",
+          options: [
+            { value: "special", label: "In a special needs trust", why: "An independent trustee pays for things that make life better, without ending their benefits. No regular payments.", says: `Hold ${and(helped)}'s share in a special needs trust. Pay for things for them, never money to them.` },
+            { value: "same", label: "The same as everyone else", why: "Regular payments, or a share handed over, can end their benefits.", warn: true, says: `Treat ${and(helped)}'s share like everyone else's.` },
+          ],
+        }
+      : null,
     long
       ? {
-          id: "pay", group: "shares", title: many ? "What each person is paid every year" : `What ${names} is paid every year`, question: "A regular payment from their trust, theirs to spend on anything. How much?", suggested: "4",
+          id: "pay", group: "shares", title: apart ? `What ${and(others.map((h) => h.name))} ${others.length > 1 ? "are" : "is"} paid every year` : many ? "What each person is paid every year" : `What ${names} is paid every year`, question: "A regular payment from their trust, theirs to spend on anything. How much?", suggested: "4",
           options: own(
             [
-              { value: "4", label: "About 4% of it", why: "A real help each year, and still there for decades.", says: `Pay each person about 4% of their share every year.` },
-              { value: "3", label: "About 3% of it", why: "Likely to outlast them, for their children.", says: `Pay each person about 3% of their share every year.` },
-              { value: "6", label: "About 6% of it", why: "More now. It shrinks steadily.", warn: true, says: `Pay each person about 6% of their share every year.` },
-              { value: "none", label: "Nothing regular", why: "They're only paid when they want something. Most flexible, and it can keep growing.", says: "Make no regular payment. Pay each person when they ask." },
+              { value: "4", label: "About 4% of it", why: "A real help each year, and still there for decades.", says: `Pay ${each} about 4% of their share every year.` },
+              { value: "3", label: "About 3% of it", why: "Likely to outlast them, for their children.", says: `Pay ${each} about 3% of their share every year.` },
+              { value: "6", label: "About 6% of it", why: "More now. It shrinks steadily.", warn: true, says: `Pay ${each} about 6% of their share every year.` },
+              { value: "none", label: "Nothing regular", why: "They're only paid when they want something. Most flexible, and it can keep growing.", says: `Make no regular payment. Pay ${each} when they ask.` },
             ],
             set.pay,
-            (n) => ({ label: `About ${n}% of it`, says: `Pay each person about ${n}% of their share every year.` }),
+            (n) => ({ label: `About ${n}% of it`, says: `Pay ${each} about ${n}% of their share every year.` }),
           ),
         }
       : {
@@ -383,8 +395,8 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
           id: "extra", group: "shares", title: "When they want more than that", question: "A car, a business, a hard year. Who says yes to money beyond the regular payment?", suggested: "ask",
           options: [
             { value: "ask", label: "They ask, and someone independent agrees", why: "They don't have to justify it, and you can say the answer should usually be yes. The strongest protection, because nobody can force a payment.", says: "Pay more when they ask and an independent trustee agrees. We'd like the answer to be yes unless it would harm them." },
-            { value: "own", label: "They decide, for health, school, a home and living costs", why: "Nobody to ask. The law protects it only while they keep to those four, so anything else needs someone independent.", says: "Let each person pay themselves more for health, education, a home and support. Anything else needs an independent trustee." },
-            { value: "alone", label: "They decide, for any reason", why: "Then it is theirs in all but name, and a divorce or a lawsuit can probably reach it. If this is what you want, the trust that finishes does it with less cost.", warn: true, says: "Let each person take as much as they want, at any time." },
+            { value: "own", label: "They decide, for health, school, a home and living costs", why: "Nobody to ask. The law protects it only while they keep to those four, so anything else needs someone independent.", says: `Let ${each} pay themselves more for health, education, a home and support. Anything else needs an independent trustee.` },
+            { value: "alone", label: "They decide, for any reason", why: "Then it is theirs in all but name, and a divorce or a lawsuit can probably reach it. If this is what you want, the trust that finishes does it with less cost.", warn: true, says: `Let ${each} take as much as they want, at any time.` },
           ],
         }
       : null,
@@ -402,7 +414,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       ? {
           id: "invest", group: "shares", title: "Who decides how it's invested", question: "This is only about investing. It doesn't change what they're paid, or how protected it is.", suggested: "them",
           options: [
-            { value: "them", label: "They do, from 30", why: "It's their future, and they can hire help. Whoever runs the trust does it until then.", says: "From 30, let each person decide how their own share is invested." },
+            { value: "them", label: "They do, from 30", why: "It's their future, and they can hire help. Whoever runs the trust does it until then.", says: `From 30, let ${each} decide how their own share is invested.` },
             { value: "adviser", label: "A professional adviser they can change", why: "No skill needed. Usually costs up to 1% a year more, which isn't in our figures.", says: "Have a professional adviser invest each share. Each person can change who that is." },
             { value: "trustee", label: "Whoever runs the trust", why: "Simple while they're young. They have no say later.", says: "Whoever runs the trust decides how it is invested." },
           ],
@@ -477,7 +489,8 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       ],
     },
   ];
-  return all.filter((t): t is Term => t !== null);
+  // With nobody else to pay, the terms about paying are only the special needs trust's own.
+  return all.filter((t): t is Term => t !== null && (others.length > 0 || !["ages", "pay", "extra", "purpose", "invest", "replace"].includes(t.id)));
 }
 
 export const termOf = (t: Term, estate: Estate): TermOption => t.options.find((o) => o.value === estate.plan.terms[t.id]) ?? t.options.find((o) => o.value === t.suggested)!;

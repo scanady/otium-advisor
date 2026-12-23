@@ -3,6 +3,7 @@ import { DESIGN, placeOf } from "@kumiren/engine/estateAdvice";
 import { estimate } from "@kumiren/engine/format";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import type { ReactNode } from "react";
+import { listed } from "./model";
 import { cap, type PlanProps } from "./view";
 
 export interface Option<V extends string> {
@@ -59,16 +60,22 @@ export function SoFar({ view, doc }: PlanProps) {
   const { s, design, trust, terms, who, plan } = view;
   const term = (id: string) => { const t = terms.find((x) => x.id === id); return t ? termOf(t, doc.estate) : null; };
   const inside = s.things.filter((t) => placeOf(t, s, doc.estate).place === "in").reduce((a, t) => a + t.value, 0);
-  const heirs = heirWords(s);
+  // Filled only by what has been ticked as moved in.
+  const moved = s.things.filter((t) => placeOf(t, s, doc.estate).place === "in" && plan.done.includes(`move-${t.key}`)).reduce((a, t) => a + t.value, 0);
+  const helped = plan.terms.special === "same" ? [] : s.heirs.filter((h) => h.benefits).map((h) => h.name);
+  const others = s.heirs.filter((h) => !helped.includes(h.name)).map((h) => h.name);
+  const heirs = helped.length ? listed(others) : heirWords(s);
   const line = [who("first"), who("next")].filter((x): x is string => x !== null);
   const kept = term("keepFor");
   const rows: [string, string][] = trust
     ? [
         ["Kind", DESIGN[design].type],
-        ["Holds now", estimate(inside)],
+        ...(moved > 0 ? [["Holds now", estimate(moved)] as [string, string]] : []),
+        ...(inside - moved > 0 ? [["To move in", estimate(inside - moved)] as [string, string]] : []),
         ["Runs it", [s.two ? "You both" : "You", ...line].join(", then ")],
         ...(s.two ? [["First death", term("first")?.value === "income" ? "Whoever is left is looked after, and part of it is locked" : "Whoever is left gets everything"] as [string, string]] : []),
-        [s.two ? "After you both" : "After you", design === "long" ? `A trust each for ${heirs}, paid ${term("pay")?.value === "none" ? "when they ask" : `${term("pay")?.label.toLowerCase()} a year`}` : `${cap(heirs)}: ${term("ages")?.label.toLowerCase()}`],
+        ...(helped.length ? [[`For ${listed(helped)}`, "A special needs trust. It pays for things, never money to them"] as [string, string]] : []),
+        ...(others.length === 0 ? [] : [[s.two ? "After you both" : "After you", design === "long" ? `A trust each for ${heirs}, paid ${term("pay")?.value === "none" ? "when they ask" : `${term("pay")?.label.toLowerCase()} a year`}` : `${cap(heirs)}: ${term("ages")?.label.toLowerCase()}`] as [string, string]]),
         ...(s.place && kept ? [[cap(s.place.called), kept.value === "0" ? "Kept, with no money set aside" : `Kept, with money for ${kept.label.toLowerCase()}`] as [string, string]] : []),
       ]
     : [

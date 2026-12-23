@@ -142,8 +142,10 @@ function todaysBite(s: Situation, left: number, y: number, paid: number): number
 }
 
 export interface Year {
-  /** Held by the two of them, then by whoever is left. */
+  /** Savings held by the two of them, then by whoever is left. */
   own: number;
+  /** Their homes and property, less what is locked. */
+  property: number;
   /** Promised onward: whoever is left can use it, not give it away. */
   locked: number;
   /** The place they keep, and the money to run it, once it is held for the family. */
@@ -235,8 +237,11 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
   /** How much of what someone is due by now is theirs outright. */
   const released = (i: number, y: number) => {
     const h = s.heirs[i];
-    if (h.charity || design === "will") return 1;
-    if (design === "long" || h.benefits) return 0;
+    if (h.charity) return 1;
+    // A special needs trust in every kind of plan, wills included, unless they've said otherwise.
+    if (h.benefits && terms.get("special") !== "same") return 0;
+    if (design === "will") return 1;
+    if (design === "long") return 0;
     return h.age === null ? 1 : ages.filter((a) => h.age! + y >= a).length / ages.length;
   };
   const give = (amount: (i: number) => number, y: number) =>
@@ -327,7 +332,8 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
     const property = before ? propertyAt(y) + placeAt(y) : 0;
     const lockedNow = Math.min(property, lockedPlace + lockedProperty);
     out.years.push({
-      own: before ? mine + property - lockedNow : 0,
+      own: before ? mine : 0,
+      property: before ? property - lockedNow : 0,
       locked: before ? lock + lockedNow : 0,
       place: !before && out.kept ? out.place + fund : 0,
       trust: held.reduce((a, h) => a + h.trust, 0),
@@ -357,9 +363,10 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
       if (fund > -1) out.fundYears = Math.min(AFTER, y - y2 + 1);
       fund = Math.max(0, fund);
     }
-    const paying = before ? 0 : pay;
-    held.forEach((h) => {
-      if (!before && y < y2 + AFTER) out.paid += (h.trust + h.hands) * paying;
+    held.forEach((h, i) => {
+      // A special needs trust makes no regular payments.
+      const paying = !before && !s.heirs[i].benefits ? pay : 0;
+      if (y < y2 + AFTER) out.paid += (h.trust + h.hands) * paying;
       h.trust *= 1 + g - cost - paying;
       h.hands *= 1 + g - paying;
     });

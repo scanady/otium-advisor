@@ -182,7 +182,8 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 - **Kind first.** Someone with them, any children safe, a funeral home. Almost nothing else is due in the first days. **[thumb]**
 - **Don't move money before the attorney has been called.** Accepting something can end the chance to turn it down. **[law, 14]**
 - **Nothing that can't be undone for about a year.** **[thumb]**
-- **It follows the plan being made.** Until that is signed, the papers signed today decide, and the page says so.
+- **It goes by what is signed.** Until the new plan is ticked as signed in Make it real, the steps come from the papers there are today, and nothing from the plan (who runs it, what locks, each person's trust) is mentioned.
+- **It is there with no plan at all.** Someone whose partner has just died is never asked a question about their own first.
 
 - **Who to call and where things are is asked, not left to a blank page.** Three first: who to call, the attorney, and where the signed originals are. The rest comes from what the plan holds and who it names. **[thumb]** Never a password: ask where the instructions are kept.
 
@@ -199,9 +200,18 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 | 9 months, or 15 with an extension | Estate tax return. For a couple it also passes on the unused limit; if none was required, up to 5 years | [law, 22] |
 | April 15 after | The last income tax return. A trust or estate that earns $600 or more files its own | [law, 23] |
 | 2 years | The $255 from Social Security | [law, 24] |
+| No fixed date | A grown child whose disability began before 22 may get payments on a parent's record | [law, 24] |
 | 2 years | Selling the home with up to $500,000 of gain free of tax | [law, 25] |
 
 **Kept short on purpose:** vehicles, benefits for veterans, pensions, a business, and state estate tax are left to the attorney.
+
+**A will can set up a trust when someone dies.** Kumiren's wills are the simple kind, so the page says what a simple will won't do, not what no will can. **[thumb]**; not checked against a source for this review.
+
+**Federal estate tax is tested twice:** on what they have today, and on what a long life would leave. **[thumb]** for the second.
+
+**What each job asks** is said by the kind of plan, on the page for the person named: a trust that carries on can last for decades, one that finishes lasts until the youngest reaches the last age, and wills take about a year. **[thumb]**
+
+**Someone on SSI or Medicaid** has a term of their own in every trust: a special needs trust, with no regular payments. The other terms about paying leave them out.
 
 ## Sources
 
@@ -232,7 +242,7 @@ Read or checked in search in December 2026.
 | 21 | [N.C.G.S. §30-15](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_30/GS_30-15.html) and [§30-3.4](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_30/GS_30-3.4.html) | The allowance and the share |
 | 22 | [Form 706 instructions](https://www.irs.gov/instructions/i706); [Rev. Proc. 2022-32](https://www.irs.gov/pub/irs-drop/rp-22-32.pdf) | 9 months, a 6-month extension, and 5 years to pass on the unused limit |
 | 23 | [IRS: final returns](https://www.irs.gov/individuals/file-the-final-income-tax-returns-of-a-deceased-person); [Form 1041 instructions](https://www.irs.gov/instructions/i1041); [Tax Topic 356](https://www.irs.gov/taxtopics/tc356) | The last return, a joint return for that year, and a trust's own |
-| 24 | [Social Security: when someone dies](https://www.ssa.gov/personal-record/when-someone-dies); [20 CFR §404.392](https://www.law.cornell.edu/cfr/text/20/404.392) | Who reports it, $255, and 2 years |
+| 24 | [Social Security: when someone dies](https://www.ssa.gov/personal-record/when-someone-dies); [20 CFR §404.392](https://www.law.cornell.edu/cfr/text/20/404.392); [§404.350](https://www.law.cornell.edu/cfr/text/20/404.350) | Who reports it, $255, 2 years, and payments to a disabled grown child |
 | 25 | [26 U.S.C. §121(b)(4)](https://www.law.cornell.edu/uscode/text/26/121) | The home sale limit for a surviving husband or wife |
 | 26 | [FTC: debts and deceased relatives](https://consumer.ftc.gov/articles/debts-and-deceased-relatives); [Fla. Stat. §733.702](https://www.flsenate.gov/Laws/Statutes/2026/733.702); [N.C.G.S. §28A-14-1](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_28A/GS_28A-14-1.html) | Family usually don't owe the debts. About 3 months for claims after notice |
 | | Not opened for this review: the FTC Funeral Rule (prices by phone and in writing), Social Security's age rules for survivors, and that life insurance isn't usually taxed as income | |

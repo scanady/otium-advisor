@@ -16,3 +16,7 @@ Reading the rules above was once skipped, twice in a row, and it showed. So thes
 2. **Never ask to merge a screen the household hasn't seen.** "Seen first" in the record is their words. Never write it for them, and never take approval of one screen as approval of another.
 3. Run `npm run check:pages` and `npm run check:design` before handing over. GitHub requires both.
 4. Never weaken, skip or go around these checks to get a change through: not the scripts, not `scripts/check-pages.known.json` (it only gets shorter), not the required checks on GitHub. If one is wrong, say so and ask.
+
+## Never open the household's browser
+
+Testing happens out of sight. Start a dev server with no `--open` at all: `--open false` opens a page called "false" in their browser, and did so many times. Set `BROWSER=none` as well. Use a headless browser for pictures and checks. When there is something to see, give them a link and let them open it.

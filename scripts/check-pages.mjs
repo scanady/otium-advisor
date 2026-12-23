@@ -28,7 +28,7 @@ const chrome = process.env.CHROME_PATH ?? ["/usr/bin/google-chrome-stable", "/us
 if (!chrome) { console.error("check:pages: no Chrome found. Set CHROME_PATH."); process.exit(1); }
 
 const dir = mkdtempSync(join(tmpdir(), "kumiren-pages-"));
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "apps/estate", "--port", String(PORT), "--strictPort", "--open", "false", "--bypass-lock"], { env: { ...process.env, PLAN_FILE: join(dir, "plan.json") }, stdio: ["ignore", "ignore", "pipe"] });
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "apps/estate", "--port", String(PORT), "--strictPort", "--bypass-lock"], { env: { ...process.env, BROWSER: "none", PLAN_FILE: join(dir, "plan.json") }, stdio: ["ignore", "ignore", "pipe"] });
 let said = "";
 server.stderr.on("data", (d) => { said += d; });
 let browser;
@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function measure(phone) {
   const out = [];
   const all = [...document.querySelectorAll("body *")];
-  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && !el.closest(".skip-link, .visually-hidden, .sr-only"); };
+  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && el.checkVisibility() && !el.closest(".skip-link, .visually-hidden, .sr-only"); };
   const words = (el) => (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const who = (el) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : ""}`;
   const add = (check, what, eg = "") => out.push({ check, what, eg });

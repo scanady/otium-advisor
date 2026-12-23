@@ -1129,6 +1129,8 @@ details > summary::-webkit-details-marker {
 
   .app {
     grid-template-columns: minmax(0, 1fr);
+    /* On a short page the spare height goes below, not into the top bar. */
+    align-content: start;
     padding-bottom: var(--tabbar);
   }
 

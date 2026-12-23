@@ -26,6 +26,10 @@ export function Details(props: PlanProps & { at: string | null }) {
   useEffect(() => {
     if (open) list.current?.querySelector<HTMLElement>(".es-entry__body :is(input, textarea)")?.focus();
   }, [open]);
+  // An address that names one opens it, from wherever they are.
+  useEffect(() => {
+    if (at !== null) setOpen(at);
+  }, [at]);
   const missing = all.find((a) => a.first && !has(a));
   /** What to ask after this one: the rest of what matters most, then down the page. */
   const after = (a: StartAsk) => all.find((x) => x.first && x.id !== a.id && !has(x)) ?? all.slice(all.indexOf(a) + 1).find((x) => !has(x));
