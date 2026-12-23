@@ -20,6 +20,8 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 | `npm run check:words` | Checks strings and JSX text against the `never` lists in `apps/freedom/src/glossary.ts`, and button labels (no OK/Submit/Yes/No, sentence case). Escape with `// words-ok: <reason>` |
 | `npm run check:links` | Checks that a button which only navigates is a link. Escape with `// links-ok: <reason>` |
 | `npm run check:confirm` | Checks that the browser's `confirm` dialog is not used (removing offers Undo instead) |
+| `npm run check:pages` | Opens every Kumiren Estate page in Chrome on made-up households, at desktop and phone sizes, and fails on faults that can be measured. `-- --shots <folder>` saves a picture of each |
+| `npm run check:design` | Fails when a screen changed without a finished [design record](design-records/README.md) |
 | `npm run build` | Type-checks and builds a static bundle into `dist/` |
 
 `PLAN_FILE=<path> npm start` points the app at any other plan file; the two files it is saved as go beside it.

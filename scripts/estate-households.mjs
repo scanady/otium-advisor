@@ -1,0 +1,37 @@
+// Made-up households that put Kumiren Estate in the states a person can meet. Never a real plan.
+import { samplePlan } from "../packages/engine/src/plan.ts";
+
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const YEAR = new Date().getFullYear();
+const relative = (id, name, relation, age, more = {}) => ({ id, name, relation, birthYear: age === null ? null : YEAR - age, parent: null, benefits: false, ...more });
+const estate = (more = {}, plan = {}) => ({ version: 1, married: true, relatives: [], wills: {}, routes: {}, setupDone: true, ...more, plan });
+const freedom = (more = {}) => copy({ ...samplePlan(), synthetic: false, setupDone: true, ...more });
+const account = (id, kind, owner, balance, provider = "", name = "") => ({ id, name, provider, kind, owner, balance, monthlyContribution: 0, employerMatch: 0 });
+const kids = [relative("x", "Sky", "child", 15), relative("y", "Kit", "child", 21), relative("d", "Robin", "sibling", 46)];
+const accounts = [account("k1", "401k", 0, 780000, "Fidelity"), account("k2", "roth-ira", 1, 220000), account("k3", "brokerage", "joint", 400000, "Schwab"), account("k4", "cash", "joint", 40000)];
+const withAccounts = (list) => { const p = freedom(); return { ...p, savings: { ...p.savings, detail: "accounts", accounts: list, balance: list.reduce((a, x) => a + x.balance, 0) } }; };
+const long = "Alexandria Featherstonehaugh-Montgomery";
+
+/** `plan` null: nothing saved at all. */
+export const HOUSEHOLDS = [
+  { id: "first-run", plan: null, estate: null },
+  {
+    id: "couple",
+    plan: withAccounts(accounts),
+    estate: estate({ relatives: kids }, { aim: "last", design: "long", matters: { "person-1": ["keep"] }, agreed: ["matters", "advice"], letter: "What we most want you to know is that you were loved.", start: { call: { what: "Morgan Reyes", phone: "555-0101" }, originals: { what: "Fireproof box, study", phone: "" }, "job:d": { what: "", phone: "555-0102" } } }),
+  },
+  { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
+  {
+    id: "one-person-will",
+    plan: (() => { const p = freedom(); return { ...p, people: p.people.slice(0, 1), savings: { ...p.savings, detail: "accounts", accounts: [account("k1", "401k", 0, 90000)], balance: 90000 }, assets: [], policies: [], goals: p.goals.filter((g) => !g.asset) }; })(),
+    estate: estate({ married: false, relatives: [relative("n", "Ash", "child", 34)] }, { aim: "finish", design: "will" }),
+  },
+  {
+    id: "long-names",
+    plan: (() => { const p = withAccounts([...accounts.map((a) => ({ ...a, name: `${long}'s account at the first bank they joined`, provider: "Consolidated Mutual of the Carolinas" })), ...Array.from({ length: 8 }, (_, i) => account(`m${i}`, "brokerage", "joint", 1234567, "Consolidated Mutual"))]); p.people[0].name = long; return p; })(),
+    estate: estate({ relatives: [...kids, relative("l", `${long} the Younger`, "child", 9), relative("c", "The Society for the Preservation of Mountain Trails", "charity", null), relative("b", "Ellis", "child", 30, { benefits: true })] }, { aim: "last", design: "long", start: { call: { what: `${long}, who lives next door`, phone: "+1 (813) 555-0101 ext. 204" } } }),
+  },
+];
+
+export const PAGES = ["matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
+export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];
