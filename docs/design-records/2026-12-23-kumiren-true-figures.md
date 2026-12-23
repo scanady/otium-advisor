@@ -50,3 +50,5 @@ Two reviewers looked before the work, and a fresh one after it.
 ![Desktop: Income](2026-12-23-kumiren-true-figures/income.webp)
 
 ## Seen first
+Shown: 2026-12-23
+They said: "These look good."
