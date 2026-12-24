@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Avatar } from "../../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { Segmented } from "@kumiren/ui/fields";
 import { plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";

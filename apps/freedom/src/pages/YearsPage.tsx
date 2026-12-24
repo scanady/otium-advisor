@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
+import { Fold } from "@kumiren/ui/Fold";
 import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
@@ -226,11 +227,14 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         <header className="page-head">
           <h1>Year by year</h1>
         </header>
-        <section className="sec yr-empty" aria-labelledby="yr-empty-title">
+        <section className="sec sec--start" aria-labelledby="yr-empty-title">
           <h2 className="sec__title" id="yr-empty-title">
             No years to show yet
           </h2>
-          <p>Each year's saving, spending and balance appear once the plan has savings and goals. Use "Set up your plan" at the top to start.</p>
+          <p>Each year's saving, spending and balance appear once the plan has savings and goals.</p>
+          <a className="btn" href="#/setup">
+            Set up your plan
+          </a>
         </section>
       </div>
     );
@@ -457,8 +461,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           </button>
         )}
         <AssetWarnings plan={plan} assets={result.assets} toHeirs={result.toHeirs} />
-        <details className="yr-foot">
-          <summary>How the figures are worked out</summary>
+        <Fold className="yr-foot" label="How the figures are worked out">
           <p className="note">
             Home and assets is what you own, less what you owe on it, kept apart from the balance until you sell. A sale's proceeds join savings in the month of the sale.
           </p>
@@ -467,7 +470,7 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
             that year's dollars it grows by {rate(plan.assumptions.inflation)} inflation a year. Built-in costs are health, long-term care and the cushion for the
             unplanned, counted on top of your goals. Withdrawn is what leaves savings to pay for both after income, including tax: about {rate(result.taxRate)} of everything taken out over the plan.
           </p>
-        </details>
+        </Fold>
       </section>
         </>
       )}

@@ -1,4 +1,4 @@
-import { ChevronDown, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { project, type PolicyOutlook, type Result } from "@kumiren/engine";
 import { estimate, money, monthLabelLong } from "@kumiren/engine/format";
@@ -6,7 +6,7 @@ import { useToday } from "./today";
 import { newPolicy, policyLabel, type Plan, type Policy, type When } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
-import { AnnualField, AutoName, WhenPicker } from "./fields";
+import { AnnualField, WhenPicker } from "./fields";
 import { AddRow } from "@kumiren/ui/AddRow";
 import "./PoliciesEditor.css";
 
@@ -43,7 +43,7 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
       input?.focus();
       input?.scrollIntoView({ block: "center" });
     } else {
-      (card(p.next)?.querySelector<HTMLElement>('[data-ctl="remove"]') ?? root.current?.querySelector<HTMLElement>(".addrow__btn"))?.focus();
+      (card(p.next)?.querySelector<HTMLElement>(".item__head") ?? root.current?.querySelector<HTMLElement>(".addrow__btn"))?.focus();
     }
   }, [plan.policies]);
 
@@ -63,7 +63,7 @@ export function PoliciesEditor({ plan, update, before, result }: Props) {
   return (
     <div className="pol" ref={root}>
       {plan.policies.length === 0 && <p className="pol__empty">No life insurance in the plan. Add a policy if you have one, through work or on your own.</p>}
-      <ul className="pol__list">
+      <ul className="items">
         {plan.policies.map((pol) => (
           <li key={pol.id} id={pol.id} data-policy={pol.id}>
             <PolicyCard
@@ -117,31 +117,26 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
   const gone = was && Math.abs(was.benefit - p.benefit) > 0.5 ? was.benefit : undefined;
   // New, empty policies open for entry; filled-in ones start as a one-line summary.
   const [open, setOpen] = useState(() => p.benefit === 0);
-  const summary =
-    p.benefit > 0
-      ? [money(p.benefit), p.premium ? `${money(p.premium)} a year` : null, p.kind === "term" ? "term" : "permanent"].filter(Boolean).join(" · ")
-      : [p.premium ? `${money(p.premium)} a year` : null, "no death benefit yet"].filter(Boolean).join(" · ");
+  const auto = policyLabel({ ...p, name: "" }, plan.people);
+  const about = [p.kind === "term" ? "Term" : "Permanent", p.premium ? `${money(p.premium)} a year` : null].filter(Boolean).join(" · ");
 
   return (
-    <div className="pol__card">
-      <div className="pol__top">
-        <span className="pol__icon" aria-hidden>
-          <ShieldCheck size={18} strokeWidth={1.9} />
+    <div>
+      <button type="button" className="item__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="item__name">
+          <b>{label}</b>
+          <small className="num">{about}</small>
         </span>
-        <span className="pol__name">
-          <AutoName thing="Policy" value={p.name} auto={policyLabel({ ...p, name: "" }, plan.people)} onChange={(name) => patch({ name })} />
-          {!open && <small className="pol__summary num">{summary}</small>}
-        </span>
-        <button type="button" className="icon-btn pol__toggle" aria-expanded={open} aria-label={open ? `Close ${label}` : `Open ${label}`} onClick={() => setOpen((o) => !o)}>
-          <ChevronDown size={16} strokeWidth={1.8} aria-hidden className={open ? "is-open" : undefined} />
-        </button>
-        <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={remove}>
-          <Trash2 size={16} strokeWidth={1.8} />
-        </button>
-      </div>
+        <span className="item__value num">{p.benefit > 0 ? money(p.benefit) : "No amount yet"}</span>
+        <ChevronDown size={18} aria-hidden />
+      </button>
 
       {open && (
+      <div className="item__body">
       <div className="pol__grid">
+        <Field label="Name" hint={`Leave empty to use "${auto}"`}>
+          <input className="text-input" aria-label={`${label}: name`} placeholder={auto} value={p.name} onChange={(e) => patch({ name: e.target.value })} />
+        </Field>
         <Field label="Insured">
           <Segmented
             size="sm"
@@ -196,9 +191,12 @@ function PolicyCard({ policy: p, plan, was, outlook, patch, remove, nameOf }: Ca
           </Field>
         )}
       </div>
-      )}
-
       <Outlook policy={p} outlook={outlook} couple={plan.people.length > 1} />
+      <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={remove}>
+        <Trash2 size={15} aria-hidden /> Remove {label}
+      </button>
+      </div>
+      )}
     </div>
   );
 }

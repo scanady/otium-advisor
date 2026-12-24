@@ -2,8 +2,8 @@ import { heirWords, placeOf, placesFor } from "@kumiren/engine/estateAdvice";
 import type { Place, PlanThing, Sort } from "@kumiren/engine/estatePlan";
 import { estimate, money } from "@kumiren/engine/format";
 import { goesWords, namer } from "./model";
-import { Head, NotYet } from "./parts";
-import { agree, setPlan, type PlanProps } from "./view";
+import { Head, NextPage, NotYet, Warn } from "./parts";
+import { setPlan, type PlanProps } from "./view";
 
 /** What is alike is decided alike, so it is shown together. */
 const KINDS: { label: string; one: string; sorts: Sort[] }[] = [
@@ -20,19 +20,23 @@ export function GoesIn(props: PlanProps) {
   const { view, doc, update } = props;
   const { s, plan, trust } = view;
   const name = namer(doc);
-  const title = trust ? "What goes in the trust" : "How each thing passes";
-  if (view.blocked) return <NotYet title={title} view={view} />;
+  const title = trust ? "What goes in" : "How things pass";
+  if (view.blocked) return <NotYet title="What goes in" holds="Where each thing you own goes: into the trust, or past it." view={view} />;
   const things = [...s.things].filter((t) => t.value > 0).sort((a, b) => b.value - a.value);
-  const next = () => agree(props, "in", "#/who");
   if (things.length === 0)
     return (
-      <section className="sec es-start">
-        <h1 className="es-start__title">{title}</h1>
-        <p>Nothing is listed yet, so there's nothing to place.</p>
-        <a className="btn" href="#/things">
-          Add what you own
-        </a>
-      </section>
+      <div className="stack">
+        <Head title={title}>{trust ? "Where each thing you own goes: into the trust, or past it." : "How each thing you own gets to people."}</Head>
+        <section className="sec sec--start" aria-labelledby="es-nothing">
+          <h2 className="sec__title" id="es-nothing">
+            Nothing to place yet
+          </h2>
+          <p>First list what you own.</p>
+          <a className="btn" href="#/things">
+            Add what you own
+          </a>
+        </section>
+      </div>
     );
   const groups = KINDS.map((k) => ({ ...k, things: things.filter((t) => k.sorts.includes(t.sort)) })).filter((g) => g.things.length > 0);
   if (trust && s.planned.length > 0) groups.push({ label: "What you plan to buy", one: "What you plan to buy", sorts: [], things: s.planned });
@@ -44,7 +48,6 @@ export function GoesIn(props: PlanProps) {
     { id: "form", label: "Arrives by form", value: sum("form") },
     { id: "out", label: "Outside for now", value: sum("out", "later") },
   ];
-  const changed = trust && [...things, ...s.planned].some((t) => placed(t).now.place !== placed(t).all[0].place);
   const choose = (t: PlanThing, p: Place) => {
     const { [t.key]: _was, ...rest } = plan.places;
     setPlan(update, { places: p === placed(t).all[0].place ? rest : { ...rest, [t.key]: p } });
@@ -123,8 +126,8 @@ export function GoesIn(props: PlanProps) {
                       </span>
                     )}
                     {note && (
-                      <p role="cell" className={`es-place__note${note.warn ? " es-warn" : ""}`}>
-                        {note.why}
+                      <p role="cell" className="es-place__note">
+                        {note.warn ? <Warn>{note.why}</Warn> : note.why}
                       </p>
                     )}
                   </div>
@@ -134,14 +137,11 @@ export function GoesIn(props: PlanProps) {
           </section>
         );
       })}
-      <div className="es-foot-row es-foot-row--page">
-        <button type="button" className="btn" onClick={next}>
-          {!trust ? "That's clear" : changed ? "Keep these choices" : "This looks right"}
-        </button>
+      <NextPage {...props} from="in">
         <a className="link" href="#/things">
           Add or change what you own
         </a>
-      </div>
+      </NextPage>
     </div>
   );
 }

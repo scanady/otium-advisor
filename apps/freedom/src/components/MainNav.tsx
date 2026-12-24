@@ -80,7 +80,7 @@ export function MainNav({ page, decideCount }: { page: PageId | null; decideCoun
   return (
     <nav aria-label="Sections" className={`nav-groups${more ? " is-more" : ""}`} ref={root}>
       <div className="nav-group nav-group--main">
-        <p className="nav-group__label">Your Plan</p>
+        <p className="nav-group__label">Your plan</p>
         <ul className="nav">{MAIN.map((pid) => link(pid, pid === PHONE_MORE ? "wide" : undefined))}</ul>
       </div>
       <button
@@ -98,7 +98,7 @@ export function MainNav({ page, decideCount }: { page: PageId | null; decideCoun
         <span className="nav__label">More{onDetail && <span className="sr-only">, on {detailLabel}</span>}</span>
       </button>
       <div className="nav-group nav-group--detail" id={id}>
-        <p className="nav-group__label">Behind the Plan</p>
+        <p className="nav-group__label">Behind the plan</p>
         <ul className="nav">
           {link(PHONE_MORE, "phone")}
           {DETAIL.map((pid) => link(pid))}

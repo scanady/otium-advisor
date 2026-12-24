@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { useId, useState, type ReactNode } from "react";
 import { Delta } from "../../../components/answer";
 import { NumberField } from "@kumiren/ui/fields";
@@ -151,13 +152,12 @@ export function SpendingStep({ plan, before, result, last, update }: Ctx) {
       )}
 
       {rest.length > 0 && (
-        <details className="ci-expand" open={spendingAdjusted(before, plan) > 0}>
-          <summary>Adjust other costs</summary>
+        <Fold className="ci-expand" label="Adjust other costs" open={spendingAdjusted(before, plan) > 0}>
           <section className="ci-group" aria-label="Other recurring costs">
             <p className="note">Change an amount, or nudge it 10% up or down. Today's dollars. One-time goals, like a second home, are in the next step; built-in costs are under assumptions.</p>
             <ul className="ci-rows">{rest.map((g) => row(g))}</ul>
           </section>
-        </details>
+        </Fold>
       )}
     </>
   );

@@ -5,7 +5,8 @@ import type { Design } from "@kumiren/engine/estatePlan";
 import { usualLife } from "@kumiren/engine/estateLife";
 import { Check, CircleAlert, X } from "lucide-react";
 import { useMemo } from "react";
-import { NotYet } from "./parts";
+import { NextPage, NotYet } from "./parts";
+import { Fold } from "@kumiren/ui/Fold";
 import { setPlan, type PlanProps } from "./view";
 
 const MARK: Record<Mark, { icon: typeof Check; says: string }> = { good: { icon: Check, says: "Good" }, check: { icon: CircleAlert, says: "Look at this" }, costs: { icon: X, says: "Costs you" } };
@@ -15,7 +16,7 @@ export function Advice(props: PlanProps) {
   const { view, doc, update } = props;
   const { s, advice, plan } = view;
   const rows = useMemo(() => (advice ? compare(s, doc.estate) : []), [advice, s, doc.estate]);
-  if (!advice) return <NotYet title="Our advice" view={view} />;
+  if (!advice) return <NotYet title="Our advice" holds="What kind of plan you need, why, and how it compares with the others." view={view} />;
   const order = [advice.design, ...DESIGNS.filter((d) => d !== advice.design)];
   const life = usualLife(s);
   const age = (id: string, y: number) => { const p = s.people.find((x) => x.id === id)!; return `${s.two ? `${p.name} dies` : "you die"} at ${p.age + y}`; };
@@ -99,16 +100,18 @@ export function Advice(props: PlanProps) {
             <span role="cell" />
             {order.map((d) => (
               <div role="cell" key={d} data-on={d === advice.design} data-name={DESIGN[d].name}>
-                <button type="button" className={d === (kept ?? advice.design) ? "btn" : "btn btn--line"} aria-label={d === kept ? "See how it works" : `Go with ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
-                  {d === kept ? "See how it works" : d === advice.design ? "Go with this" : "Use this instead"}
-                </button>
+                {d === kept ? (
+                  <span className="es-note">You've gone with this</span>
+                ) : (
+                  <button type="button" className={kept === null && d === advice.design ? "btn" : "btn btn--line"} aria-label={`Go with ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
+                    {d === advice.design ? "Go with this" : "Use this instead"}
+                  </button>
+                )}
               </div>
             ))}
           </div>
         </div>
-      </section>
-      <details className="sec es-how">
-        <summary>Other kinds of trust we looked at</summary>
+        <Fold label="Other kinds of trust we looked at">
         <table className="es-kinds">
           <thead>
             <tr>
@@ -125,7 +128,9 @@ export function Advice(props: PlanProps) {
             ))}
           </tbody>
         </table>
-      </details>
+        </Fold>
+      </section>
+      {kept !== null && <NextPage {...props} from="advice" />}
     </div>
   );
 }

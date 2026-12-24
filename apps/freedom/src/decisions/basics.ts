@@ -78,7 +78,7 @@ function decide(ctx: DecisionContext): Decision[] {
         options: [
           {
             id: "term",
-            label: `${estimate(cover)} of term cover to ${ageLabel(p.retireAge)}`,
+            label: `${estimate(cover)} of term life insurance to ${ageLabel(p.retireAge)}`,
             detail: "Level term, ending when they'd stop working. Enter the premium once you have quotes.",
             apply: (q) => ({ ...q, policies: [...q.policies, { id: newId(), name: "", insured: i as PersonIndex, kind: "term", benefit: cover, premium: 0, ends: { type: "age", person: i as PersonIndex, age: Math.ceil(p.retireAge) } }] }),
             actions: [
@@ -90,7 +90,7 @@ function decide(ctx: DecisionContext): Decision[] {
         ],
         advise: () => ({
           recommended: "term",
-          reason: `Term cover is cheap while you're working and in good health, and it's the only thing that replaces pay that stops. It ends when ${p.name} would stop working, when the risk ends too.`,
+          reason: `Term life insurance is cheap while you're working and in good health, and it's the only thing that replaces pay that stops. It ends when ${p.name} would stop working, when the risk ends too.`,
           flip: `If ${other.name} would rather work longer or spend less than pay premiums, or ${p.name} has enough cover through work that continues after leaving, skip it.`,
         }),
         urgency: "soon",

@@ -48,7 +48,7 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
   const deaths = names.left === null || life.y1 === life.y2 ? [{ at: life.y2, says: names.left === null ? "You die" : "You both die" }] : [{ at: life.y1, says: `${short(names.first)} dies` }, { at: life.y2, says: `${short(names.left)} dies` }];
   return (
     <div ref={wrap}>
-      <svg className="es-life" width={width} height={H} role="img" aria-label={`Who holds the money over ${years.length - 1} years.${out.ranOut !== null ? ` Savings run out in ${out.ranOut} years.` : ""}`}>
+      <svg className="es-life" width={width} height={H} role="img" aria-label={`Who holds the money over ${years.length - 1} years.${out.ranOut !== null ? ` Money runs out in ${out.ranOut} years.` : ""}`}>
         {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((v) => (
           <g key={v}>
             <line className="es-life__grid" x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} />
@@ -75,7 +75,7 @@ export function LifeChart({ out, names, marker }: { out: Outcome; names: { first
           <g>
             <line className="es-life__out" x1={x(out.ranOut)} x2={x(out.ranOut)} y1={42} y2={H - M.bottom} />
             <text className="es-life__says es-life__says--out" x={x(out.ranOut) + (x(out.ranOut) > width - 150 ? -5 : 5)} y={46} textAnchor={x(out.ranOut) > width - 150 ? "end" : "start"}>
-              Savings run out
+              Money runs out
             </text>
           </g>
         )}

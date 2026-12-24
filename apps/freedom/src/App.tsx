@@ -430,7 +430,9 @@ export function App() {
   const live = plan && result && agenda ? { plan, result, agenda } : null;
   const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save, suggestions } : null;
   // Where partners write separately, before the figures get involved, the summary strip waits.
-  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !(page === "goals" && section === "words");
+  // A blank plan's own page says what it needs and offers the way to start: once is enough.
+  const blankPage = plan !== null && isBlankPlan(plan) && (page === "advice" || page === "years" || page === "decide");
+  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !(page === "goals" && section === "words") && !blankPage;
   const review = reviewNow;
   // A check-in with some steps done is resumed, not started: the sidebar card says so and how far it is.
   const checkinSteps = agenda?.checkin ?? [];
@@ -443,7 +445,7 @@ export function App() {
   // Suggestions from an assistant wait on Decide too, so they are in the same one count.
   const decideCount = typeof agendaCount === "number" && countable ? agendaCount + suggestions.pending.length : agendaCount;
   // One "Set up your plan" per screen: the sample banner, the Overview card or its empty state, the top bar of a blank plan, or this card.
-  const pageOffersSetup = !!plan && (plan.synthetic || page === "overview" || page === "setup" || (showBar && isBlankPlan(plan)));
+  const pageOffersSetup = !!plan && (plan.synthetic || page === "overview" || page === "setup" || blankPage || (showBar && isBlankPlan(plan)));
   // Likewise for the check-in: Overview has its own prompt, and on Decide it is on the agenda.
   const showReviewCard = !!live && !!review && (review.state === "setup" ? !pageOffersSetup : !((page === "overview" && review.state !== "ok") || (page === "decide" && live.agenda.checkin.length > 0)));
 

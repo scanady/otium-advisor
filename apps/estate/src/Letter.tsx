@@ -2,12 +2,12 @@ import { LETTER_ADVICE, letterTopics, type LetterTopic } from "@kumiren/engine/e
 import { Check, Plus } from "lucide-react";
 import { useRef } from "react";
 import { listed } from "./model";
-import { Head } from "./parts";
-import { PrintIt } from "./Real";
+import { Head, NextPage, PrintIt } from "./parts";
 import { setPlan, type PlanProps } from "./view";
 
 /** The letter, all of it in their own words, beside what to think about while writing it. */
-export function Letter({ view, update, doc }: PlanProps) {
+export function Letter(props: PlanProps) {
+  const { view, update, doc } = props;
   const { s, plan, design, blocked } = view;
   const box = useRef<HTMLTextAreaElement>(null);
   const people = s.heirs.filter((h) => !h.charity).map((h) => h.name);
@@ -24,7 +24,7 @@ export function Letter({ view, update, doc }: PlanProps) {
   return (
     <div className="stack">
       <div className="no-print">
-        <Head title="A letter to your family">The part they'll keep. Nobody else can write it, and it doesn't have to be long.</Head>
+        <Head title="Family letter" action={plan.letter.trim() ? <PrintIt /> : undefined}>The part they'll keep. Nobody else can write it, and it doesn't have to be long.</Head>
       </div>
       <div className="es-split">
         <section className="sec es-letter" aria-label="Your letter">
@@ -40,7 +40,6 @@ export function Letter({ view, update, doc }: PlanProps) {
                 {finished ? "Keep working on it" : "It's finished for now"}
               </button>
             )}
-            {plan.letter.trim() !== "" && <PrintIt />}
           </div>
         </section>
         <div className="stack no-print">
@@ -90,6 +89,7 @@ export function Letter({ view, update, doc }: PlanProps) {
           </section>
         </div>
       </div>
+      {finished && <NextPage {...props} from="letter" />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { AdvisorAvatar } from "../../components/Avatar";
+import { AdvisorAvatar } from "@kumiren/ui/Avatar";
 import type { Advisor } from "@kumiren/engine";
 import { dateShort } from "@kumiren/engine/format";
 import { ADVISORS, advisorTitle } from "../../guidance";

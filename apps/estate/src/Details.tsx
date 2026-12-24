@@ -1,9 +1,10 @@
 import { answered, startAsks, type StartAsk } from "@kumiren/engine/estateAfter";
 import { dateLong } from "@kumiren/engine/format";
 import { Field } from "@kumiren/ui/fields";
-import { ChevronDown, Printer } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { listed } from "./model";
+import { PrintIt } from "./parts";
 import { cap, setPlan, type PlanProps } from "./view";
 
 type Props = Pick<PlanProps, "view" | "doc">;
@@ -56,16 +57,14 @@ export function Details(props: PlanProps & { at: string | null }) {
             {listed(s.people.map((p) => p.name))}. Printed {dateLong(today)}.
           </p>
         </div>
-        {open === null &&
-          (missing ? (
+        <div className="es-head__do">
+          {open === null && missing && (
             <button type="button" className="btn no-print" onClick={() => setOpen(missing.id)}>
               Add {missing.short.charAt(0).toLowerCase() + missing.short.slice(1)}
             </button>
-          ) : (
-            <button type="button" className="btn no-print" onClick={() => print()}>
-              <Printer size={16} strokeWidth={2} aria-hidden /> Print this page
-            </button>
-          ))}
+          )}
+          <PrintIt />
+        </div>
       </header>
       <div className="es-sheet" ref={list}>
         {groups.map((g) => (

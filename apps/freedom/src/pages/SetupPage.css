@@ -738,28 +738,6 @@ label.su-h3 {
   color: var(--primary-ink);
 }
 
-.su-fold summary {
-  display: inline-block;
-  padding: 8px 0;
-  font-size: var(--text-base);
-  font-weight: 650;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.su-fold summary svg {
-  vertical-align: -3px;
-  transition: transform 200ms ease-out;
-}
-
-.su-fold[open] summary svg {
-  transform: rotate(180deg);
-}
-
-.su-fold[open] summary {
-  margin-bottom: 8px;
-}
-
 @media (max-width: 860px) {
   .su-chip,
   .su-pick {
@@ -768,8 +746,7 @@ label.su-h3 {
 
   .su-goal__remove,
   .su-goal__edit,
-  .su-goal__add,
-  .su-fold summary {
+  .su-goal__add {
     min-height: 44px;
   }
 
@@ -927,16 +904,6 @@ label.su-h3 {
 
 .su-why {
   font-size: var(--text-base);
-}
-
-.su-why summary {
-  display: inline-block;
-  font-weight: 600;
-  color: var(--primary-ink);
-}
-
-.su-why summary:hover {
-  text-decoration: underline;
 }
 
 .su-why p {
@@ -1247,19 +1214,6 @@ label.su-h3 {
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-}
-
-.su-more > summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--primary-ink);
-}
-
-.su-more[open] > summary {
-  margin-bottom: 12px;
 }
 
 .su-more {

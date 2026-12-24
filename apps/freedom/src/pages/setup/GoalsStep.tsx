@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "@kumiren/engine/assets";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { CharCount, WhenPicker } from "../../components/fields";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { costWords } from "../../goaltext";
 import { estimate } from "@kumiren/engine/format";
 import { goalsCost, takeHomePay } from "./plan-edits";

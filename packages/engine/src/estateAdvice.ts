@@ -264,7 +264,7 @@ export function rolesFor(s: Situation, estate: Estate, design: Design): RoleInfo
   const first = estate.plan.roles.first ?? best ?? COMPANY;
   const nextBest = design === "long" ? COMPANY : ([...neutral, ...theirs].find((r) => r.id !== first)?.id ?? COMPANY);
   const next = first === COMPANY ? (best ?? COMPANY) : nextBest;
-  const reason = (id: string | null) => (id === COMPANY ? "It never dies, moves or takes sides. It costs more, about 1% a year." : id && gets.has(id) ? "Old enough, but they'd be deciding on money they share. Tell the others why." : id ? "They don't inherit, so they can say no to anyone." : "");
+  const reason = (id: string | null) => (id === COMPANY ? "It never dies, moves or takes sides. It costs more, about 1% a year." : id && gets.has(id) ? s.heirs.length === 1 ? "Old enough, and all of it comes to them." : "Old enough, but they'd be deciding on money they share. Tell the others why." : id ? "They don't inherit, so they can say no to anyone." : "");
   const you = s.two ? "neither of you" : "you";
   const minors = needGuardian(estate, s.year);
   return [

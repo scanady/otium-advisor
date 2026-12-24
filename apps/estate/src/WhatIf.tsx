@@ -1,7 +1,9 @@
 import { estateTaxFree, isMinor, receiptsOf, toSettle, whoGetsWhat, type Gift, type Receipt, type Settle } from "@kumiren/engine/estate";
 import { isSigned } from "@kumiren/engine/estateAfter";
 import { estimate, percent } from "@kumiren/engine/format";
+import { Fold } from "@kumiren/ui/Fold";
 import { useState } from "react";
+import { Head } from "./parts";
 import { listed, namer, settleAt, taxer, willOf, type PageProps } from "./model";
 
 /** The two answers nobody chose. */
@@ -26,7 +28,7 @@ function Row({ receipt, tax, props, name }: { receipt: Receipt; tax: number | nu
       <div className="es-get__top">
         <b>
           {who}
-          {minor && <span className="tag tag--soon">Under 18</span>}
+          {minor && <span className="tag tag--now">Under 18</span>}
         </b>
         <span className="num">{estimate(receipt.total)}</span>
       </div>
@@ -99,16 +101,16 @@ export function WhatIf(props: PageProps & { at: string | null }) {
 
   if (things.length === 0)
     return (
-      <>
-        <h1 className="sr-only">As signed today</h1>
-        <section className="sec es-start">
+      <div className="stack">
+        <Head title="As signed today">Who would get what now, before your plan is signed.</Head>
+        <section className="sec sec--start">
           <h2 className="sec__title">Nothing to show yet</h2>
-          <p>Add what you own and who each thing goes to, and this page shows who would get what.</p>
+          <p>First list what you own.</p>
           <a className="btn" href="#/setup">
             {doc.estate.setupDone ? "Add what you own" : "Set up your estate"}
           </a>
         </section>
-      </>
+      </div>
     );
 
   return (
@@ -126,16 +128,16 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           <p>What would happen now, before your plan is signed. At today's values.</p>
         )}
       </header>
+      {cases.length > 1 && (
+        <nav className="page-tabs" aria-label="Who dies">
+          {cases.map((c) => (
+            <a key={c.id} className="page-tab" href={`#/what-if/${c.id}`} aria-current={c.id === now.id ? "page" : undefined}>
+              {c.label}
+            </a>
+          ))}
+        </nav>
+      )}
       <section className="sec es-answer" aria-label="Who gets what">
-        {cases.length > 1 && (
-          <nav className="page-tabs" aria-label="Who dies">
-            {cases.map((c) => (
-              <a key={c.id} className="page-tab" href={`#/what-if/${c.id}`} aria-current={c.id === now.id ? "page" : undefined}>
-                {c.label}
-              </a>
-            ))}
-          </nav>
-        )}
         <h2 className="es-answer__words" aria-live="polite">
           {total === 0
             ? `If ${who} died today, nothing would change hands.`
@@ -144,8 +146,8 @@ export function WhatIf(props: PageProps & { at: string | null }) {
                 ? `We can't say yet who would get ${estimate(sum("unsaid"))} if ${who} died today.`
                 : `If ${who} died today, nobody you've chosen would get anything.`
               : `If ${who} died today, ${listed(people3.slice(0, 3).map((r) => `${estimate(r.total)} would go to ${name(r.to)}`))}${people3.length > 3 ? `, and more to ${people3.length - 3} others` : ""}.`}
-          {sum("state") > 0 && <span className="es-answer__warn"> State law would decide {estimate(sum("state"))}.</span>}
-          {sum("unsaid") > 0 && chosen > 0 && <span className="es-answer__warn"> You haven't said about {estimate(sum("unsaid"))}.</span>}
+          {sum("state") > 0 && ` State law would decide ${estimate(sum("state"))}.`}
+          {sum("unsaid") > 0 && chosen > 0 && ` You haven't said who gets ${estimate(sum("unsaid"))}.`}
         </h2>
         {total > 0 && (
           <div className="es-bar" role="img" aria-label={`Of ${estimate(total)}: ${percent(chosen / total)} goes to people you've chosen, ${percent(sum("state") / total)} is left to state law, ${percent(sum("unsaid") / total)} you haven't said`}>
@@ -182,7 +184,7 @@ export function WhatIf(props: PageProps & { at: string | null }) {
                 {shifts.length > 0 && (
                   <ul className="es-bullets">
                     {shifts.map((x) => (
-                      <li key={x.to} className={x.to === "state" && x.by > 0 ? "es-warn" : undefined}>
+                      <li key={x.to}>
                         {x.to === "state" && x.by > 0 ? `State law would decide who gets ${estimate(x.by)}, because nobody else living is named for it. Add a backup.` : `${x.to === "state" ? "State law would decide" : x.to === "unsaid" ? "You haven't said who gets" : `${name(x.to)} would get`} ${estimate(Math.abs(x.by))} ${x.by > 0 ? "more" : "less"}.`}
                       </li>
                     ))}
@@ -193,6 +195,16 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           </fieldset>
           </div>
         )}
+        <Fold className="es-how" label="How this is worked out, and what it leaves out">
+        <ul>
+          <li>A form on an account or policy comes first, whatever a will says. If one of the people it names has died, the others share it; if they all have, the backup gets it; after that it goes by will.</li>
+          <li>Under a will or trust, the share of someone who has died goes to their own children. Yours may say otherwise.</li>
+          <li>If you both die, it counts as the same day: each of you leaves half of what you own together.</li>
+          <li>The income tax is an estimate: each person is taken to have about {estimate(100_000)} of their own taxable income, and to empty a retirement account over ten years. It isn't estimated for anyone under 18.</li>
+          <li>Left out: debts other than a loan on the home or property, funeral and court costs, state estate or inheritance tax, what a husband or wife can claim by law, and rules on who can be left a home. Florida limits that last one when there is a husband, a wife or a child under 18.</li>
+        </ul>
+        <p>This is planning help, not legal advice. An estate attorney where you live should check it.</p>
+        </Fold>
       </section>
 
       <section className="sec" aria-label="What to settle">
@@ -218,18 +230,6 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           </ol>
         )}
       </section>
-
-      <details className="sec es-how">
-        <summary>How this is worked out, and what it leaves out</summary>
-        <ul>
-          <li>A form on an account or policy comes first, whatever a will says. If one of the people it names has died, the others share it; if they all have, the backup gets it; after that it goes by will.</li>
-          <li>Under a will or trust, the share of someone who has died goes to their own children. Yours may say otherwise.</li>
-          <li>If you both die, it counts as the same day: each of you leaves half of what you own together.</li>
-          <li>The income tax is an estimate: each person is taken to have about {estimate(100_000)} of their own taxable income, and to empty a retirement account over ten years. It isn't estimated for anyone under 18.</li>
-          <li>Left out: debts other than a loan on the home or property, funeral and court costs, state estate or inheritance tax, what a husband or wife can claim by law, and rules on who can be left a home. Florida limits that last one when there is a husband, a wife or a child under 18.</li>
-        </ul>
-        <p>This is planning help, not legal advice. An estate attorney where you live should check it.</p>
-      </details>
     </div>
   );
 }

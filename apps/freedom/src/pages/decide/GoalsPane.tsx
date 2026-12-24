@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { Fold } from "@kumiren/ui/Fold";
 import type { AgendaItem } from "../../decide/agenda";
 import { metricsOf, recordDecision, type DecisionView } from "../../decisions";
 import type { Result } from "@kumiren/engine";
@@ -13,7 +14,7 @@ import { Questions } from "./Questions";
 import { RestsOn } from "./RestsOn";
 import { dateText } from "./shared";
 import { Behind, Suggestion } from "./ItemParts";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { votePrompt } from "../../votes";
 
 const voteLabel = (v: Vote) => (v === "skip" ? "Leave out" : PRIORITY_LABEL[v]);
@@ -161,19 +162,16 @@ export function GoalsPane({ item, plan, result, update, hrefOf, today, checked, 
       ) : (
         <>
           <Suggestion rests={<RestsOn checks={open[0].status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>
-            <b>Suggested:</b> agree each one out loud, starting with the biggest. Until you do, the plan uses the higher of your two views.
+            <b>We suggest:</b> agree each one out loud, starting with the biggest. Until you do, the plan uses the higher of your two views.
           </Suggestion>
           {differing.length > 0 && (
             <fieldset className="gd-options gd-options--plain">
               <legend className="gd-h">Where you differ</legend>
               {focus && renderFocus(focus)}
               {others.length > 0 && (
-                <details className="gd-others">
-                  <summary>
-                    {others.length} other {others.length === 1 ? "difference" : "differences"}
-                  </summary>
+                <Fold className="gd-others" label={<>{others.length} other {others.length === 1 ? "difference" : "differences"}</>}>
                   <ul className="gd-goals">{others.map((v) => renderRow(v))}</ul>
-                </details>
+                </Fold>
               )}
             </fieldset>
           )}

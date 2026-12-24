@@ -27,15 +27,3 @@
   padding-left: 18px;
 }
 
-.law__sources > summary {
-  display: flex;
-  align-items: center;
-  min-height: 24px;
-  width: fit-content;
-}
-
-@media (max-width: 860px) {
-  .law__sources > summary {
-    min-height: 44px;
-  }
-}

@@ -2,12 +2,13 @@ import { isSigned } from "@kumiren/engine/estateAfter";
 import { DESIGN, heirWords, placeOf, termOf } from "@kumiren/engine/estateAdvice";
 import { live, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
-import { useMemo, useState, type ReactNode } from "react";
-import { Head, NotYet } from "./parts";
+import { useMemo, type ReactNode } from "react";
+import { Head, NextPage, NotYet, TabName } from "./parts";
 import { cap, type PlanProps } from "./view";
 
 type Moment = "now" | "ill" | "one" | "gone" | "later";
 const LATER = 25;
+const SHORT: Record<Moment, string> = { now: "Signed", ill: "Illness", one: "One dies", gone: "Both die", later: "Later" };
 
 interface Box {
   title: string;
@@ -41,26 +42,12 @@ function BoxView({ title, face, amount, text, at, outside }: Box) {
   );
 }
 
-/** The next page nobody has agreed yet, with why it matters. */
-export function nextStep({ view }: Pick<PlanProps, "view">) {
-  const { trust, plan } = view;
-  const steps = [
-    { id: "in", title: trust ? "Decide what goes in the trust" : "See how each thing passes", why: trust ? "An empty trust does nothing. Some things go in now, some arrive later, some never should." : "Some goes through court, and some by a form." },
-    { id: "who", title: trust ? "Choose who runs it" : "Choose who is in charge", why: view.design === "long" ? "It may outlast the first person you name." : "And who steps in if you can't decide for yourself." },
-    { id: "terms", title: trust ? "Agree the terms" : "See what a will can't do", why: trust ? "Each one is filled in with our suggestion. Change what doesn't sound like you." : "So you choose it knowing what you give up." },
-    { id: "try", title: "Try it on real life", why: "See what a long life, a new marriage or a divorce does to it." },
-    { id: "real", title: "Make it real", why: "Everything to do, and a brief for your attorney." },
-  ];
-  return steps.find((x) => !plan.agreed.includes(x.id)) ?? steps[4];
-}
-
 /** The plan as a picture, at five moments: who is in charge, who benefits, what is protected. */
-export function Works(props: PlanProps) {
+export function Works(props: PlanProps & { at: string | null }) {
   const { view, doc } = props;
   const { s, design, trust, terms, who, advice } = view;
-  const [at, setAt] = useState<Moment>("now");
   const today = useMemo(() => live(s, doc.estate, design, { ...usualLife(s), y1: 0, y2: 0 }), [s, doc.estate, design]);
-  if (view.blocked) return <NotYet title="How it works" view={view} />;
+  if (view.blocked) return <NotYet title="How it works" holds="Who is in charge, who benefits and what is protected, from today to long after you've gone." view={view} />;
 
   const letter = (n: string) => (Array.from(n)[0] ?? "?").toUpperCase();
   const you = s.people.map((p, i) => ({ ...p, face: { letter: letter(p.name), tone: i } }));
@@ -148,25 +135,21 @@ export function Works(props: PlanProps) {
   };
   const LABEL: Record<Moment, string> = { now: isSigned(doc.estate, design) ? "Today" : "Once it's signed", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };
   const moments = (Object.keys(LABEL) as Moment[]).filter((m) => m !== "one" || two);
+  const at = moments.find((m) => m === props.at) ?? "now";
   const now = scene[at];
-  const next = nextStep(props);
   return (
     <div className="stack">
-      <Head title={trust ? "How your trust works" : s.two ? "How your wills work" : "How your will works"}>{trust && !isSigned(doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
+      <Head title="How it works">{trust && !isSigned(doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
+      <nav className="page-tabs page-tabs--short" aria-label="When">
+        {moments.map((m) => (
+          <a key={m} className="page-tab" href={`#/plan/${m}`} aria-current={m === at ? "page" : undefined}>
+            <TabName label={LABEL[m]} short={m === "gone" && !two ? "You die" : m === "now" && isSigned(doc.estate, design) ? "Today" : SHORT[m]} />
+          </a>
+        ))}
+      </nav>
       <section className="sec" aria-label="How it works">
-        <fieldset className="es-side">
-          <legend className="sr-only">When</legend>
-          <div className="es-chips">
-            {moments.map((m) => (
-              <label key={m} className="es-chip es-chip--one" data-checked={m === at}>
-                <input type="radio" name="moment" className="sr-only" checked={m === at} onChange={() => setAt(m)} />
-                {LABEL[m]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <div className="es-chart" aria-live="polite">
-          <div className="es-tier">{now.top.map((b) => <BoxView key={b.title} {...b} />)}</div>
+          <div className="es-tier">{now.top.map((b, i) => <BoxView key={i} {...b} />)}</div>
           <span className="es-wire" aria-hidden />
           <div className="es-core">
             <BoxView {...now.core} />
@@ -174,7 +157,7 @@ export function Works(props: PlanProps) {
           {now.low.length > 0 && (
             <>
               <span className="es-wire" aria-hidden />
-              <div className="es-tier">{now.low.map((b) => <BoxView key={b.title} {...b} />)}</div>
+              <div className="es-tier">{now.low.map((b, i) => <BoxView key={i} {...b} />)}</div>
             </>
           )}
         </div>
@@ -182,16 +165,7 @@ export function Works(props: PlanProps) {
           <b>{now.says}</b> {at !== "now" && <span className="es-dim">Amounts are as if it happened today{at === "later" ? `, then ${LATER} more years` : ""}{at === "gone" || at === "later" ? ", after the income tax they'd owe" : ""}.{s.place && s.planned.includes(s.place) ? ` ${cap(s.place.called)} isn't here because you don't own it yet. What if includes it.` : ""}</span>}
         </p>
       </section>
-      <div className="es-split">
-        <section className="sec es-next" aria-label="Next">
-          <span className="es-tag">Next</span>
-          <h2 className="es-next__title">{next.title}</h2>
-          <p>{next.why}</p>
-          <a className="btn" href={`#/${next.id}`}>
-            {next.title}
-          </a>
-        </section>
-        <section className="sec" aria-label="The kind of plan">
+      <section className="sec" aria-label="The kind of plan">
           <h2 className="sec__title">{DESIGN[design].name}</h2>
           <p>{DESIGN[design].type}.</p>
           <p className="es-note">
@@ -200,8 +174,8 @@ export function Works(props: PlanProps) {
               Compare it with the others
             </a>
           </p>
-        </section>
-      </div>
+      </section>
+      <NextPage {...props} from="plan" />
     </div>
   );
 }

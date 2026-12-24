@@ -892,9 +892,9 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
               </p>
               {check.coverNeeded > 0 ? (
                 <p className="wi-death__result" data-markets>
-                  About <b>{estimate(check.coverNeeded)}</b> more life cover on {deadName} would keep {survivorName} as funded as the plan is now.{" "}
+                  About <b>{estimate(check.coverNeeded)}</b> more life insurance on {deadName} would keep {survivorName} as funded as the plan is now.{" "}
                   <button type="button" className="btn btn--line btn--sm" onClick={tryCover}>
-                    Try {estimate(check.coverNeeded)} of term cover
+                    Try {estimate(check.coverNeeded)} of term life insurance
                   </button>
                   <span className="note"> It's added with no premium; add the premium once you have a quote.</span>
                 </p>
@@ -991,16 +991,14 @@ function reachSegments(plan: Plan, r: Result): Segment[] {
 export function Explore(props: ExploreProps) {
   if (!hasPricedGoal(props.plan))
     return (
-      <section className="sec wi-empty" aria-labelledby="wi-empty-title">
+      <section className="sec sec--start" aria-labelledby="wi-empty-title">
         <h2 className="sec__title" id="wi-empty-title">
           Nothing to explore yet
         </h2>
         <p>Explore tries changes against your plan, so it needs savings and at least one goal with a price first.</p>
-        <p>
-          <a className="link" href="#/setup">
-            Set up your plan
-          </a>
-        </p>
+        <a className="btn" href="#/setup">
+          Set up your plan
+        </a>
       </section>
     );
   return <ExploreBody {...props} />;

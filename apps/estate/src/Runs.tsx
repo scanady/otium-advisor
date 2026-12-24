@@ -3,8 +3,8 @@ import { COMPANY, type Role } from "@kumiren/engine/estatePlan";
 import { usualLife } from "@kumiren/engine/estateLife";
 import { rate } from "@kumiren/engine/format";
 import { listed, RELATION } from "./model";
-import { Head, NotYet } from "./parts";
-import { agree, cap, setPlan, type PlanProps } from "./view";
+import { Head, NextPage, NotYet, Warn } from "./parts";
+import { cap, setPlan, type PlanProps } from "./view";
 
 function Job({ info, props }: { info: RoleInfo; props: PlanProps }) {
   const { view, doc, update } = props;
@@ -14,7 +14,7 @@ function Job({ info, props }: { info: RoleInfo; props: PlanProps }) {
   const about = (id: string) => {
     if (id === COMPANY) return "About 1% a year";
     const r = doc.estate.relatives.find((x) => x.id === id)!;
-    return [r.birthYear === null ? null : `${s.year - r.birthYear}`, RELATION[r.relation].toLowerCase(), gets.has(id) ? "also gets a share" : null].filter(Boolean).join(", ");
+    return [r.birthYear === null ? null : `${s.year - r.birthYear}`, RELATION[r.relation].toLowerCase(), gets.has(id) ? (s.heirs.length > 1 ? "also gets a share" : "gets it all") : null].filter(Boolean).join(", ");
   };
   return (
     <fieldset className="es-side es-job">
@@ -36,13 +36,14 @@ function Job({ info, props }: { info: RoleInfo; props: PlanProps }) {
                 {cap(name(id))}
                 <small>{about(id)}</small>
               </span>
+              {id === info.suggested && <span className="es-tag">Suggested</span>}
             </label>
           ))}
         </div>
       )}
       {info.because && (
         <p className="es-note">
-          {info.suggested === null ? info.because : chosen === info.suggested ? <><span className="es-tag">Suggested</span> {info.because}</> : `We'd suggest ${name(info.suggested)}. ${info.because}`}
+          {info.suggested === null || chosen === info.suggested ? info.because : `We suggest ${name(info.suggested)}. ${info.because}`}
         </p>
       )}
     </fieldset>
@@ -54,7 +55,7 @@ export function Runs(props: PlanProps) {
   const { view, doc } = props;
   const { s, trust, roles, design, terms } = view;
   const title = trust ? "Who runs it" : "Who is in charge";
-  if (view.blocked) return <NotYet title={title} view={view} />;
+  if (view.blocked) return <NotYet title="Who runs it" holds="Who takes over from you, who backs them up, and who decides if you can't." view={view} />;
   const life = usualLife(s);
   const chosen = (role: Role) => { const info = roles.find((r) => r.role === role); return info ? roleOf(info, doc.estate) : null; };
   const age = (id: string | null) => { const b = doc.estate.relatives.find((r) => r.id === id)?.birthYear; return b ? s.year - b : null; };
@@ -85,14 +86,6 @@ export function Runs(props: PlanProps) {
               {guards.map((r) => <Job key={r.role} info={r} props={props} />)}
             </section>
           )}
-          <div className="es-foot-row">
-            <button type="button" className="btn" onClick={() => agree(props, "who", "#/terms")}>
-              {missing.length ? "Come back to the rest later" : "This looks right"}
-            </button>
-            <a className="link" href="#/people">
-              Add someone to choose from
-            </a>
-          </div>
         </div>
         <div className="stack">
           <section className="sec" aria-label="Would that hold up?">
@@ -107,8 +100,8 @@ export function Runs(props: PlanProps) {
               </div>
               <div>
                 <b>If you live into your {Math.floor((s.people.at(-1)!.age + life.y2) / 10) * 10}s</b>
-                <p className={old ? "es-warn" : undefined}>
-                  {first === COMPANY ? "A company doesn't age, so nothing changes." : firstAge === null ? `Add ${first ? `${view.name(first)}'s` : "their"} birth year to see how old they'd be.` : `${view.name(first!)} would be about ${firstAge + life.y2}.${old ? ` ${next ? `${cap(view.name(next))} would probably be doing this from the start.` : "You'd need a younger backup."}` : ""}`}
+                <p>
+                  {first === COMPANY ? "A company doesn't age, so nothing changes." : firstAge === null ? `Add ${first ? `${view.name(first)}'s` : "their"} birth year to see how old they'd be.` : old ? <Warn>{`${view.name(first!)} would be about ${firstAge + life.y2}. ${next ? `${cap(view.name(next))} would probably be doing this from the start.` : "You'd need a younger backup."}`}</Warn> : `${view.name(first!)} would be about ${firstAge + life.y2}.`}
                 </p>
                 {joins && grown.length > 0 && <p>{listed(grown.map((h) => `${h.name} would be ${h.age! + life.y2}`))}, choosing how their own is invested.</p>}
               </div>
@@ -127,6 +120,11 @@ export function Runs(props: PlanProps) {
           )}
         </div>
       </div>
+      <NextPage {...props} from="who" open={missing.length ? `${missing.length} still to choose. You can come back to ${missing.length > 1 ? "them" : "it"} later.` : undefined}>
+        <a className="link" href="#/people">
+          Add someone to choose from
+        </a>
+      </NextPage>
     </div>
   );
 }

@@ -452,8 +452,8 @@ describe("what could mislead", () => {
       return answerOf(s, { ...live(s, estate({}), "long", { ...usualLife(s), ...life }), ...r });
     };
     const sam = { first: "sam", y1: 10, y2: 30 };
-    expect(say({ ranOut: 8 }, sam)).toEqual({ holds: false, text: "Your savings would run out in 8 years, while you're both living." });
-    expect(say({ ranOut: 15 }, sam).text).toBe("Riley's savings would run out at 71, 5 years after Sam dies.");
+    expect(say({ ranOut: 8 }, sam)).toEqual({ holds: false, text: "The money would run out in 8 years, while you're both living." });
+    expect(say({ ranOut: 15 }, sam).text).toBe("Riley's money would run out at 71, 5 years after Sam dies.");
     const lasts = say({ ranOut: null, savings: 500_000 }, { ...sam, draw: 0 });
     expect(lasts).toEqual({ holds: true, text: "Riley's savings would last, with $500,000 left at 86." });
     // What is locked can outlast what Riley controls, and that isn't the same as being fine.

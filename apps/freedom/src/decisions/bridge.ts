@@ -105,6 +105,7 @@ function decide(ctx: DecisionContext): Decision[] {
         {
           id: "marketplace",
           label: "Marketplace or private cover",
+          asks: "Buy marketplace or private cover until Medicare",
           detail: `Plan on ${money(health?.amount ?? 14_000)} a year each until 65, then replace it with real quotes.`,
           apply: (p) => setBaseline(p, "health-before-medicare", true),
           current: on,

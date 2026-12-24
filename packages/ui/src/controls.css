@@ -372,6 +372,19 @@ textarea:focus,
   color: var(--grey);
 }
 
+/* Nothing chosen yet: separate outlined choices, so a question still open never looks switched off. */
+.seg[data-empty] {
+  gap: 6px;
+  padding: 0;
+  background: none;
+}
+
+.seg[data-empty] .seg__opt {
+  border: 1px solid var(--line-strong);
+  background: var(--field);
+  color: var(--ink);
+}
+
 .seg--sm {
   padding: 2px;
   border-radius: var(--radius-sm);

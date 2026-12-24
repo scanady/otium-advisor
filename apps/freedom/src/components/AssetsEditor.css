@@ -10,73 +10,6 @@
   color: var(--grey);
 }
 
-.ast__list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ast__card {
-  display: grid;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-  min-width: 0;
-}
-
-.ast__top {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px 34px;
-  gap: 10px;
-  align-items: center;
-}
-
-.ast__toggle svg {
-  transition: transform 0.25s var(--ease, ease);
-}
-
-.ast__toggle svg.is-open {
-  transform: rotate(180deg);
-}
-
-.ast__summary {
-  white-space: normal;
-  color: var(--ink, inherit);
-  font-weight: 600;
-}
-
-.ast__icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
-}
-
-.ast__title {
-  font-size: var(--text-base);
-  font-weight: 650;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.ast__name {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  min-width: 0;
-}
-
-.ast__name small {
-  font-size: var(--text-caption);
-  color: var(--grey);
-}
-
 .ast__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 17rem));
@@ -190,13 +123,6 @@
   color: var(--text);
 }
 
-.ast__more summary {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--grey);
-  cursor: pointer;
-}
-
 .ast__more .ast__grid {
   margin-top: 10px;
 }
@@ -204,11 +130,5 @@
 @media (max-width: 520px) {
   .ast__bought {
     grid-column: auto;
-  }
-}
-
-@media (max-width: 860px) {
-  .ast__top {
-    grid-template-columns: 34px minmax(0, 1fr) 44px 44px;
   }
 }

@@ -6,7 +6,7 @@ import { hrefTo } from "../routes";
 import { reviewState } from "../review";
 import type { Person, Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
-import { Avatar } from "./Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { DecidedNote } from "./DecidedNote";
 import { Slider } from "./fields";
 import { useToday } from "./today";

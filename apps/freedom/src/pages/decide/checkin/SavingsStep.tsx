@@ -1,4 +1,5 @@
 import { Define, Delta } from "../../../components/answer";
+import { Fold } from "@kumiren/ui/Fold";
 import { DEFINITIONS } from "../../../narrative";
 import { trackingOf } from "../../../review";
 import { ImportExport } from "../../../components/ImportExport";
@@ -132,8 +133,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
         </section>
       )}
 
-      <details className="ci-expand" open={ownChanged}>
-        <summary>Anything changed with what you own or your cover?</summary>
+      <Fold className="ci-expand" open={ownChanged} label="Anything changed with what you own or your cover?">
         <section className="ci-group" aria-label="Your home and anything else you own">
           <h3 className="ci-group__title">Your home and anything else you own</h3>
           <p className="note">Update what each is worth today, what you still owe, and any plans to sell.</p>
@@ -144,7 +144,7 @@ export function SavingsStep({ plan, before, last, today, update, sameOk, setSame
           <p className="note">Update each policy's death benefit and premium, and add or remove any that changed.</p>
           <PoliciesEditor plan={plan} update={update} before={before} />
         </section>
-      </details>
+      </Fold>
 
       <ImportExport plan={plan} update={update} />
     </>

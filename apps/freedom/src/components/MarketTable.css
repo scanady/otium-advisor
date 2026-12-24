@@ -4,11 +4,6 @@
   font-size: var(--text-note);
 }
 
-.mtable summary {
-  cursor: pointer;
-  min-height: 24px;
-}
-
 .mtable table {
   width: 100%;
   margin-top: 8px;

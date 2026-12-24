@@ -158,7 +158,6 @@
   --lh-body: 1.5; /* sentences */
   --track-display: -0.02em; /* figures and titles from --text-display-s up */
   --track-title: -0.008em; /* headings and bold names below that */
-  --track-caps: 0.04em; /* small upper-case labels */
   --track-normal: 0;
 
   /* Shape: six radii. Nothing else is rounded by a literal. */

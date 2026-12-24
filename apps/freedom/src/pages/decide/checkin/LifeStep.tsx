@@ -1,6 +1,6 @@
 import { Briefcase, CalendarClock, Gift, HeartPulse, House, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Avatar } from "../../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { PlanThroughField, retireAgeMax } from "../../../components/PlanThroughField";
 import { NumberField } from "@kumiren/ui/fields";
 import { Slider } from "../../../components/fields";

@@ -1,4 +1,4 @@
-import "./PhoneFold.css";
+import { Fold } from "@kumiren/ui/Fold";
 import type { Funding, MarketPick, Result } from "@kumiren/engine";
 import { estimate, percent } from "@kumiren/engine/format";
 import "./MarketTable.css";
@@ -30,8 +30,7 @@ export function MarketTable({ result, summary = "Every goal, market by market" }
   const rows = planned.filter((f) => f.layer !== "needs" || worse.get(f.id));
   if (rows.length === 0) return null;
   return (
-    <details className="mtable">
-      <summary className="link">{summary}</summary>
+    <Fold className="mtable" label={summary}>
       <table>
         <thead>
           <tr>
@@ -56,6 +55,6 @@ export function MarketTable({ result, summary = "Every goal, market by market" }
           ))}
         </tbody>
       </table>
-    </details>
+    </Fold>
   );
 }

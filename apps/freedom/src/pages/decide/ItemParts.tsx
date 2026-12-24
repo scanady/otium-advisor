@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Fold } from "@kumiren/ui/Fold";
 
 /**
  * Every item on Decide is laid out the same way: its title, what was found, our suggestion, your
@@ -48,9 +49,8 @@ export function BehindPart({ title, children }: { title: string; children: React
  */
 export function Behind({ title = "Behind this suggestion", open, children }: { title?: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="gd-behind" open={open}>
-      <summary>{title}</summary>
+    <Fold className="gd-behind" label={title} open={open}>
       <div className="gd-behind__body">{children}</div>
-    </details>
+    </Fold>
   );
 }

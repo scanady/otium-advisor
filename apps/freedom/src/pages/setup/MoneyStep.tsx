@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { useEffect } from "react";
 import { ImportExport } from "../../components/ImportExport";
 import { SavingsEditor } from "../../components/SavingsEditor";
@@ -21,12 +21,9 @@ export function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
       <SavingsEditor plan={plan} update={update} detailAfterFirst />
       <h3 className="su-h3">Your home and anything else you own</h3>
       <AssetsEditor plan={plan} update={update} foldGoalAssets />
-      <details className="su-fold" open={plan.policies.length > 0}>
-        <summary>
-          Life cover, if you have it <ChevronDown size={16} strokeWidth={1.8} aria-hidden />
-        </summary>
+      <Fold label="Life insurance, if you have it" open={plan.policies.length > 0}>
         <PoliciesEditor plan={plan} update={update} />
-      </details>
+      </Fold>
     </>
   );
 }

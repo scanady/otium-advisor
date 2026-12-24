@@ -1,4 +1,4 @@
-import { Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
+import { ChevronDown, Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "@kumiren/engine/accounts";
 import { taxPlan } from "@kumiren/engine/taxplan";
@@ -7,8 +7,7 @@ import { useToday } from "./today";
 import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type Plan, type Savings, type SavingsDetail, type TaxBucket } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
 import type { UpdatePlan } from "../pages/types";
-import { NumberField, Segmented } from "@kumiren/ui/fields";
-import { AutoName } from "./fields";
+import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { AddRow } from "@kumiren/ui/AddRow";
 import { hasBeneficiaryForm } from "../decisions/basics";
 import { FindField, matchesFind } from "@kumiren/ui/FindField";
@@ -56,11 +55,13 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
   const owner: Account["owner"] = plan.people.length > 1 ? "joint" : 0;
   const switchTo = (to: SavingsDetail) => update((p) => setSavings(p, (x) => switchDetail(x, to, owner)), { undo: SWITCHED[to] });
   const [query, setQuery] = useState("");
+  /** The rows open now. One just added opens for entry. */
+  const [open, setOpen] = useState<string[]>([]);
   // A long list is searched by name or where it's held; a short one is read whole.
   const searching = s.accounts.length > FIND_FROM && query.trim() !== "";
   const shown = searching ? s.accounts.filter((a) => matchesFind(`${accountLabel(a, plan.people, s.accounts)} ${a.provider}`, query)) : s.accounts;
   const root = useRef<HTMLDivElement>(null);
-  /** After adding, focus the new account's balance; after removing, the next account's Remove (or the add row), never the page. */
+  /** After adding, focus the new account's balance; after removing, the next account (or the add row), never the page. */
   const pending = useRef<{ add: string } | { remove: string[] } | null>(null);
   useEffect(() => {
     const p = pending.current;
@@ -72,7 +73,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
       el?.focus();
       el?.scrollIntoView({ block: "nearest" });
     } else {
-      const next = p.remove.map((id) => find(`[data-acct="${id}"] [data-ctl="remove"]`)).find(Boolean) ?? find('[data-ctl="add"] button');
+      const next = p.remove.map((id) => find(`[data-acct="${id}"] .item__head`)).find(Boolean) ?? find('[data-ctl="add"] button');
       next?.focus();
     }
   }, [s.accounts]);
@@ -162,105 +163,94 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
       {s.detail === "accounts" && (
         <div className="sav__accounts">
           {s.accounts.length > FIND_FROM && <FindField label="Find an account" nouns="accounts" value={query} onChange={setQuery} none={searching && shown.length === 0} />}
-          {s.accounts.length > 0 && (
-            <div className="sav__head" aria-hidden>
-              <span>Held at</span>
-              <span>Type</span>
-              <span>Owner</span>
-              <span>Balance</span>
-              <span>You add a month</span>
-              <span>Match a month</span>
-              <span />
-            </div>
-          )}
           {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start, then say where it's held (Schwab, Fidelity, your bank) and the name fills in for you.</p>}
-          <ul className="sav__list">
+          <ul className="items">
             {shown.map((a) => {
-              const bucket = ACCOUNT_KINDS[a.kind].bucket;
               const was = wasBalance(a.id);
               const label = accountLabel(a, plan.people, s.accounts);
+              const auto = accountLabel({ ...a, name: "" }, plan.people, s.accounts.map((x) => (x.id === a.id ? { ...x, name: "" } : x)));
+              const isOpen = open.includes(a.id);
+              const adding = a.monthlyContribution + a.employerMatch;
+              const about = [a.name.trim() && ACCOUNT_KINDS[a.kind].label, adding > 0 ? `${money(adding)} a month` : "Nothing added each month", hasBeneficiaryForm(a) && a.beneficiary === "yes" && "beneficiary checked"].filter(Boolean).join(" · ");
+              const balance = (
+                <span className="sav__bal" data-ctl="balance">
+                  <NumberField label={`${label} balance`} kind="money" min={0} width="10rem" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
+                  {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
+                    <small className={a.balance >= was ? "is-up" : "is-down"}>
+                      was {money(was)} ({a.balance >= was ? "+" : "−"}
+                      {money(Math.abs(a.balance - was))})
+                    </small>
+                  )}
+                </span>
+              );
               return (
-                <li key={a.id} className={`sav__acct sav__acct--${bucket}`} id={a.id} data-acct={a.id}>
-                  <span className="sav__name">
-                    <AutoName thing="Account" value={a.name} auto={accountLabel({ ...a, name: "" }, plan.people, s.accounts.map((x) => (x.id === a.id ? { ...x, name: "" } : x)))} onChange={(name) => patchAccount(a.id, { name })} />
-                  </span>
-                  <span className="sav__bal sav__f--held">
-                    <span className="sav__cap" aria-hidden>
-                      Held at
-                    </span>
-                    <input
-                      className="text-input sav__held"
-                      aria-label={`${label}: where it's held`}
-                      placeholder="Schwab"
-                      title={a.provider || undefined}
-                      value={a.provider}
-                      onChange={(e) => patchAccount(a.id, { provider: e.target.value })}
-                    />
-                  </span>
-                  <span className="sav__bal sav__f--type">
-                    <span className="sav__cap" aria-hidden>
-                      Type
-                    </span>
-                    <select aria-label={`${label} type`} value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
-                      {KIND_GROUPS.map((g) => (
-                        <optgroup key={g.label} label={g.label}>
-                          {g.kinds.map((k) => (
-                            <option key={k} value={k}>
-                              {ACCOUNT_KINDS[k].label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </span>
-                  <span className="sav__bal sav__f--owner">
-                    <span className="sav__cap" aria-hidden>
-                      Owner
-                    </span>
-                    <select aria-label={`${label} owner`} title={owners.find((o) => o.value === String(a.owner))?.label} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
-                      {owners.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </span>
-                  <span className="sav__bal sav__f--balance" data-ctl="balance">
-                    <span className="sav__cap" aria-hidden>
-                      Balance
-                    </span>
-                    <NumberField label={`${label} balance`} kind="money" min={0} width="100%" value={a.balance} onChange={(balance) => patchAccount(a.id, { balance })} />
-                    {was !== undefined && Math.abs(was - a.balance) > 0.5 && (
-                      <small className={a.balance >= was ? "is-up" : "is-down"}>
-                        was {money(was)} ({a.balance >= was ? "+" : "−"}
-                        {money(Math.abs(a.balance - was))})
-                      </small>
-                    )}
-                  </span>
-                  <span className="sav__bal sav__f--add">
-                    <span className="sav__cap" aria-hidden>
-                      You add a month
-                    </span>
-                    <NumberField label={`${label}: you add each month`} kind="money" min={0} width="100%" value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
-                  </span>
-                  <span className="sav__bal sav__f--match">
-                    <span className="sav__cap" aria-hidden>
-                      Match a month
-                    </span>
-                    <NumberField label={`${label}: employer match each month`} kind="money" min={0} width="100%" value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
-                  </span>
-                  <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${label}`} onClick={() => remove(a, label)}>
-                    <Trash2 size={16} strokeWidth={1.8} />
-                  </button>
-                  {hasBeneficiaryForm(a) && (
-                    <label className="sav__ben">
-                      <span>Beneficiary named and current?</span>
-                      <select aria-label={`${label}: beneficiary named and current`} value={a.beneficiary ?? ""} onChange={(e) => patchAccount(a.id, { beneficiary: e.target.value === "" ? undefined : (e.target.value as NonNullable<Account["beneficiary"]>) })}>
-                        <option value="">Not answered</option>
-                        <option value="yes">Yes</option>
-                        <option value="unsure">Not sure</option>
-                      </select>
-                    </label>
+                <li key={a.id} id={a.id} data-acct={a.id}>
+                  {/* A check-in is for bringing balances up to date, so there the balance is a field on the closed row. */}
+                  <div className={before ? "sav__row" : undefined}>
+                    <button type="button" className="item__head" aria-expanded={isOpen} onClick={() => setOpen((all) => (isOpen ? all.filter((id) => id !== a.id) : [...all, a.id]))}>
+                      <span className="item__name">
+                        <b>{label}</b>
+                        <small className="num">{about}</small>
+                      </span>
+                      {!before && <span className="item__value num">{a.balance > 0 ? money(a.balance) : "No amount yet"}</span>}
+                      <ChevronDown size={18} aria-hidden />
+                    </button>
+                    {before && balance}
+                  </div>
+                  {isOpen && (
+                    <div className="item__body">
+                      <div className="sav__fields">
+                        {!before && <Field label="Balance today">{balance}</Field>}
+                        <Field label="Kind of account">
+                          <select value={a.kind} onChange={(e) => patchAccount(a.id, { kind: e.target.value as AccountKind })} title={ACCOUNT_KINDS[a.kind].hint}>
+                            {KIND_GROUPS.map((g) => (
+                              <optgroup key={g.label} label={g.label}>
+                                {g.kinds.map((k) => (
+                                  <option key={k} value={k}>
+                                    {ACCOUNT_KINDS[k].label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field label="Where it's held">
+                          <input className="text-input" placeholder="Schwab" title={a.provider || undefined} value={a.provider} onChange={(e) => patchAccount(a.id, { provider: e.target.value })} />
+                        </Field>
+                        {plan.people.length > 1 && (
+                          <Field label="Whose">
+                            <select title={owners.find((o) => o.value === String(a.owner))?.label} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
+                              {owners.map((o) => (
+                                <option key={o.value} value={o.value}>
+                                  {o.value === "joint" ? "Both of you" : o.label}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                        )}
+                        <Field label="You add a month">
+                          <NumberField label={`${label}: you add each month`} kind="money" min={0} value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
+                        </Field>
+                        <Field label="Employer adds a month">
+                          <NumberField label={`${label}: employer match each month`} kind="money" min={0} value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                        </Field>
+                        {hasBeneficiaryForm(a) && (
+                          <Field label="Beneficiary named and current?">
+                            <select value={a.beneficiary ?? ""} onChange={(e) => patchAccount(a.id, { beneficiary: e.target.value === "" ? undefined : (e.target.value as NonNullable<Account["beneficiary"]>) })}>
+                              <option value="">Not answered</option>
+                              <option value="yes">Yes</option>
+                              <option value="unsure">Not sure</option>
+                            </select>
+                          </Field>
+                        )}
+                        <Field label="Name" hint={`Leave empty to use "${auto}"`}>
+                          <input className="text-input" aria-label={`${label}: name`} placeholder={auto} value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
+                        </Field>
+                      </div>
+                      <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={() => remove(a, label)}>
+                        <Trash2 size={15} aria-hidden /> Remove {label}
+                      </button>
+                    </div>
                   )}
                 </li>
               );
@@ -275,6 +265,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                 onAdd: () => {
                   const added = newAccount(k, defaultOwner(k, s.accounts, plan.people.length));
                   pending.current = { add: added.id };
+                  setOpen((all) => [...all, added.id]);
                   set((x) => ({ ...x, accounts: [...x.accounts, added] }));
                 },
               }))}

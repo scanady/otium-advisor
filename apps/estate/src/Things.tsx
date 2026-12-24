@@ -225,26 +225,33 @@ export function Things({ doc, update, things, planned, today, show, open }: Page
           </button>
         </div>
       )}
+      {shown.length > 0 && (
+      <div className="items">
       {shown.map((t) => {
         const isOpen = at === t.key;
         const goes = goesWords(t, doc, name);
         const id = t.key.slice(t.key.indexOf(":") + 1);
         const inPlan = t.what === "asset" && planned.has(id);
         return (
-          <div className={`es-thing${isOpen ? " is-open" : ""}`} key={t.key} data-key={t.key}>
-            <button type="button" className="es-thing__head" aria-expanded={isOpen} onClick={() => setAt(isOpen ? null : t.key)}>
-              <span className="es-thing__name">
+          <div key={t.key} data-key={t.key}>
+            <button type="button" className="item__head" aria-expanded={isOpen} onClick={() => setAt(isOpen ? null : t.key)}>
+              <span className="item__name">
                 <b>{t.label}</b>
-                {show !== "facts" && <small className={goes.open ? "is-open" : undefined}>{goes.text}</small>}
+                {show !== "facts" && (
+                  <small>
+                    {goes.text}
+                    {goes.open && <span className="tag tag--now">To settle</span>}
+                  </small>
+                )}
               </span>
-              <span className="es-thing__value">
+              <span className="item__value">
                 <span className="num">{t.value > 0 ? money(t.value) : "No amount yet"}</span>
                 {owed.has(t.key) && <small>after the loan</small>}
               </span>
               <ChevronDown size={18} aria-hidden />
             </button>
             {isOpen && (
-              <div className="es-thing__body">
+              <div className="item__body">
                 {show !== "goes" && <Facts thing={t} doc={doc} update={update} year={today.getFullYear()} />}
                 {show !== "facts" && <Goes thing={t} doc={doc} update={update} things={things} />}
                 {show !== "goes" &&
@@ -253,11 +260,11 @@ export function Things({ doc, update, things, planned, today, show, open }: Page
                   ) : (
                     <button
                       type="button"
-                      className="btn btn--quiet btn--sm es-thing__remove"
+                      className="btn btn--quiet btn--sm item__remove"
                       onClick={() => {
                         update((d) => without(d, t.key), { undo: `Removed ${t.label}` });
                         setAt(null);
-                        requestAnimationFrame(() => (list.current?.querySelector<HTMLElement>(".es-thing__head") ?? list.current?.querySelector<HTMLElement>(".addrow__btn"))?.focus());
+                        requestAnimationFrame(() => (list.current?.querySelector<HTMLElement>(".item__head") ?? list.current?.querySelector<HTMLElement>(".addrow__btn"))?.focus());
                       }}
                     >
                       <Trash2 size={15} aria-hidden /> Remove {t.label}
@@ -268,6 +275,8 @@ export function Things({ doc, update, things, planned, today, show, open }: Page
           </div>
         );
       })}
+      </div>
+      )}
       {show !== "goes" && (
         <AddRow
           label="Add"

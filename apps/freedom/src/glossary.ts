@@ -4,8 +4,7 @@
  * concept gets its row here before the first screen that uses it.
  *
  * Case: sentence case everywhere (headings, tabs, buttons, labels, messages). The only exceptions are proper nouns
- * (Social Security, Medicare, Roth) and the navigation labels, which name places and so are capitalized as names
- * ("Year by Year" in the navigation, "Year by year" as the heading it opens). A button is the action and what it acts
+ * (Social Security, Medicare, Roth). A page's heading is its name in the navigation. A button is the action and what it acts
  * on ("Decide: Save $6,250 a month", "Remove Big trips"); never "OK", "Yes" or "Submit". Amounts say their unit
  * ("a month", "a year", "in today's dollars") and go through `@kumiren/engine/format`.
  */
@@ -64,7 +63,7 @@ export const GLOSSARY = {
     means: "the path on your plan: returns at the middle of your assumptions every year. It is what \"on your plan\" is worked out from.",
     never: ["steady returns", "steady projection", "baseline", "base case", "average path", "deterministic"],
   },
-  // "Cover" and "covers" stay for two other things: insurance cover ("life cover") and what income pays of a year's
+  // "Cover" and "covers" stay for two other things: insurance cover ("more cover") and what income pays of a year's
   // spending ("Income covers 80% of the first year's goals"). Neither is a goal or a layer being funded.
   funded: {
     say: "funded",
@@ -241,8 +240,8 @@ export const GLOSSARY = {
   // Verbs.
   lifeInsurance: {
     say: "life insurance",
-    means: "the policies on one of you or both. The amount a policy would pay is its cover (\"life cover\").",
-    never: ["protection (as a name for a policy)", "life policy", "assurance"],
+    means: "the policies on one of you or both. The amount a policy would pay is its cover.",
+    never: ["life cover", "term cover", "protection (as a name for a policy)", "life policy", "assurance"],
   },
   remove: {
     say: "remove",

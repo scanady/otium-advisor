@@ -1,4 +1,5 @@
 import type { AgendaItem } from "../../decide/agenda";
+import { Fold } from "@kumiren/ui/Fold";
 import { ADVISORS } from "../../guidance";
 import { AdvisorChip } from "./shared";
 
@@ -46,10 +47,9 @@ export function Questions({ item, checked, onToggle, people }: { item: AgendaIte
         </a>
       )}
       {!together && (
-        <details className="gd-find">
-          <summary>How to find one</summary>
+        <Fold className="gd-find" small label="How to find one">
           <p className="note">{info.find}</p>
-        </details>
+        </Fold>
       )}
     </section>
   );

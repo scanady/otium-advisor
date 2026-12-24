@@ -2,7 +2,7 @@ import { AIMS, DESIGN, MATTER } from "@kumiren/engine/estateAdvice";
 import { keepable, MATTERS, type Aim } from "@kumiren/engine/estatePlan";
 import { Field, Segmented } from "@kumiren/ui/fields";
 import { choices, namer, type PageProps } from "./model";
-import { Choices, Head } from "./parts";
+import { Choices, Head, NextPage } from "./parts";
 import { RuleEditor } from "./RuleEditor";
 import { heirsOf, setPlan, type PlanProps } from "./view";
 
@@ -76,15 +76,12 @@ export function MattersFields(props: PlanProps) {
 export function PointsTo({ view }: Pick<PlanProps, "view">) {
   const { advice, blocked } = view;
   return (
-    <section className="sec es-next" aria-label="What this points to" aria-live="polite">
-      <span className="es-tag">This points to</span>
+    <section className="sec es-next" aria-label="What we suggest so far" aria-live="polite">
+      <span className="es-tag">{advice ? "We suggest" : "Nothing to suggest yet"}</span>
       {advice ? (
         <>
           <h2 className="es-next__title">{DESIGN[advice.design].name}</h2>
           <p>{advice.why[0]}</p>
-          <a className="btn" href="#/advice">
-            See our advice
-          </a>
         </>
       ) : (
         <p>{blocked?.why}</p>
@@ -103,6 +100,7 @@ export function Matters(props: PlanProps & PageProps) {
         </div>
         <PointsTo {...props} />
       </div>
+      {props.view.advice && <NextPage {...props} from="matters" />}
     </div>
   );
 }

@@ -238,12 +238,6 @@
   color:var(--green-ink);
 }
 
-.dc-more>summary {
-  color:var(--grey);
-  font-size:var(--text-sm);
-  font-weight:600;
-}
-
 .dc-more>.dc-figs {
   margin-top:8px;
 }
@@ -465,7 +459,6 @@
   padding: 0 8px;
   font-size: var(--text-sm);
   font-weight: 650;
-  letter-spacing: var(--track-caps);
   color: var(--grey);
 }
 
@@ -758,22 +751,6 @@
 }
 
 /* Behind this: one closed fold after the choices, holding everything that used to trail them as separate links. */
-.gd-behind {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-
-.gd-behind > summary {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 32px;
-  font-size: var(--text-base);
-  font-weight: 650;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
 .gd-behind__body {
   display: grid;
   gap: 16px;
@@ -1110,16 +1087,6 @@
   margin: 0;
 }
 
-.gd-blank {
-  display: grid;
-  gap: 10px;
-  max-width: 40rem;
-}
-
-.gd-blank p {
-  margin: 0;
-}
-
 .gd-frame--wait {
   font-weight: 450;
   color: var(--grey);
@@ -1328,14 +1295,6 @@
   color: var(--grey);
   text-decoration: line-through;
   text-decoration-color: var(--grey-mid);
-}
-
-.gd-find > summary {
-  width: fit-content;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
 }
 
 .gd-find p {
@@ -1694,14 +1653,6 @@
   gap: 8px 16px;
 }
 
-.gd-talk > summary {
-  width: fit-content;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
 .gd-talk .comment {
   margin: 6px 0 0;
   max-width: 70ch;
@@ -1899,7 +1850,6 @@
   }
 
   /* Every target is at least 44px: the folded details and the links in the item. */
-  .gd-focus summary,
   .gd-help__all,
   .gd-fold,
   .gd-try {
@@ -1937,15 +1887,6 @@
 }
 
 /* ---- How sure, and what it rests on: lines inside the suggestion */
-
-.gd-rests > summary {
-  min-height: 24px;
-  width: fit-content;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-  color: var(--primary-ink);
-  cursor: pointer;
-}
 
 .gd-rests b {
   color: var(--ink);
@@ -2270,18 +2211,5 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.gd-others > summary {
-  width: fit-content;
-  margin-top: 8px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-  cursor: pointer;
-}
-
-.gd-others > .gd-goals {
-  margin-top: 8px;
 }
 

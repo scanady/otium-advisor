@@ -2,9 +2,52 @@ import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
 import { DESIGN, placeOf } from "@kumiren/engine/estateAdvice";
 import { estimate } from "@kumiren/engine/format";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
+import { CircleAlert, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { listed } from "./model";
-import { cap, type PlanProps } from "./view";
+import { after, nameOf, type PageId } from "./pages";
+import { agree, cap, type PlanProps } from "./view";
+
+/** Something to be careful of: the mark is amber, the words are not. */
+export const Warn = ({ children }: { children: ReactNode }) => (
+  <span className="es-mark es-mark--check">
+    <CircleAlert size={16} strokeWidth={2.2} aria-hidden />
+    <span>{children}</span>
+  </span>
+);
+
+/**
+ * The last thing on every page they go through: its button names the page that comes next. `open` says what is left
+ * here, and then going on doesn't count the page as gone through. `quiet` when the page has something better to press.
+ */
+export function NextPage({ from, open, quiet, children, ...props }: PlanProps & { from: PageId; open?: string; quiet?: boolean; children?: ReactNode }) {
+  const to = after(from);
+  return (
+    <div className="es-foot-row es-foot-row--page no-print">
+      <button type="button" className={quiet ? "btn btn--line" : "btn"} onClick={() => (open ? void (location.hash = `#/${to}`) : agree(props, from, `#/${to}`))}>
+        Next: {nameOf(to, props.view.trust)}
+      </button>
+      {open && <span className="es-note">{open}</span>}
+      {children}
+    </div>
+  );
+}
+
+/** A tab inside a page: a phone shows the short name, so every tab is in sight, and the full one is still read out. */
+export const TabName = ({ label, short }: { label: string; short: string }) => (
+  <>
+    <span className="page-tab__full">{label}</span>
+    <span className="page-tab__short" aria-hidden>
+      {short}
+    </span>
+  </>
+);
+
+export const PrintIt = () => (
+  <button type="button" className="btn btn--line no-print" onClick={() => print()}>
+    <Printer size={16} strokeWidth={2} aria-hidden /> Print
+  </button>
+);
 
 export interface Option<V extends string> {
   value: V;
@@ -24,7 +67,7 @@ export function Choices<V extends string>({ label, value, options, onPick }: { l
         <RadioCard key={o.value} className="es-choice" checked={o.value === value} onSelect={() => onPick(o.value)}>
           {o.suggested && <span className="es-tag">Suggested</span>}
           <b>{o.label}</b>
-          <span className={o.warn ? "es-warn" : undefined}>{o.why}</span>
+          {o.warn ? <Warn>{o.why}</Warn> : <span>{o.why}</span>}
           {o.effect && <span className="es-choice__effect">{o.effect}</span>}
         </RadioCard>
       ))}
@@ -32,25 +75,34 @@ export function Choices<V extends string>({ label, value, options, onPick }: { l
   );
 }
 
-/** Shown in place of a page that has nothing to stand on yet: what is missing, and the one way to fix it. */
-export function NotYet({ title, view }: { title: string } & Pick<PlanProps, "view">) {
+/** Shown in place of a page that has nothing to stand on yet: what it will hold, what is missing, and the one way to fix it. */
+export function NotYet({ title, holds, view }: { title: string; holds: string } & Pick<PlanProps, "view">) {
   const b = view.blocked!;
   return (
-    <section className="sec es-start">
-      <h1 className="es-start__title">{title}</h1>
-      <p>{b.why}</p>
-      <a className="btn" href={b.at}>
-        {b.action}
-      </a>
-    </section>
+    <div className="stack">
+      <Head title={title}>{holds}</Head>
+      <section className="sec sec--start" aria-labelledby="es-not-yet">
+        <h2 className="sec__title" id="es-not-yet">
+          Nothing to show yet
+        </h2>
+        <p>{b.why}</p>
+        <a className="btn" href={b.at}>
+          {b.action}
+        </a>
+      </section>
+    </div>
   );
 }
 
-export function Head({ title, children }: { title: string; children: ReactNode }) {
+/** `action` sits at the top right: Print, on every page meant for paper. */
+export function Head({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <header className="page-head">
-      <h1>{title}</h1>
-      <p>{children}</p>
+    <header className={`page-head${action ? " es-head" : ""}`}>
+      <div>
+        <h1>{title}</h1>
+        <p>{children}</p>
+      </div>
+      {action}
     </header>
   );
 }
