@@ -85,7 +85,7 @@ export function NotYet({ title, holds, view }: { title: string; holds: string } 
   return (
     <div className="stack">
       <Head title={title}>{holds}</Head>
-      <section className="sky sky--wide sky--start" aria-labelledby="es-not-yet">
+      <section className="sky sky--start" aria-labelledby="es-not-yet">
         <Scene />
         <h2 className="sky__title" id="es-not-yet">
           Nothing to show yet

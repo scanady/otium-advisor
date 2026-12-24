@@ -30,7 +30,7 @@ export function Advice(props: PlanProps) {
   };
   return (
     <div className="stack">
-      <section className="sky sky--wide es-verdict">
+      <section className="sky es-verdict">
         <Scene />
         <p className="sky__kind">{signed ? "You've signed this. Our advice" : "Our advice"}{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
         <h1 className="sky__title">{advice.headline}</h1>

@@ -56,7 +56,7 @@
   --halo: rgb(39 71 194 / 0.16); /* soft ring round a focused field */
   --halo-strong: rgb(39 71 194 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
-  --hero: linear-gradient(180deg, #141d45 0%, #26397d 100%); /* the sky before sunrise: 90% white on it stays ≥8:1. Scene.tsx draws the dawn and the ridges */
+  --hero: linear-gradient(180deg, #141d45 0%, #26397d 100%); /* the sky before sunrise: 90% white on it stays ≥8:1. Scene.tsx draws the light and the hills */
   --hero-ring: #f0c27e; /* the funded arc: gold, the colour of the horizon */
 
   /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
@@ -75,15 +75,19 @@
   --hero-bad-ink: #b3262b;
   --hero-warn: #ffe3a3; /* amber chip fill */
   --hero-warn-ink: #7a4d00;
-  --hero-ridge-1: #4a5689;
-  --hero-ridge-2: #2c3869;
-  --hero-ridge-3: #1a2349;
+  --hero-hill-1: #7a7fa8; /* the furthest hill, palest in the mist */
+  --hero-hill-2: #5d6596;
+  --hero-hill-3: #444f83;
+  --hero-hill-4: #303c70;
+  --hero-hill-5: #20295a;
+  --hero-hill-6: #141b42;
+  --hero-sun: #ffd9a0;
+  --hero-dawn: #e2ad92;
+  --hero-dawn-far: #7c7ba8;
+  --hero-shade: #141d45; /* laid behind the words */
   --core: var(--nav-bg); /* the one main object in a diagram */
   --core-ink: #ffffff;
   --knob: #ffffff; /* what you drag */
-  --hero-sun: #ffdca0;
-  --hero-dawn: #f0a868; /* the light behind the ridges */
-  --hero-dawn-far: #a88bb0;
 
   /* Kinds of spending: same colour everywhere */
   --tier-base: #27355f;
@@ -266,15 +270,20 @@
     --halo-strong: rgb(176 192 247 / 0.4);
     --halo-bad: rgb(255 120 125 / 0.28);
     --hero: linear-gradient(180deg, #10183a 0%, #1f2f69 100%);
-    --hero-ridge-1: #3b4570;
-    --hero-ridge-2: #232d56;
-    --hero-ridge-3: #141b3a;
+    --hero-hill-1: #5d6390; /* the furthest hill, palest in the mist */
+    --hero-hill-2: #474f80;
+    --hero-hill-3: #343e6e;
+    --hero-hill-4: #24305c;
+    --hero-hill-5: #182149;
+    --hero-hill-6: #0f1634;
+    --hero-sun: #e8b882;
+    --hero-dawn: #b98a7c;
+    --hero-dawn-far: #5f6090;
+    --hero-shade: #10183a; /* laid behind the words */
 
     --core: #3a4a86;
     --knob: #f3f0e9;
     --on-need: #0f121b;
-    --hero-dawn: #c98a58;
-    --hero-dawn-far: #7d6a90;
 
     --tier-base: #c3cbe2;
     --tier-need: #8ea2ea;

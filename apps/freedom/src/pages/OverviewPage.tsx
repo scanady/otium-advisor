@@ -403,7 +403,7 @@ export function OverviewPage(props: PageProps) {
     return (
       <div className="stack ov">
         <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-        <section className="sky sky--wide sky--start" aria-labelledby="ov-empty-title">
+        <section className="sky sky--start" aria-labelledby="ov-empty-title">
           <h2 className="sky__title" id="ov-empty-title">
             Nothing to plan yet
           </h2>

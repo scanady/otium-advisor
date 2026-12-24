@@ -38,6 +38,20 @@ Found by the household: in the preview, Estate's menu had no background and its 
 
 The household then found Overview overloaded. Considered: folding both sections shut (still two more things to pass), or moving them. Moved: "If things go differently" is a view on Year by year, with one line about a worse market left on Overview; what waits is only on Decide. To-dos already agreed stay, because they happen outside the app.
 
+The household didn't love the sharp mountains and chose soft hills:
+
+| Picture | For | Against |
+|---|---|---|
+| Soft hills in mist, no sun (chosen) | Calm; nothing competes with the gold ring | Quieter than a sunrise |
+| Still water at sunrise | The most striking | Busy behind the words |
+| No landscape, one gold arc | The cleanest | The least personal |
+
+Measured behind every word on the picture, at three widths in light and dark: the first version fell to 2.3:1 at a middle width, so the panel is now darkened behind the words.
+
+![Desktop: soft hills](2026-12-24-first-light/hero-hills.webp)
+![Desktop: still water](2026-12-24-first-light/hero-water.webp)
+![Desktop: no landscape](2026-12-24-first-light/hero-plain.webp)
+
 ## Pictures
 ![Desktop, full: Overview](2026-12-24-first-light/overview.webp)
 ![Desktop, dark: Overview](2026-12-24-first-light/overview-dark.webp)

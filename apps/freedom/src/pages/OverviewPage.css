@@ -7,7 +7,6 @@
 /* ---- Destination hero */
 .ov-hero {
   grid-column: 1 / span 8;
-  min-height: 420px;
   color: var(--on-hero);
 }
 

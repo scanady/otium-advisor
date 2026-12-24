@@ -1,9 +1,9 @@
-/* The panel the scene sits in: the one place an app says where you are heading. Room is kept at its foot for the ridges. */
+/* The panel the scene sits in: the one place an app says where you are heading.  */
 .sky {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 30px 32px 128px;
+  padding: 30px 32px 64px;
   border-radius: var(--radius-lg);
   background: var(--hero);
   color: var(--on-hero-2);
@@ -48,11 +48,10 @@
   color: var(--on-hero);
 }
 
-/* Across a whole page the scene grows with the width, so it sits lower: its ridges stay under the words. */
-@media (min-width: 861px) {
-  .sky--wide .scene {
-    transform: translateY(14%);
-  }
+/* The ring keeps a ground of its own: wherever the light falls, its figure is read against night. */
+.sky .ring {
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--hero-shade) 72%, transparent);
 }
 
 /* An answer short enough to be read across the room: a date. */
@@ -60,27 +59,45 @@
   font-size: var(--text-display-l);
 }
 
-/* Anchored to the foot and the right edge, never stretched: a narrow panel sees the right of the picture, where the light is. */
 .scene {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: -1;
-  width: max(100%, 52rem);
-  max-width: none;
-  height: auto;
+  width: 100%;
+  height: 100%;
+}
+
+/* Night behind the words, whatever part of the picture a panel shows: measured to keep words at 4.5:1 or better, and large headings well over 3:1. */
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--hero-shade) 84%, transparent),
+    color-mix(in srgb, var(--hero-shade) 62%, transparent) 52%,
+    color-mix(in srgb, var(--hero-shade) 46%, transparent) 70%,
+    transparent 92%
+  );
 }
 
 @media (max-width: 860px) {
   .sky {
-    padding: 22px 20px 160px;
+    padding: 22px 20px 190px;
   }
 
   .sky__title--short {
     font-size: var(--text-display-m);
   }
 
+  /* A tall, narrow panel: the hills keep to its foot, under the words, so nothing needs darkening. */
   .scene {
-    width: max(100%, 34rem);
+    inset: auto 0 0;
+    height: 300px;
+  }
+
+  .sky::after {
+    display: none;
   }
 }
