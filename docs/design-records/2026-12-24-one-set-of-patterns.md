@@ -63,3 +63,5 @@ A fresh reviewer looked at 159 pictures and rejected Advice, Money's Assets and 
 ![Phone, empty: The terms before anything is decided](2026-12-24-one-set-of-patterns/terms-empty.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Yes, merge it and update my running copy."
