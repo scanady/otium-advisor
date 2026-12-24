@@ -1,7 +1,7 @@
 import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
 import { and, heirWords, lower, placeOf, roleOf, rolesFor, stateName, termOf, termsFor, type Term } from "./estateAdvice.ts";
 import type { Household } from "./household.ts";
-import { live, usualLife, type Outcome } from "./estateLife.ts";
+import { live, livesTo, usualLife, type Outcome } from "./estateLife.ts";
 import { COMPANY, needGuardian, type Design, type Role, type Situation } from "./estatePlan.ts";
 import { estimate } from "./format.ts";
 
@@ -37,6 +37,10 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
   const paid = people.filter((h) => !h.benefits);
   const share = (d: Design, of: typeof people) => (of.length ? run[d].gets.filter((g) => of.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0) / of.length : 0);
   const typical = (d: Design) => share(d, paid);
+  // The same shares if it all happened now: a plan has to be right for that too, and it is often the larger amount.
+  const soon = Object.fromEntries(DESIGNS.map((d) => [d, live(s, estate, d, { ...usualLife(s), y1: 0, y2: 0 })])) as Record<Design, Outcome>;
+  const now = (d: Design) => `About ${estimate(soon[d].gets.filter((g) => paid.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0) / Math.max(1, paid.length))}${paid.length > 1 ? " each" : ""}`;
+  const whoGets = paid.length > 1 ? (helped.length ? "What everyone else gets" : "What each person gets") : `What ${paid[0]?.name} gets`;
   const eachOf = paid.length > 1 ? " each" : "";
   const amount = (d: Design) => `About ${estimate(typical(d))}${eachOf}`;
   const nothing = DESIGNS.every((d) => typical(d) < 1);
@@ -58,23 +62,31 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
     { about: s.two ? "If one of you is ill" : "If you're ill", says: { will: { mark: "check", text: "Rests on powers of attorney, bank by bank" }, stage: { mark: "good", text: s.two ? "The other carries on the same day" : "Whoever you named takes over the same day" }, long: { mark: "good", text: s.two ? "The other carries on the same day" : "Whoever you named takes over the same day" } } },
     court > 0 && { about: s.two ? "Court, once you've both died" : "Court, once you've died", says: { will: { mark: "costs", text: `${estimate(court)}, at today's values, goes through court${states > 1 ? ", in more than one state" : ""}` }, stage: { mark: "good", text: "Little or none, for what you move in" }, long: { mark: "good", text: "Little or none, for what you move in" } } },
     again !== null && {
-      about: `If ${left} marries again`,
+      about: `If ${left} marries again, after ${s.people.find((p) => p.id === life.first)!.name} dies at ${s.people.find((p) => p.id === life.first)!.age + life.y1}`,
       says: { will: { mark: "costs", text: "Everything could go elsewhere" }, stage: { mark: again.stage.locked > 0 ? "good" : "costs", text: again.stage.locked > 0 ? `About ${estimate(again.stage.locked)} is locked for ${heirWords(s)}` : "Nothing is locked, as you've set it" }, long: { mark: again.long.locked > 0 ? "good" : "costs", text: again.long.locked > 0 ? `About ${estimate(again.long.locked)} is locked for ${heirWords(s)}` : "Nothing is locked, as you've set it" } },
     },
     s.place !== null && { about: s.place.label, says: { will: kept("will"), stage: kept("stage"), long: kept("long") } },
     helped.length > 0 && {
-      about: `What ${and(helped.map((h) => h.name))} get${helped.length > 1 ? "" : "s"}`,
+      about: `What ${and(helped.map((h) => h.name))} get${helped.length > 1 ? "" : "s"}, ${livesTo(s, life)}`,
       says: Object.fromEntries(DESIGNS.map((d) => [d, { mark: "good", text: `About ${estimate(share(d, helped))}${helped.length > 1 ? " each" : ""}, held in a special needs trust so it doesn't end their benefits. No regular payments` }])) as CompareRow["says"],
     },
     paid.length > 0 && {
-      about: paid.length > 1 ? (helped.length ? "What everyone else gets" : "What each person gets") : `What ${paid[0].name} gets`,
+      about: `${whoGets}, if ${s.two ? "you both" : "you"} died today`,
+      says: {
+        will: { mark: "check", text: `${now("will")}, theirs outright` },
+        stage: { mark: soon.stage.inTrust > 1 ? "good" : "check", text: `${now("stage")}, ${soon.stage.inTrust > 1 ? "handed over at the ages you set" : "theirs outright: they're past the ages you set"}` },
+        long: { mark: "good", text: `${now("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}` },
+      },
+    },
+    paid.length > 0 && {
+      about: `${whoGets}, ${livesTo(s, life)}`,
       says: nothing ? (Object.fromEntries(DESIGNS.map((d) => [d, { mark: "costs", text: "Nothing: the money runs out first" }])) as CompareRow["says"]) : {
         will: { mark: "check", text: `${amount("will")}, theirs outright${youngest ? `, ${youngest.name} at about ${youngest.age! + life.y2}` : ""}${s.place ? `. That counts ${s.place.called}` : ""}` },
         stage: { mark: "check", text: `${amount("stage")}, ${outright ? "theirs outright: the ages you set are long past" : "handed over at the ages you set"}${besides("stage")}` },
         long: { mark: "good", text: `${amount("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}${estate.plan.terms.pay === "none" ? ", paid when they ask" : `, paying about ${estimate((typical("long") * (Number(estate.plan.terms.pay) || 4)) / 100)} a year${eachOf}`}${besides("long")}` },
       },
     },
-    youngest !== undefined && !nothing && { about: `If ${youngest.name} later divorces`, says: { will: at("will"), stage: at("stage"), long: at("long") } },
+    youngest !== undefined && !nothing && { about: `If ${youngest.name} divorces after that`, says: { will: at("will"), stage: at("stage"), long: at("long") } },
     { about: "What it takes", says: { will: { mark: "good", text: "Least to set up. Most work for the family later" }, stage: { mark: "check", text: "Moving things in now. Then it ends" }, long: { mark: "costs", text: "Moving things in now, then a trustee, costs and tax returns for decades" } } },
   ];
   return rows.filter((r): r is CompareRow => r !== false);
@@ -114,14 +126,15 @@ export function asides(s: Situation, estate: Estate, design: Design): string[] {
   const free = estateTaxFree(s.year);
   const limit = free * (s.two ? 2 : 1) * 0.8;
   const later = r.passed + r.tax + r.fund + (r.kept ? r.place : 0);
+  const insured = s.things.some((t) => t.sort === "policy" && t.value > 0) ? ", life insurance included" : "";
   const old = Math.min(...s.people.map((p) => p.age)) + r.life.y2;
   return [
     ...(r.ranOut !== null ? [`${s.two ? "If you both live long lives" : `If you live to ${old}`}, the money runs out first, so this matters most if you die sooner.`] : []),
     s.total > limit
-      ? `Ask about federal estate tax first: you have about ${estimate(s.total)}, and one person can leave ${estimate(free)} free of it. That could change this advice.`
+      ? `Ask about federal estate tax first: you'd leave about ${estimate(s.total)} today${insured}, and one person can leave ${estimate(free)} free of it. That could change this advice.`
       : later > limit
-        ? `Federal estate tax isn't a reason today, but it could become one: about ${estimate(later)} by the end of a long life, when one person can leave ${estimate(free)} free of it. Ask your attorney.`
-        : `Not a reason: federal estate tax. You have about ${estimate(s.total)}, and one person can leave ${estimate(free)} free of it.`,
+        ? `Federal estate tax isn't a reason today, but it could become one: you'd leave about ${estimate(later)} ${livesTo(s, usualLife(s))}, and today's limit is ${estimate(free)} a person. Ask your attorney.`
+        : `Not a reason: federal estate tax. You'd leave about ${estimate(s.total)} today${insured}, and one person can leave ${estimate(free)} free of it.`,
   ];
 }
 

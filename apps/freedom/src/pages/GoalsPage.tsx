@@ -121,7 +121,6 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     const nodes = hasPricedGoal(plan) ? buildFlow(plan, result).nodes : [];
     return new Map(nodes.filter((n) => n.id.startsWith("i-")).map((n) => [n.id.slice(2), n.value]));
   }, [plan, result]);
-  const totalShare = plan.goals.reduce((s, g) => s + (costOf.get(g.id) ?? 0), 0);
 
   /** What the plan funds of each goal, and of each layer, in cut order. */
   const fundedGoal = new Map(result.onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
@@ -228,20 +227,19 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     return (
       <>
         You agree on <b>{counts.agree}</b> of {total} {plural(total, "goal", "goals")}.
-        {counts.differ > 0 && <> You see {counts.differ} differently.</>}
+        
         {counts.open > 0 && <> {counts.open} still {plural(counts.open, "needs", "need")} an answer from one or both of you.</>}
         {counts.differ > 0 && (
           <>
             {" "}
-            <button type="button" className="link" aria-pressed={filtering} onClick={() => setOnlyDiffer((v) => !v)}>
-              {filtering ? "Show all goals" : `Show only the ${counts.differ}`}
+            <button type="button" className="btn btn--line btn--sm" aria-pressed={filtering} onClick={() => setOnlyDiffer((v) => !v)}>
+              {filtering ? "Show all goals" : `Settle the ${counts.differ} you see differently`}
             </button>
           </>
         )}
       </>
     );
   };
-  const pricedGoals = plan.goals.filter((g) => g.amount > 0).length;
   const blank = !hasPricedGoal(plan);
 
   return (
@@ -308,7 +306,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
         page="goals"
         label="Goals sections"
         current={tab}
-        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: pricedGoals || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
+        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: plan.goals.length || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
       />
 
       {tab === "words" && (
@@ -395,12 +393,8 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     {yearly > 0 || share > 0 ? (
                       <div className="ge-tierhead__sum">
                         <span className="ge-stat">
-                          <b className="num">{estimate(yearly)}</b>
-                          <small>a year</small>
-                        </span>
-                        <span className="ge-stat">
                           <b className="num">{estimate(share)}</b>
-                          <small>over freedom, tax included</small>
+                          <small>over freedom{yearly > 0 && `, ${estimate(yearly)} a year`}</small>
                         </span>
                       </div>
                     ) : (
@@ -433,7 +427,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                         : "No goals here match."}
                     </p>
                   ) : (
-                    <ul className="ge-list">
+                    <ul className="items">
                       {shown.map((g, at) => (
                         <GoalRow
                           key={g.id}
@@ -443,7 +437,6 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                           impact={impacts.get(g.id)}
                           funded={g.amount > 0 && coverWords(fundedGoal.get(g.id) ?? 0) !== coverWords(covered) ? fundedGoal.get(g.id) : undefined}
                           cost={costOf.get(g.id) ?? 0}
-                          totalShare={totalShare}
                           paired={paired}
                           showEach={showEach}
                           names={names}
@@ -486,7 +479,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
           {!blank && (
             <PhoneFold label="How these figures add up">
             <p className="note ge-reconcile">
-              Each tier's "a year" is what its goals cost in the first year of freedom. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
+              Each group's "a year" is a typical year of the goals that repeat, without what is paid for once. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
               freedom date, with its share of the tax paid to draw it from savings. Tax is only paid on what savings cover after income, so a goal's total moves a
               little when you add or remove another. The same figures are drawn on Year by year. The {estimate(result.averageAnnualCost)} at the top also counts the
               built-in costs and tax, averaged over every year of freedom.{" "}
@@ -535,7 +528,6 @@ interface RowProps {
   funded: number | undefined;
   /** What the goal costs over freedom, with its share of the tax: the figure Year by year draws for it. */
   cost: number;
-  totalShare: number;
   paired: boolean;
   showEach: boolean;
   names: [string, string];
@@ -555,216 +547,124 @@ interface RowProps {
   onMove: (by: -1 | 1) => void;
 }
 
-function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, totalShare, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete, order, onMove }: RowProps) {
+function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, paired, showEach, names, open, autoFocus, tie, onMoney, onToggle, onPatch, onPriority, onVote, onAgree, onDelete, order, onMove }: RowProps) {
   const editorId = useId();
   const label = g.name.trim() || "this goal";
-  const votes = votesOf(g, people.length);
+  const [a, b] = votesOf(g, people.length);
   const state = alignment(g, paired);
-  const a = votes[0];
-  const b = votes[1];
-  const bothSame = paired && a !== null && a === b && a !== "skip" && a !== g.priority ? (a as Priority) : null;
-  const [talk, setTalk] = useState(false);
-  const talkId = useId();
-  const settle = (p: Priority) => {
-    setTalk(false);
-    onAgree(p);
-  };
+  const differ = state === "differ" && a !== null && b !== null;
+  const bothSame = paired && !differ && a !== null && a === b && a !== "skip" && a !== g.priority ? (a as Priority) : null;
+  const priced = g.amount > 0;
 
   return (
-    <li className={`ge-goal${open ? " is-open" : ""}`} id={g.id} data-goal={g.id}>
-      <div
-        className="ge-goal__main"
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest("input,button,select,textarea,[role=radio],a")) return;
-          onToggle();
-        }}
-      >
-        <div className="ge-goal__name">
-          {/* The name is a field, so it can't wrap: the text under it is what is read, cut to two lines with the whole name in its title, and the field sits over it. */}
-          <div className="ge-name-box">
-            <span className="ge-name__text" aria-hidden>
-              {g.name.trim() || "\u00a0"}
-            </span>
-            <input
-              className="ge-name"
-              aria-label="Goal name"
-              title={g.name.trim() || undefined}
-              placeholder="Name this goal"
-              value={g.name}
-              onChange={(e) => onPatch({ name: e.target.value })}
-            />
-          </div>
-          {g.amount > 0 ? (
-            <p className="ge-goal__cost">{costWords(g, people)}</p>
-          ) : (
-            <p className="ge-goal__cost is-empty">
-              <span className="ge-goal__enter" title="The plan isn't counting this goal until it has a cost.">
-                Not priced yet
-              </span>{" "}
-              <button type="button" className="link" onClick={onToggle}>
-                {open ? "Close the editor" : "Set the cost"}
+    <li id={g.id} data-goal={g.id}>
+      <div data-ctl="edit">
+        <button type="button" className="item__head" aria-expanded={open} aria-controls={editorId} onClick={onToggle}>
+          <span className="item__name">
+            <b>{g.name.trim() || "No name yet"}</b>
+            <small>
+              {priced ? costWords(g, people) : "Not counted until it has a cost"}
+              {" "}
+              {differ && !showEach && <span className="tag">You see it differently</span>}
+              {bothSame && <span className="tag">You both said {PRIORITY_LABEL[bothSame].toLowerCase()}</span>}
+            </small>
+          </span>
+          <span className="item__value">
+            {!priced ? (
+              <span className="tag tag--now">Set its cost</span>
+            ) : !impact ? (
+              <small>Working it out</small>
+            ) : cost > 0 ? (
+              <>
+                <span className="num">{estimate(cost)}</span>
+                <small>
+                  over freedom, with tax
+                  {funded !== undefined && ` · ${coverWords(funded).toLowerCase()}`}
+                </small>
+              </>
+            ) : (
+              <small>{impact.beforeFreedom > 0 ? "Paid before freedom" : "Nothing from freedom on"}</small>
+            )}
+          </span>
+          <ChevronDown size={18} aria-hidden />
+        </button>
+      </div>
+
+      {showEach && (
+        <div className="ge-votes">
+          {people.slice(0, 2).map((person, i) => (
+            <div className="ge-vote" key={i}>
+              <Avatar index={i} name={nameOf(person, i)} size={24} />
+              <span className="sr-only">{nameOf(person, i)}</span>
+              <span data-ctl={`vote-${i}`}>
+                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${label}`} value={i === 0 ? a : b} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+              </span>
+            </div>
+          ))}
+          <span className="ge-vote__plan">
+            {differ ? "You differ. " : ""}The plan uses {PRIORITY_LABEL[g.priority].toLowerCase()}
+          </span>
+        </div>
+      )}
+
+      {open && (
+        <div className="item__body" id={editorId} role="group" aria-label={`Edit ${label}`}>
+          {differ && (
+            <div className="ge-split" role="group" aria-label={`Talking through ${label}`}>
+              <p>
+                {votePrompt(a, b, names)} {priced && cost > 0 && <>About {estimate(cost)} is at stake.</>}
+              </p>
+              <div className="ge-split__actions">
+                <span>Agree on</span>
+                {PRIORITIES.filter((p) => p === a || p === b).map((p) => (
+                  <button key={p} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${PRIORITY_LABEL[p]} for ${label}`} onClick={() => onAgree(p)}>
+                    {PRIORITY_LABEL[p]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {bothSame && (
+            <p className="note">
+              You both said {PRIORITY_LABEL[bothSame].toLowerCase()}, and the plan has {PRIORITY_LABEL[g.priority].toLowerCase()}.{" "}
+              <button type="button" className="link" aria-label={`Use ${PRIORITY_LABEL[bothSame]} for ${label}`} onClick={() => onAgree(bothSame)}>
+                Use {PRIORITY_LABEL[bothSame].toLowerCase()}
               </button>
             </p>
           )}
-          {g.note.trim() && <p className="ge-goal__note">{g.note}</p>}
           {tie && (
-            <p className="ge-goal__tie">
+            <p className="note">
               {tie}.{" "}
               <button type="button" className="link" onClick={onMoney}>
                 See it on Money
               </button>
             </p>
           )}
-          {state === "differ" && a !== null && b !== null && (
-            <p className="ge-goal__flag">
-              {/* In "Each of you" the two views are the controls beside it; here they'd only say it twice. */}
-              {!showEach && (
-                <span className="ge-goal__views">
-                  {[a, b].map((v, i) => (
-                    <span className="ge-view" key={i}>
-                      <Avatar index={i} name={names[i]} size={24} />
-                      <span className="sr-only">{names[i]}: </span>
-                      <b>{PRIORITY_LABEL[v]}</b>
-                    </span>
-                  ))}
-                </span>
-              )}
-              <span className="ge-goal__flagacts">
-                <button
-                  type="button"
-                  className="link"
-                  aria-expanded={talk}
-                  aria-controls={talkId}
-                  aria-label={talk ? `Hide the talk about ${label}` : `Talk it through for ${label}`}
-                  onClick={() => setTalk((t) => !t)}
-                >
-                  {talk ? "Hide" : showEach ? "You differ: talk it through" : "Talk it through"}
-                </button>
-                {!open && !showEach && (
-                  <button type="button" className="link" aria-label={`Change each view of ${label}`} onClick={onToggle}>
-                    Change a view
-                  </button>
-                )}
-              </span>
-            </p>
-          )}
-          {state !== "differ" && bothSame && (
-            <p className="ge-goal__flag">
-              <span>
-                You both said <b>{PRIORITY_LABEL[bothSame]}</b>; the plan has <b>{PRIORITY_LABEL[g.priority]}</b>.
-              </span>
-              <button type="button" className="link" aria-label={`Use ${PRIORITY_LABEL[bothSame]} for ${label}`} onClick={() => onAgree(bothSame)}>
-                Use {PRIORITY_LABEL[bothSame]}
-              </button>
-            </p>
-          )}
-        </div>
-
-        <div className="ge-goal__share">
-          {g.amount > 0 && impact ? (
-            <span title="What this goal costs from freedom onward, in today's dollars at the freedom date, with its share of the tax paid to draw it from savings. The picture on Year by year shows the same figure.">
-              {cost > 0 ? (
-                <>
-                  <b className="num">{estimate(cost)}</b>
-                  <small className="ge-goal__what">with tax</small>
-                  {totalShare > 0 && <small>{percent(cost / totalShare)} of all goals</small>}
-                </>
-              ) : (
-                <>
-                  <b className="num">—</b>
-                  <small>{impact.beforeFreedom > 0 ? "paid before freedom" : "nothing from freedom on"}</small>
-                </>
-              )}
-              {funded !== undefined && <small className="ge-goal__funded" data-state={funded >= 0.995 ? "funded" : "short"}>{coverWords(funded)}</small>}
-            </span>
-          ) : g.amount > 0 ? (
-            <span className="grey">Working it out</span>
-          ) : null}
-        </div>
-
-        <div className="ge-goal__ctl">
-          {showEach ? (
-            <div className="ge-votes">
-              {people.slice(0, 2).map((person, i) => (
-                <div className="ge-vote" key={i}>
-                  <span className="ge-vote__who">{nameOf(person, i)}</span>
-                  <span data-ctl={`vote-${i}`}>
-                    <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${label}`} value={votes[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
-                  </span>
-                </div>
-              ))}
-              <span className="ge-vote__plan">
-                The plan uses <span className={`tag tag--${g.priority}`}>{PRIORITY_LABEL[g.priority]}</span>
-              </span>
-            </div>
-          ) : (
-            <span data-ctl="priority">
-              <Segmented size="sm" label={`Agreed priority for ${label}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
-            </span>
-          )}
-        </div>
-
-        <div className="ge-goal__actions">
+          <GoalEditor goal={g} people={people} kindGrowth={costGrowth[g.category] ?? 0} paired={paired && !showEach} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} />
           {order && (
-            <>
+            <div className="ge-goal__actions">
               <span data-ctl="up">
-                <button type="button" className="btn btn--line btn--sm ge-goal__move" disabled={!order.up} aria-label={`Move ${label} up: funded sooner, cut later`} title="Fund sooner, cut later" onClick={() => onMove(-1)}>
-                  <ArrowUp size={14} strokeWidth={2} aria-hidden />
+                <button type="button" className="btn btn--line btn--sm" disabled={!order.up} aria-label={`Fund ${label} sooner, and cut it later`} onClick={() => onMove(-1)}>
+                  <ArrowUp size={14} strokeWidth={2} aria-hidden /> Fund sooner
                 </button>
               </span>
               <span data-ctl="down">
-                <button type="button" className="btn btn--line btn--sm ge-goal__move" disabled={!order.down} aria-label={`Move ${label} down: funded later, cut sooner`} title="Fund later, cut sooner" onClick={() => onMove(1)}>
-                  <ArrowDown size={14} strokeWidth={2} aria-hidden />
+                <button type="button" className="btn btn--line btn--sm" disabled={!order.down} aria-label={`Fund ${label} later, and cut it sooner`} onClick={() => onMove(1)}>
+                  <ArrowDown size={14} strokeWidth={2} aria-hidden /> Cut sooner
                 </button>
               </span>
-            </>
+            </div>
           )}
-          <span data-ctl="edit">
-            <button
-              type="button"
-              className="btn btn--line btn--sm ge-goal__edit"
-              aria-expanded={open}
-              aria-controls={editorId}
-              aria-label={`${open ? "Close" : "Edit"} ${label}`}
-              onClick={onToggle}
-            >
-              {open ? "Done" : "Edit"}
-              <ChevronDown size={14} strokeWidth={1.75} aria-hidden className="ge-goal__chev" />
-            </button>
-          </span>
-        </div>
-      </div>
-
-      {talk && state === "differ" && a !== null && b !== null && (
-        <div className="ge-split" id={talkId} role="group" aria-label={`Talking through ${label}`}>
-          <p className="comment">{votePrompt(a, b, names)}</p>
-          <p className="ge-split__stake">
-            {impact && g.amount > 0 ? (
-              <>
-                <b className="num">{estimate(cost)}</b> over freedom, with tax, is at stake.
-              </>
-            ) : (
-              "Enter an amount to see what is at stake."
-            )}
-          </p>
-          <div className="ge-split__actions">
-            <span>Agree on</span>
-            {PRIORITIES.filter((p) => p === a || p === b).map((p) => (
-              <button key={p} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${PRIORITY_LABEL[p]} for ${label}`} onClick={() => settle(p)}>
-                {PRIORITY_LABEL[p]}
-              </button>
-            ))}
-          </div>
+          <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={onDelete}>
+            <Trash2 size={15} aria-hidden /> Remove {label}
+          </button>
         </div>
       )}
-
-      {open && <GoalEditor id={editorId} goal={g} people={people} kindGrowth={costGrowth[g.category] ?? 0} paired={paired} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} onDelete={onDelete} onClose={onToggle} />}
     </li>
   );
 }
 
 interface EditorProps {
-  id: string;
   goal: Goal;
   people: Person[];
   /** Growth above inflation for this goal's kind, used unless the goal sets its own. */
@@ -774,8 +674,6 @@ interface EditorProps {
   onVote: (person: number, v: Vote) => void;
   autoFocus: boolean;
   onPatch: (patch: Partial<Goal>) => void;
-  onDelete: () => void;
-  onClose: () => void;
 }
 
 function Group({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -790,7 +688,7 @@ function Group({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPriority, onVote, onPatch, onDelete, onClose }: EditorProps) {
+function GoalEditor({ goal: g, people, kindGrowth, paired, autoFocus, onPriority, onVote, onPatch }: EditorProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -803,8 +701,22 @@ function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPrio
 
   const recurring = g.frequency === "recurring";
   return (
-    <div className="ge-editor" id={id} ref={ref} role="group" aria-label={`Edit ${g.name.trim() || "goal"}`}>
+    <div ref={ref}>
       <div className="ge-editor__grid">
+        <div className="ge-editor__priority">
+          {paired &&
+            people.slice(0, 2).map((person, i) => (
+              <Group key={i} label={`${nameOf(person, i)} says`}>
+                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+              </Group>
+            ))}
+          <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>
+            <span data-ctl="priority">
+              <Segmented size="sm" label={`Plan priority for ${g.name.trim() || "this goal"}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
+            </span>
+          </Group>
+        </div>
+
         <Field label="Name">
           <input className="text-input ge-editor__name" aria-label="Name" value={g.name} placeholder="Name this goal" onChange={(e) => onPatch({ name: e.target.value })} />
         </Field>
@@ -867,18 +779,6 @@ function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPrio
           )}
         </Group>
 
-        <div className="ge-editor__priority">
-          {paired &&
-            people.slice(0, 2).map((person, i) => (
-              <Group key={i} label={`${nameOf(person, i)} says`}>
-                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
-              </Group>
-            ))}
-          <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>
-            <Segmented size="sm" label={`Plan priority for ${g.name.trim() || "this goal"}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
-          </Group>
-        </div>
-
         <Group label={recurring ? "Starts" : "When"}>
           <WhenPicker label={recurring ? "Starts" : "When"} value={g.start} people={people} onChange={(start) => onPatch({ start })} />
         </Group>
@@ -897,15 +797,6 @@ function GoalEditor({ id, goal: g, people, kindGrowth, paired, autoFocus, onPrio
             onChange={(e) => onPatch({ note: e.target.value })}
           />
         </Field>
-      </div>
-      <div className="ge-editor__foot">
-        <button type="button" className="btn btn--line btn--sm ge-delete" onClick={onDelete}>
-          <Trash2 size={14} strokeWidth={1.75} aria-hidden />
-          Remove goal
-        </button>
-        <button type="button" className="btn btn--sm" onClick={onClose}>
-          Done
-        </button>
       </div>
     </div>
   );

@@ -2184,7 +2184,6 @@
 .gd-record__compare {
   border-collapse: collapse;
   font-size: var(--text-note);
-  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .gd-record__compare th,

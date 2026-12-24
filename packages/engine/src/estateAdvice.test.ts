@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyEstate, emptyWill, normalizeEstate, type Estate, type Relative } from "./estate.ts";
 import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
 import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
-import { AFTER, live, usualLife, type Life, type Outcome } from "./estateLife.ts";
+import { AFTER, live, livesTo, usualLife, type Life, type Outcome } from "./estateLife.ts";
 import { answerOf, asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan, type Role } from "./estatePlan.ts";
 import { earlyDeathCheck, project } from "./engine.ts";
@@ -433,8 +433,10 @@ describe("what could mislead", () => {
 
   it("never pays someone on SSI or Medicaid like the others", () => {
     const rows = rowsOf({ aim: "last" }, helpedFamily);
-    expect(rows["What Ellis gets"].long.text).toMatch(/special needs trust.*No regular payments/);
-    expect(rows["What Maya gets"].long.text).toMatch(/a year/);
+    // The one at the end of long lives: what they'd get today has a row of its own.
+    const at = (who: string) => Object.keys(rows).find((k) => k.startsWith(`${who}, if you both live`) || k.startsWith(`${who}, if Sam lives`) || k.startsWith(`${who}, if Riley lives`))!;
+    expect(rows[at("What Ellis gets")].long.text).toMatch(/special needs trust.*No regular payments/);
+    expect(rows[at("What Maya gets")].long.text).toMatch(/a year/);
     const e = estate({ aim: "last" }, helpedFamily);
     const s = situationOf(couple(), e, YEAR);
     const says = (x: Estate, d: Design) => termsFor(s, x, d).map((t) => termOf(t, x).says);
@@ -513,10 +515,12 @@ describe("what follows from a plan", () => {
   it("compares the same life on each, fact by fact", () => {
     const { s, e } = setup(keep);
     const rows = compare(s, e);
-    expect(rows.map((r) => r.about)).toEqual(["If one of you is ill", "Court, once you've both died", "If Riley marries again", s.place!.label, "What each person gets", "If Owen later divorces", "What it takes"]);
+    expect(rows.map((r) => r.about.replace(/, (after|if you both live|if Sam lives|if Riley lives).*/, ""))).toEqual(["If one of you is ill", "Court, once you've both died", "If Riley marries again", s.place!.label, "What each person gets, if you both died today", "What each person gets", "If Owen divorces after that", "What it takes"]);
+    // An amount at the end of a long life says so, or it reads as today's.
+    expect(rows[5].about).toBe(`What each person gets, ${livesTo(s, usualLife(s))}`);
     expect(rows[1].says.will.text).toBe("$1.38M, at today's values, goes through court, in more than one state");
     expect(rows[3].says).toMatchObject({ will: { mark: "costs" }, long: { mark: "good", text: "Kept, with money to run it for 30 years" } });
-    expect(rows[5].says).toMatchObject({ stage: { mark: "costs" }, long: { mark: "good" } });
+    expect(rows[6].says).toMatchObject({ stage: { mark: "costs" }, long: { mark: "good" } });
     expect(JSON.stringify(rows)).not.toMatch(/NaN|undefined|null/);
   });
 

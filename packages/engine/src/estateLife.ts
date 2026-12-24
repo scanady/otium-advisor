@@ -49,6 +49,15 @@ const liquid = (s: Situation) => s.things.filter((t) => LIQUID.has(t.sort)).redu
 const own = (s: Situation) => (s.money?.own ? s.money : null);
 
 /** The life assumed until they try another: the freedom plan's, or long lives spending what the savings earn. */
+/** How long a life is, in words to follow an amount that belongs to the end of it. */
+export function livesTo(s: Situation, life: Pick<Life, "first" | "y1" | "y2">): string {
+  const first = s.people.find((p) => p.id === life.first)!;
+  const left = s.people.find((p) => p.id !== life.first);
+  if (!left) return `if you live to ${first.age + life.y2}`;
+  const [a, b] = [first.age + life.y1, left.age + life.y2];
+  return a === b ? `if you both live to ${a}` : `if ${first.name} lives to ${a} and ${left.name} to ${b}`;
+}
+
 export function usualLife(s: Situation): Life {
   const growth = own(s) ? Math.round(returnAfter(own(s)!.plan) * 1000) / 1000 : GROWTH;
   return { ...assumedLives(s), growth, draw: Math.round((liquid(s) * GROWTH) / 1000) * 1000, spend: 1, again: false, split: false, care: false };

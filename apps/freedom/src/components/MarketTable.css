@@ -14,7 +14,6 @@
 .mtable td {
   padding: 6px 8px;
   text-align: right;
-  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .mtable thead th {

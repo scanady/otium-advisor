@@ -57,6 +57,7 @@
   --halo-strong: rgb(36 82 241 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
   --hero: linear-gradient(180deg, #102a9e 0%, #1c44d6 46%, #2f5cf2 72%, #6f86f0 90%, #f2b766 100%); /* white text stays ≥5:1 above the ridges */
+  --hero-text: linear-gradient(180deg, #102a9e 0%, #1c44d6 100%); /* the hero where words run to its foot: 90% white stays above 5:1 */
   --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.4), transparent 68%);
   --hero-ring: #ffd166; /* the funded arc: gold, the colour of the horizon */
 
@@ -191,7 +192,7 @@
   line-height: var(--lh-body);
   color: var(--text);
   background: var(--bg);
-  /* Digits: proportional in sentences; `.num`, tables and inputs use fixed-width digits so columns line up. */
+  /* Digits keep their own width everywhere (see .num). */
   font-variant-numeric: lining-nums proportional-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -259,6 +260,7 @@
     --halo-strong: rgb(130 160 255 / 0.45);
     --halo-bad: rgb(255 120 125 / 0.28);
     --hero: linear-gradient(180deg, #0c1d6e 0%, #1532a8 55%, #2447c8 82%, #9c7a5e 100%);
+    --hero-text: linear-gradient(180deg, #0c1d6e 0%, #1532a8 100%);
     --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.22), transparent 68%);
     --hero-ridge-1: #22409e;
     --hero-ridge-2: #172f86;
@@ -403,14 +405,10 @@ strong {
   color: var(--ink);
 }
 
+/* Mona Sans has only a slashed zero among its fixed-width digits, and "$540,000" then reads as crossed out: digits keep their own width. */
 .num {
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: lining-nums proportional-nums;
   white-space: nowrap;
-}
-
-table,
-input {
-  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .grey,

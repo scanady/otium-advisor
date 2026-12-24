@@ -123,7 +123,7 @@ export function SoFar({ view, doc }: PlanProps) {
     ? [
         ["Kind", DESIGN[design].type],
         ...(moved > 0 ? [["Holds now", estimate(moved)] as [string, string]] : []),
-        ...(inside - moved > 0 ? [["To move in", estimate(inside - moved)] as [string, string]] : []),
+        ...(inside - moved > 0 ? [["To move in, today", estimate(inside - moved)] as [string, string]] : []),
         ["Runs it", [s.two ? "You both" : "You", ...line].join(", then ")],
         ...(s.two ? [["First death", term("first")?.value === "income" ? "Whoever is left is looked after, and part of it is locked" : "Whoever is left gets everything"] as [string, string]] : []),
         ...(helped.length ? [[`For ${listed(helped)}`, "A special needs trust. It pays for things, never money to them"] as [string, string]] : []),
