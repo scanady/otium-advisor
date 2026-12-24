@@ -36,3 +36,5 @@ A fresh reviewer passed both households with changes, twice. Its last wording po
 ![Desktop: one person](2026-12-24-freedom-date/one-person.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Yes merge and update. Then fix the remaining issues."
