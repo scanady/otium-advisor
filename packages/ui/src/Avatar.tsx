@@ -4,7 +4,7 @@ import "./Avatar.css";
 
 export type PersonAvatarSize = 24 | 28 | 36 | 40 | 44;
 
-/** A person's initial in their colour (first person blue, second violet). Decorative: the name sits next to it. */
+/** A person's initial in their colour (first person slate, second plum, then whoever else is named). Decorative: the name sits next to it. */
 export function Avatar({ index, name, size = 28, className }: { index: number; name: string; size?: PersonAvatarSize; className?: string }) {
   return (
     <span className={`avatar avatar--${index} avatar--s${size}${className ? ` ${className}` : ""}`} aria-hidden>

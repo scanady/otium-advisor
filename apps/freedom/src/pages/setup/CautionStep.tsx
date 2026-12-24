@@ -47,7 +47,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               <RadioCard key={pr.id} className="su-choice su-choice--stack" checked={preset?.id === pr.id} onSelect={() => applyPreset(pr.id)}>
                 <span className="su-choice__row">
                   <b>{pr.label}</b>
-                  <i className="su-dot" aria-hidden />
+                  <i className="choice__dot" aria-hidden />
                 </span>
                 <span className="su-choice__sub">{pr.summary}</span>
                 <span className="su-choice__fig">
@@ -116,7 +116,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               >
                 <span className="su-choice__row">
                   <b>{l.title}</b>
-                  <i className="su-dot" aria-hidden />
+                  <i className="choice__dot" aria-hidden />
                 </span>
                 <span className="su-choice__sub">{l.text}</span>
               </RadioCard>

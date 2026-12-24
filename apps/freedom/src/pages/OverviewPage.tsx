@@ -45,12 +45,12 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
   const visions = plan.people.map((p, i) => ({ p, i })).filter(({ p }) => p.vision.trim());
   const priced = hasPricedGoal(plan);
   return (
-    <section className="ov-hero" aria-labelledby="ov-hero-title">
+    <section className="sky ov-hero" aria-labelledby="ov-hero-title">
       <Scene />
       <div className="ov-hero__body">
         <div className="ov-hero__text">
-          <p className="ov-hero__kind">{dirty ? "Your destination, with your changes" : "Your destination"}</p>
-          <h2 id="ov-hero-title" className="ov-hero__title">
+          <p className="sky__kind">{dirty ? "Your destination, with your changes" : "Your destination"}</p>
+          <h2 id="ov-hero-title" className="sky__title sky__title--short">
             {away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[first]))}`}
           </h2>
           <p className="ov-hero__sub">{away > 0 ? setBy : `${ages} today`}</p>
@@ -432,8 +432,8 @@ export function OverviewPage(props: PageProps) {
     return (
       <div className="stack ov">
         <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-        <section className="sec sec--start sec--sky" aria-labelledby="ov-empty-title">
-          <h2 className="sec__title" id="ov-empty-title">
+        <section className="sky sky--wide sky--start" aria-labelledby="ov-empty-title">
+          <h2 className="sky__title" id="ov-empty-title">
             Nothing to plan yet
           </h2>
           <Scene />

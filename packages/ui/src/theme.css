@@ -2,7 +2,7 @@
  * Kumiren: "First light".
  * Warm paper, ink navy and one dawn scene. Blue is kept for what you can press; the kinds of spending keep their own
  * strong colours; amber is only a warning. The one full-colour thing on a screen is the sky you are heading toward:
- * dawn in Kumiren, the same ridges at dusk in Kumiren Estate.
+ * the same dawn, menu and parts in Kumiren and in Kumiren Estate.
  */
 
 :root {
@@ -57,7 +57,6 @@
   --halo-strong: rgb(39 71 194 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
   --hero: linear-gradient(180deg, #141d45 0%, #26397d 100%); /* the sky before sunrise: 90% white on it stays ≥8:1. Scene.tsx draws the dawn and the ridges */
-  --hero-dusk: linear-gradient(180deg, #1d1a3d 0%, #46305f 100%); /* the same ridges at the day's end: Kumiren Estate */
   --hero-ring: #f0c27e; /* the funded arc: gold, the colour of the horizon */
 
   /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
@@ -79,18 +78,9 @@
   --hero-ridge-1: #4a5689;
   --hero-ridge-2: #2c3869;
   --hero-ridge-3: #1a2349;
-  --dusk-nav: #251e40; /* Estate's rail: dusk where Kumiren's is navy, so the two are never mistaken for each other */
-  --dusk-nav-active: #43345f;
-  --dusk-nav-card: #32294f;
-  --dusk-nav-rule: #43345f;
-  --dusk-band: linear-gradient(105deg, var(--surface) 45%, #f3e8ef 100%);
   --core: var(--nav-bg); /* the one main object in a diagram */
   --core-ink: #ffffff;
   --knob: #ffffff; /* what you drag */
-  --dusk-ridge-1: #6a4a78;
-  --dusk-ridge-2: #40305c;
-  --dusk-ridge-3: #251e40;
-  --dusk-light: #e58f74;
   --hero-sun: #ffdca0;
   --hero-dawn: #f0a868; /* the light behind the ridges */
   --hero-dawn-far: #a88bb0;
@@ -276,16 +266,10 @@
     --halo-strong: rgb(176 192 247 / 0.4);
     --halo-bad: rgb(255 120 125 / 0.28);
     --hero: linear-gradient(180deg, #10183a 0%, #1f2f69 100%);
-    --hero-dusk: linear-gradient(180deg, #181530 0%, #3a274f 100%);
     --hero-ridge-1: #3b4570;
     --hero-ridge-2: #232d56;
     --hero-ridge-3: #141b3a;
 
-    --dusk-nav: #120e1c;
-    --dusk-nav-active: #3a2f55;
-    --dusk-nav-card: #1f1a2d;
-    --dusk-nav-rule: #2c2540;
-    --dusk-band: linear-gradient(105deg, var(--surface) 45%, #2c2438 100%);
     --core: #3a4a86;
     --knob: #f3f0e9;
     --on-need: #0f121b;

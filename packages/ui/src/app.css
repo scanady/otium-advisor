@@ -76,7 +76,7 @@
 
 .nav-groups {
   display: grid;
-  gap: 18px;
+  gap: 12px;
 }
 
 .nav-group {
@@ -108,7 +108,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 9px 12px;
+  padding: 7px 12px;
   border-radius: var(--radius-sm);
   color: var(--nav-text);
   font-size: var(--text-sm);
@@ -1270,45 +1270,6 @@ details > summary::-webkit-details-marker {
 
 .sec.sec--start > .sec__title {
   margin: 0;
-}
-
-/* The first thing a newcomer sees: the same words and the one way to start, on the sky. */
-.sec.sec--sky {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  max-width: none;
-  min-height: 340px;
-  padding: 34px 32px 128px;
-  background: var(--hero);
-  color: var(--on-hero-2);
-}
-
-.sec.sec--sky > .sec__title {
-  color: var(--on-hero);
-  font-size: var(--text-display-m);
-  line-height: var(--lh-tight);
-}
-
-@media (max-width: 860px) {
-  .sec.sec--sky {
-    padding: 24px 20px 170px;
-  }
-}
-
-.sec--sky p {
-  max-width: 48ch;
-}
-
-.sec--sky .btn {
-  background: var(--hero-btn);
-  color: var(--hero-btn-ink);
-}
-
-.sec--sky .btn--line {
-  border-color: var(--hero-line);
-  background: var(--hero-glass);
-  color: var(--on-hero);
 }
 
 /* ------------------------------------------------------------ the people a plan is for */

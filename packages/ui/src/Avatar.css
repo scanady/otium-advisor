@@ -17,6 +17,19 @@
   background: var(--person-2);
 }
 
+/* Anyone after the two of you: whoever else runs things. */
+.avatar--2 {
+  background: var(--tier-wish-fill);
+}
+
+.avatar--3 {
+  background: var(--green-fill);
+}
+
+.avatar--4 {
+  background: var(--readout-bg);
+}
+
 .avatar--s24 {
   width: 24px;
   height: 24px;

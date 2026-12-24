@@ -166,11 +166,11 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           <fieldset className="es-side">
             <legend>Test your backups</legend>
             <p className="es-note">Your wills and forms were written expecting everyone to be alive. Choose someone below to see who would get their share if they had died before {people.length > 1 ? (now.id === "both" ? "both of you" : name(now.id)) : "you"}.</p>
-            <div className="es-chips">
+            <div className="chips">
               {relatives
                 .filter((r) => r.relation !== "charity")
                 .map((r) => (
-                  <label key={r.id} className="es-chip" data-checked={gone.includes(r.id)}>
+                  <label key={r.id} className="chip" data-checked={gone.includes(r.id)}>
                     <input type="checkbox" className="sr-only" checked={gone.includes(r.id)} onChange={() => setAlso((all) => (all.includes(r.id) ? all.filter((x) => x !== r.id) : [...all, r.id]))} />
                     {name(r.id)}
                   </label>

@@ -57,11 +57,11 @@ export function PlanStep({
 
   return (
     <>
-      <section className="su-reveal" aria-label="Your destination">
+      <section className="sky" aria-label="Your destination">
         <Scene />
         <div className="su-reveal__body">
           <div className="su-reveal__text">
-            <h3 className="su-reveal__title">{away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[lead]))}`}</h3>
+            <h3 className="sky__title">{away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[lead]))}`}</h3>
             <p className="su-reveal__sub">
               {plan.people.map((p, i) => `${nameOf(p, i)} age ${ageLabel(ageAt(p, t.freedom))}`).join(" · ")}
               {away > 0 ? ` · ${duration(away)} away` : " today"}
@@ -164,7 +164,7 @@ export function PlanStep({
               <span className="su-choice__row">
                 <b>{c.title}</b>
                 {c.months === recommended && <span className="tag tag--need">Recommended</span>}
-                <i className="su-dot" aria-hidden />
+                <i className="choice__dot" aria-hidden />
               </span>
               <span className="su-choice__sub">{c.text}</span>
             </RadioCard>

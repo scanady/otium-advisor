@@ -223,7 +223,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
               <span className="as-card__top">
                 <b className="as-card__title">{pr.label}</b>
                 {pr.id === "middle" && <span className="tag tag--need">Default</span>}
-                <span className="as-dot" aria-hidden />
+                <span className="choice__dot" aria-hidden />
               </span>
               <span className="as-card__text">{pr.summary}</span>
               {rowOf(pr.values)}
@@ -233,7 +233,7 @@ export function AssumptionsPage({ plan, result, update, go, today, section }: Pa
             <RadioCard className="as-card as-card--custom" checked disabled>
               <span className="as-card__top">
                 <b className="as-card__title">Custom</b>
-                <span className="as-dot" aria-hidden />
+                <span className="choice__dot" aria-hidden />
               </span>
               <span className="as-card__text">Your own numbers, set below. Choosing a preset replaces them (fees and tax on withdrawals stay as they are).</span>
               {rowOf(a)}

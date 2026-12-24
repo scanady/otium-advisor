@@ -97,9 +97,9 @@ export function TryLife(props: PlanProps) {
         <div className="es-lives">
           <fieldset className="es-side">
             <legend>What happens?</legend>
-            <div className="es-chips">
+            <div className="chips">
               {[{ label: left ? "You both live long lives" : "You live a long life", on: longLife, patch: ages }, ...lives].map((c) => (
-                <button key={c.label} type="button" className="es-chip" data-checked={c.on} aria-pressed={c.on} onClick={() => set(c.patch)}>
+                <button key={c.label} type="button" className="chip" data-checked={c.on} aria-pressed={c.on} onClick={() => set(c.patch)}>
                   {c.label}
                 </button>
               ))}
@@ -107,9 +107,9 @@ export function TryLife(props: PlanProps) {
           </fieldset>
           <fieldset className="es-side">
             <legend>And then?</legend>
-            <div className="es-chips">
+            <div className="chips">
               {([left && ["again", `${left.name} marries again`], splits && ["split", `${splits.name} divorces`], ["care", `${left ? left.name : "You"} need${left ? "s" : ""} years of care`]] as const).flatMap((x) => (x ? [x] : [])).map(([id, label]) => (
-                <label key={id} className="es-chip" data-checked={life[id as "again"]}>
+                <label key={id} className="chip" data-checked={life[id as "again"]}>
                   <input type="checkbox" className="sr-only" checked={life[id as "again"]} onChange={() => set({ [id]: !life[id as "again"] })} />
                   {label}
                 </label>

@@ -1,25 +1,12 @@
 /* Kumiren Estate: what this app adds to the shared look. */
 
-/* Dusk: the same frame as Kumiren at the day's end. What you can press stays the same blue in both. */
-.es-app {
-  --nav-bg: var(--dusk-nav);
-  --nav-active: var(--dusk-nav-active);
-  --nav-card: var(--dusk-nav-card);
-  --nav-rule: var(--dusk-nav-rule);
-  --hero: var(--hero-dusk);
-}
-
 /* The answer a page is for. */
 .es-band {
-  background: var(--dusk-band);
+  background: var(--band);
 }
 
 .es-app .es-foot {
   margin-top: auto;
-}
-
-.es-app .nav a[aria-current="page"] .nav__count {
-  color: var(--hero-btn-ink);
 }
 
 .es-stale {
@@ -138,49 +125,6 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ink);
-}
-
-.es-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.es-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--field);
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  gap: 5px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.es-chip:hover {
-  border-color: var(--primary);
-}
-
-/* What is chosen is outlined, never filled: a filled shape is a button. */
-.es-chip[data-checked="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
-  color: var(--primary-ink);
-}
-
-.es-chip[data-checked="true"]::before {
-  content: "✓";
-  margin-right: 6px;
-}
-
-.es-chip:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .es-shares {
@@ -400,10 +344,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .es-chip {
-    min-height: 44px;
-  }
-
   .es-get__things li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 12px;
@@ -421,22 +361,10 @@
 
 /* ---- the plan: shared pieces */
 
-.es-app .nav-groups {
-  gap: 12px;
-}
-
-.es-app .nav a {
-  padding: 7px 12px;
-}
-
 .es-app .es-icon--group,
 .es-app .es-short,
 .es-app .es-phone-tabs {
   display: none;
-}
-
-.es-app .brand__mark {
-  background: var(--hero-dusk);
 }
 
 .es-app .es-agreed {
@@ -495,15 +423,6 @@
   resize: vertical;
 }
 
-.es-chip[data-disabled="true"] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-a.es-chip {
-  text-decoration: none;
-}
-
 .es-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
@@ -515,30 +434,12 @@ a.es-chip {
   align-content: start;
   gap: 5px;
   padding: 13px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--field);
   font-size: var(--text-note);
-  cursor: pointer;
 }
 
 .es-choice b {
   font-size: var(--text-base);
   line-height: var(--lh-snug);
-}
-
-.es-choice:hover {
-  border-color: var(--primary);
-}
-
-.es-choice[data-checked="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-
-.es-choice:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .es-choice__effect {
@@ -624,44 +525,11 @@ p.es-callout {
 .es-verdict {
   display: grid;
   gap: 8px;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  align-content: start;
-  min-height: 250px;
-  padding: 30px 32px 72px;
-  border-radius: var(--radius-lg);
-  background: var(--hero-dusk);
-  color: var(--on-hero-2);
-}
-
-/* Dusk: the ridges take the evening's colours, and keep to the right of a wide panel so the words stay on plain sky. */
-.es-app .scene {
-  --hero-ridge-1: var(--dusk-ridge-1);
-  --hero-ridge-2: var(--dusk-ridge-2);
-  --hero-ridge-3: var(--dusk-ridge-3);
-  --hero-dawn: var(--dusk-light);
-  width: 44rem;
-  mask-image: linear-gradient(to right, transparent, currentcolor 45%);
 }
 
 .es-verdict h1 {
   max-width: 30ch;
-  color: var(--on-hero);
-  font-size: var(--text-display-m);
-  line-height: var(--lh-tight);
   text-wrap: balance;
-}
-
-@media (max-width: 860px) {
-  .es-verdict {
-    padding: 22px 20px 170px;
-  }
-
-  .es-app .scene {
-    width: 30rem;
-    mask-image: none;
-  }
 }
 
 .es-verdict p {
@@ -835,34 +703,6 @@ a.es-box:hover {
 .es-core .es-box b,
 .es-core .es-box__amount {
   color: var(--core-ink);
-}
-
-.es-face {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-round);
-  background: var(--person-1);
-  color: var(--on-accent);
-  font-weight: 650;
-}
-
-.es-face--1 {
-  background: var(--person-2);
-}
-
-.es-face--2 {
-  background: var(--pink);
-}
-
-.es-face--3 {
-  background: var(--teal);
-}
-
-.es-face--4 {
-  background: var(--readout-bg);
-  box-shadow: 0 0 0 1px var(--line-strong);
 }
 
 /* ---- rows: what goes in, the terms, to do */
@@ -1052,17 +892,17 @@ a.es-box:hover {
   padding: 2px 0 18px;
 }
 
-.es-chip--who {
+.chip--who {
   min-height: 50px;
   padding: 6px 16px;
   border-radius: var(--radius-md);
 }
 
-.es-chip--who span {
+.chip--who span {
   display: grid;
 }
 
-.es-chip--who small {
+.chip--who small {
   font-size: var(--text-caption);
   font-weight: 450;
 }
@@ -1232,10 +1072,6 @@ a.es-box:hover {
   min-height: 24rem;
   padding: 16px 18px;
   field-sizing: content;
-  font-family: var(--serif);
-  font-size: var(--text-title);
-  font-weight: 400;
-  line-height: var(--lh-body);
 }
 
 .es-topic {

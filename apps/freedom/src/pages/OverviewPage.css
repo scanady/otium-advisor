@@ -7,15 +7,8 @@
 /* ---- Destination hero */
 .ov-hero {
   grid-column: 1 / span 8;
-  position: relative;
-  overflow: hidden;
   min-height: 420px;
-  padding: 30px 32px 128px;
-  border-radius: var(--radius-lg);
-  background: var(--hero);
   color: var(--on-hero);
-  box-shadow: var(--shadow-hero);
-  isolation: isolate;
 }
 
 .ov-hero__body {
@@ -28,21 +21,6 @@
 .ov-hero__text {
   display: grid;
   gap: 8px;
-}
-
-.ov-hero__kind {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--on-hero-3);
-}
-
-.ov-hero__title {
-  color: var(--on-hero);
-  font-size: var(--text-display-l);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
 }
 
 .ov-hero__sub {
@@ -411,7 +389,6 @@
   }
 
   .ov-hero {
-    padding: 22px 18px 150px;
     min-height: 0;
   }
 
@@ -442,11 +419,6 @@
   .ov-hero__ring svg {
     width: 120px;
     height: 120px;
-  }
-
-  .ov-hero__title {
-    font-size: var(--text-display-m);
-    font-stretch: var(--stretch-display);
   }
 
 }

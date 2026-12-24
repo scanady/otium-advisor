@@ -45,11 +45,11 @@ export function QuestionsPage({ agenda, household }: { agenda: Agenda; household
         ) : (
         <div className="qp-filter" role="group" aria-label="Who's answering">
           <span className="qp-filter__label">Who's answering</span>
-          <button type="button" className="qp-chip" aria-pressed={who === null} onClick={() => setWho(null)}>
+          <button type="button" className="chip" aria-pressed={who === null} onClick={() => setWho(null)}>
             All <span>{total}</span>
           </button>
           {people.map((p) => (
-            <button key={p.who} type="button" className="qp-chip" aria-pressed={who === p.who} onClick={() => setWho(p.who)}>
+            <button key={p.who} type="button" className="chip" aria-pressed={who === p.who} onClick={() => setWho(p.who)}>
               <AdvisorChip who={p.who} size={24} people={household} />
               {whoLabel(p.who)}
               <span>{p.count}</span>

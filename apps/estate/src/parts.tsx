@@ -66,8 +66,11 @@ export function Choices<V extends string>({ label, value, options, onPick }: { l
     <RadioGroup label={label} className="es-choices">
       {[...options].sort((a, b) => Number(b.suggested ?? false) - Number(a.suggested ?? false)).map((o) => (
         <RadioCard key={o.value} className="es-choice" checked={o.value === value} onSelect={() => onPick(o.value)}>
+          <span className="choice__top">
+            <b>{o.label}</b>
+            <span className="choice__dot" aria-hidden />
+          </span>
           {o.suggested && <span className="es-tag">Suggested</span>}
-          <b>{o.label}</b>
           {o.warn ? <Warn>{o.why}</Warn> : <span>{o.why}</span>}
           {o.effect && <span className="es-choice__effect">{o.effect}</span>}
         </RadioCard>
@@ -82,9 +85,9 @@ export function NotYet({ title, holds, view }: { title: string; holds: string } 
   return (
     <div className="stack">
       <Head title={title}>{holds}</Head>
-      <section className="sec sec--start sec--sky" aria-labelledby="es-not-yet">
+      <section className="sky sky--wide sky--start" aria-labelledby="es-not-yet">
         <Scene />
-        <h2 className="sec__title" id="es-not-yet">
+        <h2 className="sky__title" id="es-not-yet">
           Nothing to show yet
         </h2>
         <p>{b.why}</p>

@@ -284,9 +284,9 @@ function Keep({ view, update, today, at }: PlanProps & { at: string | null }) {
     <>
       <section className="sec" aria-label="Has something changed?">
         <h2 className="sec__title">Has something changed?</h2>
-        <div className="es-chips">
+        <div className="chips">
           {CHANGES.map((c) => (
-            <a key={c.id} className="es-chip" data-checked={c.id === at} aria-current={c.id === at ? "true" : undefined} href={`#/real/keep/${c.id}`}>
+            <a key={c.id} className="chip" data-checked={c.id === at} aria-current={c.id === at ? "true" : undefined} href={`#/real/keep/${c.id}`}>
               {c.label}
             </a>
           ))}

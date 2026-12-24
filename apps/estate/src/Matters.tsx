@@ -38,11 +38,11 @@ export function MattersFields(props: PlanProps) {
           return (
             <fieldset className="es-side" key={p.id}>
               <legend>{s.two ? p.name : "Your priorities"}</legend>
-              <div className="es-chips">
+              <div className="chips">
                 {MATTERS.filter((m) => (s.two || m !== "secure") && (m !== "keep" || candidates.length > 0)).map((m) => {
                   const on = mine.includes(m);
                   return (
-                    <label key={m} className="es-chip" data-checked={on} data-disabled={!on && mine.length >= 3}>
+                    <label key={m} className="chip" data-checked={on} data-disabled={!on && mine.length >= 3}>
                       <input type="checkbox" className="sr-only" checked={on} disabled={!on && mine.length >= 3} onChange={() => setPlan(update, { matters: { ...plan.matters, [p.id]: on ? mine.filter((x) => x !== m) : [...mine, m] } })} />
                       {MATTER[m]}
                     </label>
@@ -50,7 +50,7 @@ export function MattersFields(props: PlanProps) {
                 })}
               </div>
               <Field label={s.two ? `What worries ${p.name} most?` : "What worries you most?"}>
-                <textarea className="text-input" rows={2} value={plan.worries[p.id] ?? ""} onChange={(e) => setPlan(update, { worries: { ...plan.worries, [p.id]: e.target.value } })} />
+                <textarea className="text-input own-words" rows={2} value={plan.worries[p.id] ?? ""} onChange={(e) => setPlan(update, { worries: { ...plan.worries, [p.id]: e.target.value } })} />
               </Field>
             </fieldset>
           );

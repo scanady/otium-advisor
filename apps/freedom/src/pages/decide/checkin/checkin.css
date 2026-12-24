@@ -702,29 +702,8 @@
   gap: 4px;
   align-content: start;
   padding: 12px 14px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
   font-size: var(--text-sm);
   line-height: var(--lh-snug);
-  text-align: left;
-  cursor: pointer;
-  transition: box-shadow 140ms ease-out, background-color 140ms ease-out;
-}
-
-.ci-preset:hover:not([data-disabled="true"]) {
-  box-shadow: inset 0 0 0 1.5px var(--primary-mid);
-}
-
-.ci-preset[data-checked="true"] {
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 2px var(--primary);
-}
-
-.ci-preset[data-disabled="true"] {
-  cursor: default;
 }
 
 .ci-preset b {

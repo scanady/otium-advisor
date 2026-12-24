@@ -327,6 +327,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                     <span className="ge-vision__name">{name}</span>
                   </div>
                   <textarea
+                    className="own-words"
                     rows={5}
                     aria-label={`${name}: what freedom looks like`}
                     placeholder="What does an ordinary good day look like? What would you want to have done by the end?"

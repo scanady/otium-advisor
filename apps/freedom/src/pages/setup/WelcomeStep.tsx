@@ -43,7 +43,7 @@ export function WelcomeStep({ plan, who, setWho }: { plan: Plan; who: "one" | "t
                 <b>{label}</b>
                 <span>{text}</span>
               </span>
-              <i className="su-dot" aria-hidden />
+              <i className="choice__dot" aria-hidden />
             </RadioCard>
           ))}
         </RadioGroup>

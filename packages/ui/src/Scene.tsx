@@ -3,12 +3,12 @@ import "./Scene.css";
 
 /**
  * The one full-colour picture: ridges with the light behind them. It sits at the foot of a panel whose own ground is the
- * sky (`--hero`, or `--hero-dusk`), keeps its shape at every width, and holds its light at the right, away from the words.
+ * sky (`.sky`), keeps its shape at every width, and holds its light at the right, away from the words.
  */
-export function Scene({ small }: { small?: boolean }) {
+export function Scene() {
   const id = useId();
   return (
-    <svg className={`scene${small ? " scene--small" : ""}`} viewBox="0 0 1000 420" aria-hidden>
+    <svg className="scene" viewBox="0 0 1000 420" aria-hidden>
       <defs>
         <radialGradient id={id} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="var(--hero-dawn)" stopOpacity="0.95" />

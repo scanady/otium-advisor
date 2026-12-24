@@ -144,9 +144,6 @@
   width: 100%;
   background: var(--surface);
   border-color: transparent;
-  font-family: var(--serif);
-  font-size: var(--text-title);
-  line-height: var(--lh-body);
 }
 
 /* ------------------------------------------------------------ how you set priorities */

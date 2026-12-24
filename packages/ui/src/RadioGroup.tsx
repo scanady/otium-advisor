@@ -23,7 +23,7 @@ interface RadioCardProps {
   /** Called when the card becomes the chosen one (click, or arrow key landing on it). */
   onSelect?: () => void;
   disabled?: boolean;
-  /** The card's own look; the card is a label around a visually hidden native radio. */
+  /** What this card holds and how it is laid out; the outline and the picked state are every card's. It is a label around a visually hidden native radio. */
   className: string;
   children: ReactNode;
 }
@@ -32,7 +32,7 @@ interface RadioCardProps {
 export function RadioCard({ checked, onSelect, disabled, className, children }: RadioCardProps) {
   const name = useContext(GroupName);
   return (
-    <label className={`radio-card ${className}`} data-checked={checked} data-disabled={disabled === true}>
+    <label className={`radio-card choice ${className}`} data-checked={checked} data-disabled={disabled === true}>
       <input type="radio" className="sr-only" name={name} checked={checked} disabled={disabled} onChange={() => onSelect?.()} />
       {children}
     </label>

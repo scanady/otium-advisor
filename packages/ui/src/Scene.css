@@ -1,3 +1,65 @@
+/* The panel the scene sits in: the one place an app says where you are heading. Room is kept at its foot for the ridges. */
+.sky {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 30px 32px 128px;
+  border-radius: var(--radius-lg);
+  background: var(--hero);
+  color: var(--on-hero-2);
+}
+
+.sky__kind {
+  color: var(--on-hero-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sky__title {
+  color: var(--on-hero);
+  font-size: var(--text-display-m);
+  font-stretch: var(--stretch-display);
+  font-weight: 650;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+}
+
+/* Nothing entered yet: the first thing a newcomer sees, with the one way to start. */
+.sky--start {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 10px;
+  min-height: 340px;
+}
+
+.sky--start p {
+  max-width: 48ch;
+}
+
+.sky--start .btn {
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+}
+
+.sky--start .btn--line {
+  border-color: var(--hero-line);
+  background: var(--hero-glass);
+  color: var(--on-hero);
+}
+
+/* Across a whole page the scene grows with the width, so it sits lower: its ridges stay under the words. */
+@media (min-width: 861px) {
+  .sky--wide .scene {
+    transform: translateY(14%);
+  }
+}
+
+/* An answer short enough to be read across the room: a date. */
+.sky__title--short {
+  font-size: var(--text-display-l);
+}
+
 /* Anchored to the foot and the right edge, never stretched: a narrow panel sees the right of the picture, where the light is. */
 .scene {
   position: absolute;
@@ -9,11 +71,15 @@
   height: auto;
 }
 
-.scene--small {
-  width: max(100%, 30rem);
-}
-
 @media (max-width: 860px) {
+  .sky {
+    padding: 22px 20px 160px;
+  }
+
+  .sky__title--short {
+    font-size: var(--text-display-m);
+  }
+
   .scene {
     width: max(100%, 34rem);
   }
