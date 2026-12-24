@@ -7,6 +7,7 @@ import { Check, CircleAlert, X } from "lucide-react";
 import { useMemo } from "react";
 import { NextPage, NotYet } from "./parts";
 import { Fold } from "@kumiren/ui/Fold";
+import { Scene } from "@kumiren/ui/Scene";
 import { setPlan, type PlanProps } from "./view";
 
 const MARK: Record<Mark, { icon: typeof Check; says: string }> = { good: { icon: Check, says: "Good" }, check: { icon: CircleAlert, says: "Look at this" }, costs: { icon: X, says: "Costs you" } };
@@ -29,9 +30,10 @@ export function Advice(props: PlanProps) {
   };
   return (
     <div className="stack">
-      <section className="es-verdict">
-        <p>{signed ? "You've signed this. Our advice" : "Our advice"}{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
-        <h1>{advice.headline}</h1>
+      <section className="sky es-verdict">
+        <Scene />
+        <p className="sky__kind">{signed ? "You've signed this. Our advice" : "Our advice"}{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
+        <h1 className="sky__title">{advice.headline}</h1>
         <p>{advice.summary}</p>
       </section>
       <div className="es-split">

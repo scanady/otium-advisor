@@ -5,16 +5,29 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-round);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--on-accent);
 }
 
 .avatar--0 {
-  background: var(--primary);
+  background: var(--person-1);
 }
 
 .avatar--1 {
   background: var(--person-2);
+}
+
+/* Anyone after the two of you: whoever else runs things. */
+.avatar--2 {
+  background: var(--tier-wish-fill);
+}
+
+.avatar--3 {
+  background: var(--green-fill);
+}
+
+.avatar--4 {
+  background: var(--readout-bg);
 }
 
 .avatar--s24 {
@@ -54,7 +67,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-round);
-  font-weight: 700;
+  font-weight: 650;
   background: var(--primary-soft);
   color: var(--primary-ink);
 }

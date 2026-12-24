@@ -2,7 +2,7 @@
 
 .su-h3 {
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
 }
@@ -58,7 +58,7 @@ label.su-h3 {
 
 .su-notice--amber {
   background: var(--amber-soft);
-  color: var(--amber);
+  color: var(--ink);
 }
 
 /* Helper sentences said once for the step, under the people they are about. */
@@ -89,7 +89,7 @@ label.su-h3 {
 .su-big {
   font-size: var(--text-display-m);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
   color: var(--ink);
@@ -123,7 +123,7 @@ label.su-h3 {
   height: 38px;
   border-radius: var(--radius-md);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .su-facts li > div {
@@ -158,24 +158,6 @@ label.su-h3 {
   gap: 12px;
   min-width: 0;
   padding: 14px 16px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px transparent, var(--shadow-xs);
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 160ms ease-out, box-shadow 160ms ease-out, transform 200ms var(--ease);
-}
-
-.su-choice:hover {
-  transform: translateY(-1px);
-}
-
-.su-choice[data-checked="true"] {
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 2px var(--primary);
 }
 
 .su-choice__icon {
@@ -186,7 +168,7 @@ label.su-h3 {
   height: 40px;
   border-radius: var(--radius-md);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .su-choice__text {
@@ -214,70 +196,7 @@ label.su-h3 {
   gap: 4px 8px;
 }
 
-.su-choice__row .su-dot {
-  margin-left: auto;
-}
-
-.su-group > .seg {
-  justify-self: start;
-}
-
-.su-ss .field__control {
-  display: block;
-}
-
-.su-ss .slider {
-  width: 100%;
-}
-
-.su-choice__row b {
-  font-size: var(--text-base);
-}
-
-.su-choice__sub {
-  font-size: var(--text-note);
-  line-height: var(--lh-body);
-  color: var(--text);
-}
-
-.su-choice__fig {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--primary-ink);
-}
-
-.su-dot {
-  position: relative;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin-left: auto;
-  border: 2px solid var(--line-strong);
-  border-radius: var(--radius-round);
-  background: var(--field);
-  transition: background-color 160ms ease-out, border-color 160ms ease-out;
-}
-
-[aria-checked="true"] .su-dot,
-[data-checked="true"] .su-dot {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-
-[aria-checked="true"] .su-dot::after,
-[data-checked="true"] .su-dot::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 6px;
-  width: 5px;
-  height: 9px;
-  border-right: 2px solid var(--on-accent);
-  border-bottom: 2px solid var(--on-accent);
-  transform: rotate(45deg);
-}
-
-/* ---------------------------------------------------------------- people */
+.su-choice__row /* ---------------------------------------------------------------- people */
 
 .su-people {
   display: grid;
@@ -364,7 +283,7 @@ label.su-h3 {
   display: block;
   font-size: var(--text-display-s);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-display);
   line-height: var(--lh-tight);
   color: var(--ink);
@@ -436,13 +355,13 @@ label.su-h3 {
   box-shadow: inset 0 0 0 2px var(--primary);
 }
 
-.su-pick .su-dot {
+.su-pick .choice__dot {
   width: 16px;
   height: 16px;
   border-width: 2px;
 }
 
-.su-pick[aria-checked="true"] .su-dot::after {
+.su-pick[aria-checked="true"] .choice__dot::after {
   top: 1px;
   left: 4px;
   width: 4px;
@@ -483,7 +402,7 @@ label.su-h3 {
   background: var(--wash-2);
   color: var(--grey);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -670,7 +589,7 @@ label.su-h3 {
   padding: 0 8px 8px;
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   background: var(--amber-soft);
-  color: var(--amber);
+  color: var(--ink);
   font-size: var(--text-note);
   line-height: var(--lh-snug);
 }
@@ -924,56 +843,16 @@ label.su-h3 {
 
 /* ---------------------------------------------------------------- reveal */
 
-.su-reveal {
-  position: relative;
-  overflow: hidden;
-  padding: 26px 28px;
-  border-radius: var(--radius-lg);
-  background: var(--hero);
-  color: var(--on-hero);
-  box-shadow: var(--shadow-hero);
-  isolation: isolate;
-}
-
-.su-reveal::before {
-  content: "";
-  position: absolute;
-  top: -80px;
-  right: 120px;
-  width: 220px;
-  height: 220px;
-  border-radius: var(--radius-round);
-  background: var(--hero-glow);
-  z-index: -1;
-}
-
-.su-reveal__ridges {
-  position: absolute;
-  inset: auto 0 0 0;
-  width: 100%;
-  height: 50%;
-  z-index: -1;
-}
-
 .su-reveal__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 24px;
-  align-items: center;
+  align-items: start;
 }
 
 .su-reveal__text {
   display: grid;
   gap: 8px;
-}
-
-.su-reveal__title {
-  color: var(--on-hero);
-  font-size: var(--text-display-m);
-  font-stretch: var(--stretch-display);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
 }
 
 .su-reveal__sub {
@@ -991,7 +870,7 @@ label.su-h3 {
 
 .su-reveal__status b {
   color: var(--on-hero);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .su-ring .ring__track {
@@ -1005,7 +884,7 @@ label.su-h3 {
 .su-ring__pct {
   font-size: var(--text-title);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-title);
   line-height: var(--lh-none);
   color: var(--on-hero);
@@ -1068,7 +947,7 @@ label.su-h3 {
 .su-stmt dd {
   margin: 0;
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
 }
@@ -1088,19 +967,11 @@ label.su-h3 {
   isolation: isolate;
 }
 
-.su-dest__ridges {
-  position: absolute;
-  inset: auto 0 0 0;
-  width: 100%;
-  height: 40%;
-  z-index: -1;
-}
-
 .su-dest__title {
   color: var(--on-hero);
   font-size: var(--text-title);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-title);
 }
@@ -1126,7 +997,7 @@ label.su-h3 {
 
 .su-dest__facts b {
   color: var(--on-hero);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .su-dest__wait {
@@ -1184,7 +1055,7 @@ label.su-h3 {
 
 .su-section__title {
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--lh-snug);
   letter-spacing: var(--track-title);
   color: var(--ink);

@@ -70,7 +70,7 @@
   padding: 0 4px;
   color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ast__op {

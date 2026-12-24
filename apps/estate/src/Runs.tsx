@@ -28,9 +28,9 @@ function Job({ info, props }: { info: RoleInfo; props: PlanProps }) {
           </a>
         </p>
       ) : (
-        <div className="es-chips">
+        <div className="chips">
           {info.who.map((id) => (
-            <label key={id} className="es-chip es-chip--who" data-checked={chosen === id}>
+            <label key={id} className="chip chip--who" data-checked={chosen === id}>
               <input type="radio" className="sr-only" name={info.role} checked={chosen === id} onChange={() => setPlan(update, { roles: { ...plan.roles, [info.role]: id } })} />
               <span>
                 {cap(name(id))}

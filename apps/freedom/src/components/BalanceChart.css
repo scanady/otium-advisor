@@ -18,7 +18,7 @@
 .bchart__reached text {
   fill: var(--ink);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* The plan's own path is blue, a worse market red, a better one green, the warning line amber. */

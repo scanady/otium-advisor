@@ -1,65 +1,63 @@
 /*
- * Kumiren: "Ridge Blue".
- * A destination you're heading toward: a navy navigation rail, a cool periwinkle ground, white widgets that each
- * do one job, and Summit's cobalt for the plan and the road. The destination is a blue sky with a gold horizon
- * over the ridges; apricot and rose carry wants and wishes. Numbers stay crisp and dark.
+ * Kumiren: "First light".
+ * Warm paper, ink navy and one dawn scene. Blue is kept for what you can press; the kinds of spending keep their own
+ * strong colours; amber is only a warning. The one full-colour thing on a screen is the sky you are heading toward:
+ * the same dawn, menu and parts in Kumiren and in Kumiren Estate.
  */
 
 :root {
   /* Ground and ink */
-  --bg: #e6e9f5;
+  --bg: #f6f3ec;
   --bg-glass: color-mix(in srgb, var(--bg) 92%, transparent);
   --surface: #ffffff;
-  --raised: #ffffff; /* the selected pill on a tab or segmented track, a knob */
+  --raised: #ffffff; /* the selected pill on a tab or segmented track */
   --field: #ffffff; /* input fill */
-  --ink: #111735;
-  --text: #2c3352;
-  --grey: #5c6386; /* 5.9:1 on white, 4.6:1 on wash-2 */
-  --grey-mid: #98a0bd; /* strokes and disabled only */
-  --placeholder: #5c6386; /* ≥4.6:1 on white and every wash */
-  --rule: #dfe3f1;
-  --line: #ccd2e6; /* field borders, hover borders, chart axis */
-  --line-strong: #b3bbd4; /* hover on a field, unchecked choice-card outline */
-  --wash: #eceffa; /* inner groups on a widget */
-  --wash-2: #e0e4f2; /* tracks and count chips; --grey on it 4.6:1 */
-  --track: #d9def0; /* slider rail */
-  --switch-off: #c5cbe0;
-  --scrollbar: #c9cfe2;
+  --ink: #17203a;
+  --text: #3a4258;
+  --grey: #5b6173;
+  --grey-mid: #9a968a; /* strokes and disabled only */
+  --placeholder: #5f6577;
+  --rule: #e9e4d9;
+  --line: #d5cdbd; /* field borders, hover borders, chart axis */
+  --line-strong: #8b8778; /* hover on a field, unchecked choice-card outline */
+  --wash: #f7f4ee; /* inner groups on a widget */
+  --wash-2: #ece7dc;
+  --track: #e4ded2; /* slider rail */
+  --switch-off: #c4bdae;
+  --scrollbar: #d5cdbd;
   --on-accent: #ffffff; /* text on a solid primary, green, red or violet fill */
-  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235c6386' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235b6173' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
 
   /* The navigation rail: navy in both themes, so the page's own colour starts where the content does */
-  --nav-bg: #141b4a;
+  --nav-bg: #161f3f;
   --nav-ink: #ffffff;
-  --nav-text: #c3cbef; /* 10:1 on nav-bg */
-  --nav-grey: #8a94c8; /* group labels: 5.6:1 on nav-bg, 4.7:1 on nav-card */
-  --nav-card: #1f2860; /* hover, the private card, a resting review card */
-  --nav-rule: #262f6a;
-  --nav-active: #2f5cf2; /* the current page: white on it 5.3:1 */
-  --nav-count: #ffb877; /* the Decide count: an invitation, warm, never red */
-  --nav-count-ink: #3a1d00;
+  --nav-text: #c9cfe4;
+  --nav-grey: #98a1c2;
+  --nav-card: #1f2a50; /* hover, the private card, a resting review card */
+  --nav-rule: #2a3560;
+  --nav-active: #2c3968;
+  --nav-count: #e8b47a; /* the Decide count: an invitation, warm, never red */
+  --nav-count-ink: #2b1d00;
   --nav-bad: #ff9ea2; /* a failed save, said on the rail */
-  --nav-focus: #8aa6ff; /* focus ring on the rail: 5.6:1 on nav-bg */
+  --nav-focus: #b0c0f7;
 
   /* The plan's colour */
-  --primary: #2452f1;
-  --primary-ink: #1a3db8;
-  --primary-soft: #e8edff;
-  --primary-soft-2: #dce4ff; /* blue tint a step stronger: tracks, chips */
-  --primary-wash: #f3f6ff; /* selected-card tint */
-  --band: linear-gradient(105deg, var(--surface) 45%, var(--primary-soft) 100%); /* a page's summary band: a widget warming to blue */
-  --primary-mid: #8aa3ff;
-  --primary-bright: #5aa5ff; /* the light end of a blue bar */
-  --primary-edge: rgb(36 82 241 / 0.18); /* hairline round a blue-tinted card */
-  --primary-edge-strong: rgb(36 82 241 / 0.35);
-  --focus: #2452f1; /* focus outlines */
-  --halo: rgb(36 82 241 / 0.16); /* soft ring round a focused field */
-  --halo-strong: rgb(36 82 241 / 0.3);
+  --primary: #2747c2;
+  --primary-ink: #2340ad;
+  --primary-soft: #e9edf9;
+  --primary-soft-2: #dbe2f6;
+  --primary-wash: #f6f7fc; /* selected-card tint */
+  --band: linear-gradient(105deg, var(--surface) 45%, #fbf1e1 100%); /* a page's summary band: a sheet with first light on its far side */
+  --primary-mid: #93a5e4;
+  --primary-bright: #6f8be0; /* the light end of a blue bar */
+  --primary-edge: rgb(39 71 194 / 0.18); /* hairline round a blue-tinted card */
+  --primary-edge-strong: rgb(39 71 194 / 0.35);
+  --focus: #2747c2; /* focus outlines */
+  --halo: rgb(39 71 194 / 0.16); /* soft ring round a focused field */
+  --halo-strong: rgb(39 71 194 / 0.3);
   --halo-bad: rgb(217 58 63 / 0.12);
-  --hero: linear-gradient(180deg, #102a9e 0%, #1c44d6 46%, #2f5cf2 72%, #6f86f0 90%, #f2b766 100%); /* white text stays ≥5:1 above the ridges */
-  --hero-text: linear-gradient(180deg, #102a9e 0%, #1c44d6 100%); /* the hero where words run to its foot: 90% white stays above 5:1 */
-  --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.4), transparent 68%);
-  --hero-ring: #ffd166; /* the funded arc: gold, the colour of the horizon */
+  --hero: linear-gradient(180deg, #141d45 0%, #26397d 100%); /* the sky before sunrise: 90% white on it stays ≥8:1. Scene.tsx draws the light and the hills */
+  --hero-ring: #f0c27e; /* the funded arc: gold, the colour of the horizon */
 
   /* Over the hero gradient (the same in every theme: the hero is always a saturated blue) */
   --on-hero: #ffffff;
@@ -69,62 +67,74 @@
   --hero-glass-strong: rgb(255 255 255 / 0.26);
   --hero-line: rgb(255 255 255 / 0.22); /* ring track, hairlines */
   --hero-btn: #ffffff; /* a white chip or button on the hero */
-  --hero-btn-ink: #1a3db8;
-  --hero-btn-hover: #eaf0ff;
+  --hero-btn-ink: #2340ad;
+  --hero-btn-hover: #eef1fa;
   --hero-good: #a4f3c8; /* light text for a better delta */
   --hero-bad: #ffc7c9;
   --hero-good-ink: #0b6b39; /* text on a --hero-btn chip */
   --hero-bad-ink: #b3262b;
   --hero-warn: #ffe3a3; /* amber chip fill */
   --hero-warn-ink: #7a4d00;
-  --hero-ridge-1: #3a5ee6;
-  --hero-ridge-2: #1d3fc4;
-  --hero-ridge-3: #132f9a;
+  --hero-hill-1: #7a7fa8; /* the furthest hill, palest in the mist */
+  --hero-hill-2: #5d6596;
+  --hero-hill-3: #444f83;
+  --hero-hill-4: #303c70;
+  --hero-hill-5: #20295a;
+  --hero-hill-6: #141b42;
+  --hero-sun: #ffd9a0;
+  --hero-dawn: #e2ad92;
+  --hero-dawn-far: #7c7ba8;
+  --hero-shade: #141d45; /* laid behind the words */
+  --core: var(--nav-bg); /* the one main object in a diagram */
+  --core-ink: #ffffff;
+  --knob: #ffffff; /* what you drag */
 
   /* Kinds of spending: same colour everywhere */
-  --tier-base: #0f2d6b;
-  --tier-need: #2452f1;
-  --tier-want: #f39a3d; /* apricot */
-  --tier-wish: #d6488f; /* rose */
-  --tier-tax: #98a0bd;
-  --tier-base-soft: #dfe3f1;
-  --tier-want-soft: #fde9d6;
-  --tier-wish-soft: #fbe2ee;
+  --tier-base: #27355f;
+  --tier-need: #4c6bc8;
+  --tier-want: #c97b1e;
+  --tier-wish: #a94f7c;
+  --tier-tax: #a5a194;
+  --tier-base-soft: #e6e6ea;
+  --tier-want-soft: #f8ebd9;
+  --tier-wish-soft: #f5e6ee;
   --tier-want-ink: var(--amber-ink); /* text on a soft fill */
-  --tier-wish-ink: #9b2c64; /* 5.9:1 on wish-soft */
-  --tier-wish-fill: #b8326f; /* wish chosen: --on-accent text on it 5.6:1 */
+  --tier-wish-ink: #87395f;
+  --tier-wish-fill: #a0456f;
+  --on-need: #ffffff; /* text on the need fill */
   --on-want: #2b1d00; /* text on the apricot fill */
 
   /* States */
-  --green: #0b7a40; /* 5.4:1 on white, 4.8:1 on green-soft */
-  --green-ink: #0b6b39;
-  --green-mid: #39b878;
-  --green-soft: #e4f6ec;
-  --green-fill: #0b7a40; /* solid button or badge, --on-accent text */
-  --green-fill-hover: #0b7f41;
-  --red: #c0292e; /* 5.8:1 on white, 5.1:1 on red-soft */
-  --red-ink: #b3262b;
-  --red-mid: #e5787c;
-  --red-line: #f3b7ba; /* the stripe in a shortfall hatch */
-  --red-soft: #fdecec;
-  --red-fill: #c0292e;
-  --amber: #9a5400; /* 5.8:1 on white, 5.2:1 on amber-soft */
-  --amber-ink: #7a4d00;
-  --amber-soft: #fff3d9;
-  --amber-wash: #fffaf0;
-  --amber-line: rgb(168 95 0 / 0.2);
-  --pink: #cf3a6c; /* white on it 4.7:1 */
-  --pink-soft: #fde7f0;
-  --pink-ink: #a3245b;
-  --violet-soft: #efe7fd; /* the estate attorney's avatar */
-  --violet-ink: #5b34b0;
-  --person-2: #6d45d9; /* the second person: violet, apart from rose wishes; white on it 6:1 */
-  --teal: #0e7490;
+  --green: #1b6e46;
+  --green-ink: #1b6e46;
+  --green-mid: #4fa67b;
+  --green-soft: #e5f1ea;
+  --green-fill: #1b6e46; /* solid button or badge, --on-accent text */
+  --green-fill-hover: #175f3c;
+  --red: #ad332c;
+  --red-ink: #ad332c;
+  --red-mid: #d98078;
+  --red-line: #ebbfba; /* the stripe in a shortfall hatch */
+  --red-soft: #f9e9e6;
+  --red-fill: #ad332c;
+  --amber: #8a4f00;
+  --amber-ink: #744300;
+  --amber-soft: #fbeecf;
+  --amber-wash: #fdf8ea;
+  --amber-line: rgb(138 79 0 / 0.2);
+  --pink: #a94f7c;
+  --pink-soft: #f5e6ee;
+  --pink-ink: #87395f;
+  --violet-soft: #ede8f3; /* the estate attorney's avatar */
+  --violet-ink: #5d4488;
+  --person-1: #3a5a78; /* the first person: slate, apart from the blue that means "press" */
+  --person-2: #7a4e86;
+  --teal: #2f7d74;
 
   /* Charts */
-  --chart-grid: #e9ecf6;
-  --chart-area-ink: rgb(17 23 53 / 0.05);
-  --readout-bg: #111735; /* the hover read-out is dark in both themes */
+  --chart-grid: #eee9df;
+  --chart-area-ink: rgb(23 32 58 / 0.05);
+  --readout-bg: #17203a; /* the hover read-out is dark in both themes */
   --readout-ink: #ffffff;
   --readout-text: #e8ecf4;
   --readout-dim: #a9b3c4;
@@ -137,6 +147,7 @@
   --print-rule: #bbbbbb;
 
   --sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Newsreader Variable", ui-serif, Georgia, serif; /* only for what the two of you wrote */
   --stretch-display: 112%; /* Mona's wider cut for headings and big figures; reading text stays at 100% */
 
   /* Scale with the reader's browser settings. Phones use a roomier reading scale below. */
@@ -145,42 +156,42 @@
   --text-sm: 0.875rem; /* buttons, field labels and sidebar navigation */
   --text-note: var(--text-sm); /* explanations and dense financial rows */
   --text-base: 0.9375rem; /* body and inputs */
-  --text-lg: 1rem; /* widget titles and small figures */
-  --text-title: 1.125rem; /* section headings and totals */
+  --text-lg: 1.0625rem; /* widget titles and small figures */
+  --text-title: 1.25rem; /* section headings and totals */
   --text-display-s: 1.5rem; /* secondary figures */
-  --text-page: 1.75rem; /* page titles */
-  --text-display-m: 1.875rem; /* headline figures */
-  --text-display-l: 2.5rem; /* the hero answer */
+  --text-page: 2rem; /* page titles */
+  --text-display-m: 2.125rem; /* headline figures */
+  --text-display-l: 3.5rem; /* the hero answer */
   --text-code: 1em; /* inline file names and paths */
-  --text-glyph: calc(var(--text-display-l) * 1.8); /* the decorative quotation mark, never read */
+  --text-glyph: calc(var(--text-display-m) * 2); /* the decorative quotation mark, never read */
   --lh-none: 1; /* a lone glyph or percentage in a ring */
   --lh-tight: 1.15; /* figures and page titles */
   --lh-snug: 1.3; /* labels, row names, short titles */
   --lh-body: 1.5; /* sentences */
-  --track-display: -0.02em; /* figures and titles from --text-display-s up */
+  --track-display: -0.012em; /* figures and titles from --text-display-s up */
   --track-title: -0.008em; /* headings and bold names below that */
   --track-normal: 0;
 
   /* Shape: six radii. Nothing else is rounded by a literal. */
   --radius-xs: 4px; /* swatches, keys, bars, slim pills */
-  --radius-sm: 10px; /* controls: buttons, inputs, segmented tracks, icon tiles */
-  --radius-md: 14px; /* a group inside a widget: wash, card, row */
-  --radius-lg: 18px; /* a widget, a hero, a sheet */
+  --radius-sm: 8px; /* controls: buttons, inputs, segmented tracks, icon tiles */
+  --radius-md: 10px; /* a group inside a widget: wash, card, row */
+  --radius-lg: 14px; /* a widget, a hero, a sheet */
   --radius-pill: 999px; /* tags, chips, pill tracks */
   --radius-round: 50%; /* avatars, dots, rings */
   --size-check: 18px; /* a checkbox: it keeps its size beside a long label */
-  --shadow: 0 1px 2px rgb(20 27 74 / 0.06), 0 10px 28px rgb(20 27 74 / 0.08); /* a widget */
-  --shadow-lift: 0 2px 4px rgb(20 27 74 / 0.07), 0 14px 32px rgb(20 27 74 / 0.12); /* a popover */
-  --shadow-hero: 0 18px 40px rgb(16 42 158 / 0.3);
-  --shadow-hero-sm: 0 8px 22px rgb(16 42 158 / 0.26);
-  --shadow-accent: 0 4px 12px rgb(0 0 0 / 0.28); /* the brand mark, the current page on the rail */
-  --shadow-btn: 0 1px 2px rgb(20 27 74 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
-  --shadow-xs: 0 1px 2px rgb(20 27 74 / 0.06); /* outline button */
-  --shadow-raised: 0 1px 3px rgb(20 27 74 / 0.14); /* the selected pill on a tab or segmented track */
-  --shadow-knob: 0 2px 6px rgb(20 27 74 / 0.22); /* slider thumb */
-  --shadow-knob-sm: 0 1px 3px rgb(20 27 74 / 0.24); /* switch knob, small thumb */
-  --shadow-sheet: 0 -6px 20px rgb(20 27 74 / 0.12); /* a bottom sheet */
-  --shadow-dock: 0 -10px 18px -14px rgb(20 27 74 / 0.2); /* a bar that sticks to the foot of a widget or the screen */
+  --shadow: 0 0 0 1px var(--rule), 0 1px 2px rgb(23 32 58 / 0.04); /* a sheet: a hairline, not a cloud */
+  --shadow-lift: 0 2px 4px rgb(23 32 58 / 0.07), 0 14px 32px rgb(23 32 58 / 0.12); /* a popover */
+  --shadow-hero: none;
+  --shadow-hero-sm: none;
+  --shadow-accent: none; /* the brand mark, the current page on the rail */
+  --shadow-btn: 0 1px 2px rgb(23 32 58 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --shadow-xs: 0 1px 2px rgb(23 32 58 / 0.06); /* outline button */
+  --shadow-raised: 0 1px 3px rgb(23 32 58 / 0.14); /* the selected pill on a tab or segmented track */
+  --shadow-knob: 0 2px 6px rgb(23 32 58 / 0.22); /* slider thumb */
+  --shadow-knob-sm: 0 1px 3px rgb(23 32 58 / 0.24); /* switch knob, small thumb */
+  --shadow-sheet: 0 -6px 20px rgb(23 32 58 / 0.12); /* a bottom sheet */
+  --shadow-dock: 0 -10px 18px -14px rgb(23 32 58 / 0.2); /* a bar that sticks to the foot of a widget or the screen */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --page-max: 1320px;
   --gutter: 16px;
@@ -204,7 +215,7 @@
     --text-base: 1rem;
     --text-note: var(--text-base);
     --text-lg: 1.125rem;
-    --text-title: 1.25rem;
+    --text-title: 1.3125rem;
     --text-display-s: 1.75rem;
     --text-display-m: 2.125rem;
     --gutter: 20px;
@@ -212,103 +223,113 @@
 }
 
 /*
- * Dark: Ridge Blue at night, not an inverted light. A deep navy ground, widgets one step lighter drawn with a
- * hairline instead of a shadow, wash groups one step lighter again; the rail is the darkest thing on the screen.
- * Text is ≥4.5:1 on every surface; tier and state colours are re-tuned for dark grounds (brighter fills, lighter
- * inks); the hero stays a blue sky with a gold horizon, deeper. Screen only: print stays ink on paper.
+ * Dark: the same room at night. A near-black ground with only a little blue in it, sheets one step lighter drawn with
+ * a hairline, groups one step lighter again; the rail is the darkest thing on the screen. Text is ≥4.5:1 on every
+ * surface; state and tier colours are brighter, their tints deep and barely coloured. Screen only: print stays ink on paper.
  */
 @media screen {
   :root[data-theme="dark"] {
-    --bg: #090d28;
-    --surface: #161e52; /* 1.22:1 off the ground: widgets stand clear of it */
-    --raised: #43509e; /* the selected pill: 1.5:1 off its track */
-    --field: #0f1640;
-    --ink: #f2f4ff; /* 14:1 on surface */
-    --text: #cbd2f2; /* 10.5:1 */
-    --grey: #a3acda; /* 7:1 on surface, 4.9:1 on wash-2 */
-    --grey-mid: #626c9e;
-    --placeholder: #8f99cb; /* 6:1 on field */
-    --rule: #2a3470;
-    --line: #39448a;
-    --line-strong: #4f5aa6;
-    --wash: #212a68; /* each step 1.2:1 off the one under it */
-    --wash-2: #2c3680;
-    --track: #36419a;
-    --switch-off: #46529a;
-    --scrollbar: #39448a;
+    --bg: #0f121b;
+    --surface: #181d2a;
+    --raised: #3f4960;
+    --field: #121622;
+    --ink: #f3f0e9;
+    --text: #cfd1d8;
+    --grey: #a0a5b5;
+    --grey-mid: #646c80;
+    --placeholder: #939aac;
+    --rule: #2a3142;
+    --line: #3a4358;
+    --line-strong: #6f788f;
+    --wash: #1f2534;
+    --wash-2: #2a3142;
+    --track: #323a4e;
+    --switch-off: #4a546b;
+    --scrollbar: #3a4358;
     --on-accent: #ffffff;
-    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a3acda' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a0a5b5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
 
-    --nav-bg: #05081c;
-    --nav-text: #c3cbef;
-    --nav-grey: #8a94c8; /* 6.8:1 on nav-bg */
-    --nav-card: #141b4a;
-    --nav-rule: #222b64;
-    --nav-active: #3b63f2;
+    --nav-bg: #0a0d15;
+    --nav-text: #c5c9d6;
+    --nav-grey: #8b92a6;
+    --nav-card: #181d2a;
+    --nav-rule: #232a3a;
+    --nav-active: #28355f;
 
-    --primary: #3b63f2; /* white on it 4.9:1; 3.3:1 against a widget */
-    --primary-ink: #a9bcff; /* 9:1 on surface */
-    --primary-soft: #243285; /* 1.4:1 off a widget, so a tinted header reads on it */
-    --primary-soft-2: #2e3e9a;
-    --primary-wash: #1b2560;
-    --primary-mid: #5a76e8;
-    --primary-bright: #6db3ff;
-    --primary-edge: rgb(130 160 255 / 0.28);
-    --primary-edge-strong: rgb(130 160 255 / 0.5);
-    --focus: #8aa6ff;
-    --halo: rgb(130 160 255 / 0.28);
-    --halo-strong: rgb(130 160 255 / 0.45);
+    --primary: #4163d6;
+    --primary-ink: #b0c0f7;
+    --primary-soft: #232d4b;
+    --primary-soft-2: #2c385c;
+    --primary-wash: #1c2336;
+    --primary-mid: #6f88dd;
+    --primary-bright: #8fa6ee;
+    --primary-edge: rgb(176 192 247 / 0.24);
+    --primary-edge-strong: rgb(176 192 247 / 0.45);
+    --focus: #b0c0f7;
+    --halo: rgb(176 192 247 / 0.24);
+    --halo-strong: rgb(176 192 247 / 0.4);
     --halo-bad: rgb(255 120 125 / 0.28);
-    --hero: linear-gradient(180deg, #0c1d6e 0%, #1532a8 55%, #2447c8 82%, #9c7a5e 100%);
-    --hero-text: linear-gradient(180deg, #0c1d6e 0%, #1532a8 100%);
-    --hero-glow: radial-gradient(circle, rgb(255 205 110 / 0.22), transparent 68%);
-    --hero-ridge-1: #22409e;
-    --hero-ridge-2: #172f86;
-    --hero-ridge-3: #0e1f5e;
+    --hero: linear-gradient(180deg, #10183a 0%, #1f2f69 100%);
+    --hero-hill-1: #5d6390; /* the furthest hill, palest in the mist */
+    --hero-hill-2: #474f80;
+    --hero-hill-3: #343e6e;
+    --hero-hill-4: #24305c;
+    --hero-hill-5: #182149;
+    --hero-hill-6: #0f1634;
+    --hero-sun: #e8b882;
+    --hero-dawn: #b98a7c;
+    --hero-dawn-far: #5f6090;
+    --hero-shade: #10183a; /* laid behind the words */
 
-    --tier-base: #a3b4e8;
-    --tier-need: #3b63f2;
-    --tier-want: #ffb066;
-    --tier-wish: #f27bb0;
-    --tier-tax: #6b7499;
-    --tier-base-soft: #2a3470;
-    --tier-want-soft: #4a3014;
-    --tier-wish-soft: #4a1d42;
-    --tier-wish-ink: #ffa6cc;
-    --tier-wish-fill: #c23a7a;
-    --green: #4cd08b; /* 8.4:1 on surface */
-    --green-ink: #7ae0ac;
-    --green-mid: #3fb97a;
-    --green-soft: #123225;
-    --green-fill: #0e7a43;
-    --green-fill-hover: #11894d;
-    --red: #ff8a8f; /* 7.2:1 on surface */
-    --red-ink: #ff9ea2;
-    --red-mid: #e5787c;
-    --red-line: #6a2f3a;
-    --red-soft: #3a1a24;
-    --red-fill: #cf3a40;
-    --amber: #f2b84a; /* 9.2:1 on surface */
-    --amber-ink: #f3c06a;
-    --amber-soft: #33260f;
-    --amber-wash: #261d0e;
-    --amber-line: rgb(242 184 74 / 0.28);
-    --pink-soft: #3a1a2c;
-    --pink-ink: #ff9cc2;
-    --violet-soft: #2c2152;
-    --violet-ink: #c9aeff;
-    --person-2: #7a55e8; /* white on it 4.9:1 */
-    --teal: #38bdd8;
+    --core: #3a4a86;
+    --knob: #f3f0e9;
+    --on-need: #0f121b;
 
-    --chart-grid: #202b45;
+    --tier-base: #c3cbe2;
+    --tier-need: #8ea2ea;
+    --tier-want: #e8a450;
+    --tier-wish: #d47fa8;
+    --tier-tax: #7a8194;
+    --tier-base-soft: #2a3142;
+    --tier-want-soft: #352a1b;
+    --tier-wish-soft: #36242e;
+    --tier-wish-ink: #eba9c6;
+    --tier-wish-fill: #a94873;
+    --green: #6cc795;
+    --green-ink: #8ad6ab;
+    --green-mid: #4fa67b;
+    --green-soft: #1b2f27;
+    --green-fill: #1f7a4e;
+    --green-fill-hover: #248a59;
+    --red: #f0908a;
+    --red-ink: #f3a29d;
+    --red-mid: #d98078;
+    --red-line: #63383a;
+    --red-soft: #352125;
+    --red-fill: #b8413a;
+    --amber: #eebb62;
+    --amber-ink: #f0c37a;
+    --amber-soft: #342b1c;
+    --amber-wash: #28231b;
+    --amber-line: rgb(238 187 98 / 0.28);
+    --pink-soft: #36242e;
+    --pink-ink: #eba9c6;
+    --violet-soft: #2d273b;
+    --violet-ink: #cbb9e6;
+    --person-2: #8d5f99;
+    --teal: #62b8ad;
+
+    --chart-grid: #262d3d;
     --chart-area-ink: rgb(255 255 255 / 0.06);
-    --readout-bg: #2a3858;
+    --readout-bg: #2a3142;
+    --band: linear-gradient(105deg, var(--surface) 45%, #2d2636 100%);
+    --person-1: #4a6f92;
 
     --shadow: 0 0 0 1px var(--rule);
     --shadow-lift: 0 0 0 1px var(--line), 0 14px 32px rgb(0 0 0 / 0.5);
-    --shadow-hero: 0 12px 32px rgb(0 0 0 / 0.45);
-    --shadow-hero-sm: 0 8px 22px rgb(0 0 0 / 0.4);
-    --shadow-accent: 0 4px 12px rgb(0 0 0 / 0.4);
+    --shadow-hero: none;
+    --shadow-hero-sm: none;
+    --shadow-accent: none;
     --shadow-btn: inset 0 1px 0 rgb(255 255 255 / 0.12);
     --shadow-xs: none;
     --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.45);
@@ -352,7 +373,7 @@ body {
   border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--surface);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -376,7 +397,7 @@ h2,
 h3,
 h4 {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: var(--track-title);
   text-wrap: balance;
 }
@@ -401,7 +422,7 @@ code {
 
 b,
 strong {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 

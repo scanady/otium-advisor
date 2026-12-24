@@ -10,11 +10,11 @@ function Side({ legend, hint, who, shares, options, name, onChange }: { legend: 
     <fieldset className="es-side">
       <legend>{legend}</legend>
       {hint && <p className="field__hint">{hint}</p>}
-      <div className="es-chips">
+      <div className="chips">
         {options.map((id) => {
           const on = who.includes(id);
           return (
-            <label key={id} className="es-chip" data-checked={on}>
+            <label key={id} className="chip" data-checked={on}>
               <input type="checkbox" className="sr-only" checked={on} onChange={() => onChange(on ? who.filter((x) => x !== id) : [...who, id], undefined)} />
               {name(id)}
             </label>

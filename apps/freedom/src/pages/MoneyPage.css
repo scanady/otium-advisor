@@ -13,18 +13,6 @@
   isolation: isolate;
 }
 
-.mn-hero::before {
-  content: "";
-  position: absolute;
-  top: -90px;
-  left: 38%;
-  width: 240px;
-  height: 240px;
-  border-radius: var(--radius-round);
-  background: var(--hero-glow);
-  z-index: -1;
-}
-
 .mn-hero__body {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -55,7 +43,7 @@
   white-space: normal;
   font-size: var(--text-display-l);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -65,9 +53,8 @@
   gap: 8px;
   align-content: center;
   padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--hero-glass);
-  backdrop-filter: blur(6px);
+  border: 1px solid var(--hero-line);
+  border-radius: var(--radius-md);
 }
 
 /* What a hero figure is made of: one row per part, its amount on the right. */
@@ -108,7 +95,7 @@
 .mn-hero__list b {
   flex: none;
   margin-left: auto;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -122,7 +109,7 @@
 .mn-hero__income b {
   font-size: var(--text-display-m);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -139,13 +126,13 @@
 
 .mn-hero__link {
   color: var(--on-hero);
-  font-weight: 700;
+  font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .mn-hero__cover b {
-  font-weight: 700;
+  font-weight: 650;
   color: var(--on-hero);
 }
 
@@ -197,7 +184,7 @@
 
 .mn-h3 {
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------ people */
@@ -260,7 +247,7 @@
 .mn-claimed b {
   font-size: var(--text-display-m);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
   color: var(--ink);
@@ -303,7 +290,7 @@
 
 .mn-bar__value {
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
   white-space: nowrap;
 }
@@ -334,7 +321,7 @@
 .mn-bar.is-pick .mn-bar__value,
 .mn-bar.is-pick .mn-bar__age {
   color: var(--primary-ink);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .mn-bar.is-pick .mn-bar__value {

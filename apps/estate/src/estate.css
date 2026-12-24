@@ -1,11 +1,12 @@
 /* Kumiren Estate: what this app adds to the shared look. */
 
-.es-app .es-foot {
-  margin-top: auto;
+/* The answer a page is for. */
+.es-band {
+  background: var(--band);
 }
 
-.es-app .nav a[aria-current="page"] .nav__count {
-  color: var(--hero-btn-ink);
+.es-app .es-foot {
+  margin-top: auto;
 }
 
 .es-stale {
@@ -126,49 +127,6 @@
   color: var(--ink);
 }
 
-.es-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.es-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--field);
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: 550;
-  gap: 5px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.es-chip:hover {
-  border-color: var(--primary);
-}
-
-/* What is chosen is outlined, never filled: a filled shape is a button. */
-.es-chip[data-checked="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
-  color: var(--primary-ink);
-}
-
-.es-chip[data-checked="true"]::before {
-  content: "✓";
-  margin-right: 6px;
-}
-
-.es-chip:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .es-shares {
   display: grid;
   justify-items: start;
@@ -287,7 +245,7 @@
 
 .es-get__top .num {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .es-get--nobody .es-get__top b {
@@ -386,10 +344,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .es-chip {
-    min-height: 44px;
-  }
-
   .es-get__things li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 12px;
@@ -407,14 +361,6 @@
 
 /* ---- the plan: shared pieces */
 
-.es-app .nav-groups {
-  gap: 12px;
-}
-
-.es-app .nav a {
-  padding: 7px 12px;
-}
-
 .es-app .es-icon--group,
 .es-app .es-short,
 .es-app .es-phone-tabs {
@@ -424,6 +370,8 @@
 .es-app .es-agreed {
   order: 1;
   margin-left: auto;
+  color: var(--nav-text);
+  font-size: var(--text-xs);
 }
 
 .es-split {
@@ -441,7 +389,7 @@
   background: var(--primary-soft);
   color: var(--primary-ink);
   font-size: var(--text-caption);
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -475,15 +423,6 @@
   resize: vertical;
 }
 
-.es-chip[data-disabled="true"] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-a.es-chip {
-  text-decoration: none;
-}
-
 .es-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
@@ -495,30 +434,12 @@ a.es-chip {
   align-content: start;
   gap: 5px;
   padding: 13px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--field);
   font-size: var(--text-note);
-  cursor: pointer;
 }
 
 .es-choice b {
   font-size: var(--text-base);
   line-height: var(--lh-snug);
-}
-
-.es-choice:hover {
-  border-color: var(--primary);
-}
-
-.es-choice[data-checked="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 0 0 0 1px var(--primary);
-}
-
-.es-choice:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .es-choice__effect {
@@ -565,7 +486,7 @@ a.es-chip {
 .es-dl dd {
   margin: 0;
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .es-bullets {
@@ -604,22 +525,15 @@ p.es-callout {
 .es-verdict {
   display: grid;
   gap: 8px;
-  padding: 22px 24px 26px;
-  border-radius: var(--radius-lg);
-  background: var(--hero-text);
-  color: var(--on-hero-2);
 }
 
 .es-verdict h1 {
-  max-width: 34ch;
-  color: var(--on-hero);
-  font-size: var(--text-display-m);
-  line-height: var(--lh-tight);
+  max-width: 30ch;
   text-wrap: balance;
 }
 
 .es-verdict p {
-  max-width: 78ch;
+  max-width: 62ch;
 }
 
 .es-compare {
@@ -718,7 +632,7 @@ p.es-callout {
 .es-kinds tbody th {
   width: 30%;
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* ---- how it works */
@@ -768,7 +682,7 @@ a.es-box:hover {
 .es-box__amount {
   color: var(--ink);
   font-size: var(--text-title);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .es-box--outside {
@@ -781,42 +695,14 @@ a.es-box:hover {
 }
 
 .es-core .es-box {
-  background: var(--nav-bg);
-  border-color: var(--nav-rule);
-  color: var(--nav-text);
+  background: var(--core);
+  border-color: transparent;
+  color: var(--core-ink);
 }
 
 .es-core .es-box b,
 .es-core .es-box__amount {
-  color: var(--nav-ink);
-}
-
-.es-face {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-round);
-  background: var(--primary);
-  color: var(--on-accent);
-  font-weight: 700;
-}
-
-.es-face--1 {
-  background: var(--person-2);
-}
-
-.es-face--2 {
-  background: var(--pink);
-}
-
-.es-face--3 {
-  background: var(--teal);
-}
-
-.es-face--4 {
-  background: var(--readout-bg);
-  box-shadow: 0 0 0 1px var(--line-strong);
+  color: var(--core-ink);
 }
 
 /* ---- rows: what goes in, the terms, to do */
@@ -1006,17 +892,17 @@ a.es-box:hover {
   padding: 2px 0 18px;
 }
 
-.es-chip--who {
+.chip--who {
   min-height: 50px;
   padding: 6px 16px;
   border-radius: var(--radius-md);
 }
 
-.es-chip--who span {
+.chip--who span {
   display: grid;
 }
 
-.es-chip--who small {
+.chip--who small {
   font-size: var(--text-caption);
   font-weight: 450;
 }
@@ -1186,9 +1072,6 @@ a.es-box:hover {
   min-height: 24rem;
   padding: 16px 18px;
   field-sizing: content;
-  font-size: var(--text-lg);
-  font-weight: 400;
-  line-height: var(--lh-body);
 }
 
 .es-topic {
@@ -1210,12 +1093,12 @@ a.es-box:hover {
   gap: 5px;
   color: var(--green);
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-due {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-due[data-late="true"] {
@@ -1248,7 +1131,7 @@ a.es-box:hover {
   color: var(--ink);
   font: inherit;
   font-size: var(--text-title);
-  font-weight: 700;
+  font-weight: 650;
   text-align: left;
   cursor: pointer;
 }
@@ -1392,7 +1275,7 @@ a.es-box:hover {
 
 .es-entry[data-open="true"] .es-entry__label {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-entry__said {
@@ -1405,7 +1288,7 @@ a.es-box:hover {
 
 .es-entry__said b {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -1419,7 +1302,7 @@ a.es-box:hover {
   justify-self: end;
   color: var(--grey);
   font-size: var(--text-sm);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 /* Only what matters most asks for attention. */
@@ -1513,7 +1396,7 @@ a.es-box:hover {
 .es-start-list dd {
   margin: 0;
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -1535,6 +1418,7 @@ a.es-box:hover {
 
 .es-letter__print {
   display: none;
+  font-family: var(--serif);
   white-space: pre-wrap;
 }
 
@@ -1704,12 +1588,28 @@ a.es-box:hover {
 
 .es-place__head .num {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 650;
 }
 
-.es-place__why {
+.es-place__group + .es-place__group {
+  margin-top: 26px;
+}
+
+.es-place__kind {
+  padding: 10px 0;
+}
+
+.es-place__kind h2 {
+  font-size: var(--text-lg);
+}
+
+.es-place__kind p {
   max-width: 84ch;
-  margin: 4px 0 12px;
+  font-size: var(--text-note);
+}
+
+.es-place__row > b {
+  font-weight: 500;
 }
 
 .es-place__row {
@@ -1786,6 +1686,27 @@ a.es-box:hover {
     min-width: 44px;
   }
 
+  /* The tabs inside a page are a track of choices, so they never look like the row of pages above them. */
+  .es-app .page-tabs:not(.es-phone-tabs) {
+    gap: 2px;
+    padding: 3px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--wash-2);
+  }
+
+  .es-app .page-tabs:not(.es-phone-tabs) .page-tab {
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .es-app .page-tabs:not(.es-phone-tabs) .page-tab[aria-current="page"] {
+    background: var(--raised);
+    box-shadow: var(--shadow-raised);
+    color: var(--ink);
+  }
+
   /* A very long name wraps in its tab instead of running off the screen. */
   .es-app .page-tab {
     max-width: calc(100vw - 72px);
@@ -1813,7 +1734,7 @@ a.es-box:hover {
   margin: 0;
   color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-says .es-answer__words {
@@ -1850,7 +1771,7 @@ a.es-box:hover {
 
 .es-life-facts tbody td {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-life-facts tbody td + td {
@@ -1904,7 +1825,7 @@ a.es-box:hover {
 .es-terms__folds .es-stage__head {
   min-height: 48px;
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .es-terms__rest {
@@ -1932,6 +1853,6 @@ a.es-box:hover {
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: var(--surface);
     color: var(--ink);
-    font-weight: 650;
+    font-weight: 600;
   }
 }

@@ -130,7 +130,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
           <RadioCard key={l.mode} className="as-card as-card--legacy" checked={plan.legacy.mode === l.mode} onSelect={() => update((p) => ({ ...p, legacy: { ...p.legacy, mode: l.mode } }))}>
             <span className="as-card__top">
               <b className="as-card__title">{l.title}</b>
-              <span className="as-dot" aria-hidden />
+              <span className="choice__dot" aria-hidden />
             </span>
             <span className="as-card__text">{l.text}</span>
             {!blank && (

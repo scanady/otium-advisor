@@ -50,6 +50,7 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
             </label>
             <textarea
               id={`su-vision-${i}`}
+              className="own-words"
               ref={(el) => {
                 refs.current[i] = el;
               }}

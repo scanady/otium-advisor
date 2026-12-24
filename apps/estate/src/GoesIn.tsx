@@ -77,23 +77,22 @@ export function GoesIn(props: PlanProps) {
           </ul>
         </section>
       )}
-      {groups.map((g) => {
-        // Said once for the group when it is the same for everything in it.
-        const whys = new Set(g.things.map((t) => (trust ? placed(t).all[0].why : byWill(t))));
-        const shared = whys.size === 1 ? [...whys][0] : null;
-        return (
-          <section className="sec" key={g.label} aria-label={g.label}>
-            <div className="es-place__head">
-              <h2 className="sec__title">{g.things.length > 1 ? g.label : g.one}</h2>
-              {g.things.length > 1 && <span className="num">{estimate(total(g.things))}</span>}
-            </div>
-            {shared && <p className="es-place__why">{shared}</p>}
-            <div className="es-place" role="table" aria-label={g.label}>
-              <div className="es-place__row es-place__cols" role="row">
-                <span role="columnheader">What it is</span>
-                <span role="columnheader">Worth</span>
-                <span role="columnheader">Where it goes today</span>
-                {trust && <span role="columnheader">In your plan</span>}
+      <section className="sec es-place" role="table" aria-label={title}>
+        <div className="es-place__row es-place__cols" role="row">
+          <span role="columnheader">What it is</span>
+          <span role="columnheader">Worth today</span>
+          <span role="columnheader">Where it goes today</span>
+          {trust && <span role="columnheader">In your plan</span>}
+        </div>
+        {groups.map((g) => {
+          // Said once for the group when it is the same for everything in it.
+          const whys = new Set(g.things.map((t) => (trust ? placed(t).all[0].why : byWill(t))));
+          const shared = whys.size === 1 ? [...whys][0] : null;
+          return (
+            <div role="rowgroup" className="es-place__group" key={g.label} aria-label={g.label}>
+              <div className="es-place__kind">
+                <h2>{g.things.length > 1 ? g.label : g.one}</h2>
+                {shared && <p>{shared}</p>}
               </div>
               {g.things.map((t) => {
                 const { all, now } = placed(t);
@@ -134,9 +133,9 @@ export function GoesIn(props: PlanProps) {
                 );
               })}
             </div>
-          </section>
-        );
-      })}
+          );
+        })}
+      </section>
       <NextPage {...props} from="in">
         <a className="link" href="#/things">
           Add or change what you own

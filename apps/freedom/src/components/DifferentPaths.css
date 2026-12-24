@@ -70,7 +70,7 @@
   gap: 6px;
   margin: 0;
   font-size: var(--text-caption);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -79,7 +79,7 @@
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--amber-soft);
-  color: var(--amber-ink);
+  color: var(--ink);
   font-size: var(--text-base);
   line-height: var(--lh-body);
 }

@@ -1,4 +1,6 @@
 import "@fontsource-variable/mona-sans/standard.css";
+import "@fontsource-variable/newsreader/wght.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
 // The look every Kumiren app shares, then this one's own.
 import "@kumiren/ui/theme.css";
 import "@kumiren/ui/controls.css";

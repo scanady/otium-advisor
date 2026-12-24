@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@kumiren/engine": "*",
     "@kumiren/local-server": "*",
     "@kumiren/ui": "*",

@@ -1,4 +1,6 @@
 import "@fontsource-variable/mona-sans/standard.css";
+import "@fontsource-variable/newsreader/wght.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
 // Tokens and controls first, then the shell, so page stylesheets (imported by the pages) can refine them.
 import "@kumiren/ui/theme.css";
 import "@kumiren/ui/controls.css";

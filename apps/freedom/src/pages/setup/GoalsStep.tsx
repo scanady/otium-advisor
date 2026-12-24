@@ -146,7 +146,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
             <button key={t.label} type="button" role="checkbox" aria-checked={byTemplate.has(t.label)} className="su-pick" onClick={() => toggle(t)}>
               <Icon size={16} strokeWidth={1.75} aria-hidden />
               <span className="su-pick__label">{t.label}</span>
-              <i className="su-dot" aria-hidden />
+              <i className="choice__dot" aria-hidden />
             </button>
           );
         })}

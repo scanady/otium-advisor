@@ -31,7 +31,7 @@ export function Letter(props: PlanProps) {
           <label className="es-letter__to" htmlFor="es-letter">
             To {people.length ? listed(people) : "our family"},
           </label>
-          <textarea id="es-letter" ref={box} className="text-input es-letter__box" rows={16} value={plan.letter} placeholder={"Begin anywhere. If the first line is hard, choose something to write about and we'll give you one to change."} onChange={(e) => setPlan(update, { letter: e.target.value })} />
+          <textarea id="es-letter" ref={box} className="text-input own-words es-letter__box" rows={16} value={plan.letter} placeholder={"Begin anywhere. If the first line is hard, choose something to write about and we'll give you one to change."} onChange={(e) => setPlan(update, { letter: e.target.value })} />
           <p className="es-letter__print">{plan.letter}</p>
           <p className="es-letter__from">{listed(s.people.map((p) => p.name))}</p>
           <div className="es-foot-row no-print">

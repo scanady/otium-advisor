@@ -429,10 +429,9 @@ export function App() {
   // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
   const live = plan && result && agenda ? { plan, result, agenda } : null;
   const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save, suggestions } : null;
-  // Where partners write separately, before the figures get involved, the summary strip waits.
   // A blank plan's own page says what it needs and offers the way to start: once is enough.
   const blankPage = plan !== null && isBlankPlan(plan) && (page === "advice" || page === "years" || page === "decide");
-  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !(page === "goals" && section === "words") && !blankPage;
+  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && !(page === "decide" && section === "explore") && !blankPage;
   const review = reviewNow;
   // A check-in with some steps done is resumed, not started: the sidebar card says so and how far it is.
   const checkinSteps = agenda?.checkin ?? [];

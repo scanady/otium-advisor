@@ -3,7 +3,7 @@ import { Fold } from "@kumiren/ui/Fold";
 import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
-import { pathMarkers, pathSeries } from "../components/DifferentPaths";
+import { DifferentPaths, pathMarkers, pathSeries } from "../components/DifferentPaths";
 import { Segmented } from "@kumiren/ui/fields";
 import { PageTabs } from "../components/PageTabs";
 import { PlanFlow } from "../components/PlanFlow";
@@ -45,10 +45,11 @@ const FILTER_OPTIONS: { value: Filter; label: string }[] = [
   { value: "events", label: "Event years" },
 ];
 
-/** The Years page's two views of the same years: the table, and the picture of it. */
+/** The Years page's views of the same years: the table, the picture of it, and what markets could do to it. */
 export const YEARS_TABS = [
   { id: "table", label: "Table", href: "#/years" },
   { id: "picture", label: "Picture" },
+  { id: "markets", label: "If things go differently" },
 ] as const;
 
 /** Dot colours name the same kinds of milestone in the legend and the rows. */
@@ -180,8 +181,8 @@ function Picture({ plan, result, today }: { plan: Plan; result: Result; today: D
   );
 }
 
-export function YearsPage({ plan, result, today, section }: PageProps) {
-  const tab: (typeof YEARS_TABS)[number]["id"] = section === "picture" ? "picture" : "table";
+export function YearsPage({ plan, result, today, section, advisor }: PageProps) {
+  const tab: (typeof YEARS_TABS)[number]["id"] = section === "picture" || section === "markets" ? section : "table";
   // What the money running out rests on is worked out in the background from the moment the page opens.
   useDrivers(plan, today);
   const [filter, setFilter] = useState<Filter>("all");
@@ -247,6 +248,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         <p>What happens in each year of the plan, and why. Amounts are in today's dollars unless a column says otherwise.</p>
       </header>
 
+      <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
+
       <section className="yr-hero" aria-label="Freedom and how long the money lasts">
         <div className="yr-hero__main">
           <span className="yr-hero__label">{begun ? "Freedom since" : "Freedom begins"}</span>
@@ -290,9 +293,22 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         )}
       </section>
 
-      <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
-
       {tab === "picture" && <Picture plan={plan} result={result} today={today} />}
+
+      {tab === "markets" &&
+        (hasPricedGoal(plan) ? (
+          <DifferentPaths plan={plan} movePlan={plan} result={result} advisor={advisor} today={today} />
+        ) : (
+          <section className="sec sec--start" aria-labelledby="yr-markets-empty">
+            <h2 className="sec__title" id="yr-markets-empty">
+              Nothing to test yet
+            </h2>
+            <p>Markets matter once the plan has a cost to cover. Give at least one goal an amount.</p>
+            <a className="btn" href="#/goals/goals">
+              Add a goal
+            </a>
+          </section>
+        ))}
 
       {tab === "table" && (
         <>

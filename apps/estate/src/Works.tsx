@@ -1,4 +1,5 @@
 import { isSigned } from "@kumiren/engine/estateAfter";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { DESIGN, heirWords, placeOf, termOf } from "@kumiren/engine/estateAdvice";
 import { live, livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
@@ -23,9 +24,7 @@ function BoxView({ title, face, amount, text, at, outside }: Box) {
   const inner: ReactNode = (
     <>
       {face && (
-        <span className={`es-face es-face--${face.tone % 5}`} aria-hidden>
-          {face.letter}
-        </span>
+        <Avatar index={face.tone % 5} name={face.letter} size={36} />
       )}
       <b>{title}</b>
       {amount !== undefined && <span className="es-box__amount num">{estimate(amount)}</span>}
