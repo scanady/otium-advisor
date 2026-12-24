@@ -10,6 +10,9 @@ Two people open these apps to see how close freedom is and what happens to the f
 | Ridge Blue, tidied | Familiar | Blue still means a button, a label, a person and a need at once |
 | A, First light: warm paper, ink navy, a dawn sky | Warm and personal; one memorable picture; blue is free to mean "press" | Could go beige on pages with no picture |
 | The two other directions shown on 2026-12-24 | Each clear in its own way | The household chose A |
+| Hero picture: Soft hills in mist, no sun (chosen) | Calm; nothing competes with the gold ring | Quieter than a sunrise |
+| Hero picture: Still water at sunrise | The most striking | Busy behind the words |
+| Hero picture: No landscape, one gold arc | The cleanest | The least personal |
 
 ## Chosen, and why
 A. The full-colour sky, the solid colours for needs, wants and wishes, and the big figures stay, so it doesn't fade to beige. Both apps share one menu, one scene and one set of parts, styled only in `packages/ui`. Your own words are set in a second typeface. Boxes inside boxes became rows, and every page runs title, tabs, summary, content.
@@ -38,13 +41,7 @@ Found by the household: in the preview, Estate's menu had no background and its 
 
 The household then found Overview overloaded. Considered: folding both sections shut (still two more things to pass), or moving them. Moved: "If things go differently" is a view on Year by year, with one line about a worse market left on Overview; what waits is only on Decide. To-dos already agreed stay, because they happen outside the app.
 
-The household didn't love the sharp mountains and chose soft hills:
-
-| Picture | For | Against |
-|---|---|---|
-| Soft hills in mist, no sun (chosen) | Calm; nothing competes with the gold ring | Quieter than a sunrise |
-| Still water at sunrise | The most striking | Busy behind the words |
-| No landscape, one gold arc | The cleanest | The least personal |
+The household didn't love the sharp mountains and chose soft hills from three, compared above.
 
 Measured behind every word on the picture, at three widths in light and dark: the first version fell to 2.3:1 at a middle width, so the panel is now darkened behind the words.
 
