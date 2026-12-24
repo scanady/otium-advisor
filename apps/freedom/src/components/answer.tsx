@@ -219,11 +219,13 @@ interface OutcomeProps {
   today?: Date;
   /** Announce changes: only where the person is trying things out (Explore), not on every keystroke in a form. */
   live?: boolean;
+  /** The core funded is already the page's headline: leave it out here. */
+  withoutCore?: boolean;
   children?: ReactNode;
 }
 
 /** The four answers in one row; used as the sticky bar and in What if. The first is the headline on your plan; the second is the chance across the markets. */
-export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, live, children }: OutcomeProps) {
+export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", today, live, withoutCore, children }: OutcomeProps) {
   const leadIndex = firstRetiree(plan.people);
   const lead = plan.people[leadIndex];
   const e = result.earliestFreedom;
@@ -242,6 +244,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
   const earliest = begun ? `Since ${monthLabel(retireMonth(lead))}` : e === null ? `Not before ${whose} 80` : monthLabel(e);
   return (
     <section className="outcome" aria-label={label} aria-live={live ? "polite" : undefined}>
+      {!withoutCore && (
       <div className="outcome__item">
         <span className="outcome__label">
           Core funded on your plan{" "}
@@ -258,6 +261,7 @@ export function OutcomeBar({ plan, result, baseline, label = "Plan outcome", tod
         )}
         {priced && baseline && <Delta value={(coverage - baseline.onPlan.coreCoverage) * 100} format={points} better="up" />}
       </div>
+      )}
       <div className="outcome__item" data-markets>
         <span className="outcome__label">
           Needs last to the end{" "}
