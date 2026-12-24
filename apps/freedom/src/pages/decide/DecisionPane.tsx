@@ -1,4 +1,4 @@
-import { ExternalLink, RotateCcw } from "lucide-react";
+import { ChevronRight, ExternalLink, RotateCcw } from "lucide-react";
 import { inSentence } from "../../decide/inSentence";
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { firstSentence, type AgendaItem } from "../../decide/agenda";
@@ -8,9 +8,9 @@ import { leaveClause } from "../../decisions/answer";
 import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
 import { VERDICT_LABEL } from "../../decide/review";
-import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural } from "@kumiren/engine/format";
+import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural, savingNeeded } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
-import { yearOfMonth, type Result } from "@kumiren/engine";
+import { freedomMonth, yearOfMonth, type Result } from "@kumiren/engine";
 import { barsSet, confirmedSaving, type DecisionMetrics, type Objective, type Plan } from "@kumiren/engine/plan";
 import { withMonthlySaving } from "../../decisions/helpers";
 import { Define } from "../../components/answer";
@@ -68,6 +68,8 @@ const SHOWN_CHANGES = 6;
 /** The columns options are compared in. The last is the date, or what heirs get where every option has the same date. */
 const COLUMNS = ["Core funded", "Needs last to the end", "Freedom date"] as const;
 const HEIRS = "Left for heirs";
+/** The freedom date's own columns: what tells its options apart, first. */
+const DATE_COLUMNS = ["Freedom date", "Saving a month", "Core funded", "Needs last to the end"] as const;
 
 /** One cell: what the option does there, in goals, with what it changes against the option being weighed. */
 function PriceCell({ label, cell, markets, children }: { label: string; cell: Cell; markets?: boolean; children?: ReactNode }) {
@@ -105,8 +107,28 @@ function CapField({ start, now, onSet, ask }: { /** What is saved today. */ now:
 }
 
 /** The three figures options are compared on: the plan as it stands is a row of its own to read them against. What lies behind them opens with the row. */
-function Figures({ m, objective, others, heirs }: { m: DecisionMetrics; objective: Objective; /** When the rest of you stop, if later than the first. */ others?: string | null; /** Every option has the same date: show what tells them apart. */ heirs?: boolean }) {
+function Figures({ m, objective, others, heirs, date }: { m: DecisionMetrics; objective: Objective; /** The freedom date is what is being decided: its options differ in date and saving, so those come first. */ date?: { plan: Plan; option: Plan }; /** When the rest of you stop, if later than the first. */ others?: string | null; /** Every option has the same date: show what tells them apart. */ heirs?: boolean }) {
   const w = m.worse;
+  if (date) {
+    const months = m.freedom - freedomMonth(date.plan);
+    const saves = date.option.savings.monthlyContribution;
+    const more = saves - date.plan.savings.monthlyContribution;
+    return (
+      <span className="gd-opt__figs gd-opt__figs--date">
+        <PriceCell label={DATE_COLUMNS[0]} cell={{ text: monthLabel(m.freedom), tone: "plain" }}>
+          {months !== 0 && <small>{duration(Math.abs(months))} {months > 0 ? "later" : "sooner"}</small>}
+          {others && <small>{others.replace(/ (?=[A-Z][a-z]{2} \d{4})/g, " stops ")}</small>}
+        </PriceCell>
+        <PriceCell label={DATE_COLUMNS[1]} cell={{ text: estimate(saves), tone: "plain" }}>
+          {Math.abs(more) >= 1 && <small>{estimate(Math.abs(more))} {more > 0 ? "more" : "less"}</small>}
+        </PriceCell>
+        <PriceCell label={DATE_COLUMNS[2]} cell={{ text: coreFunded(m) ? "✓ in full" : `✗ ${fundedPercent(m.coreOnPlan)}`, tone: coreFunded(m) ? "good" : "plain" }} />
+        <PriceCell label={DATE_COLUMNS[3]} cell={needsCell(m, objective)} markets>
+          {!w.needs && <small>{worseShort(w)}</small>}
+        </PriceCell>
+      </span>
+    );
+  }
   return (
     <span className="gd-opt__figs">
       <PriceCell label={COLUMNS[0]} cell={{ text: coreFunded(m) ? "✓ in full" : `✗ ${fundedPercent(m.coreOnPlan)}`, tone: coreFunded(m) ? "good" : "plain" }}>
@@ -185,7 +207,7 @@ function stoodThen(reason: string): { core: string; needs: string } | null {
 }
 
 /** Where the options will be, while their figures are worked out: the three figure columns in place, so nothing moves when they land. */
-function OptionsWait({ count }: { count: number }) {
+function OptionsWait({ count, columns }: { count: number; columns: readonly string[] }) {
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
@@ -195,8 +217,8 @@ function OptionsWait({ count }: { count: number }) {
             <span className="gd-wait gd-wait--title" />
             <span className="gd-wait" />
           </span>
-          <span className="gd-opt__figs">
-            {COLUMNS.map((c) => (
+          <span className={`gd-opt__figs${columns.length > 3 ? " gd-opt__figs--date" : ""}`}>
+            {columns.map((c) => (
               <span key={c} className="gd-opt__fig" data-label={c}>
                 <span className="gd-wait" />
               </span>
@@ -360,12 +382,32 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   // A suggestion that meets both bars, against a named rival: one sentence says that and how sure it is, so the reason isn't said twice.
   const sure =
     confidence && (confidence.kind === "close" || confidence.kind === "clear") && suggested?.metrics && meetsBars(suggested.metrics, plan.objective)
-      ? { ...confidence, label: `It meets both your bars, ${confidence.kind === "close" ? "but it's a close call" : "and it's a clear call"}`, text: confidence.text.replace(/^Equal on both bars\. /, "") }
+      ? { ...confidence, label: d.key === "freedom-date" ? `It's a ${confidence.kind} call` : `It meets both your bars, ${confidence.kind === "close" ? "but it's a close call" : "and it's a clear call"}`, text: confidence.text.replace(/^Equal on both bars\. /, "") }
       : confidence;
   const beside = [confidence?.runner, sooner?.option.id].filter((id): id is string => !!id);
   // The saving a suggestion rests on is the plan's own guess from your pay until one of you says it.
   const asked = evaluated.find((e) => e.option.id === (advice.recommended ?? shortfall?.compromise))?.option;
   const asksSaving = asked?.confirm && asked.apply && plan.objective.maxMonthlySavingAuto ? asked.apply(plan).savings.monthlyContribution : null;
+  // The first question about the date is whether the one they have can stay: its price is said on its own row.
+  const keepsCost = result.requiredMonthly !== null && result.requiredMonthly > plan.savings.monthlyContribution + 50 ? `Funding everything by then would take ${savingNeeded(result.requiredMonthly)} a month` : null;
+  // What the suggestion costs and what it buys, before how it compares.
+  const trade = (() => {
+    if (d.key !== "freedom-date" || !suggested?.metrics || !suggested.option.apply || suggested.option.current) return null;
+    const asks = asksOf(plan, suggested.option.apply(plan));
+    const m = suggested.metrics;
+    const was = base && Math.round(base.needsHold * 100) !== Math.round(m.needsHold * 100) ? `, ${m.needsHold > base.needsHold ? "up" : "down"} from ${chancePercent(base.needsHold)}` : "";
+    const later = othersStop(suggested.option.apply(plan));
+    const w = m.worse;
+    const cuts = w.cuts.filter((x) => x.id !== "@leave");
+    const leave = leaveClause(w);
+    return [
+      asks && `${asks}${later ? `. ${later.replace(/ (?=[A-Z][a-z]{2} \d{4})/g, " stops in ")}` : ""}.`,
+      `${coreFunded(m) ? "Everything in your core is funded" : `${fundedPercent(m.coreOnPlan)} of your core is funded`}, and needs last in ${chancePercent(m.needsHold)} of market runs${was}.`,
+      w.needs ? (cuts.length || leave ? `In a worse market needs still last, but ${[cuts.length ? `${listNames([...cuts].reverse(), 2)} are cut` : null, leave ? `you'd ${leave}` : null].filter(Boolean).join(" and ")}.` : "In a worse market nothing is cut.") : "In a worse market needs fall short.",
+    ].filter((x): x is string => !!x);
+  })();
+  const savingAsk = (n: number) => <CapField ask={`Could you save ${estimate(n)} a month? It's worked out from your pay, and is ${estimate(n - confirmedSaving(plan))} more than you've confirmed saving.`} start={n} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />;
+  const soonerCosts = sooner?.option.apply ? asksOf(plan, sooner.option.apply(plan), true)?.replace(/^./, (c) => c.toLowerCase()) : null;
   const { groups, hidden } = layoutOptions({ pool: showAll ? evaluated : evaluated.filter((e) => visible.includes(e)), advice, objective: plan.objective, picked, expanded: showMore, beside });
 
   const todos = record ? record.actions : [];
@@ -381,6 +423,9 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const stood = record ? stoodThen(record.reason) : null;
   const spots = blindSpots(d);
   const forPro = d.advisor !== "you" || !!item.asked;
+  const dated = d.key === "freedom-date";
+  const columns: readonly string[] = dated ? DATE_COLUMNS : COLUMNS;
+  const dateOf = (option: Plan) => (dated ? { plan, option } : undefined);
   const unasked = forPro ? item.questions.filter((_, i) => !checked[`${item.id}:${i}`]).length : 0;
   const pro = ADVISORS[item.asked ?? d.advisor].title.toLowerCase();
   const day = isoDay(today);
@@ -412,11 +457,11 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         </div>
       </header>
 
-      <p className="gd-finding">{d.why}</p>
+      <p className="gd-finding">{hopeless ? "No date you could reach pays for your needs." : d.why}</p>
 
       {waiting && item.bestAfter.length > 0 && (
         <p className="gd-after note">
-          You may want to settle this first:{" "}
+          {d.key === "freedom-date" ? "What each goal is shapes this answer:" : "You may want to settle this first:"}{" "}
           {item.bestAfter.map((b, i) => (
             <span key={b.id}>
               <a className="link" href={hrefOf(b.id)}>
@@ -520,37 +565,49 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         <>
           {shortfall && (
             <section className="gd-short" aria-label="Where this stands">
-              <p>
-                <b>{hopeless ? "No date you could reach pays for your needs." : "Nothing meets both bars without a bigger change."}</b>{" "}
-                {barsKnown ? "You asked for" : "Kumiren starts from"} the core funded on your plan, and needs lasting to the end in at least {chancePercent(shortfall.bar)} of market runs.
-              </p>
-              <p className="note">
-                {hopeless ? (
-                  <>
-                    What could change that:{" "}
-                    {plan.assets.some((a) => a.kind === "home") && (
-                      <>
-                        <a className="link" href={hrefOf("home")}>
-                          Stay or downsize
+              {hopeless ? (
+                <>
+                  <p>{d.why}</p>
+                  <p>
+                    <b>What could change that</b>
+                  </p>
+                  <ul className="gd-ways">
+                    {plan.assets.some((x) => x.kind === "home") && (
+                      <li>
+                        <a href={hrefOf("home")}>
+                          <b>Stay or downsize</b>
+                          <small>A less costly home lowers what you need and frees money.</small>
+                          <ChevronRight size={16} aria-hidden />
                         </a>
-                        , or{" "}
-                      </>
+                      </li>
                     )}
-                    <a className="link" href="#/goals">
-                      what your needs cost
-                    </a>
-                    .{" "}
-                  </>
-                ) : shortfall.compromise ? "The best compromise below improves things, but doesn't meet both. " : ""}
-                {!barsKnown && (
-                  <>
-                    Those bars are a starting point.{" "}
-                    <button type="button" className="link" onClick={onMatters}>
-                      Set your own
-                    </button>
-                  </>
-                )}
-              </p>
+                    <li>
+                      <a href="#/goals">
+                        <b>What your needs cost</b>
+                        <small>Look at each one: needs are never cut, so what counts as one matters most.</small>
+                        <ChevronRight size={16} aria-hidden />
+                      </a>
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <p>
+                  <b>Nothing meets both bars without a bigger change.</b> {barsKnown ? "You asked for" : "Kumiren starts from"} the core funded on your plan, and needs lasting to the end in at least {chancePercent(shortfall.bar)} of market runs.
+                </p>
+              )}
+              {!hopeless && (shortfall.compromise || !barsKnown) && (
+                <p className="note">
+                  {shortfall.compromise ? "The best compromise below improves things, but doesn't meet both. " : ""}
+                  {!barsKnown && (
+                    <>
+                      Those bars are a starting point.{" "}
+                      <button type="button" className="link" onClick={onMatters}>
+                        Set your own
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
             </section>
           )}
           {!shortfall && (
@@ -561,34 +618,36 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 </p>
               </section>
             ) : (
-              <Suggestion sure={sure} action={sooner && (
+              <Suggestion sure={sooner ? null : sure} action={<>{sooner && (
                 <p className="gd-suggest__sure">
-                  Sooner is possible: {monthLabel(sooner.metrics!.freedom)}, {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} earlier, with "{sooner.option.lead ?? sooner.option.label}".
+                  {confidence?.kind === "close" && "It's a close call. "}You could stop {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} sooner, in {monthLabel(sooner.metrics!.freedom)}, with "{sooner.option.lead ?? sooner.option.label}"{soonerCosts ? `: ${soonerCosts}` : ""}.
                 </p>
-              )} rests={<RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>
-                <b>{recommendedLabel ? `We suggest: ${inSentence(recommendedLabel, plan)}` : "Our view"}</b>
-                {sure === confidence && <span>{reasonLead}</span>}
+              )}
+              {asksSaving !== null && savingAsk(asksSaving)}</>} rests={<RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>
+                <b>{!recommendedLabel ? "Our view" : dated && asksSaving !== null ? `If you can save ${estimate(asksSaving)} a month, we suggest ${inSentence(recommendedLabel.replace(/save \$[\d,.]+ a month, /i, ""), plan)}` : `We suggest: ${inSentence(recommendedLabel, plan)}`}</b>
+                {trade ? trade.map((x) => <span key={x}>{x}</span>) : sure === confidence && <span>{reasonLead}</span>}
               </Suggestion>
             )
           )}
           <fieldset className={`gd-options${d.priced ? "" : " gd-options--plain"}`}>
-            <legend className="gd-h">{!d.priced ? "Your choices" : record ? "Your choices, priced from the plan as it is now" : "Your choices, priced on your plan"}</legend>
+            <legend className="gd-h">{!d.priced ? "Your choices" : hopeless ? "What we tried, none of it enough" : record ? "Your choices, priced from the plan as it is now" : "Your choices, priced on your plan"}</legend>
             {d.priced && (
               <div className="gd-options__cols">
                 <i />
                 <i />
-                <span className="gd-opt__figs">
-                  {COLUMNS.map((c) => (
+                <span className={`gd-opt__figs${dated ? " gd-opt__figs--date" : ""}`}>
+                  {columns.map((c) => (
                     <span key={c}>
-                      {c === COLUMNS[2] && sameDate ? HEIRS : c}
+                      {!dated && c === COLUMNS[2] && sameDate ? HEIRS : c}
+                      {dated && c === DATE_COLUMNS[3] && ` (bar: ${chancePercent(plan.objective.needsHold)})`}
                       {c === COLUMNS[1] && <Define term="Needs last to the end">{DEFINITIONS.holds} {DEFINITIONS.worse}</Define>}
-                      {c === COLUMNS[2] && !sameDate && <Define term="Better market">{DEFINITIONS.better}</Define>}
+                      {!dated && c === COLUMNS[2] && !sameDate && <Define term="Better market">{DEFINITIONS.better}</Define>}
                     </span>
                   ))}
                 </span>
               </div>
             )}
-            {pending && <OptionsWait count={Math.min(d.options.length, SHOWN_OPTIONS) + (draftPlan ? 1 : 0)} />}
+            {pending && <OptionsWait count={Math.min(d.options.length, SHOWN_OPTIONS) + (draftPlan ? 1 : 0)} columns={columns} />}
             {!pending && draftOption && draftMetrics && (
               <div className={`gd-opt${picked === DRAFT ? " is-picked" : ""}`}>
                 <label className="gd-opt__row">
@@ -600,7 +659,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     </span>
                     <span className="gd-opt__asks">{asksOf(plan, draftPlan!) ?? draftOption.label}</span>
                   </span>
-                  <Figures m={draftMetrics} objective={plan.objective} others={othersStop(draftPlan!)} />
+                  <Figures m={draftMetrics} objective={plan.objective} others={othersStop(draftPlan!)} date={dateOf(draftPlan!)} />
                 </label>
                 {picked === DRAFT && <Opened option={draftOption} m={draftMetrics} changes={changes} />}
               </div>
@@ -608,10 +667,10 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             {!pending &&
               groups.map((g) => (
               <Fragment key={g.title ?? "options"}>
-                {g.title && <p className="gd-opts__sub">{g.title}</p>}
+                {g.title && !(hopeless && g === groups[0]) && <p className="gd-opts__sub">{g.title}</p>}
                 {g.rows.map(({ option: o, metrics }) => {
                   // One line under the title: what it asks of you, or, for the plan as it stands, what that is.
-                  const asks = o.lead ? (o.apply && !o.current ? (asksOf(plan, o.apply(plan)) ?? o.label) : o.label) : o.detail;
+                  const asks = dated ? (o.current ? keepsCost : o.apply ? asksOf(plan, o.apply(plan), true) : null) : o.lead ? (o.apply && !o.current ? (asksOf(plan, o.apply(plan)) ?? o.label) : o.label) : o.detail;
                   const on = picked === o.id;
                   return (
                     <div key={o.id} className={`gd-opt${on ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>
@@ -628,11 +687,11 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                           {!showAll && foldedInto.has(o.id) && <span className="note">Comes out the same on every figure: {foldedInto.get(o.id)!.join(", ")}.</span>}
                           {o.ruledOut && <span className="note gd-opt__out">{o.ruledOut}</span>}
                         </span>
-                        {d.priced && metrics && <Figures m={metrics} objective={plan.objective} heirs={sameDate} others={othersStop(o.apply?.(plan) ?? plan)} />}
+                        {d.priced && metrics && <Figures m={metrics} objective={plan.objective} heirs={sameDate} others={othersStop(o.apply?.(plan) ?? plan)} date={dateOf(o.apply?.(plan) ?? plan)} />}
                       </label>
                       {on && (
                         <Opened option={asksSaving !== null && asked?.id === o.id ? { ...o, confirm: undefined } : o} m={d.priced ? metrics : null} changes={changes} tax={d.advisor === "tax"}>
-                          {asksSaving !== null && asked?.id === o.id && <CapField ask={`Could you save ${estimate(asksSaving)} a month? It's worked out from your pay, and is ${estimate(asksSaving - confirmedSaving(plan))} more than you've confirmed saving.`} start={asksSaving} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
+                          {asksSaving !== null && shortfall && asked?.id === o.id && savingAsk(asksSaving)}
                           {o.needsCap && <CapField start={Math.round(plan.savings.monthlyContribution)} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />}
                         </Opened>
                       )}
@@ -646,7 +705,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 {showMore ? "Show fewer" : `Show ${hidden} more`}
               </button>
             )}
-            {spec && (
+            {spec && !hopeless && (
               <div className={`gd-opt gd-opt--between${onBetween ? " is-picked" : ""}`} data-settling={settling ? "" : undefined}>
                 <label className="gd-opt__pick">
                   <input type="radio" name={`gd-${d.key}`} value={BETWEEN} checked={onBetween} onChange={() => setChoice(BETWEEN)} />
@@ -657,7 +716,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     <span className="gd-opt__asks">{onBetween ? spec.label(dial) : "Stop anywhere between the options above, and see what the plan does."}</span>
                   </span>
                 </label>
-                {onBetween && betweenMetrics && <Figures m={betweenMetrics} objective={plan.objective} heirs={sameDate} others={draft ? othersStop(draft) : null} />}
+                {onBetween && betweenMetrics && <Figures m={betweenMetrics} objective={plan.objective} heirs={sameDate} others={draft ? othersStop(draft) : null} date={draft ? dateOf(draft) : undefined} />}
                 {onBetween && <div className="gd-dials">{spec.controls(dial, (patch) => setDial((v) => ({ ...v, ...patch })))}</div>}
               </div>
             )}
@@ -670,15 +729,16 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
           {onBetween && settling && <p className="note">Working out the market runs for this point…</p>}
 
           {(reasonRest || pickedOption?.basis || confidence?.flip || spots.length > 0 || unasked > 0 || hasDetails || tryable) && (
-            <Behind open={item.state === "asked"}>
+            <Behind title={advice.recommended ? undefined : "Behind these figures"} open={item.state === "asked"}>
               {pickedOption?.basis && (
                 <BehindPart title="Where your choice's figures come from">
                   <p className="note">{pickedOption.basis}</p>
                 </BehindPart>
               )}
-              {reasonRest && (
+              {(reasonRest || (sooner && sure)) && (
                 <BehindPart title="Why this one">
-                  <p className="note">{reasonRest}</p>
+                  {sooner && sure && <p className="note">{sure.text}</p>}
+                  {reasonRest && <p className="note">{reasonRest}</p>}
                 </BehindPart>
               )}
               {confidence?.flip && (
@@ -734,13 +794,14 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         signing={open}
         agreed={agreed}
         agreeDisabled={pending}
+        ticking={pending || !!pickedOption}
         onAgree={(a) => keepDraft({ agreed: a, agreedTo: pickedOption?.label ?? null })}
         note={note}
         onNote={setNote}
         choosing={pickedOption?.label ?? null}
         decideLabel={pickedOption ? `Decide: ${inSentence(pickedOption.label, plan)}` : "Decide"}
         canDecide={!pending && !settling && allAgree && !!pickedOption}
-        hint={pending ? "Working out the figures. You can decide once they're in." : !pickedOption ? "Pick an option to record." : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
+        hint={pending ? "Working out the figures. You can decide once they're in." : !pickedOption ? (hopeless ? "Start with what could change it." : "Pick an option to record.") : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
         onDecide={decide}
         more={
           record && status.revisit.length > 0 && current ? (

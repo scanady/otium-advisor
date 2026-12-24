@@ -183,7 +183,7 @@ export function solveSpending(ctx: DecisionContext): Spending {
       const pays = Math.min(cost, income + funded * Math.max(0, cost - income));
       const saves = plan.objective.maxMonthlySavingAuto ? estimate(top) : money(top);
       needs =
-        `Built-in costs and needs alone come to about ${estimate(cost)} a year. Even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month, your plan could pay only about ${estimate(pays)} of that. ` +
+        `Built-in costs and needs alone come to about ${estimate(cost)} a year. Even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month, your plan could pay only about ${estimate(pays)} of that, ${estimate(Math.round(cost / 100) * 100 - Math.round(pays / 100) * 100)} a year short. ` +
         `Spending less on wants can't close that, and needs are never cut.`;
     }
   }
@@ -392,15 +392,15 @@ function decide(ctx: DecisionContext): Decision[] {
   // Said in the household's terms before the figures, and what an option asks for beyond the saving anyone has seen.
   const shiftNow = r.earliestFreedom === null ? 0 : r.earliestFreedom - t.freedom;
   const leads: Record<string, string> = {
-    date: shiftNow < 0 ? "Stop sooner and fund everything at today's saving" : "Work longer to fund everything at today's saving",
-    saving: "Save more to keep your date",
-    stretch: "Save as much as you can and move the date",
+    date: shiftNow < 0 ? "Stop sooner" : "Work longer",
+    saving: "Save more, keep your date",
+    stretch: "Save more and work longer",
     "safe-date": "Work longer to meet both bars",
     "safe-saving": "Save more to keep your date and meet both bars",
     "safe-trim": "Spend less on every goal to keep your date",
-    "trim-wants": "Spend less on wants to keep your date",
-    "leave-wants": "Leave out the wants to keep your date",
-    "trim-stretch": "Spend less on wants, save more, and move the date",
+    "trim-wants": "Trim wants, keep your date",
+    "leave-wants": "Leave out the wants, keep your date",
+    "trim-stretch": "Trim wants, save more, work longer",
     "to-70": couple ? "Work until the first of you is 70" : "Work until 70",
     later: "Work one more year",
   };
@@ -430,7 +430,7 @@ function decide(ctx: DecisionContext): Decision[] {
     why:
       (spend?.needs ? `${spend.needs} ` : "") +
       (wantsNote ? `${wantsNote} ` : "") +
-      (r.gap > 0
+      (spend?.needs ? "" : r.gap > 0
         ? `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${estimate(r.requirement.nestEgg)}.`
         : `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${estimate(-r.gap)} more than everything you want takes. You have room to choose.`),
     advisor: "you",

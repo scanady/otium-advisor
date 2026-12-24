@@ -8,7 +8,7 @@ import { dateText } from "./shared";
 const monthYear = (iso: string) => dateMonth(new Date(iso));
 
 /** The small second line under a title: what is worth knowing about it before opening it. */
-function meta(i: AgendaItem): string {
+function meta(i: AgendaItem, first: boolean): string {
   if (i.checkin) return i.state === "done" ? "Done" : "To do";
   if (i.state === "done") return "Done this session";
   if (i.state === "decided") {
@@ -20,14 +20,15 @@ function meta(i: AgendaItem): string {
   if (i.state === "revisit") return "Worth another look";
   if (i.state === "asked" && i.asked) return `With your ${ADVISORS[i.asked].title.toLowerCase()}`;
   if (i.state === "later") return "Not now";
-  if (i.bestAfter.length) return `Best after: ${i.bestAfter[0].title}`;
+  // What heads the list is there to be taken first: it doesn't send them further down it.
+  if (i.bestAfter.length && !first) return `Best after: ${i.bestAfter[0].title}`;
   if (i.kind === "figure") return "Quick: one click each";
   return i.who;
 }
 
 const MARK = { done: Check, decided: Check, revisit: RotateCcw, later: Clock, asked: UserRound, open: Circle } as const;
 
-function Row({ item, current, href }: { item: AgendaItem; current: boolean; href: string }) {
+function Row({ item, current, href, first }: { item: AgendaItem; current: boolean; href: string; first: boolean }) {
   const Mark = MARK[item.state];
   return (
     <li>
@@ -37,7 +38,7 @@ function Row({ item, current, href }: { item: AgendaItem; current: boolean; href
         </span>
         <span className="gd-row__body">
           <b>{item.title}</b>
-          <small>{meta(item)}</small>
+          <small>{meta(item, first)}</small>
         </span>
         <ChevronRight className="gd-row__go" size={15} aria-hidden />
       </a>
@@ -87,7 +88,7 @@ export function Agenda({
   const [later, setLater] = useState(false);
   const [now, setNow] = useState(false);
   const [decided, setDecided] = useState(false);
-  const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} />;
+  const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} first={i.id === agenda.first?.id} />;
   const holds = (list: AgendaItem[]) => currentId !== null && list.some((i) => i.id === currentId);
   const todos = agenda.decided.reduce((n, i) => n + i.todos, 0);
 

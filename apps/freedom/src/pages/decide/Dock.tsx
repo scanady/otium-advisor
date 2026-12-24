@@ -16,6 +16,8 @@ interface Props {
   agreed: boolean[];
   /** The ticks wait while the figures they agree to are still being worked out. */
   agreeDisabled?: boolean;
+  /** There is a choice to agree to: without one, nobody is offered a tick. */
+  ticking?: boolean;
   onAgree: (agreed: boolean[]) => void;
   note: string;
   onNote: (note: string) => void;
@@ -83,6 +85,7 @@ export function Dock({
   signing,
   agreed,
   agreeDisabled,
+  ticking = true,
   onAgree,
   note,
   onNote,
@@ -133,7 +136,7 @@ export function Dock({
               Your choice: <b>{choosing}</b>
             </p>
           )}
-          {!phone && ticks}
+          {!phone && ticking && ticks}
           {(noting || note) && (
             <input
               type="text"
@@ -157,7 +160,7 @@ export function Dock({
                 Your choice: <b>{choosing}</b>
               </p>
             )}
-            {phone && ticks}
+            {phone && ticking && ticks}
             {more}
             {/* Why it can't be pressed yet is the button's own words ("Each of you ticks…"): one thing to read, not two. */}
             <button
