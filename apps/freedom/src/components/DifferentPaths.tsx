@@ -1,23 +1,24 @@
 import { ChevronRight } from "lucide-react";
 import { useMemo } from "react";
 import { yearOfMonth, type Result } from "@kumiren/engine";
-import { chancePercent } from "@kumiren/engine/format";
+import { chancePercent, estimate } from "@kumiren/engine/format";
 import { isGain, whatYouCanDo } from "../decisions";
-import { DEFINITIONS, marketPathText, pathRunsOut, planPathText, planRunsOut, planShortYear, warningSentence, worseCuts } from "../narrative";
-import type { Plan } from "@kumiren/engine/plan";
+import { balanceChartSays, DEFINITIONS, marketPathText, pathRunsOut, planPathText, planRunsOut, planShortYear, warningSentence, worseCuts } from "../narrative";
+import { nameOf } from "@kumiren/engine/people";
+import { hasPricedGoal, type Plan } from "@kumiren/engine/plan";
 import { hrefTo } from "../routes";
 import type { AdvisorState } from "../useAdvisor";
 import { Define } from "./answer";
-import { BalanceChart, type ChartMarker, type ChartSeries } from "./BalanceChart";
+import { axisTop, BalanceChart, type ChartMarker, type ChartSeries } from "./BalanceChart";
 import { MarketTable } from "./MarketTable";
 import "./DifferentPaths.css";
 
 const nonNegative = (xs: number[]) => xs.map((v) => Math.max(0, v));
 
-/** Your plan, a worse market and a better market year by year, and the warning line: the curves both charts draw. Empty of markets until they have run. */
-export function pathSeries(result: Result, planLabel = "Your plan"): ChartSeries[] {
+/** Your plan, a worse market and a better market year by year, and the warning line: Empty of markets until they have run. */
+function pathSeries(result: Result): ChartSeries[] {
   const m = result.odds.markets;
-  const series: ChartSeries[] = [{ id: "plan", label: planLabel, values: nonNegative(result.onPlan.path), kind: "line", tone: "blue" }];
+  const series: ChartSeries[] = [{ id: "plan", label: "Your plan", values: nonNegative(result.onPlan.path), kind: "line", tone: "blue" }];
   if (!m) return series;
   series.push(
     { id: "worse", label: "A worse market", values: nonNegative(m.worse.path), kind: "line", tone: "red" },
@@ -28,7 +29,7 @@ export function pathSeries(result: Result, planLabel = "Your plan"): ChartSeries
 }
 
 /** Where a worse market starts cutting, and the year you'd know. */
-export function pathMarkers(result: Result): ChartMarker[] {
+function pathMarkers(result: Result): ChartMarker[] {
   const cuts = worseCuts(result);
   const callout = result.odds.markets?.warning.callout;
   return [
@@ -50,6 +51,8 @@ const RUN_OUT_TAIL = 3;
  *
  * When the plan already runs short of built-in costs and needs, stress-testing is the wrong story: it says so first,
  * puts what you can do ahead of the chart, and crops the chart to the years that matter.
+ *
+ * This is the one chart of the nest egg over time: hovering a year gives everyone's age and what happens in it.
  */
 export function DifferentPaths({ plan, movePlan, result, advisor, today }: { plan: Plan; movePlan: Plan; result: Result; advisor: AdvisorState | null; today: Date }) {
   const m = result.odds.markets;
@@ -67,18 +70,40 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
     () => pathSeries(result).filter((s) => !short || s.id !== "warning").map((s) => ({ ...s, values: s.values.slice(0, keep) })),
     [result, short, keep],
   );
-  const markers = useMemo(
-    () => [{ year: freedomYear, label: "Freedom", tone: "ink" as const }, ...pathMarkers(result).filter((k) => !short || k.tone !== "amber")].filter((k) => k.year <= endYear),
-    [result, freedomYear, short, endYear],
-  );
+  const markers = useMemo<ChartMarker[]>(() => {
+    const out = planRunsOut(result);
+    return [
+      { year: freedomYear, label: "Freedom", tone: "ink" as const },
+      ...pathMarkers(result).filter((k) => !short || k.tone !== "amber"),
+      ...(out !== null ? [{ year: out, label: "Runs out", tone: "red" as const }] : []),
+    ].filter((k) => k.year <= endYear);
+  }, [result, freedomYear, short, endYear]);
+  const ages = useMemo(() => plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.slice(0, keep).map((y) => y.ages[i]) })), [plan.people, result.years, keep]);
+  const notes = useMemo(() => {
+    const by: Record<number, string[]> = {};
+    for (const y of result.onPlan.years) if (y.events.length) by[y.year] = y.events.map((e) => e.label);
+    return by;
+  }, [result]);
+  // The chart is the plan's: its path and a worse market, and a better one up to twice the plan's own peak. What would
+  // flatten them against the floor is said in words instead.
+  const { scaleTo, target, beyond } = useMemo(() => {
+    const peak = (id: string) => Math.max(0, ...((series.find((s) => s.id === id)?.values ?? []) as number[]));
+    const planPeak = peak("plan");
+    const top = Math.max(1, planPeak, peak("worse"), peak("warning"), Math.min(peak("better"), planPeak > 0 ? 2 * planPeak : Infinity));
+    const needed = hasPricedGoal(plan) ? result.requirement.nestEgg : null;
+    const fits = needed !== null && needed <= top * 1.6;
+    const scaleTo = fits ? Math.max(top, needed) : top;
+    const beyond: string[] = [];
+    if (peak("better") > axisTop(scaleTo)) beyond.push(`A better market reaches ${estimate(peak("better"))}, above the top of the chart.`);
+    if (needed !== null && !fits) beyond.push(`Freedom needs ${estimate(needed)} at the freedom date, above the top of the chart.`);
+    return { scaleTo, target: fits ? { year: freedomYear, value: needed, label: `Needed ${estimate(needed)}` } : undefined, beyond };
+  }, [plan, result, series, freedomYear]);
   const priced = advisor && !advisor.updating ? advisor.priced : null;
   const moves = useMemo(() => whatYouCanDo(movePlan, priced, today), [movePlan, priced, today]);
   // When the plan itself runs short, a move is good news only if it gains meaningfully: one that shifts a year says nothing worth green.
   const noneClose = short && !moves.some((mv) => isGain(mv.gain));
   const warning = warningSentence(result);
-  const says = m
-    ? `Nest egg year by year in today's dollars: your plan, a worse market and a better market${short ? "" : " and the warning line"}.`
-    : "Nest egg year by year in today's dollars, on your plan.";
+  const says = `${balanceChartSays(result)} ${worseCuts(result)?.line ?? ""}`.trim();
 
   const none = (
     <p className="note">
@@ -112,9 +137,25 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
     );
   const chart = (
     <div className="dp__chart" data-markets>
-      <BalanceChart years={years} series={series} markers={markers} height={short ? 240 : 300} ariaLabel={says} />
+      <BalanceChart
+        years={years}
+        series={series}
+        markers={markers}
+        target={target}
+        scaleTo={scaleTo}
+        reached={{ year: freedomYear, value: result.projectedAtFreedom, label: `${estimate(result.projectedAtFreedom)} at freedom` }}
+        ages={ages}
+        notes={notes}
+        height={short ? 240 : 300}
+        ariaLabel={says}
+      />
+      {beyond.map((line) => (
+        <p className="note" key={line}>
+          {line}
+        </p>
+      ))}
       <p className="note">
-        {short ? "Year-end nest egg in today's dollars." : "Year-end nest egg in today's dollars. The warning line is the balance a quarter of the market runs fall below that year."}
+        {short ? "Year-end nest egg in today's dollars." : "Year-end nest egg in today's dollars. The dashed warning line is the balance a quarter of the market runs fall below that year."}
       </p>
       {m && allOut && (
         <p className="dp__allout">
@@ -157,6 +198,9 @@ export function DifferentPaths({ plan, movePlan, result, advisor, today }: { pla
         </>
       ) : (
         <>
+          <p className="dp__answer" data-markets>
+            {worseCuts(result)?.line ?? "In a worse market, nothing is cut."}
+          </p>
           <p className="dp__intro">{INTRO}</p>
           {chart}
           <div className="dp__cols" data-markets>

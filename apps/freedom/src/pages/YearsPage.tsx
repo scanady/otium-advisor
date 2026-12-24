@@ -2,16 +2,15 @@ import { Fragment, useMemo, useState } from "react";
 import { Fold } from "@kumiren/ui/Fold";
 import { DefineFigure } from "../components/answer";
 import { AssetWarnings } from "../components/AssetsEditor";
-import { BalanceChart, ChartLegend, type ChartMarker, type ChartSeries } from "../components/BalanceChart";
-import { DifferentPaths, pathMarkers, pathSeries } from "../components/DifferentPaths";
+import { DifferentPaths } from "../components/DifferentPaths";
 import { Segmented } from "@kumiren/ui/fields";
 import { PageTabs } from "../components/PageTabs";
 import { PlanFlow } from "../components/PlanFlow";
-import { ageAt, firstRetiree, project, retireMonth, withContribution, yearOfMonth, type Month, type PlanEvent, type PlanYearRow, type Result } from "@kumiren/engine";
+import { firstRetiree, retireMonth, yearOfMonth, type PlanEvent, type PlanYearRow } from "@kumiren/engine";
 import { estimate, monthLabel, monthLabelLong, rate } from "@kumiren/engine/format";
-import { balanceChartSays, DEFINITIONS, planRunsOut, worseCuts, yearCommentary, named } from "../narrative";
+import { DEFINITIONS, planRunsOut, worseCuts, yearCommentary, named } from "../narrative";
 import { nameOf } from "@kumiren/engine/people";
-import { hasPricedGoal, isBlankPlan, type Plan } from "@kumiren/engine/plan";
+import { hasPricedGoal, isBlankPlan } from "@kumiren/engine/plan";
 import { useDrivers } from "../useDrivers";
 import type { PageProps } from "./types";
 import { PhoneFold } from "../components/PhoneFold";
@@ -45,11 +44,11 @@ const FILTER_OPTIONS: { value: Filter; label: string }[] = [
   { value: "events", label: "Event years" },
 ];
 
-/** The Years page's views of the same years: the table, the picture of it, and what markets could do to it. */
+/** The Years page's views of the same years: the table, the nest egg over time and what markets could do to it, and where the money goes. */
 export const YEARS_TABS = [
   { id: "table", label: "Table", href: "#/years" },
-  { id: "picture", label: "Picture" },
   { id: "markets", label: "If things go differently" },
+  { id: "flow", label: "Where the money goes" },
 ] as const;
 
 /** Dot colours name the same kinds of milestone in the legend and the rows. */
@@ -92,99 +91,26 @@ const groupOf = (row: PlanYearRow): Group => (row.phase === "saving" ? "saving" 
 const freedomBandText = (plan: PageProps["plan"], t: PageProps["result"]["timeline"]) =>
   t.freedom <= t.start ? `Freedom, since ${monthLabelLong(retireMonth(plan.people[firstRetiree(plan.people)]))}` : `Freedom from ${monthLabelLong(t.freedom)}`;
 
-/** The balance year by year, and where the money comes from and what it pays for: the table's years drawn. */
-function Picture({ plan, result, today }: { plan: Plan; result: Result; today: Date }) {
-  const required = result.requiredMonthly;
-  const freedomYear = yearOfMonth(result.timeline.freedom);
-  // The path with every goal funded is another projection, drawn once the picture is open.
-  const priced = hasPricedGoal(plan);
-  const funded = useMemo(
-    () => (priced && required !== null && required - plan.savings.monthlyContribution >= 1 ? project(withContribution(plan, required), { runs: 0, skipEarliest: true, today }) : null),
-    [plan, priced, required, today],
-  );
-  const chart = useMemo(() => {
-    const years = result.years.map((y) => y.year);
-    const series: ChartSeries[] = pathSeries(result);
-    const peakOf = (values: readonly number[] | undefined) => Math.max(0, ...(values ?? []));
-    const peak = (id: string) => peakOf(series.find((s) => s.id === id)?.values as number[] | undefined);
-    // The picture is the plan's: its path, a worse market and a better one up to twice the plan's own peak. What would
-    // flatten them against the floor (the nest egg needed, the path with every goal funded) is drawn only when it fits.
-    const planPeak = peak("plan");
-    let scaleTo = Math.max(1, planPeak, peak("worse"), peak("warning"), Math.min(peak("better"), planPeak > 0 ? 2 * planPeak : Infinity));
-    const fits = (v: number) => v <= scaleTo * 1.6;
-    const beyond: string[] = [];
-    if (peak("better") > scaleTo * 1.001) beyond.push(`A better market reaches ${estimate(peak("better"))}, above the top of the chart.`);
-    const needed = priced ? result.requirement.nestEgg : null;
-    const target = needed !== null && fits(needed) ? { year: freedomYear, value: needed, label: `Needed ${estimate(needed)}` } : undefined;
-    if (target) scaleTo = Math.max(scaleTo, target.value);
-    else if (needed !== null) beyond.push(`Freedom needs ${estimate(needed)} at the freedom date, above the top of the chart.`);
-    if (funded && required !== null && funded.years.length === years.length) {
-      const values = funded.years.map((y) => Math.max(0, y.endBalance));
-      const reach = peakOf(values);
-      if (fits(reach)) {
-        series.push({ id: "funded", label: `Every goal funded (${estimate(required)} a month)`, values, kind: "dashed", tone: "grey" });
-        scaleTo = Math.max(scaleTo, reach);
-      } else beyond.push(`Saving ${estimate(required)} a month to fund every goal would reach ${estimate(reach)}, above the top of the chart.`);
-    }
-    const markers: ChartMarker[] = [{ year: freedomYear, label: "Freedom", tone: "ink" }, ...pathMarkers(result)];
-    const out = planRunsOut(result);
-    if (out !== null) markers.push({ year: out, label: "Runs out", tone: "red" });
-    const notes: Record<number, string[]> = {};
-    for (const y of result.onPlan.years) if (y.events.length) notes[y.year] = y.events.map((e) => e.label);
-    const ages = plan.people.map((p, i) => ({ name: nameOf(p, i), ages: result.years.map((y) => y.ages[i]) }));
-    return { years, series, markers, notes, ages, scaleTo, target, beyond };
-  }, [result, funded, required, priced, plan.people, freedomYear]);
-  const says = `${balanceChartSays(result)} ${worseCuts(result)?.line ?? ""}`.trim();
-
+/** Nothing has a cost yet, so there is nothing to draw: what the view will hold, and the one way to start it. */
+function NoCosts({ children }: { children: string }) {
   return (
-    <>
-      <section className="sec" aria-labelledby="yr-chart">
-        <div className="sec__head">
-          <h2 className="sec__title" id="yr-chart">
-            Your nest egg over time
-          </h2>
-          <ChartLegend items={chart.series.map((s) => ({ label: s.label, kind: s.kind, tone: s.tone }))} />
-        </div>
-        <p className="yr-says">{says}</p>
-        <BalanceChart
-          years={chart.years}
-          series={chart.series}
-          markers={chart.markers}
-          target={chart.target}
-          scaleTo={chart.scaleTo}
-          reached={{ year: freedomYear, value: result.projectedAtFreedom, label: `${estimate(result.projectedAtFreedom)} at freedom` }}
-          ages={chart.ages}
-          notes={chart.notes}
-          height={300}
-          ariaLabel={says}
-        />
-        {chart.beyond.map((line) => (
-          <p className="note" key={line}>
-            {line}
-          </p>
-        ))}
-        <p className="note">Hover or use the arrow keys to read any year; the table has the same years, with the reason for each figure.</p>
-      </section>
-
-      {hasPricedGoal(plan) && (
-        <section className="sec" aria-labelledby="yr-flow">
-          <div className="sec__head">
-            <h2 className="sec__title" id="yr-flow">
-              How it all comes together
-            </h2>
-            <span className="sec__aside">The whole cost of freedom, before income pays its share</span>
-          </div>
-          <PlanFlow plan={plan} result={result} />
-        </section>
-      )}
-    </>
+    <section className="sec sec--start" aria-labelledby="yr-no-costs">
+      <h2 className="sec__title" id="yr-no-costs">
+        Nothing to show yet
+      </h2>
+      <p>{children}</p>
+      <a className="btn" href="#/goals/goals">
+        Add a goal
+      </a>
+    </section>
   );
 }
 
 export function YearsPage({ plan, result, today, section, advisor }: PageProps) {
-  const tab: (typeof YEARS_TABS)[number]["id"] = section === "picture" || section === "markets" ? section : "table";
+  const tab: (typeof YEARS_TABS)[number]["id"] = section === "markets" || section === "flow" ? section : "table";
   // What the money running out rests on is worked out in the background from the moment the page opens.
   useDrivers(plan, today);
+  const priced = hasPricedGoal(plan);
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState<Set<Column>>(() => new Set());
   const toggle = (c: Column, on: boolean) =>
@@ -215,12 +141,10 @@ export function YearsPage({ plan, result, today, section, advisor }: PageProps) 
     return { rows: kept, folded: listed.length - kept.length };
   }, [years, filter, cutYear, afterOut, outAt]);
 
-  const agesAt = (month: Month) => plan.people.map((p, i) => `${nameOf(p, i)} ${Math.floor(ageAt(p, month))}`).join(", ");
-  const begun = t.freedom <= t.start;
+  const out = planRunsOut(result);
   const freedomBand = freedomBandText(plan, t);
   // What the table leaves out, said by name: the rows are the plan with its cuts applied, like every other page.
   const leftOut = plan.goals.filter((g) => result.onPlan.leftOut.includes(g.id) && g.amount > 0).map((g) => g.name.trim() || "an unnamed goal");
-  const yearsFree = Math.max(0, lastYear - yearOfMonth(t.freedom) + 1);
 
   if (isBlankPlan(plan)) {
     return (
@@ -250,64 +174,20 @@ export function YearsPage({ plan, result, today, section, advisor }: PageProps) 
 
       <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
 
-      <section className="yr-hero" aria-label="Freedom and how long the money lasts">
-        <div className="yr-hero__main">
-          <span className="yr-hero__label">{begun ? "Freedom since" : "Freedom begins"}</span>
-          <b className="yr-hero__big">{monthLabelLong(begun ? retireMonth(plan.people[firstRetiree(plan.people)]) : t.freedom)}</b>
-          <span className="yr-hero__sub yr-names">{begun ? "Today: " : ""}{agesAt(t.freedom)}</span>
-        </div>
-        <div className="yr-hero__stats">
-          <div className="yr-hero__stat">
-            <span className="yr-hero__label">{begun ? "Years still to plan for" : "Years in freedom"}</span>
-            <b className="yr-hero__num">{yearsFree}</b>
-          </div>
-        </div>
-        <div className={`yr-hero__verdict${planRunsOut(result) === null ? "" : " is-out"}`}>
-          {!hasPricedGoal(plan) ? (
-            <>Add a priced goal to see how long the money lasts.</>
-          ) : (
-            <>
-              {planRunsOut(result) !== null ? (
-                <>
-                  On your plan the money <b>runs out in {planRunsOut(result)}</b>.
-                </>
-              ) : leftOut.length > 0 || (result.onPlan.leaving?.funded ?? 1) < 0.995 ? (
-                <>
-                  On your plan the money lasts <b>through {lastYear}</b>, with what it cuts.
-                </>
-              ) : (
-                <>
-                  On your plan everything stays funded <b>through {lastYear}</b>.
-                </>
-              )}{" "}
-              <DefineFigure term="Money runs out" plan={plan} metric="runsOut" today={today}>
-                {DEFINITIONS.runsOut}
-              </DefineFigure>
-            </>
-          )}
-        </div>
-        {hasPricedGoal(plan) && result.odds.markets && (
-          <div className="yr-hero__verdict yr-hero__verdict--worse" data-markets>
-            {cuts ? cuts.line : "In a worse market, nothing is cut."}
-          </div>
-        )}
-      </section>
+      {tab === "markets" && (priced ? <DifferentPaths plan={plan} movePlan={plan} result={result} advisor={advisor} today={today} /> : <NoCosts>Markets matter once the plan has a cost to cover. Give at least one goal an amount.</NoCosts>)}
 
-      {tab === "picture" && <Picture plan={plan} result={result} today={today} />}
-
-      {tab === "markets" &&
-        (hasPricedGoal(plan) ? (
-          <DifferentPaths plan={plan} movePlan={plan} result={result} advisor={advisor} today={today} />
-        ) : (
-          <section className="sec sec--start" aria-labelledby="yr-markets-empty">
-            <h2 className="sec__title" id="yr-markets-empty">
-              Nothing to test yet
-            </h2>
-            <p>Markets matter once the plan has a cost to cover. Give at least one goal an amount.</p>
-            <a className="btn" href="#/goals/goals">
-              Add a goal
-            </a>
+      {tab === "flow" &&
+        (priced ? (
+          <section className="sec" aria-labelledby="yr-flow">
+            <div className="sec__head">
+              <h2 className="sec__title" id="yr-flow">
+                Where the money comes from and goes
+              </h2>
+            </div>
+            <PlanFlow plan={plan} result={result} />
           </section>
+        ) : (
+          <NoCosts>This shows what pays for each goal. Give at least one goal an amount.</NoCosts>
         ))}
 
       {tab === "table" && (
@@ -319,6 +199,26 @@ export function YearsPage({ plan, result, today, section, advisor }: PageProps) 
           </h2>
           <Segmented label="Which years to show" value={filter} options={FILTER_OPTIONS} onChange={setFilter} size="sm" />
         </div>
+        {priced && (
+          <p className={`yr-answer${out === null ? "" : " is-out"}`}>
+            {out !== null ? (
+              <>
+                On your plan the money <b>runs out in {out}</b>.
+              </>
+            ) : leftOut.length > 0 || (result.onPlan.leaving?.funded ?? 1) < 0.995 ? (
+              <>
+                On your plan the money lasts <b>through {lastYear}</b>, with what it cuts.
+              </>
+            ) : (
+              <>
+                On your plan everything stays funded <b>through {lastYear}</b>.
+              </>
+            )}{" "}
+            <DefineFigure term="Money runs out" plan={plan} metric="runsOut" today={today}>
+              {DEFINITIONS.runsOut}
+            </DefineFigure>
+          </p>
+        )}
         {leftOut.length > 0 && (
           <p className="note">
             The plan can't pay for everything, so these years leave out {named(leftOut, 4)}. <a className="link" href="#/decide">See what would fund {leftOut.length === 1 ? "it" : "them"}</a>
@@ -335,7 +235,7 @@ export function YearsPage({ plan, result, today, section, advisor }: PageProps) 
           </fieldset>
         </PhoneFold>
         <ul className="yr-legend" aria-label="What the dots mean">
-          {(["freedom", "purchase", "sale", "income", "health", "out"] as Kind[]).map((k) => (
+          {(["freedom", "purchase", "sale", "income", "health", "goal", "other", "out"] as Kind[]).map((k) => (
             <li key={k} className={`yr-kind--${k}`}>
               <span className="yr-dot" aria-hidden /> {KIND_LABEL[k]}
             </li>
@@ -350,7 +250,7 @@ export function YearsPage({ plan, result, today, section, advisor }: PageProps) 
                 </th>
                 {plan.people.map((p, i) => (
                   <th scope="col" className="num yr-age" key={i} title={nameOf(p, i)}>
-                    <span className="yr-age__name">{nameOf(p, i)}</span>
+                    <span className="yr-age__name">{nameOf(p, i).split(" ")[0]}</span>
                     <span className="yr-sub">age</span>
                   </th>
                 ))}

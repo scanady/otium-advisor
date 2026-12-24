@@ -59,7 +59,7 @@ function explanation(key: Key, a: Assumptions): string {
     case "volatilityBefore":
       return `How far a typical year strays from the average. At ${rate(a.volatilityBefore)}, about two years in three land within ${rate(a.volatilityBefore)} of it. This doesn't move the steady path; it widens the range of outcomes.`;
     case "volatilityAfter":
-      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns your plan into a chance across 100 markets.`;
+      return `The same, once you're withdrawing. Bad years early in freedom hurt most, because you're selling while prices are down. This is what turns your plan into a chance across 1,000 market runs.`;
     case "inflation":
       return "Every figure in the plan is in today's dollars, so most of it doesn't depend on inflation. What does: income that doesn't rise with prices (most pensions and annuities), and loan payments, which are fixed in dollars and get easier as prices rise.";
     case "withdrawalTax":

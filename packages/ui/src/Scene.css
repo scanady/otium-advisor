@@ -37,12 +37,16 @@
   max-width: 48ch;
 }
 
-.sky--start .btn {
+.sky--start > .btn {
+  margin-top: 14px;
+}
+
+.sky .btn {
   background: var(--hero-btn);
   color: var(--hero-btn-ink);
 }
 
-.sky--start .btn--line {
+.sky .btn--line {
   border-color: var(--hero-line);
   background: var(--hero-glass);
   color: var(--on-hero);
@@ -51,7 +55,8 @@
 /* The ring keeps a ground of its own: wherever the light falls, its figure is read against night. */
 .sky .ring {
   border-radius: var(--radius-round);
-  background: color-mix(in srgb, var(--hero-shade) 72%, transparent);
+  background: color-mix(in srgb, var(--hero-shade) 78%, transparent);
+  box-shadow: 0 0 18px 8px color-mix(in srgb, var(--hero-shade) 70%, transparent);
 }
 
 /* An answer short enough to be read across the room: a date. */
@@ -76,9 +81,10 @@
   background: linear-gradient(
     to right,
     color-mix(in srgb, var(--hero-shade) 84%, transparent),
-    color-mix(in srgb, var(--hero-shade) 62%, transparent) 52%,
-    color-mix(in srgb, var(--hero-shade) 46%, transparent) 70%,
-    transparent 92%
+    color-mix(in srgb, var(--hero-shade) 66%, transparent) 52%,
+    color-mix(in srgb, var(--hero-shade) 58%, transparent) 78%,
+    color-mix(in srgb, var(--hero-shade) 24%, transparent) 91%,
+    transparent
   );
 }
 

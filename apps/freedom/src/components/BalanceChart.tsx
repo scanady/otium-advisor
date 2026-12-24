@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axisMoney, estimate } from "@kumiren/engine/format";
 import "./BalanceChart.css";
 
@@ -59,10 +59,17 @@ function niceStep(max: number, count: number): number {
   return 10 * pow;
 }
 
+/** The top of the axis for a largest value: the next round step above it. */
+export function axisTop(max: number): number {
+  const step = niceStep(Math.max(max, 1), 4);
+  return Math.ceil(Math.max(max, 1) / step) * step;
+}
+
 /** Year-indexed balance chart with a keyboard- and pointer-driven readout. */
 export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, scaleTo, height = 320, ariaLabel }: Props) {
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
+  const clip = useId();
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -86,7 +93,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
     }
     max = Math.max(max, 1);
     const step = niceStep(max, 4);
-    const top = Math.ceil(max / step) * step;
+    const top = axisTop(max);
     const t: number[] = [];
     for (let v = 0; v <= top + 1e-6; v += step) t.push(v);
     return { yMax: top, ticks: t };
@@ -95,6 +102,8 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
   const n = years.length;
   const x = (i: number) => M.left + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
   const y = (v: number) => M.top + plotH - (Math.min(Math.max(Number.isNaN(v) ? 0 : v, 0), yMax) / yMax) * plotH;
+  /** Where a line really is, even above the top: it is clipped there, so it leaves the chart instead of running flat along it. */
+  const yLine = (v: number) => (v > yMax ? M.top + plotH - (v / yMax) * plotH : y(v));
   const indexOfYear = (year: number) => years.indexOf(year);
 
   const linePath = (values: (number | null)[]) => {
@@ -105,7 +114,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
         pen = false;
         return;
       }
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${yLine(v).toFixed(1)}`;
       pen = true;
     });
     return d;
@@ -157,12 +166,18 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
       });
   })();
 
+  // The target's label sits over its line, or under it where a marker's label is already there.
+  const targetUnder = !!target && markerLayout.some((p) => p.from < M.left + 6 + target.label.length * 8 && Math.abs(M.top + 6 + p.row * 14 - (y(target.value) - 7)) < 14);
+
   const hx = hover !== null ? x(hover) : 0;
   const readoutLeft = hx + 12 + readoutWidth <= width ? hx + 12 : Math.max(0, hx - 12 - readoutWidth);
 
   return (
     <div className="bchart" ref={wrap} tabIndex={0} role="group" aria-label={`${ariaLabel} Use left and right arrow keys to read each year.`} onKeyDown={onKey} onBlur={() => setHover(null)}>
       <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+        <clipPath id={clip}>
+          <rect x={M.left} y={M.top - 2} width={plotW + 2} height={Math.max(0, plotH + 4)} />
+        </clipPath>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} className={v === 0 ? "bchart__base" : "bchart__grid"} />
@@ -193,6 +208,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
           <path
             key={s.id}
             d={linePath(s.values)}
+            clipPath={`url(#${clip})`}
             fill="none"
             stroke={TONE[s.tone]}
             strokeWidth={s.kind === "dashed" ? 1.75 : 2}
@@ -204,7 +220,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
           <g className="bchart__target">
             <line x1={M.left} x2={x(indexOfYear(target.year))} y1={y(target.value)} y2={y(target.value)} />
             <circle cx={x(indexOfYear(target.year))} cy={y(target.value)} r={4.5} />
-            <text x={M.left + 6} y={y(target.value) - 7}>
+            <text x={M.left + 6} y={y(target.value) + (targetUnder ? 16 : -7)}>
               {target.label}
             </text>
           </g>

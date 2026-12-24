@@ -2,6 +2,7 @@ import { Fragment, useMemo } from "react";
 import { Scene } from "@kumiren/ui/Scene";
 import { firstSentence } from "../decide/agenda";
 import { setActionDone, standingActions } from "../decisions";
+import { realityLine } from "../decisions/helpers";
 import { isoDay } from "../figures";
 import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
@@ -65,6 +66,14 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
               Price a goal to see whether freedom is funded and what it takes.{" "}
               <a className="ov-hero__link" href="#/goals/goals">
                 Add a goal
+              </a>
+            </p>
+          )}
+          {priced && (
+            <p className="ov-hero__risk" data-markets>
+              {marketsLine(r)}{" "}
+              <a className="ov-hero__link" href={hrefTo("years", "markets")}>
+                If things go differently
               </a>
             </p>
           )}
@@ -137,7 +146,7 @@ function PlanIt({
       </a>,
     ];
     return (
-      <section className="sec ov-plan" aria-labelledby="ov-plan-title">
+      <section className="sec ov-plan ov-plan--begun" aria-labelledby="ov-plan-title">
         <h2 className="sec__title" id="ov-plan-title">
           Freedom has begun
         </h2>
@@ -243,6 +252,8 @@ function Steps({
   const day = isoDay(today);
   const todos = standingActions(plan).filter((t) => !t.action.done);
   const inCheckin = !!lead?.checkin;
+  /** Goals against pay: the plainest reason the date doesn't work yet, so it is the one given. */
+  const reality = lead?.id === "freedom-date" ? realityLine(plan) : null;
   return (
     <section className="sec ov-steps" aria-labelledby="ov-steps">
       <div className="sec__head">
@@ -263,7 +274,7 @@ function Steps({
           <div className="ov-next__text">
             <small>{inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}</small>
             <b>{lead.title}</b>
-            {inCheckin && done === 0 ? <span>{CHECKIN_SUMMARY}</span> : lead.why && <span>{firstSentence(lead.why)}</span>}
+            {inCheckin && done === 0 ? <span>{CHECKIN_SUMMARY}</span> : (reality ?? lead.why) && <span>{reality ?? firstSentence(lead.why!)}</span>}
           </div>
           <a className={primary ? "btn" : "btn btn--line"} href={hrefTo("decide", decideAt.item(lead.id))}>
             {inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
@@ -398,6 +409,8 @@ export function OverviewPage(props: PageProps) {
   const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty && !(review.state === "setup" && !plan.synthetic) };
 
   const priced = hasPricedGoal(plan);
+  // Freedom already begun: the nest egg is what there is now.
+  const eggTitle = result.timeline.freedom <= result.timeline.start ? "Nest egg today" : "Nest egg at freedom";
 
   if (isBlankPlan(plan)) {
     return (
@@ -448,9 +461,9 @@ export function OverviewPage(props: PageProps) {
       <div className="grid ov-stats">
         <section className="sec ov-stat ov-stat--egg" aria-labelledby="ov-egg">
           <h2 className="sec__title" id="ov-egg">
-            Nest egg at freedom{" "}
+            {eggTitle}{" "}
             {priced && (
-              <DefineFigure term="Nest egg at freedom" plan={dirty ? draft : plan} metric="nestEgg" today={today} also={{ metric: "needed", title: `What the ${estimate(r.requirement.nestEgg)} needed rests on` }}>
+              <DefineFigure term={eggTitle} plan={dirty ? draft : plan} metric="nestEgg" today={today} also={{ metric: "needed", title: `What the ${estimate(r.requirement.nestEgg)} needed rests on` }}>
                 {DEFINITIONS.nestEgg}
               </DefineFigure>
             )}
@@ -462,12 +475,6 @@ export function OverviewPage(props: PageProps) {
                 <small> of {estimate(r.requirement.nestEgg)} needed after income</small>
               </p>
               <TierBar result={r} compact />
-              <p className="ov-markets" data-markets>
-                {marketsLine(r)}{" "}
-                <a className="link" href={hrefTo("years", "markets")}>
-                  If things go differently ›
-                </a>
-              </p>
             </>
           ) : (
             <>

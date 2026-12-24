@@ -524,6 +524,13 @@ describe("what follows from a plan", () => {
     expect(JSON.stringify(rows)).not.toMatch(/NaN|undefined|null/);
   });
 
+  it("doesn't mark a will down for passing things on outright when a will is the advice", () => {
+    const { s, e } = setup(keep);
+    const outright = (advised?: Design) => compare(s, e, advised).find((r) => r.about.endsWith("died today"))!.says;
+    expect(outright("long").will.mark).toBe("check");
+    expect(outright("will")).toMatchObject({ will: { mark: "good" }, long: { mark: "check" } });
+  });
+
   it("lists what to do, and never tells anyone to move a retirement account", () => {
     const long = setup(keep);
     expect(ids(long, "long")).toEqual(expect.arrayContaining(["forms", "ask-Dana", "choose-health", "trust", "wills", "powers", "move-asset:retreat", "move-account:k", "move-asset:house"]));

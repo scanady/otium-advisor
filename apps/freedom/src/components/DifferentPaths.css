@@ -5,6 +5,13 @@
   gap: 12px;
 }
 
+.dp__answer {
+  max-width: 78ch;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: var(--text-lg);
+}
+
 .dp__intro {
   max-width: 78ch;
   margin: 0;

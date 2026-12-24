@@ -59,6 +59,11 @@
   font-size: var(--text-note);
 }
 
+p + .es-note,
+.es-bullets + .es-note {
+  margin-top: 8px;
+}
+
 /* ---- someone in the list */
 
 .es-person__fields {
@@ -530,6 +535,11 @@ p.es-callout {
 .es-verdict h1 {
   max-width: 30ch;
   text-wrap: balance;
+}
+
+.es-verdict__go {
+  justify-self: start;
+  margin-top: 10px;
 }
 
 .es-verdict p {
