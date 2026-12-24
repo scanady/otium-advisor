@@ -51,3 +51,5 @@ Two faults found on the way: amounts had a slash through every zero, which read 
 ![Phone: Our advice](2026-12-24-amounts-and-goals/advice-phone.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Yes, merge it and update my running copy."
