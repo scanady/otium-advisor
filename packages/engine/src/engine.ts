@@ -4,6 +4,7 @@ import {
   DEPRECIATION_RECAPTURE,
   incomeLabel,
   policyLabel,
+  SURVIVOR_SOURCES,
   type Asset,
   type BaselineCost,
   type Assumptions,
@@ -164,6 +165,12 @@ export function incomeStart(i: IncomeStream, people: Person[], freedom: Month): 
 /** What `annual` of this income, paid in month `m`, buys in today's dollars: a fixed dollar amount buys less each year. */
 export const incomeInTodaysDollars = (i: IncomeStream, annual: number, m: Month, today: Month, inflation: number): number =>
   i.kind === "other" && !i.indexed ? annual / Math.pow(1 + inflation, Math.max(0, m - today) / 12) : annual;
+
+/** The share of this income still paid in month `m`: all of it while its owner lives, then what the other person keeps. */
+export function incomeShare(i: IncomeStream, people: Person[], m: Month): number {
+  if (i.kind !== "other" || typeof i.owner !== "number" || people.length < 2 || m < deathMonth(people[i.owner])) return 1;
+  return SURVIVOR_SOURCES.includes(i.source) ? (i.survivor ?? 0) : 0;
+}
 
 /** Months an asset is owned: [from, to). */
 interface Ownership {
@@ -329,7 +336,7 @@ function incomeFlows(i: IncomeStream, t: Timeline, people: Person[], inflation: 
     return flows;
   }
   const e = Math.min(i.kind === "other" ? resolveUntil(i.end, people, t.freedom) : Infinity, t.end);
-  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = incomeInTodaysDollars(i, annual, m, t.start, inflation) / 12;
+  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = (incomeInTodaysDollars(i, annual, m, t.start, inflation) * incomeShare(i, people, m)) / 12;
   return flows;
 }
 

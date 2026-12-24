@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { ageAt, deathMonth, firstRetiree, incomeInTodaysDollars, incomeStart, monthOf, personContribution, resolveUntil, retireMonth, socialSecurityFactor } from "@kumiren/engine";
+import { ageAt, deathMonth, firstRetiree, incomeInTodaysDollars, incomeShare, incomeStart, monthOf, personContribution, resolveUntil, retireMonth, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, estimate, monthLabelLong, percent } from "@kumiren/engine/format";
 import { DEFINITIONS, named } from "../narrative";
 import { useDrivers } from "../useDrivers";
@@ -145,7 +145,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
       stream: s,
       label: incomeLabel(s, people),
       ...incomeStart(s, people, freedom),
-      end: s.kind === "social-security" ? deathMonth(people[s.person] ?? people[0]) : resolveUntil(s.end, people, freedom),
+      end: s.kind === "social-security" ? deathMonth(people[s.person] ?? people[0]) : Math.min(resolveUntil(s.end, people, freedom), typeof s.owner === "number" && couple && incomeShare(s, people, Infinity) === 0 ? deathMonth(people[s.owner]) : Infinity),
       // Social Security runs for life; another income says when it stops, if it does.
       until: s.kind === "other" && s.end.type !== "end" ? resolveUntil(s.end, people, freedom) : null,
     }))
@@ -153,7 +153,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     .filter((x) => x.end > freedom)
     .sort((a, b) => a.start - b.start);
   /** What a source brings a year in month `m`, in today's dollars like every other figure: a fixed pension buys less each year. */
-  const worth = (x: (typeof sources)[number], m: number) => incomeInTodaysDollars(x.stream, x.annual, m, nowMonth, plan.assumptions.inflation);
+  const worth = (x: (typeof sources)[number], m: number) => incomeInTodaysDollars(x.stream, x.annual, m, nowMonth, plan.assumptions.inflation) * incomeShare(x.stream, people, m);
   // The most that comes in at once during freedom: sources start and stop at different times, so it isn't simply their sum.
   const peak = sources.reduce<{ amount: number; from: number }>(
     (best, at) => {
@@ -247,11 +247,11 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             <>
               <div className="mn-hero__text">
                 <h2 id="mn-hero-title" className="mn-hero__title">
-                  <span className="mn-hero__lead">Income in freedom, before tax</span>
+                  <span className="mn-hero__lead">Income in freedom, before tax, in today's dollars</span>
                   <span className="sr-only">: </span>
                   <span className="mn-hero__figure num">{blank || sources.length === 0 ? "Nothing counted yet" : `${estimate(peak.amount)} a year`}</span>
                 </h2>
-                {sources.length > 1 && <p className="mn-hero__cover">At its highest, {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}.{lastPay !== null && " Pay isn't counted."}</p>}
+                {sources.length > 1 && <p className="mn-hero__cover">At its highest, {peak.from <= freedom ? "at the start of freedom" : `in ${monthLabelLong(peak.from)}`}.{lastPay !== null && " Pay isn't counted."}</p>}
                 {!blank && share !== null && (
                   <p className="mn-hero__cover">
                     {begun ? "This year" : "In the first year of freedom"} {paidBy} {paidBy.includes(" and ") ? "cover" : "covers"} {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}{plan.goals.some((g) => g.frequency === "once") ? ", one-off purchases aside" : ""}).{stillSaved > 0 && ` Pay includes ${estimate(stillSaved)} that would have been saved.`}{lastPay !== null && ` Pay stops in ${monthLabelLong(lastPay)}.`}{"\u00a0"}
@@ -271,7 +271,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                         <small>
                           {startWords(x.start)}
                           {x.until !== null && ` until ${monthLabelLong(x.until)}`}
-                          {shown(x) < x.annual - 0.5 && `, fixed at ${estimate(x.annual)}`}
+                          {shown(x) < x.annual - 0.5 && `; ${estimate(x.annual)} a year that buys less over time`}
                         </small>
                       </span>
                       <b className="num">{estimate(shown(x))}</b>
@@ -380,7 +380,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 <Plus size={14} strokeWidth={1.75} aria-hidden /> Add a partner
               </button>
             )}
-            {couple && <span className="note">Removing the second person also removes their Social Security and their votes on goals.</span>}
+            {couple && <span className="note">Removing the second person also removes their own income and their votes on goals.</span>}
           </div>
         </section>
 

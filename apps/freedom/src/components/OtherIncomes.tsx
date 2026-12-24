@@ -1,10 +1,10 @@
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { money } from "@kumiren/engine/format";
-import { INCOME_SOURCES, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Plan } from "@kumiren/engine/plan";
+import { INCOME_SOURCES, SURVIVOR_SOURCES, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Plan } from "@kumiren/engine/plan";
+import { nameOf } from "@kumiren/engine/people";
 import { AddRow } from "@kumiren/ui/AddRow";
 import type { UpdatePlan } from "../pages/types";
-import { AutoName } from "./fields";
 import { OtherIncomeFields } from "./OtherIncomeFields";
 import "./OtherIncomes.css";
 
@@ -29,6 +29,15 @@ export function OtherIncomes({ plan, update }: { plan: Plan; update: UpdatePlan 
     el?.focus();
     el?.scrollIntoView({ block: "nearest" });
   }, [plan.income]);
+
+  /** What a couple hasn't said yet about this income, for its closed row. */
+  const gap = (s: OtherIncome) => {
+    if (people.length < 2) return null;
+    if (s.owner === undefined) return "whose is it?";
+    if (s.owner === "joint" || s.payout === "once" || s.survivor !== undefined || !SURVIVOR_SOURCES.includes(s.source)) return null;
+    const other = s.owner === 0 ? 1 : 0;
+    return `what would ${nameOf(people[other], other)} keep?`;
+  };
 
   const patch = (id: string, change: Partial<OtherIncome>) => update((p) => ({ ...p, income: p.income.map((s) => (s.id === id ? ({ ...s, ...change } as IncomeStream) : s)) }));
   const add = (source: IncomeSource) => {
@@ -57,7 +66,7 @@ export function OtherIncomes({ plan, update }: { plan: Plan; update: UpdatePlan 
                   <span className="item__name">
                     <b>{label}</b>
                     <small>
-                      {[s.name.trim() && INCOME_SOURCES[s.source].label, s.payout === "once" ? "Lump sum" : s.indexed ? "Rises with inflation" : "Fixed amount"].filter(Boolean).join(" · ")}
+                      {[s.name.trim() && INCOME_SOURCES[s.source].label, s.payout === "once" ? "Lump sum" : s.indexed ? "Rises with inflation" : "Fixed amount", gap(s)].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                   <span className="item__value num">{s.amount > 0 ? `${money(s.amount)}${s.payout === "once" ? " once" : " a year"}` : "No amount yet"}</span>
@@ -65,7 +74,6 @@ export function OtherIncomes({ plan, update }: { plan: Plan; update: UpdatePlan 
                 </button>
                 {isOpen && (
                   <div className="item__body">
-                    <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => patch(s.id, { name })} />
                     <div className="incomes__fields">
                       <OtherIncomeFields income={s} people={people} onChange={(change) => patch(s.id, change)} />
                     </div>
