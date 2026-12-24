@@ -63,3 +63,5 @@ Measured behind every word on the picture, at three widths in light and dark: th
 ![Phone: Our advice](2026-12-24-first-light/advice-phone.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Go with 1, the soft hills, and show me before merging." Then, once shown: "Yes, merge it and update my running copy."
