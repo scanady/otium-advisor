@@ -45,6 +45,29 @@
   overflow: hidden;
 }
 
+/* Where the what-if stands, in view while the controls are used. */
+.wi-hero__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--on-hero);
+}
+
+.wi-hero__now b {
+  color: var(--on-hero);
+  font-weight: 650;
+}
+
+/* Nothing changed: nothing to reset or keep. */
+.wi-hero__bar[data-active="false"] {
+  display: none;
+}
+
 /* The headline row: the one thing in the column that stays in view. Its height feeds the page's scroll padding (App, --stick-h),
    so a focused control is never left under it. */
 .wi-hero__bar {
@@ -217,7 +240,7 @@
 /* ------------------------------------------------------------ chips, tiers, chart */
 
 .wi-side .outcome {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -237,9 +260,6 @@
 
 .wi-tiers {
   margin-bottom: 18px;
-  padding: 16px 18px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .wi-chart {
@@ -301,12 +321,8 @@
 .wi-group__now {
   grid-column: 1;
   justify-self: start;
-  padding: 3px 11px;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
+  color: var(--grey);
   font-size: var(--text-note);
-  font-weight: 600;
   line-height: var(--lh-snug);
 }
 
@@ -327,6 +343,35 @@
   transform: rotate(-135deg);
 }
 
+.wi-group__changed {
+  margin-left: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+/* Everything else that can change: one widget, a row each. */
+.wi-more > .wi-group {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.wi-more > .sec__title {
+  margin-bottom: 12px;
+}
+
+.wi-more > .wi-group:last-child {
+  padding-bottom: 0;
+}
+
+.wi-more .wi-group > summary {
+  gap: 2px 14px;
+  min-height: 44px;
+}
+
+.wi-more .wi-group > summary .sec__title {
+  font-size: var(--text-base);
+}
+
 .wi-section {
   display: grid;
   gap: 12px;
@@ -338,9 +383,11 @@
   gap: 10px;
   align-content: start;
   min-width: 0;
-  padding: 14px 16px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+}
+
+.wi-section > .wi-control + .wi-control {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
 }
 
 .wi-control__label {
@@ -421,9 +468,6 @@
   display: grid;
   gap: 6px;
   justify-items: start;
-  padding: 12px 12px 8px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .wi-goals__group--need {
@@ -462,7 +506,7 @@
   align-items: center;
   gap: 12px;
   min-height: 40px;
-  padding: 4px 8px;
+  padding: 4px 0;
   border-radius: var(--radius-sm);
   font-size: var(--text-base);
   font-weight: 500;
@@ -472,7 +516,7 @@
 }
 
 .wi-check:hover {
-  background: var(--surface);
+  background: var(--wash);
 }
 
 .wi-check input {
@@ -537,16 +581,8 @@
   margin-bottom: 14px;
 }
 
-.wi-moves__more {
-  margin: 18px 0 10px;
-  font-size: inherit;
-  font-weight: 600;
-  color: var(--grey);
-}
-
 .wi-moves {
   display: grid;
-  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -557,9 +593,14 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.wi-move__facts {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
 }
 
 .wi-move__main {
@@ -607,6 +648,7 @@
   }
 
   .wi-controls > .wi-movesw,
+  .wi-controls > .wi-more,
   .wi-controls > .wi-mini {
     grid-column: 1 / -1;
   }
@@ -620,7 +662,7 @@
   }
 
   .wi-side .outcome {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   /* The outcome is above the controls, so keep the headline numbers in view while they are used. */
@@ -664,31 +706,24 @@
   }
 
   .wi-hero__body {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .wi-hero__ringcol {
-    grid-auto-flow: column;
-    justify-content: start;
-    align-items: center;
-    gap: 14px;
+  .wi-ring {
+    zoom: 0.7;
+  }
+
+  /* The bar with the change says it here: one block, not two. */
+  .wi-mini[data-active="true"] {
+    display: none;
   }
 
   .wi-side .outcome__value {
     font-size: var(--text-lg);
   }
 
-  .wi-control {
-    padding: 12px 14px 14px;
-  }
-
   .wi-check {
     gap: 10px;
-    padding: 4px 6px;
-  }
-
-  .wi-move {
-    padding: 14px;
   }
 }
 
@@ -703,6 +738,13 @@
   }
 }
 
+/* A need left out is not good news, whatever the ring says. */
+.wi-hero > .comment.wi-hero__missing,
+.wi-hero > .comment.wi-hero__missing b {
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
 /* What the change means is read, not glanced at: on a plain card, not over the hero's fade. */
 .wi-hero > .comment {
   background: var(--surface);
@@ -713,8 +755,8 @@
   color: var(--ink);
 }
 
-/* A phone opens on where things stand, then what can be changed; the words and the picture follow. Until something has
-   changed there is nothing to reset or keep, so the bar that does it waits, and then stays in reach. */
+/* A phone opens on where things stand, then what can be changed; the words and the picture follow. The bar
+   that resets or keeps a change stays in reach. */
 @media (max-width: 760px) {
   .wi-grid {
     display: flex;
@@ -728,15 +770,15 @@
   }
 
   .wi-side .outcome {
-    order: 1;
-  }
-
-  .wi-controls {
     order: 2;
   }
 
-  .wi-side .wi-hero {
+  .wi-controls {
     order: 3;
+  }
+
+  .wi-side .wi-hero {
+    order: 1;
   }
 
   .wi-side .wi-chartw {
@@ -750,8 +792,21 @@
     order: 0;
   }
 
-  .wi-side__inner > .wi-hero__bar[data-active="false"],
-  .wi-hero:not(:has(.wi-hero__changes)) > .comment {
-    display: none;
+  .wi-side .outcome {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .wi-side .outcome__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 10px;
+    padding: 8px 14px;
+  }
+
+  .wi-side .outcome__label {
+    flex-basis: auto;
   }
 }

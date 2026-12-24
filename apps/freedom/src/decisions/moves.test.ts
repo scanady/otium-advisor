@@ -98,8 +98,9 @@ describe("what you can do now", () => {
     const { picks, more } = exploreMoves(roomy, priced, today, levers, 5);
     const overview = whatYouCanDo(roomy, priced, today, 5);
     expect(overview.length).toBeGreaterThan(0);
-    expect(picks.map(({ apply: _apply, ...m }) => m)).toEqual(overview);
+    expect(picks.map(({ apply: _apply, facts: _facts, ...m }) => m)).toEqual(overview);
     expect(picks.every((m) => typeof m.apply === "function")).toBe(true);
+    expect(picks[0].facts).toEqual({ freedom: metrics().freedom, core: metrics().coreOnPlan, needsHold: metrics().needsHold });
     // The freedom-date move stands for "work longer" and "save more"; tiny effects are left out.
     expect(more.map((l) => l.lever.id)).toEqual(["ss-70", "trim-wants"]);
     expect(exploreMoves(roomy, null, today, levers, 5).picks).toEqual([]);

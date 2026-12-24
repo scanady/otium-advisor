@@ -150,11 +150,13 @@ const isMoveOption = (key: string, id: string) => !key.startsWith("goal-priority
  * Empty until the options are priced.
  */
 export function whatYouCanDo(plan: Plan, priced: PricedOptions | null, today: Date, limit = 3): Move[] {
-  return rankedMoves(plan, priced, today, limit).map(({ apply: _apply, ...move }) => move);
+  return rankedMoves(plan, priced, today, limit).map(({ apply: _apply, facts: _facts, ...move }) => move);
 }
 
 /** A move that can be tried: the change itself, to lay over any plan. */
 export interface TryMove extends Move {
+  /** Where it takes the plan, the same three facts for every move: they can be ranked by eye. */
+  facts: { freedom: number; core: number; needsHold: number };
   apply: (plan: Plan) => Plan;
 }
 
@@ -192,7 +194,7 @@ function rankedMoves(plan: Plan, priced: PricedOptions | null, today: Date, limi
       const [was, now] = [base.coreOnPlan, at[best.id].coreOnPlan];
       // What a cut to wants does is on your plan: a worse market's first cut may not move, so the effect says both.
       const effect = effectOf(base, at[best.id]) + (spending && (now - was) * 100 >= MEANINGFUL_POINTS ? `; on your plan the core goes from ${fundedPercent(was)} to ${fundedPercent(now)} funded` : "");
-      const move: TryMove = { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect, onPlan: null, gain: gainOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply! };
+      const move: TryMove = { key: d.key, option: best.id, label: labelOf(plan, d.key, best.label), effect, onPlan: null, gain: gainOf(base, at[best.id]), itemId: d.key.startsWith("goal-priority:") ? GOALS_ID : d.key, apply: best.apply!, facts: { freedom: at[best.id].freedom, core: at[best.id].coreOnPlan, needsHold: at[best.id].needsHold } };
       found.push({ move, worse: at[best.id].worse, planShort: base.needsOnPlan < 0.995, spending });
     }
   }

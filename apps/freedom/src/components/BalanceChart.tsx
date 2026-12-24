@@ -35,6 +35,8 @@ interface Props {
   notes?: Record<number, string[]>;
   /** Where the vertical axis tops out, when the page knows better than "the largest value": paths above it run off the top. */
   scaleTo?: number;
+  /** How far past the paths the band may stretch the axis before it runs off the top. */
+  bandRoom?: number;
   height?: number;
   ariaLabel: string;
 }
@@ -66,7 +68,7 @@ export function axisTop(max: number): number {
 }
 
 /** Year-indexed balance chart with a keyboard- and pointer-driven readout. */
-export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, scaleTo, height = 320, ariaLabel }: Props) {
+export function BalanceChart({ years, series, band, markers = [], target, reached, ages = [], notes = {}, scaleTo, bandRoom = 1.4, height = 320, ariaLabel }: Props) {
   const [width, setWidth] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
   const clip = useId();
@@ -87,8 +89,8 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
     let max = scaleTo ?? target?.value ?? 0;
     if (scaleTo === undefined) {
       for (const s of series) for (const v of s.values) if (v !== null && Number.isFinite(v) && v > max) max = v;
-      // The band's optimistic edge can dwarf everything; let it clip past 140% of the paths.
-      const cap = max * 1.4;
+      // The band's optimistic edge can dwarf everything; let it clip past `bandRoom` times the paths.
+      const cap = max * bandRoom;
       if (band) for (const v of band.high) if (Number.isFinite(v) && v > max) max = Math.min(v, cap);
     }
     max = Math.max(max, 1);
@@ -97,7 +99,7 @@ export function BalanceChart({ years, series, band, markers = [], target, reache
     const t: number[] = [];
     for (let v = 0; v <= top + 1e-6; v += step) t.push(v);
     return { yMax: top, ticks: t };
-  }, [series, band, target, scaleTo]);
+  }, [series, band, target, scaleTo, bandRoom]);
 
   const n = years.length;
   const x = (i: number) => M.left + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
