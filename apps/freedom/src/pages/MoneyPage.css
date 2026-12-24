@@ -99,36 +99,9 @@
   color: var(--ink);
 }
 
-.mn-hero__income {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-
-.mn-hero__income b {
-  font-size: var(--text-display-m);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
-}
-
-.mn-hero__income span {
-  font-size: var(--text-base);
-  color: var(--on-hero-3);
-}
-
 .mn-hero__cover {
   font-size: var(--text-base);
   color: var(--on-hero-2);
-}
-
-.mn-hero__link {
-  color: var(--on-hero);
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .mn-hero__cover b {
@@ -150,10 +123,6 @@
 
 .mn-span-12 {
   grid-column: 1 / span 12;
-}
-
-.mn-span-6 {
-  grid-column: span 6;
 }
 
 .mn-row {
@@ -182,49 +151,7 @@
   color: var(--primary-ink);
 }
 
-.mn-h3 {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-/* ------------------------------------------------------------ people */
-
-/* ------------------------------------------------------------ savings */
-
-.mn-savings {
-  display: grid;
-  gap: 12px;
-}
-
-.mn-tile {
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
 /* ------------------------------------------------------------ Social Security */
-
-.mn-ss {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 14px;
-}
-
-.mn-ss-item {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  min-width: 0;
-  padding: 18px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-.mn-ss-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
 .mn-ss-remove {
   margin-left: auto;
@@ -274,9 +201,7 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
-  padding: 14px 14px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 0;
   list-style: none;
 }
 
@@ -337,61 +262,9 @@
   max-width: 75ch;
 }
 
-/* ------------------------------------------------------------ other income */
-
-.mn-other {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mn-other-item {
-  display: grid;
-  gap: 12px;
-  padding: 14px 18px 18px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-/* The name, and the way to remove it, on one line above the fields. */
-.mn-other-item__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* The fields in even columns, in the same order on every row; they wrap a whole field at a time. */
-.mn-other-item__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: 14px 24px;
-  align-items: start;
-}
-
-.mn-other-item__fields .field,
-.mn-other-item__fields .when,
-.mn-other-item__fields select {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.mn-empty {
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-  max-width: none;
-  margin-bottom: 12px;
-}
-
 /* ------------------------------------------------------------ narrow */
 
 @media (max-width: 1100px) {
-  .mn-span-6 {
-    grid-column: 1 / span 12;
-  }
 
   .mn-hero__body {
     grid-template-columns: minmax(0, 1fr);
@@ -408,24 +281,12 @@
     font-stretch: var(--stretch-display);
   }
 
-  .mn-hero__income b {
-    font-size: var(--text-display-s);
-    font-stretch: var(--stretch-display);
-  }
 }
 
 @media (max-width: 760px) {
-  .mn-ss {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mn-ss-item {
-    padding: 14px;
-  }
 
   .mn-bars {
     gap: 6px;
-    padding: 12px 8px 10px;
   }
 
   .mn-bar__value {
@@ -445,4 +306,8 @@
 
 .mn-claimed--paying {
   flex-wrap: wrap;
+}
+
+.mn-after {
+  margin-top: 16px;
 }

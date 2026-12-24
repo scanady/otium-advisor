@@ -1,28 +1,24 @@
-import { Plus, Trash2 } from "lucide-react";
 import { Fold } from "@kumiren/ui/Fold";
 import { useState } from "react";
 import { Avatar } from "@kumiren/ui/Avatar";
 import { useToday } from "../../components/today";
-import { OtherIncomeFields } from "../../components/OtherIncomeFields";
+import { OtherIncomes } from "../../components/OtherIncomes";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
-import { AutoName, Slider } from "../../components/fields";
+import { Slider } from "../../components/fields";
 import { freedomMonth, monthAtAge, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, duration, estimate, money, monthLabel, percent } from "@kumiren/engine/format";
 import { limitsFor } from "@kumiren/engine/limits";
 import { nameOf } from "@kumiren/engine/people";
-import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "@kumiren/engine/plan";
+import { newId, type PersonIndex, type Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../types";
-import { Q, isOther, isSocialSecurity, type OtherIncome, type SocialSecurity } from "./shared";
+import { Q, isSocialSecurity, type SocialSecurity } from "./shared";
 
 /** No benefit at 67 is near this a month; a larger figure is a slip, and the field says so. */
 const SS_MOST_MONTHLY = 6_000;
 
-const OTHER_SOURCES: IncomeSource[] = ["pension", "work", "annuity", "other"];
-
 export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
   const [unit, setUnit] = useState<"month" | "year">("month");
-  const others = plan.income.filter(isOther);
   // The SSA's largest benefit at full retirement age this year (limits.ts), a month.
   const most = limitsFor(useToday().getFullYear()).socialSecurityMaxAtFullAge;
 
@@ -46,12 +42,6 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
       };
       return { ...p, income: [...p.income, created] };
     });
-  const setOther = (id: string, change: Partial<OtherIncome>) => update((p) => ({ ...p, income: p.income.map((s) => (s.id === id && isOther(s) ? { ...s, ...change } : s)) }));
-  const removeIncome = (id: string) => {
-    const gone = plan.income.find((s) => s.id === id);
-    update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }), { undo: gone ? `Removed ${incomeLabel(gone, people)}` : undefined });
-  };
-  const addOther = (source: IncomeSource) => update((p) => ({ ...p, income: [...p.income, newIncome(source)] }));
 
   return (
     <>
@@ -102,8 +92,8 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
                 {amount > most * 12 * 1.01 && <p className="note">That is more than the most anyone gets at 67 ({money(most)} a month). Check it against your statement.</p>}
                 {amount > 0 && (
                   <p className="su-ss__out">
-                    <b className="num">{estimate(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
-                    <span className="tag">{percent(factor)} of the age-67 benefit</span>
+                    <b className="num">{factor === 1 ? money(Math.round(claimed / 12)) : estimate(claimed / 12)}</b> a month from {monthLabel(monthAtAge(person, claimAge))}
+                    {factor !== 1 && <span className="tag">{percent(factor)} of the age-67 benefit</span>}
                   </p>
                 )}
               </div>
@@ -128,29 +118,8 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
 
       <div className="su-group">
         <h3 className="su-h3">Anything else that comes in?</h3>
-        <p className="comment">A pension, rent, part-time work, an annuity. Skip this if nothing applies.</p>
-        {others.length > 0 && (
-          <ul className="su-others">
-            {others.map((s) => (
-              <li key={s.id} id={s.id} className="su-other">
-                <span className="income-name">
-                  <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setOther(s.id, { name })} />
-                </span>
-                <OtherIncomeFields income={s} people={people} onChange={(patch) => setOther(s.id, patch)} />
-                <button type="button" className="icon-btn su-other__remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
-                  <Trash2 size={16} strokeWidth={1.75} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="su-chips">
-          {OTHER_SOURCES.map((k) => (
-            <button key={k} type="button" className="su-chip" onClick={() => addOther(k)}>
-              <Plus size={13} strokeWidth={2.2} aria-hidden /> {INCOME_SOURCES[k].label}
-            </button>
-          ))}
-        </div>
+        <p className="comment">Pensions, part-time work, annuities. Add rent to the property, under Assets. Skip this if nothing applies.</p>
+        <OtherIncomes plan={plan} update={update} />
       </div>
     </>
   );

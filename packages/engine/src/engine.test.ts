@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets.ts";
-import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine.ts";
-import { newAsset, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan.ts";
+import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, incomeInTodaysDollars, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine.ts";
+import { newAsset, newIncome, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan.ts";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
@@ -117,6 +117,13 @@ describe("project", () => {
     expect(fixed[0]).toBeLessThan(30_000);
     expect(fixed[11] / fixed[1]).toBeCloseTo(Math.pow(1 + inflation, -10), 6);
     expect(run(withPension(false)).requirement.nestEgg).toBeGreaterThan(run(withPension(true)).requirement.nestEgg);
+  });
+
+  it("states a fixed pension in today's dollars, and leaves one that rises with inflation alone", () => {
+    const pension = newIncome("pension");
+    expect(incomeInTodaysDollars(pension, 12_000, 120, 0, 0.03)).toBeCloseTo(12_000 / Math.pow(1.03, 10), 6);
+    expect(incomeInTodaysDollars(pension, 12_000, 0, 60, 0.03)).toBe(12_000);
+    expect(incomeInTodaysDollars({ ...pension, indexed: true }, 12_000, 120, 0, 0.03)).toBe(12_000);
   });
 
   it("a goal grows at its kind's rate above inflation unless it sets its own", () => {

@@ -18,27 +18,16 @@
   color: var(--ink);
 }
 
-.sav__mode-hint {
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
-/* What "Each account" would do, on its own line under the switch. */
-.sav__mode-effect {
-  flex-basis: 100%;
-  font-size: var(--text-note);
-  color: var(--text);
+/* One sentence on its own line under the switch. */
+.sav__mode-about {
+  flex: 0 0 100%;
+  max-width: none;
 }
 
 .sav__total {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 20rem));
   gap: 16px;
-}
-
-.sav__prompt {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 
 .sav__field {
@@ -68,21 +57,11 @@
 
 .sav__group {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   padding: 10px 0;
   border-top: 1px solid var(--rule);
-}
-
-.sav__icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary-ink);
 }
 
 .sav__group-text {
@@ -132,9 +111,8 @@
 .taxmix {
   display: grid;
   gap: 8px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
 }
 
 .taxmix__head {
@@ -210,7 +188,7 @@
 
 .sav__fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   align-items: start;
   gap: 14px 16px;
 }
@@ -231,18 +209,15 @@
 /* Follows the editor's own width, so it adapts inside a wizard step as well as on a page. */
 @container sav (max-width: 38rem) {
   .sav__group {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sav__group .num-field {
-    grid-column: 1 / -1;
+    justify-self: start;
   }
 }
 
 .sav__empty {
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
   font-size: var(--text-base);
   color: var(--text);
 }

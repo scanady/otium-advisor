@@ -1,0 +1,19 @@
+.incomes {
+  display: grid;
+  gap: 10px;
+}
+
+/* Even columns, in the same order on every row; they wrap a whole field at a time. */
+.incomes__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 14px 24px;
+  align-items: start;
+}
+
+.incomes__fields .field,
+.incomes__fields .when,
+.incomes__fields select {
+  min-width: 0;
+  max-width: 100%;
+}

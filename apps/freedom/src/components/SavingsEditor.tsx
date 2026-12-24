@@ -1,4 +1,4 @@
-import { ChevronDown, Landmark, LineChart, PiggyBank, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { accountLabel, bucketTotals, newAccount, setSavings, switchDetail, TAX_BUCKETS } from "@kumiren/engine/accounts";
 import { taxPlan } from "@kumiren/engine/taxplan";
@@ -8,6 +8,7 @@ import { ACCOUNT_KINDS, TAX_BUCKET_LABEL, type Account, type AccountKind, type P
 import { nameOf } from "@kumiren/engine/people";
 import type { UpdatePlan } from "../pages/types";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
+import { Fold } from "@kumiren/ui/Fold";
 import { AddRow } from "@kumiren/ui/AddRow";
 import { hasBeneficiaryForm } from "../decisions/basics";
 import { FindField, matchesFind } from "@kumiren/ui/FindField";
@@ -17,6 +18,8 @@ import "./SavingsEditor.css";
 const FIND_FROM = 8;
 
 const QUICK: AccountKind[] = ["401k", "roth-ira", "traditional-ira", "roth-401k", "brokerage", "cash", "hsa"];
+/** Accounts an employer can pay into. */
+const WORKPLACE: AccountKind[] = ["401k", "roth-401k", "403b", "457b", "sep-ira", "retirement-other", "hsa"];
 const KIND_GROUPS: { label: string; kinds: AccountKind[] }[] = [
   { label: "Taxed when you withdraw", kinds: ["401k", "403b", "457b", "traditional-ira", "sep-ira", "retirement-other"] },
   { label: "Tax-free (Roth)", kinds: ["roth-401k", "roth-ira"] },
@@ -36,7 +39,7 @@ interface Props {
   update: UpdatePlan;
   /** The plan before this session, to show "was" beside balances (check-in). */
   before?: Plan;
-  /** Setup: don't ask how much detail until the first account is added. */
+  /** Setup: don't ask how much detail until the first account is added, and leave the tax picture for Money. */
   detailAfterFirst?: boolean;
 }
 
@@ -83,15 +86,19 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
     pending.current = { remove: [...ids.slice(i + 1), ...ids.slice(0, i).reverse()] };
     update((p) => setSavings(p, (x) => ({ ...x, accounts: x.accounts.filter((y) => y.id !== a.id) })), { undo: `Removed ${label}` });
   };
-  /** What choosing "Each account" would do to the plan, said before it happens. */
-  const effect = (() => {
-    if (s.detail === "accounts") return null;
+  /** One sentence under the switch: what this level of detail costs, and what the fuller one would do with what is here. */
+  const about = (() => {
+    if (s.detail === "accounts") return "The truest tax picture, and the easiest to keep up.";
     const next = switchDetail(s, "accounts", owner);
-    if (next.accounts === s.accounts) return "Each account brings back the accounts you entered before.";
-    if (s.detail === "total") return s.balance > 0 ? `Each account splits ${money(s.balance)} into one account of unknown type${owner === "joint" ? ", owned jointly," : ""} for you to divide.` : null;
-    if (next.accounts.length === 0) return null;
-    const untyped = next.accounts[0].kind === "retirement-other";
-    return `Each account turns your three groups into ${next.accounts.length} account${next.accounts.length === 1 ? "" : "s"}${untyped ? "; the first has no account type yet, for you to set" : ""}.`;
+    const then =
+      next.accounts === s.accounts
+        ? "Switch back to each account and the ones you entered return."
+        : next.accounts.length === 0
+          ? "Switch to each account for a truer picture."
+          : s.detail === "total"
+            ? "Switch to each account for a truer picture."
+            : "Switch to each account for a truer picture.";
+    return `${s.detail === "total" ? "Quickest, but tax may look too high: all of it counts as taxed when you withdraw it." : "A rough tax picture: retirement accounts all count as taxed when you withdraw."} ${then}`;
   })();
 
   return (
@@ -100,14 +107,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
       <div className="sav__mode">
         <span className="sav__mode-label">How much detail?</span>
         <Segmented label="How much detail" value={s.detail} options={DETAIL_OPTIONS} onChange={switchTo} />
-        <span className="sav__mode-hint">
-          {s.detail === "total"
-            ? "Quickest now, harder to keep up. Each account is recommended."
-            : s.detail === "groups"
-              ? "Three rough groups: a first tax picture. Each account is recommended."
-              : "Suggested: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
-        </span>
-        {effect && <span className="sav__mode-effect">{effect}</span>}
+        <p className="note sav__mode-about">{about}</p>
       </div>
       )}
 
@@ -116,20 +116,13 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
           <label className="sav__field">
             <span>Invested today</span>
             <NumberField label="Invested today" kind="money" min={0} width="11rem" value={s.balance} onChange={(balance) => set((x) => ({ ...x, balance }))} />
-            <small>Retirement accounts, brokerage and cash set aside for the future. Not your home.</small>
+            <small>Retirement accounts, brokerage and cash. Not your home.</small>
           </label>
           <label className="sav__field">
             <span>Saving a month</span>
             <NumberField label="Saving a month" kind="money" min={0} width="9rem" value={s.monthlyContribution} onChange={(monthlyContribution) => set((x) => ({ ...x, monthlyContribution }))} />
             <small>Together, including any employer match.</small>
           </label>
-          <p className="sav__prompt note" role="note">
-            One total counts as all pre-tax: every dollar withdrawn is taxed as ordinary income, which overstates tax if some of it is Roth, brokerage or cash.{" "}
-            <button type="button" className="link" onClick={() => switchTo("accounts")}>
-              Add account detail
-            </button>{" "}
-            for a truer tax picture; what you've entered carries over.
-          </p>
         </div>
       )}
 
@@ -137,15 +130,12 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
         <div className="sav__groups">
           {(
             [
-              { key: "retirement", label: "Retirement accounts", hint: "401(k), IRA, Roth, 403(b)…", Icon: Landmark },
-              { key: "brokerage", label: "Brokerage", hint: "Regular investment accounts", Icon: LineChart },
-              { key: "cash", label: "Cash and savings", hint: "Savings, money market, CDs", Icon: PiggyBank },
+              { key: "retirement", label: "Retirement accounts", hint: "401(k), IRA, Roth, 403(b)…" },
+              { key: "brokerage", label: "Brokerage", hint: "Regular investment accounts" },
+              { key: "cash", label: "Cash and savings", hint: "Savings, money market, CDs" },
             ] as const
-          ).map(({ key, label, hint, Icon }) => (
+          ).map(({ key, label, hint }) => (
             <label key={key} className="sav__group">
-              <span className="sav__icon" aria-hidden>
-                <Icon size={18} strokeWidth={1.9} />
-              </span>
               <span className="sav__group-text">
                 <b>{label}</b>
                 <small>{hint}</small>
@@ -163,7 +153,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
       {s.detail === "accounts" && (
         <div className="sav__accounts">
           {s.accounts.length > FIND_FROM && <FindField label="Find an account" nouns="accounts" value={query} onChange={setQuery} none={searching && shown.length === 0} />}
-          {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start, then say where it's held (Schwab, Fidelity, your bank) and the name fills in for you.</p>}
+          {s.accounts.length === 0 && <p className="sav__empty">Add each account from a recent statement. Pick a type below to start, then enter its balance.</p>}
           <ul className="items">
             {shown.map((a) => {
               const was = wasBalance(a.id);
@@ -214,9 +204,6 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                             ))}
                           </select>
                         </Field>
-                        <Field label="Where it's held">
-                          <input className="text-input" placeholder="Schwab" title={a.provider || undefined} value={a.provider} onChange={(e) => patchAccount(a.id, { provider: e.target.value })} />
-                        </Field>
                         {plan.people.length > 1 && (
                           <Field label="Whose">
                             <select title={owners.find((o) => o.value === String(a.owner))?.label} value={String(a.owner)} onChange={(e) => patchAccount(a.id, { owner: e.target.value === "joint" ? "joint" : (Number(e.target.value) as 0 | 1) })}>
@@ -231,8 +218,16 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                         <Field label="You add a month">
                           <NumberField label={`${label}: you add each month`} kind="money" min={0} value={a.monthlyContribution} onChange={(monthlyContribution) => patchAccount(a.id, { monthlyContribution })} />
                         </Field>
+                        {(WORKPLACE.includes(a.kind) || a.employerMatch > 0) && (
                         <Field label="Employer adds a month">
                           <NumberField label={`${label}: employer match each month`} kind="money" min={0} value={a.employerMatch} onChange={(employerMatch) => patchAccount(a.id, { employerMatch })} />
+                        </Field>
+                        )}
+                      </div>
+                      <Fold label="More about this account" small>
+                        <div className="sav__fields">
+                        <Field label="Where it's held">
+                          <input className="text-input" placeholder="Schwab" title={a.provider || undefined} value={a.provider} onChange={(e) => patchAccount(a.id, { provider: e.target.value })} />
                         </Field>
                         {hasBeneficiaryForm(a) && (
                           <Field label="Beneficiary named and current?">
@@ -243,10 +238,11 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
                             </select>
                           </Field>
                         )}
-                        <Field label="Name" hint={`Leave empty to use "${auto}"`}>
+                        <Field label="Name">
                           <input className="text-input" aria-label={`${label}: name`} placeholder={auto} value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} />
                         </Field>
-                      </div>
+                        </div>
+                      </Fold>
                       <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={() => remove(a, label)}>
                         <Trash2 size={15} aria-hidden /> Remove {label}
                       </button>
@@ -285,7 +281,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
         </div>
       )}
 
-      {s.detail !== "total" && <TaxMix plan={plan} update={update} />}
+      {s.detail !== "total" && !detailAfterFirst && <TaxMix plan={plan} update={update} />}
     </div>
   );
 }
@@ -315,7 +311,6 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
     <div className="taxmix">
       <div className="taxmix__head">
         <b>How it's taxed when it comes out</b>
-        {s.detail === "groups" && <small>Retirement accounts are counted as taxed on withdrawal; use "Each account" to split out Roth.</small>}
       </div>
       <div className="taxmix__bar" role="img" aria-label={shown.map((b) => `${TAX_BUCKET_LABEL[b]} ${percent(by[b] / total)}`).join(", ")}>
         {shown.map((b: TaxBucket) => (
@@ -332,10 +327,9 @@ export function TaxMix({ plan, update }: { plan: Plan; update: UpdatePlan }) {
       </ul>
       {est !== null && (
         <p className="taxmix__est">
-          Worked out year by year, with brackets, tax on Social Security, required withdrawals and Medicare's income-related premiums, about <b>{percent(est)}</b> of every dollar you
-          withdraw goes to tax.{" "}
+          About <b>{percent(est)}</b> of every dollar you withdraw goes to tax, worked out year by year.{" "}
           {plan.assumptions.withdrawalTaxAuto ? (
-            <>The plan uses it automatically and keeps it up to date as your accounts change; set your own rate on Assumptions if a tax advisor gives you a better one.</>
+            null
           ) : (
             <>
               The plan uses your own rate, <b>{percent(current)}</b>.{" "}

@@ -634,30 +634,6 @@ label.su-h3 {
   letter-spacing: var(--track-title);
 }
 
-.su-others {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.su-other {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 12px 16px;
-  padding: 14px 52px 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-}
-
-.su-other__remove {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-}
-
 /* ---------------------------------------------------------------- built-in costs */
 
 .su-costs {
