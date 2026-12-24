@@ -470,7 +470,9 @@ label.su-h3 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
+  margin-left: 6px;
+  padding-left: 16px;
+  border-left: 1px solid var(--rule);
 }
 
 /* One width for the rating and for what stands in its place, so the costs line up. */
@@ -548,6 +550,8 @@ label.su-h3 {
 
   .su-goal__agree {
     margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
   }
 
   .su-goal__open {
