@@ -30,6 +30,21 @@ describe("buildFlow", () => {
     expect(shortTo).not.toContain("u-base");
     expect(shortTo).toContain("u-wish");
   });
+
+  it("protects things in the household's own cut order, so it agrees with Overview on what isn't funded", () => {
+    const states = (cutOrder: Plan["cutOrder"]) => {
+      const plan: Plan = { ...samplePlan(), cutOrder };
+      const r = project(plan, { today, runs: 0, skipEarliest: true });
+      const f = buildFlow(plan, r);
+      const share = (u: string) => f.nodes.find((n) => n.id === u)!.funded!;
+      for (const l of r.onPlan.layers.slice(1)) if (l.funded <= 0.005) expect(share(`u-${l.layer}`)).toBeCloseTo(0, 5);
+      return { want: share("u-want"), legacy: share("u-legacy") };
+    };
+    const last = states(["wish", "want", "legacy"]);
+    expect(last.legacy).toBeGreaterThan(last.want);
+    const first = states(["wish", "legacy", "want"]);
+    expect(first.want).toBeGreaterThan(first.legacy);
+  });
 });
 
 describe("incomeBandLabel", () => {

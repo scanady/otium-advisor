@@ -80,14 +80,14 @@ export function Choices<V extends string>({ label, value, options, onPick }: { l
 }
 
 /** Shown in place of a page that has nothing to stand on yet: what it will hold, what is missing, and the one way to fix it. */
-export function NotYet({ title, holds, view }: { title: string; holds: string } & Pick<PlanProps, "view">) {
+export function NotYet({ title, holds, view, opening }: { title: string; holds: string; /** The page this app opens on: it gets the sky. */ opening?: boolean } & Pick<PlanProps, "view">) {
   const b = view.blocked!;
   return (
     <div className="stack">
       <Head title={title}>{holds}</Head>
-      <section className="sky sky--start" aria-labelledby="es-not-yet">
-        <Scene />
-        <h2 className="sky__title" id="es-not-yet">
+      <section className={opening ? "sky sky--start" : "sec sec--start"} aria-labelledby="es-not-yet">
+        {opening && <Scene />}
+        <h2 className={opening ? "sky__title" : "sec__title"} id="es-not-yet">
           Nothing to show yet
         </h2>
         <p>{b.why}</p>

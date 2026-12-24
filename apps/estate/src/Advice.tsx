@@ -16,8 +16,8 @@ const MARK: Record<Mark, { icon: typeof Check; says: string }> = { good: { icon:
 export function Advice(props: PlanProps) {
   const { view, doc, update } = props;
   const { s, advice, plan } = view;
-  const rows = useMemo(() => (advice ? compare(s, doc.estate) : []), [advice, s, doc.estate]);
-  if (!advice) return <NotYet title="Our advice" holds="What kind of plan you need, why, and how it compares with the others." view={view} />;
+  const rows = useMemo(() => (advice ? compare(s, doc.estate, advice.design) : []), [advice, s, doc.estate]);
+  if (!advice) return <NotYet opening title="Our advice" holds="What kind of plan you need, why, and how it compares with the others." view={view} />;
   const order = [advice.design, ...DESIGNS.filter((d) => d !== advice.design)];
   const life = usualLife(s);
   const signed = plan.design === advice.design && isSigned(doc.estate, advice.design);
@@ -35,6 +35,11 @@ export function Advice(props: PlanProps) {
         <p className="sky__kind">{signed ? "You've signed this. Our advice" : "Our advice"}{s.two ? ` for ${s.people[0].name} and ${s.people[1].name}` : ""}</p>
         <h1 className="sky__title">{advice.headline}</h1>
         <p>{advice.summary}</p>
+        {kept === null && (
+          <button type="button" className="btn es-verdict__go" onClick={() => choose(advice.design)}>
+            Go with this
+          </button>
+        )}
       </section>
       <div className="es-split">
         <section className="sec" aria-label="Why this one">
@@ -102,7 +107,7 @@ export function Advice(props: PlanProps) {
                 {d === kept ? (
                   <span className="es-note">You've gone with this</span>
                 ) : (
-                  <button type="button" className={kept === null && d === advice.design ? "btn" : "btn btn--line"} aria-label={`Go with ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
+                  <button type="button" className="btn btn--line" aria-label={`Go with ${DESIGN[d].name.toLowerCase()}`} onClick={() => choose(d)}>
                     {d === advice.design ? "Go with this" : "Use this instead"}
                   </button>
                 )}

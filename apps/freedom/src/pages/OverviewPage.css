@@ -55,6 +55,19 @@
   grid-column: 1 / -1;
 }
 
+.ov-hero__risk .ov-hero__link {
+  white-space: nowrap;
+}
+
+.ov-hero__risk {
+  font-size: var(--text-base);
+}
+
+/* Nothing left to slide: the sky takes the whole width, and what is still open is a short card under it. */
+.ov-top:has(.ov-plan--begun) > * {
+  grid-column: 1 / -1;
+}
+
 .ov-hero__visions {
   display: grid;
   gap: 8px;
@@ -213,7 +226,11 @@
   align-items: center;
   padding: 14px 16px;
   border-radius: var(--radius-md);
-  background: var(--wash);
+  background: var(--primary-soft);
+}
+
+.ov-next .advisor-avatar {
+  background: var(--surface);
 }
 
 .ov-next__text {
@@ -296,11 +313,6 @@
 }
 
 /* ---- Next steps */
-.ov-markets {
-  margin-top: 14px;
-  font-size: var(--text-note);
-}
-
 /* The whole row opens the item: one large target, text left-aligned like any list. */
 @media (max-width: 1180px) {
   .ov-hero {
@@ -394,8 +406,7 @@
 }
 
 .ov-session--setup {
-  background: linear-gradient(90deg, var(--primary-soft), var(--surface) 70%);
-  box-shadow: var(--shadow), inset 0 0 0 1px var(--primary-edge);
+  background: var(--primary-soft);
 }
 
 .ov-session .btn {

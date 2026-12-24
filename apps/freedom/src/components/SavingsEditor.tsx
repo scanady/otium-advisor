@@ -105,7 +105,7 @@ export function SavingsEditor({ plan, update, before, detailAfterFirst }: Props)
             ? "Quickest now, harder to keep up. Each account is recommended."
             : s.detail === "groups"
               ? "Three rough groups: a first tax picture. Each account is recommended."
-              : "Recommended: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
+              : "Suggested: easiest to keep up, and the account types show how withdrawals are taxed. Use one total to go back to a single figure."}
         </span>
         {effect && <span className="sav__mode-effect">{effect}</span>}
       </div>

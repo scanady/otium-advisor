@@ -366,7 +366,10 @@
   width: var(--share);
   min-width: 3px;
   border-radius: var(--radius-xs);
-  background: var(--c);
+  /* Solid is funded; the rest is the same colour in stripes, as in the tier bar. */
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / var(--funded) 100% no-repeat,
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 60%, transparent) 0 2px, color-mix(in srgb, var(--c) 14%, var(--surface)) 2px 6px);
 }
 
 .pflow-list__node--shortfall .pflow-list__name,

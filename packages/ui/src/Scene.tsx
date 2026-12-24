@@ -13,12 +13,12 @@ const HILLS = [
 
 /**
  * The one full-colour picture: soft hills in mist, with first light behind them. The panel it sits in (`.sky`) is the
- * sky; the picture fills the panel from its foot and its right, and is never stretched. The panel darkens it behind the words (`.sky::after`).
+ * sky; the picture fills the panel, keeping its right side and its horizon, and is never stretched. The panel darkens it behind the words (`.sky::after`).
  */
 export function Scene() {
   const id = useId();
   return (
-    <svg className="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden>
+    <svg className="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMid slice" aria-hidden>
       <defs>
         <linearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0.36" stopColor="var(--hero-dawn-far)" stopOpacity="0" />

@@ -23,7 +23,7 @@ export interface CompareRow {
 const throughCourt = (s: Situation) => s.things.filter((t) => t.sort !== "retirement" && t.sort !== "policy" && !(t.route.by === "form" && t.route.first.length > 0));
 
 /** The same long life on each kind of plan, fact by fact. */
-export function compare(s: Situation, estate: Estate): CompareRow[] {
+export function compare(s: Situation, estate: Estate, advised?: Design): CompareRow[] {
   const life = { ...usualLife(s), split: true };
   const run = Object.fromEntries(DESIGNS.map((d) => [d, live(s, estate, d, life)])) as Record<Design, Outcome>;
   const again = s.two ? (Object.fromEntries(DESIGNS.map((d) => [d, live(s, estate, d, { ...life, again: true })])) as Record<Design, Outcome>) : null;
@@ -43,7 +43,10 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
   const whoGets = paid.length > 1 ? (helped.length ? "What everyone else gets" : "What each person gets") : `What ${paid[0]?.name} gets`;
   const eachOf = paid.length > 1 ? " each" : "";
   const amount = (d: Design) => `About ${estimate(typical(d))}${eachOf}`;
+  /** Nothing left whichever they choose: no reason to choose, so no row. `asides` says it. */
   const nothing = DESIGNS.every((d) => typical(d) < 1);
+  /** Advised to have a will, they want it passed on and finished: outright is what they asked for, and a trust holding it isn't. */
+  const outrightIsWanted = advised === "will";
   /** What a kept place takes out of each share, so the figures can be compared. */
   const besides = (d: Design) => (run[d].kept && s.place ? `, plus ${s.place.called}, worth about ${estimate(run[d].place)}${run[d].fund > 1 ? `, and ${estimate(run[d].fund)} to run it` : ""}` : "");
   const youngest = people.filter((h) => !h.benefits && h.age !== null).sort((a, b) => a.age! - b.age!)[0];
@@ -73,17 +76,17 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
     paid.length > 0 && {
       about: `${whoGets}, if ${s.two ? "you both" : "you"} died today`,
       says: {
-        will: { mark: "check", text: `${now("will")}, theirs outright` },
+        will: { mark: outrightIsWanted ? "good" : "check", text: `${now("will")}, theirs outright` },
         stage: { mark: soon.stage.inTrust > 1 ? "good" : "check", text: `${now("stage")}, ${soon.stage.inTrust > 1 ? "handed over at the ages you set" : "theirs outright: they're past the ages you set"}` },
-        long: { mark: "good", text: `${now("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}` },
+        long: { mark: outrightIsWanted ? "check" : "good", text: `${now("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}` },
       },
     },
-    paid.length > 0 && {
+    paid.length > 0 && !nothing && {
       about: `${whoGets}, ${livesTo(s, life)}`,
-      says: nothing ? (Object.fromEntries(DESIGNS.map((d) => [d, { mark: "costs", text: "Nothing: the money runs out first" }])) as CompareRow["says"]) : {
-        will: { mark: "check", text: `${amount("will")}, theirs outright${youngest ? `, ${youngest.name} at about ${youngest.age! + life.y2}` : ""}${s.place ? `. That counts ${s.place.called}` : ""}` },
+      says: {
+        will: { mark: outrightIsWanted ? "good" : "check", text: `${amount("will")}, theirs outright${youngest ? `, ${youngest.name} at about ${youngest.age! + life.y2}` : ""}${s.place ? `. That counts ${s.place.called}` : ""}` },
         stage: { mark: "check", text: `${amount("stage")}, ${outright ? "theirs outright: the ages you set are long past" : "handed over at the ages you set"}${besides("stage")}` },
-        long: { mark: "good", text: `${amount("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}${estate.plan.terms.pay === "none" ? ", paid when they ask" : `, paying about ${estimate((typical("long") * (Number(estate.plan.terms.pay) || 4)) / 100)} a year${eachOf}`}${besides("long")}` },
+        long: { mark: outrightIsWanted ? "check" : "good", text: `${amount("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}${estate.plan.terms.pay === "none" ? ", paid when they ask" : `, paying about ${estimate((typical("long") * (Number(estate.plan.terms.pay) || 4)) / 100)} a year${eachOf}`}${besides("long")}` },
       },
     },
     youngest !== undefined && !nothing && { about: `If ${youngest.name} divorces after that`, says: { will: at("will"), stage: at("stage"), long: at("long") } },
@@ -129,7 +132,7 @@ export function asides(s: Situation, estate: Estate, design: Design): string[] {
   const insured = s.things.some((t) => t.sort === "policy" && t.value > 0) ? ", life insurance included" : "";
   const old = Math.min(...s.people.map((p) => p.age)) + r.life.y2;
   return [
-    ...(r.ranOut !== null ? [`${s.two ? "If you both live long lives" : `If you live to ${old}`}, the money runs out first, so this matters most if you die sooner.`] : []),
+    ...(r.ranOut !== null ? [`${s.two ? "If you both live long lives" : `If you live to ${old}`}, your savings run out first, so this matters most if you die sooner.`] : []),
     s.total > limit
       ? `Ask about federal estate tax first: you'd leave about ${estimate(s.total)} today${insured}, and one person can leave ${estimate(free)} free of it. That could change this advice.`
       : later > limit

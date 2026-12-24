@@ -482,7 +482,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             <p className="note ge-reconcile">
               Each group's "a year" is a typical year of the goals that repeat, without what is paid for once. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
               freedom date, with its share of the tax paid to draw it from savings. Tax is only paid on what savings cover after income, so a goal's total moves a
-              little when you add or remove another. The same figures are drawn on Year by year. The {estimate(result.averageAnnualCost)} at the top also counts the
+              little when you add or remove another. Year by year draws the same figures, plus loan payments and insurance premiums. The {estimate(result.averageAnnualCost)} at the top also counts the
               built-in costs and tax, averaged over every year of freedom.{" "}
               <a className="link" href="#/goals/built-in">
                 See the built-in costs

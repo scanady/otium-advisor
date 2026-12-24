@@ -9,7 +9,7 @@
 }
 
 .yr-kind--sale {
-  --kind: var(--green);
+  --kind: var(--violet-ink);
 }
 
 .yr-kind--income {
@@ -41,101 +41,15 @@
   background: var(--kind, var(--grey-mid));
 }
 
-/* ---------------------------------------------------------------- header widget */
-
-.yr-hero {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px 32px;
-  align-items: center;
-  padding: 22px 26px;
-  border-radius: var(--radius-lg);
-  background: var(--hero);
-  color: var(--on-hero);
-  box-shadow: var(--shadow-hero);
-  isolation: isolate;
+/* What this view answers, in one line, before the rows that show it. */
+.yr-answer {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: var(--text-lg);
 }
 
-.yr-hero__main {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.yr-hero__label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--on-hero-3);
-}
-
-.yr-hero__big {
-  font-size: var(--text-display-l);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
-  color: var(--on-hero);
-}
-
-/* Names and ages as running text: they may wrap, so a long name never widens the page. */
-.yr-names {
-  overflow-wrap: anywhere;
-}
-
-.yr-hero__sub {
-  font-size: var(--text-base);
-  color: var(--on-hero-2);
-}
-
-.yr-hero__stats {
-  display: flex;
-  gap: 12px;
-}
-
-.yr-hero__stat {
-  display: grid;
-  gap: 2px;
-  min-width: 128px;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
-  background: var(--hero-glass);
-  backdrop-filter: blur(6px);
-}
-
-.yr-hero__num {
-  font-size: var(--text-display-m);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
-  color: var(--on-hero);
-}
-
-.yr-hero__verdict {
-  grid-column: 1 / -1;
-  justify-self: start;
-  padding: 7px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--hero-btn);
-  color: var(--hero-good-ink);
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-
-.yr-hero__verdict b {
-  font-weight: 650;
-  color: inherit;
-}
-
-.yr-hero__verdict.is-out {
-  color: var(--hero-bad-ink);
-}
-
-/* The verdict pill is light in both themes: its info button takes the pill's ink. */
-.yr-hero__verdict .def .def__button {
-  color: inherit;
+.yr-answer.is-out b {
+  color: var(--red);
 }
 
 /* ---------------------------------------------------------------- table widget */
@@ -257,7 +171,7 @@
   color: var(--grey);
 }
 
-/* Keep each person identifiable even when a household has two similar long names. */
+/* First names head the columns; the full name is the heading's title. */
 .yr-age__name {
   display: block;
   max-width: 6.5rem;
@@ -384,25 +298,6 @@
 }
 
 @media (max-width: 760px) {
-  .yr-hero {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 20px;
-  }
-
-  .yr-hero__big {
-    font-size: var(--text-display-m);
-    font-stretch: var(--stretch-display);
-  }
-
-  .yr-hero__stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .yr-hero__stat {
-    min-width: 0;
-  }
-
   /* On a phone the table gives way to one line per year that opens to the same figures. */
   .yr-scroll {
     display: none;
@@ -588,21 +483,7 @@
   color: var(--red);
 }
 
-/* What a chart shows, in one line above it. */
-.yr-says {
-  margin: 0 0 8px;
-  font-size: var(--text-base);
-  color: var(--text);
-}
-
-/* The year a worse market (1 in 10) first has to cut: marked in the table, the cards and the hero. */
-.yr-hero__verdict--worse {
-  border-radius: var(--radius-md);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--hero-line);
-  color: var(--on-hero-2);
-}
-
+/* The year a worse market (1 in 10) first has to cut: marked in the table and the cards. */
 .yr-row.is-worse:not(.is-out):not(.is-freedom) {
   --row-bg: var(--amber-wash);
 }

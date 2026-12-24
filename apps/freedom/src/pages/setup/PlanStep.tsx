@@ -163,7 +163,7 @@ export function PlanStep({
             >
               <span className="su-choice__row">
                 <b>{c.title}</b>
-                {c.months === recommended && <span className="tag tag--need">Recommended</span>}
+                {c.months === recommended && <span className="tag tag--need">Suggested</span>}
                 <i className="choice__dot" aria-hidden />
               </span>
               <span className="su-choice__sub">{c.text}</span>
@@ -171,7 +171,7 @@ export function PlanStep({
           ))}
         </RadioGroup>
         <p className="note">
-          {soon ? "Freedom is within three years, so every 3 months is recommended. " : "Every 6 months is recommended. "}Your first check-in would be around{" "}
+          {soon ? "Freedom is within three years, so we suggest every 3 months. " : "We suggest every 6 months. "}Your first check-in would be around{" "}
           <b>{dateMonthLong(nextDate)}</b>.
         </p>
       </div>

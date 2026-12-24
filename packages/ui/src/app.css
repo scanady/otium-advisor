@@ -351,8 +351,7 @@
    widget (white, with a hairline) that warms toward first light on its far side: a pale tint straight on the
    paper ground would blend into it. */
 .ge-hero,
-.mn-hero,
-.yr-hero {
+.mn-hero {
   --hero: var(--band);
   --shadow-hero: var(--shadow);
   --on-hero: var(--ink);

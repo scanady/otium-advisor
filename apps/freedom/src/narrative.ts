@@ -204,7 +204,7 @@ export function marketPathText(pick: MarketPick | null, r: Result): string {
     if (year === null) return "Built-in costs and needs run short.";
     return year === planOut ? `The money runs out in ${year}, the same year as your plan.` : `The money runs out in ${year}.`;
   }
-  const diff = changes(pick, r.onPlan);
+  const diff = changes(pick, r.onPlan).replace(/^Leave /, "Leaves ");
   // Built-in costs and needs last here: news only when the plan itself runs out.
   if (planOut !== null) return diff ? `Built-in costs and needs last to the end. ${diff}` : "Built-in costs and needs last to the end.";
   return diff || "Funds everything your plan does.";

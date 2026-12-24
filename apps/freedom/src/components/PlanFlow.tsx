@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { retireMonth, TIER_LABEL, type Result, type Tier } from "@kumiren/engine";
-import { estimate, percent } from "@kumiren/engine/format";
+import { estimate } from "@kumiren/engine/format";
 import { hasRoomToSpare } from "../narrative";
 import { hasPricedGoal, type Plan } from "@kumiren/engine/plan";
 import "./PlanFlow.css";
@@ -9,7 +9,7 @@ import "./PlanFlow.css";
  * Where the money for freedom comes from and what it pays for, as one Sankey in today's
  * dollars at the freedom date (present values, so every band is comparable):
  * sources → kinds of spending → each goal and built-in cost. Money is poured in the order
- * the plan protects things (built-in costs, needs, wants, wishes, legacy), so a shortfall
+ * the plan protects things (built-in costs, needs, then the household's own cut order backwards), so a shortfall
  * shows up exactly where it would bite.
  */
 
@@ -22,8 +22,10 @@ interface FlowNode {
   value: number;
   col: 0 | 1 | 2;
   kind: SourceId | UseId;
-  /** Share of this node the plan pays for (uses only). */
+  /** Share of this node the plan pays for (uses only): how much of its bar is solid. */
   funded?: number;
+  /** Whether the plan pays for it, in the words every page uses (`Result.onPlan`). The share itself is said once, by the tier bar. */
+  state?: string;
 }
 
 interface FlowLink {
@@ -43,7 +45,9 @@ const SOURCE_LABEL: Record<SourceId, string> = {
 };
 
 const USE_LABEL: Record<UseId, string> = { ...TIER_LABEL, legacy: "Set aside to leave", cushion: "Room to spare" };
-const USE_ORDER: UseId[] = ["base", "need", "want", "wish", "legacy", "cushion"];
+/** Most protected first: built-in costs and needs, then the household's cut order backwards. */
+const payOrder = (plan: Plan): UseId[] => ["base", "need", ...[...plan.cutOrder].reverse(), "cushion"];
+const stateOf = (funded: number): string => (funded >= 0.995 ? "funded" : funded <= 0.005 ? "not funded" : "partly funded");
 
 /** What the income band is made of, named from the plan: pay (only if someone still works past freedom), Social Security, anything else. */
 export function incomeBandLabel(plan: Plan, freedom: number): string {
@@ -57,6 +61,9 @@ export function incomeBandLabel(plan: Plan, freedom: number): string {
 }
 
 export function buildFlow(plan: Plan, r: Result): Flow {
+  const order = payOrder(plan);
+  const layer = new Map(r.onPlan.layers.map((l) => [l.layer, l.funded]));
+  const planState = (u: UseId) => (u === "cushion" ? undefined : stateOf(layer.get(u === "base" || u === "need" ? "needs" : u) ?? 1));
   const t = r.timeline;
   const req = r.requirement;
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
@@ -66,7 +73,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   // Grouped by tier in the order the plan protects them, biggest first, so bands don't cross.
   const items = r.costs
     .filter((c) => c.group === "base" || c.group === "need" || c.group === "want" || c.group === "wish")
-    .sort((a, b) => USE_ORDER.indexOf(a.group as UseId) - USE_ORDER.indexOf(b.group as UseId) || b.nestEggShare - a.nestEggShare);
+    .sort((a, b) => order.indexOf(a.group as UseId) - order.indexOf(b.group as UseId) || b.nestEggShare - a.nestEggShare);
   const itemTotal = items.reduce((a, c) => a + Math.max(0, unscaled(c.nestEggShare)), 0);
   const tax = Math.max(0, unscaled(r.costs.find((c) => c.id === "tax")?.nestEggShare ?? 0));
   const taxFactor = itemTotal > 0 ? 1 + tax / itemTotal : 1;
@@ -92,7 +99,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
     future *= k;
     growth = 0;
   }
-  const usesTotal = USE_ORDER.reduce((a, u) => a + useValue[u], 0);
+  const usesTotal = order.reduce((a, u) => a + useValue[u], 0);
   const have = income + assets + projected;
   const shortfall = Math.max(0, usesTotal - have);
   useValue.cushion = Math.max(0, have - usesTotal);
@@ -106,7 +113,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   const remaining = { ...sourceValue };
   const shortTo: Record<UseId, number> = { base: 0, need: 0, want: 0, wish: 0, legacy: 0, cushion: 0 };
   let si = 0;
-  for (const u of USE_ORDER) {
+  for (const u of order) {
     let need = useValue[u];
     while (need > 1e-6 && si < SOURCES.length) {
       const s = SOURCES[si];
@@ -123,16 +130,16 @@ export function buildFlow(plan: Plan, r: Result): Flow {
 
   const nodes: FlowNode[] = [];
   for (const s of SOURCES) if (sourceValue[s] > 1) nodes.push({ id: `s-${s}`, label: s === "income" ? incomeBandLabel(plan, t.freedom) : SOURCE_LABEL[s], value: sourceValue[s], col: 0, kind: s });
-  for (const u of USE_ORDER) {
+  for (const u of order) {
     if (useValue[u] <= 1) continue;
     // What is held beyond everything is "room to spare" only when the margin is clear; a sliver is just what is left over.
-    nodes.push({ id: `u-${u}`, label: u === "cushion" && !roomy ? "Left over" : USE_LABEL[u], value: useValue[u], col: 1, kind: u, funded: 1 - shortTo[u] / useValue[u] });
+    nodes.push({ id: `u-${u}`, label: u === "cushion" && !roomy ? "Left over" : USE_LABEL[u], value: useValue[u], col: 1, kind: u, funded: 1 - shortTo[u] / useValue[u], state: planState(u) });
   }
   for (const c of items) {
     const v = itemValue(c);
     if (v <= 1) continue;
     const tier = c.group as Tier;
-    nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]) });
+    nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]), state: planState(tier) });
     links.push({ source: `u-${tier}`, target: `i-${c.id}`, value: v, kind: tier });
   }
   return { nodes, links, total: Math.max(usesTotal, have), shortfall, roomy, income: income + assets, projected };
@@ -230,15 +237,16 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
 
   const flow = useMemo(() => buildFlow(plan, result), [plan, result]);
 
+  const short = (state: string) => flow.nodes.filter((n) => n.col === 1 && n.state === state).map((n) => (n.kind === "legacy" ? "what you leave" : n.label.toLowerCase()));
+  const partly = short("partly funded");
+  const none = short("not funded");
+  const and = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+  const missing = [partly.length ? `part of ${and(partly)}` : "", none.length ? `all of ${and(none)}` : ""].filter(Boolean).join(", and ");
   const story =
     flow.shortfall > 1
-      ? `Poured in the order the plan protects things, the part that isn't funded yet falls on ${
-          flow.nodes
-            .filter((n) => n.col === 1 && (n.funded ?? 1) < 0.995)
-            .map((n) => n.label.toLowerCase())
-            .join(", ") || "the last layers"
-        }.`
+      ? `${estimate(flow.shortfall)} isn't funded yet${missing ? `: ${missing}` : ""}.`
       : `Every goal funded${flow.roomy ? ", with room to spare" : ""}.`;
+  const addsDebts = flow.nodes.some((n) => n.col === 2 && n.kind === "need" && !plan.goals.some((g) => `i-${g.id}` === n.id));
   const priced = hasPricedGoal(plan);
 
   return (
@@ -247,7 +255,7 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
         <p className="pflow__story">Add a priced goal to see where the money goes and whether it is enough.</p>
       ) : (
         <>
-          <p className="pflow__story">{story}</p>
+          <p className="pflow__story">{story}{addsDebts ? " Needs here include loan payments and insurance premiums, which Goals doesn't count." : ""}</p>
           {width < CHART_MIN ? <FlowList flow={flow} /> : <FlowChart flow={flow} width={width} story={story} />}
         </>
       )}
@@ -258,10 +266,10 @@ export function PlanFlow({ plan, result }: { plan: Plan; result: Result }) {
 /** The same flow as plain lists, for narrow screens: where the money comes from, then what it pays for with each goal under its kind. */
 function FlowList({ flow }: { flow: Flow }) {
   const total = Math.max(1, flow.total);
-  const share = (n: FlowNode) => ({ "--share": `${Math.min(100, (n.value / total) * 100)}%` }) as CSSProperties;
+  const share = (n: FlowNode) => ({ "--share": `${Math.min(100, (n.value / total) * 100)}%`, "--funded": `${Math.max(0, n.funded ?? 1) * 100}%` }) as CSSProperties;
   const sources = flow.nodes.filter((n) => n.col === 0);
   const uses = flow.nodes.filter((n) => n.col === 1);
-  const fundedText = (n: FlowNode) => (n.funded === undefined ? null : <span className={`pflow-list__funded${n.funded < 0.995 ? " is-short" : ""}`}>{percent(Math.max(0, n.funded))} funded</span>);
+  const fundedText = (n: FlowNode) => (n.state === undefined ? null : <span className={`pflow-list__funded${n.state === "funded" ? "" : " is-short"}`}>{n.state}</span>);
   const row = (n: FlowNode) => (
     <div className="pflow-list__row">
       <span className="pflow-list__name">{n.label}</span>
@@ -309,7 +317,7 @@ function FlowList({ flow }: { flow: Flow }) {
           })}
         </ul>
       </section>
-      <p className="pflow__focus">Values at the freedom date in today's dollars, tax included.</p>
+      <p className="pflow__focus">Values at the freedom date in today's dollars, tax included, before income pays its share. Overview counts after income, so its shares can differ.</p>
     </div>
   );
 }
@@ -448,7 +456,7 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
                   tabIndex={n.id === tabStop ? 0 : -1}
                   role="option"
                   aria-selected={n.id === tabStop}
-                  aria-label={`${n.label}: ${estimate(n.value)}${n.funded !== undefined ? `, ${percent(n.funded)} funded` : ""}`}
+                  aria-label={`${n.label}: ${estimate(n.value)}${n.state ? `, ${n.state}` : ""}`}
                   onMouseEnter={() => setFocus(n.id)}
                   onMouseLeave={() => setFocus(null)}
                   onFocus={() => {
@@ -504,8 +512,8 @@ function FlowChart({ flow, width, story }: { flow: Flow; width: number; story: s
         </ul>
         <p className="pflow__focus">
           {focused
-            ? `${focused.label}: ${estimate(focused.value)}${focused.funded !== undefined ? ` · ${percent(Math.max(0, focused.funded))} funded` : ""}`
-            : "Values at the freedom date in today's dollars, tax included. Point at any band, or Tab in and use the arrow keys."}
+            ? `${focused.label}: ${estimate(focused.value)}${focused.state ? ` · ${focused.state}` : ""}`
+            : "Values at the freedom date in today's dollars, tax included, before income pays its share. Overview counts after income, so its shares can differ. Point at any band, or Tab in and use the arrow keys."}
         </p>
       </div>
     </>
