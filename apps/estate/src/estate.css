@@ -606,7 +606,7 @@ p.es-callout {
   gap: 8px;
   padding: 22px 24px 26px;
   border-radius: var(--radius-lg);
-  background: var(--hero);
+  background: var(--hero-text);
   color: var(--on-hero-2);
 }
 
@@ -1263,10 +1263,6 @@ a.es-box:hover {
   color: var(--text);
   font-size: var(--text-note);
   font-weight: 400;
-}
-
-.item__name .tag {
-  margin-left: 8px;
 }
 
 .es-term__head svg,

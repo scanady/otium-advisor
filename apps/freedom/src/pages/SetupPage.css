@@ -300,7 +300,6 @@ label.su-h3 {
 
 .su-year {
   width: 100%;
-  font-variant-numeric: tabular-nums;
 }
 
 .text-input[aria-invalid="true"] {

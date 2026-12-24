@@ -1230,6 +1230,10 @@ details > summary::-webkit-details-marker {
   font-size: var(--text-note);
 }
 
+.item__name .tag {
+  margin-right: 8px;
+}
+
 .item__value {
   justify-items: end;
   color: var(--ink);

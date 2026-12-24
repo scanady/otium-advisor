@@ -1,5 +1,5 @@
 import { DESIGN, termOf } from "@kumiren/engine/estateAdvice";
-import { CARE_A_YEAR, live, usualLife, type Life, type Outcome, type Tried } from "@kumiren/engine/estateLife";
+import { CARE_A_YEAR, live, livesTo, usualLife, type Life, type Outcome, type Tried } from "@kumiren/engine/estateLife";
 import { answerOf, DESIGNS } from "@kumiren/engine/estateNext";
 import { estimate, fundedPercent, percent, plural } from "@kumiren/engine/format";
 import { Segmented } from "@kumiren/ui/fields";
@@ -61,7 +61,7 @@ export function TryLife(props: PlanProps) {
   const facts: { label: string; of: (r: Outcome) => string; bad: (r: Outcome) => boolean }[] = [
     ...(now.core !== null && before.core !== null ? [{ label: left ? "Freedom, for whoever is left" : "Your freedom", of: (r: Outcome) => (r.core === null ? "" : `${fundedPercent(r.core)} funded`), bad: (r: Outcome) => (r.core ?? 1) < Math.min(0.995, before.core! - 0.005) }] : []),
     { label: "Savings at the end", of: savings, bad: (r) => r.ranOut !== null },
-    ...(people.length ? [{ label: who.length > 1 ? "Each person gets" : `${who[0].name} gets`, of: gets, bad: (r: Outcome) => each(r) < 1 }] : []),
+    ...(people.length ? [{ label: `${who.length > 1 ? "Each person gets" : `${who[0].name} gets`}, ${isUsual ? livesTo(s, life) : "at the end of that life"}`, of: gets, bad: (r: Outcome) => each(r) < 1 }] : []),
     ...(helped.length ? [{ label: `${helped.map((h) => h.name).join(" and ")} ${helped.length > 1 ? "get" : "gets"}`, of: (r: Outcome) => `${estimate(sumOf(r, helped) / helped.length)}${helped.length > 1 ? " each" : ""} in a special needs trust`, bad: () => false }] : []),
     ...(s.place ? [{ label: s.place.label, of: place, bad: (r: Outcome) => r.placeLost }] : []),
     ...(life.again || life.split ? [{ label: life.again ? "At risk in a marriage or divorce" : "At risk in a divorce", of: lost, bad: (r: Outcome) => r.lostAgain + r.lostSplit > 1 }] : []),
@@ -78,6 +78,7 @@ export function TryLife(props: PlanProps) {
   if (life.again && left) says.push(now.locked > 1 ? { bad: false, text: `What ${left.name} controls, about ${estimate(now.lostAgain)}, could go to someone new. The locked part still reaches the family.` } : { bad: true, text: `Nothing stops ${left.name} leaving it all to someone new: about ${estimate(now.lostAgain)}.` });
   if (life.again && now.placeLost && now.locked > 1 && s.place) says.push({ bad: true, text: `Not all of ${s.place.called} is in the locked part, so it isn't safe.` });
   if (life.split && splits) says.push(now.lostSplit > 1 ? { bad: true, text: `${splits.name} could lose up to ${estimate(now.lostSplit)}, ${now.inTrust > 1 && design === "long" ? "because they can take it at any time" : "because it's in their own hands and could be mixed with shared money"}.` } : now.inTrust > 1 ? { bad: false, text: `${splits.name}'s share is still in trust, so it is much harder to reach.` } : { bad: false, text: `${splits.name} would have nothing from you to lose.` });
+  if (now.ranOut !== null && each(now) > 1) says.push({ bad: false, text: "What's left for the family comes from your home, anything else you own and life insurance, not from savings." });
   if (life.care) says.push({ bad: false, text: `Four years of care is counted at ${estimate(CARE_A_YEAR)} a year.` });
   if (now.kept && now.fundYears < 20 && s.place) says.push({ bad: false, text: `The money for ${s.place.called} lasts ${now.fundYears} years. After that they find ${estimate(s.upkeep)} a year themselves.` });
   if (design === "stage" && now.passed > 1 && now.inTrust < 1) says.push({ bad: false, text: "Everyone is past every age you set, so it's all handed over at once." });

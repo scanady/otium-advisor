@@ -93,7 +93,6 @@
 
 /* Names and ages as running text: they may wrap, so a long name never widens the page. */
 .yr-names {
-  font-variant-numeric: lining-nums tabular-nums;
   overflow-wrap: anywhere;
 }
 

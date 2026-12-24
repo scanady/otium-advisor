@@ -2,7 +2,7 @@ import { DESIGN, otherKinds } from "@kumiren/engine/estateAdvice";
 import { asides, compare, DESIGNS, type Mark } from "@kumiren/engine/estateNext";
 import { isSigned } from "@kumiren/engine/estateAfter";
 import type { Design } from "@kumiren/engine/estatePlan";
-import { usualLife } from "@kumiren/engine/estateLife";
+import { livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { Check, CircleAlert, X } from "lucide-react";
 import { useMemo } from "react";
 import { NextPage, NotYet } from "./parts";
@@ -19,8 +19,6 @@ export function Advice(props: PlanProps) {
   if (!advice) return <NotYet title="Our advice" holds="What kind of plan you need, why, and how it compares with the others." view={view} />;
   const order = [advice.design, ...DESIGNS.filter((d) => d !== advice.design)];
   const life = usualLife(s);
-  const age = (id: string, y: number) => { const p = s.people.find((x) => x.id === id)!; return `${s.two ? `${p.name} dies` : "you die"} at ${p.age + y}`; };
-  const other = s.people.find((p) => p.id !== life.first);
   const signed = plan.design === advice.design && isSigned(doc.estate, advice.design);
   /** The kind they went with, once they have. */
   const kept = plan.design !== null && plan.agreed.includes("advice") ? plan.design : null;
@@ -60,8 +58,7 @@ export function Advice(props: PlanProps) {
       <section className="sec" aria-label="Next to the alternatives">
         <h2 className="sec__title">Next to the alternatives</h2>
         <p className="es-note">
-          The same life on each{s.money?.own ? ", from your freedom plan" : ""}, assuming {age(life.first, life.y1)}
-          {other ? `, then ${age(other.id, life.y2)}` : ""}.{" "}
+          The same life on each{s.money?.own ? ", from your freedom plan" : ""}: {livesTo(s, life)}, unless a row says otherwise.{" "}
           <a className="link" href="#/try">
             Try another life
           </a>

@@ -338,7 +338,6 @@
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
-  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .pflow-list__funded {

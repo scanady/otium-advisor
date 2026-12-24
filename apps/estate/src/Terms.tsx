@@ -1,6 +1,6 @@
 import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
 import type { Term, TermGroup } from "@kumiren/engine/estateAdvice";
-import { live, usualLife } from "@kumiren/engine/estateLife";
+import { live, livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { estimate, fundedPercent } from "@kumiren/engine/format";
 import { Field, NumberField } from "@kumiren/ui/fields";
 import { Check, ChevronDown, X } from "lucide-react";
@@ -25,9 +25,11 @@ function effectOf(t: Term, value: string, { view, doc }: PlanProps): string | un
     const apart = s.heirs.filter((h) => h.benefits).map((h) => h.name);
     return `If ${dies?.name} died next year, the harder of the two: ${r.gift > 0 ? `about ${estimate(r.gift)} for the family then${apart.length ? ` (${listed(apart)}'s part in the special needs trust)` : ""}, and ` : ""}${stays?.name}'s freedom ${fundedPercent(r.core)} funded.`;
   }
-  if (t.id === "gift") return `${r.gift > 0 ? `About ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of money." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
-  if (t.id === "keepFor") return r.fund > 0 ? `Takes about ${estimate(r.fund)}.` : "Takes nothing.";
-  return `About ${estimate(r.passed * (Number(value) / 100))} a year between them. ${estimate(r.atEnd)} is left 30 years later.`;
+  // These belong to the end of a long life, so they say so.
+  const then = cap(livesTo(s, usual));
+  if (t.id === "gift") return `${then}: ${r.gift > 0 ? `about ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of money." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
+  if (t.id === "keepFor") return r.fund > 0 ? `${then}, it takes about ${estimate(r.fund)}.` : "Takes nothing.";
+  return `${then}, about ${estimate(r.passed * (Number(value) / 100))} a year between them. ${estimate(r.atEnd)} is left 30 years later.`;
 }
 
 const GROUPS: { id: TermGroup }[] = [{ id: "first" }, { id: "shares" }, { id: "place" }, { id: "later" }];

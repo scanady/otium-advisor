@@ -1,6 +1,5 @@
 .cut-order {
   display: grid;
-  gap: 8px;
 }
 
 .cut-order__fixed,
@@ -9,16 +8,14 @@
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
   font-size: var(--text-base);
   line-height: var(--lh-snug);
 }
 
 .cut-order__list {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;

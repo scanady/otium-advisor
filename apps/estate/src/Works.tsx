@@ -1,6 +1,6 @@
 import { isSigned } from "@kumiren/engine/estateAfter";
 import { DESIGN, heirWords, placeOf, termOf } from "@kumiren/engine/estateAdvice";
-import { live, usualLife } from "@kumiren/engine/estateLife";
+import { live, livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
 import { useMemo, type ReactNode } from "react";
 import { Head, NextPage, NotYet, TabName } from "./parts";
@@ -47,6 +47,7 @@ export function Works(props: PlanProps & { at: string | null }) {
   const { view, doc } = props;
   const { s, design, trust, terms, who, advice } = view;
   const today = useMemo(() => live(s, doc.estate, design, { ...usualLife(s), y1: 0, y2: 0 }), [s, doc.estate, design]);
+  const long = useMemo(() => live(s, doc.estate, design, usualLife(s)), [s, doc.estate, design]);
   if (view.blocked) return <NotYet title="How it works" holds="Who is in charge, who benefits and what is protected, from today to long after you've gone." view={view} />;
 
   const letter = (n: string) => (Array.from(n)[0] ?? "?").toUpperCase();
@@ -70,7 +71,7 @@ export function Works(props: PlanProps & { at: string | null }) {
   const court = sum((t) => t.sort !== "retirement" && t.sort !== "policy" && t.route.by !== "form");
   const outside: Box[] = [
     { title: "Retirement accounts", amount: sum((t) => t.sort === "retirement" && place(t.key) !== "in"), text: "Go by their own forms", at: "#/in", outside: true },
-    { title: "Life insurance", amount: sum((t) => t.sort === "policy"), text: trust && s.things.some((t) => t.sort === "policy" && place(t.key) === "form") ? "Will pay into the trust" : "Pays whoever its form names", at: "#/in", outside: true },
+    { title: "Life insurance", amount: sum((t) => t.sort === "policy"), text: trust && s.things.some((t) => t.sort === "policy" && place(t.key) === "form") ? "Paid at a death, into the trust" : "Paid at a death, to whoever its form names", at: "#/in", outside: true },
     { title: trust ? "Everything else outside" : "Everything else", amount: sum((t) => t.sort !== "retirement" && t.sort !== "policy" && (!trust || place(t.key) !== "in")), text: s.two ? "What you own together passes to the other" : "Goes through court, by your will", at: "#/in", outside: true },
   ].filter((b) => b.amount > 0);
 
@@ -137,6 +138,12 @@ export function Works(props: PlanProps & { at: string | null }) {
   const moments = (Object.keys(LABEL) as Moment[]).filter((m) => m !== "one" || two);
   const at = moments.find((m) => m === props.at) ?? "now";
   const now = scene[at];
+  // One amount, two moments: the same share at the end of long lives, the one Our advice compares.
+  const paid = s.heirs.filter((h) => !h.charity && !h.benefits);
+  const ofEach = (r: typeof today) => r.gets.filter((g) => paid.some((h) => h.id === g.id)).reduce((a, g) => a + g.amount, 0) / Math.max(1, paid.length);
+  const later = at === "gone" && paid.length > 0 && Math.abs(ofEach(long) - ofEach(today)) > ofEach(today) * 0.2 ? ofEach(long) : null;
+  const died = s.two ? "you both died" : "you died";
+  const WHEN: Record<Moment, string> = { now: "Today's amounts", ill: "Today's amounts", one: `If ${gone.name} died today`, gone: `If ${died} today, after income tax`, later: `${LATER} years on, if ${died} today, after income tax` };
   return (
     <div className="stack">
       <Head title="How it works">{trust && !isSigned(doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
@@ -148,6 +155,7 @@ export function Works(props: PlanProps & { at: string | null }) {
         ))}
       </nav>
       <section className="sec" aria-label="How it works">
+        <h2 className="sec__title">{WHEN[at]}</h2>
         <div className="es-chart" aria-live="polite">
           <div className="es-tier">{now.top.map((b, i) => <BoxView key={i} {...b} />)}</div>
           <span className="es-wire" aria-hidden />
@@ -162,7 +170,17 @@ export function Works(props: PlanProps & { at: string | null }) {
           )}
         </div>
         <p>
-          <b>{now.says}</b> {at !== "now" && <span className="es-dim">Amounts are as if it happened today{at === "later" ? `, then ${LATER} more years` : ""}{at === "gone" || at === "later" ? ", after the income tax they'd owe" : ""}.{s.place && s.planned.includes(s.place) ? ` ${cap(s.place.called)} isn't here because you don't own it yet. What if includes it.` : ""}</span>}
+          <b>{now.says}</b>{" "}
+          {later !== null && (
+            <>
+              {cap(livesTo(s, life))}, it would be {later < 1 ? "nothing" : `about ${estimate(later)}`}{paid.length > 1 && later >= 1 ? " each" : ""}{long.kept && s.place && !kept ? `, plus ${s.place.called},` : ""} instead{later < ofEach(today) ? ", because you'd have lived on the rest" : ""}.{" "}
+              <a className="link" href="#/advice">
+                See Our advice
+              </a>
+              .{" "}
+            </>
+          )}
+          {at !== "now" && s.place && s.planned.includes(s.place) ? ` ${cap(s.place.called)} isn't here because you don't own it yet. What if includes it.` : ""}
         </p>
       </section>
       <section className="sec" aria-label="The kind of plan">

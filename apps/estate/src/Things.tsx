@@ -240,6 +240,7 @@ export function Things({ doc, update, things, planned, today, show, open }: Page
                 {show !== "facts" && (
                   <small>
                     {goes.text}
+                    {" "}
                     {goes.open && <span className="tag tag--now">To settle</span>}
                   </small>
                 )}
