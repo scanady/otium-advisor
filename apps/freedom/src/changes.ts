@@ -68,15 +68,17 @@ function legacyText(l: Plan["legacy"]): string {
  * What a change asks of the household, in one short line read before any figure: years of work, saving, and what goes from
  * the goals ("You both work 7½ years longer, and save $3,400 a month more"). Null when it asks none of these.
  */
-export function asksOf(plan: Plan, s: Plan): string | null {
+export function asksOf(plan: Plan, s: Plan, goalsOnly = false): string | null {
   const parts: string[] = [];
+  /* `goalsOnly`: where columns already say the date and the saving. */
   const years = (n: number) => { const text = ageLabel(Math.abs(n)); return `${text} ${text === "1" ? "year" : "years"} ${n > 0 ? "longer" : "less"}`; };
   const shifts = s.people.map((p, i) => p.retireAge - (plan.people[i]?.retireAge ?? p.retireAge));
   const one = s.people.length === 1;
-  if (!one && shifts[0] !== 0 && shifts.every((n) => Math.abs(n - shifts[0]) < 0.01)) parts.push(`you both work ${years(shifts[0])}`);
+  if (goalsOnly) shifts.length = 0;
+  if (!one && shifts.length > 0 && shifts[0] !== 0 && shifts.every((n) => Math.abs(n - shifts[0]) < 0.01)) parts.push(`you both work ${years(shifts[0])}`);
   else shifts.forEach((n, i) => { if (n !== 0) parts.push(`${one ? "you work" : `${nameOf(s.people[i], i)} works`} ${years(n)}`); });
   const more = s.savings.monthlyContribution - plan.savings.monthlyContribution;
-  if (Math.abs(more) >= 1) parts.push(`save ${estimate(s.savings.monthlyContribution)} a month (${estimate(Math.abs(more))} ${more > 0 ? "more" : "less"})`);
+  if (!goalsOnly && Math.abs(more) >= 1) parts.push(`save ${estimate(s.savings.monthlyContribution)} a month (${estimate(Math.abs(more))} ${more > 0 ? "more" : "less"})`);
   const cost = (g: Goal | undefined) => (g ? g.amount * g.count : 0);
   const cut = plan.goals.filter((g) => cost(s.goals.find((x) => x.id === g.id)) < cost(g));
   const gone = cut.filter((g) => cost(s.goals.find((x) => x.id === g.id)) === 0);

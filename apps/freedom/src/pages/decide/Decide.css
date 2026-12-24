@@ -863,6 +863,15 @@
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 1fr);
 }
 
+/* Date, saving, core, needs. */
+.gd-opt__figs--date {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.75fr) minmax(0, 1.2fr);
+}
+
+.gd-options:has(.gd-opt__figs--date) {
+  --gd-cols: 22px minmax(0, 1fr) minmax(0, 1.7fr);
+}
+
 /* Options are white rows with a hairline, not grey blocks: the tags inside them ("Now", "Advisor suggests") stay readable. */
 .gd-opt {
   padding: 12px 14px;
@@ -1070,6 +1079,47 @@
 
 .gd-short p {
   margin: 0;
+}
+
+/* The ways out when nothing on the list is enough: rows to press, first. */
+.gd-ways {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gd-ways a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.gd-ways a:hover {
+  border-color: var(--line-strong);
+}
+
+.gd-ways b {
+  color: var(--primary-ink);
+}
+
+.gd-ways small {
+  grid-column: 1;
+  font-size: var(--text-sm);
+}
+
+.gd-ways svg {
+  grid-area: 1 / 2 / 3 / 3;
+  color: var(--grey);
 }
 
 .gd-opts__sub {
@@ -2131,6 +2181,14 @@
     grid-column: 1 / -1;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     gap: 8px 12px;
+  }
+
+  .gd-opt__figs--date {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gd-options:has(.gd-opt__figs--date) {
+    --gd-cols: 22px minmax(0, 1fr);
   }
 
   .gd-opt__fig::before {
