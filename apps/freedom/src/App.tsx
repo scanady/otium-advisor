@@ -445,8 +445,8 @@ export function App() {
   const decideCount = typeof agendaCount === "number" && countable ? agendaCount + suggestions.pending.length : agendaCount;
   // One "Set up your plan" per screen: the sample banner, the Overview card or its empty state, the top bar of a blank plan, or this card.
   const pageOffersSetup = !!plan && (plan.synthetic || page === "overview" || page === "setup" || blankPage || (showBar && isBlankPlan(plan)));
-  // Likewise for the check-in: Overview has its own prompt, and on Decide it is on the agenda.
-  const showReviewCard = !!live && !!review && (review.state === "setup" ? !pageOffersSetup : !((page === "overview" && review.state !== "ok") || (page === "decide" && live.agenda.checkin.length > 0)));
+  // Likewise for the check-in: it never competes with setting up, Overview has its own prompt, and on Decide it is on the agenda.
+  const showReviewCard = !!live && !!review && (review.state === "setup" ? !pageOffersSetup : !(page === "setup" || (page === "overview" && review.state !== "ok") || (page === "decide" && live.agenda.checkin.length > 0)));
 
   return (
     <div className="app" data-settling={settling ? "" : undefined}>

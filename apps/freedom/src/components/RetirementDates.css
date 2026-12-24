@@ -13,8 +13,8 @@
   display: grid;
   gap: 10px;
   padding: 16px 18px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .rd-person__head {

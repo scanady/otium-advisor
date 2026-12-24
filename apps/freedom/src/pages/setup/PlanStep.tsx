@@ -8,6 +8,8 @@ import { DifferentPaths } from "../../components/DifferentPaths";
 import { decideAt, hrefTo } from "../../routes";
 import { ageAt, firstRetiree, retireMonth } from "@kumiren/engine";
 import { ageLabel, dateMonthLong, duration, estimate, monthLabelLong } from "@kumiren/engine/format";
+import { whatYouCanDo } from "../../decisions";
+import { firstSentence } from "../../decide/agenda";
 import { realityLine } from "../../decisions/helpers";
 import { assumptionsName, DEFINITIONS, onPlanSegments } from "../../narrative";
 import { hasPricedGoal } from "@kumiren/engine/plan";
@@ -43,8 +45,10 @@ export function PlanStep({
   const priced = hasPricedGoal(plan);
   /** The one plain line on goals against pay: part of "Start here", not a callout of its own. */
   const reality = realityLine(plan);
-  const lead = firstRetiree(plan.people);
   const first = agenda.first;
+  /** A priced move on that first thing, when one has been worked out: something to try, not only a topic. */
+  const move = first && advisor && !advisor.updating ? whatYouCanDo(plan, advisor.priced, today).find((m) => m.itemId === first.id || m.key === first.id) : undefined;
+  const lead = firstRetiree(plan.people);
   const cadence = plan.reviews.cadenceMonths;
   // First setup: start on the recommended rhythm; the choice below still overrides it.
   const firstSetup = plan.reviews.history.length === 0;
@@ -95,15 +99,19 @@ export function PlanStep({
         <h3 className="su-h3" id="su-start-title">
           Start here
         </h3>
-        {reality && <p className="note">{reality}</p>}
         {!agendaReady ? (
           <p className="note">Working out what to look at first…</p>
         ) : first ? (
           <>
             <p className="su-start__move">
-              <b>{first.title}</b>
+              We suggest starting with <b>{first.title}</b>
             </p>
-            <p className="note">{first.why}</p>
+            <p className="note">{reality ?? firstSentence(first.why)}</p>
+            {move && (
+              <p>
+                One move to look at: <b>{move.label}</b>
+              </p>
+            )}
             <div className="su-start__actions">
               <a className="btn btn--line btn--sm" href={hrefTo("decide", decideAt.item(first.id))}>
                 Open it in Decide

@@ -111,8 +111,8 @@ export function goalsAgainstPay(plan: Plan): { goals: number; pay: number } | nu
   return goals > pay * REALITY_OVER ? { goals, pay } : null;
 }
 
-/** The one plain line: "Your goals come to $172,000 a year; you live on about $140,000 now." Null when they sit together or pay wasn't entered. */
+/** The one plain line: "Your goals come to $172,000 a year; the take-home pay you entered is about $140,000." Null when they sit together or pay wasn't entered. */
 export function realityLine(plan: Plan): string | null {
   const r = goalsAgainstPay(plan);
-  return r ? `Your goals come to ${estimate(r.goals)} a year; you live on about ${estimate(r.pay)} now.` : null;
+  return r ? `Your goals come to ${estimate(r.goals)} a year; the take-home pay you entered is about ${estimate(r.pay)}.` : null;
 }

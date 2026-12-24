@@ -1,16 +1,16 @@
-import { Building2, Car, GraduationCap, Gift, HandHeart, Home, MessageCircle, Plane, Plus, ShoppingBasket, Sparkles, Tent, Trash2, Users, type LucideIcon } from "lucide-react";
+import { Building2, Car, GraduationCap, Gift, HandHeart, Home, Plane, Plus, ShoppingBasket, Sparkles, Tent, Trash2, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { addFromTemplate, removeGoal } from "@kumiren/engine/assets";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { CharCount, WhenPicker } from "../../components/fields";
-import { Avatar } from "@kumiren/ui/Avatar";
 import { costWords } from "../../goaltext";
 import { estimate } from "@kumiren/engine/format";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { goalsCost, takeHomePay } from "./plan-edits";
 import { realityLine } from "../../decisions/helpers";
-import { GOAL_TEMPLATES, newId, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "@kumiren/engine/plan";
+import { GOAL_TEMPLATES, newId, PRIORITIES, PRIORITY_LABEL, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
-import { PRIORITY_OPTIONS, VOTE_OPTIONS, votePrompt, votesDiffer } from "../../votes";
+import { PRIORITY_OPTIONS, VOTE_OPTIONS, votesDiffer } from "../../votes";
 import type { UpdatePlan } from "../types";
 import { Q } from "./shared";
 
@@ -39,10 +39,10 @@ function agreedPriority(votes: (Vote | null)[], current: Priority): Priority {
 }
 
 /** How often it costs, beside the amount field: "a year", "2 × a year", "once", "every 8 years". */
-function cadence(g: Goal): string {
+function cadence(g: Goal, after = false): string {
   if (g.frequency === "once") return g.count > 1 ? `${g.count} times, once each` : "once";
   const every = Math.max(1, Math.round(g.everyYears));
-  const times = g.count > 1 ? `${g.count} × ` : "";
+  const times = g.count > 1 ? (after ? `× ${g.count} ` : `${g.count} × `) : "";
   return `${times}${every === 1 ? "a year" : `every ${every} years`}`;
 }
 
@@ -50,7 +50,9 @@ function cadence(g: Goal): string {
 export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const { people } = plan;
   const paired = people.length > 1;
-  const [each, setEach] = useState(() => paired && plan.goals.some(votesDiffer));
+  /** Whose answers the list shows: the plan's, settled together, or one person's own. */
+  const [by, setBy] = useState<"us" | "0" | "1">("us");
+  const person = paired && by !== "us" ? Number(by) : null;
   const [onlyDiffer, setOnlyDiffer] = useState(false);
   /** Only one goal's full editor is open at a time. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -126,8 +128,11 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
     }));
 
   const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
+  /** Who has said how much every goal matters. */
+  const said = people.map((_, i) => plan.goals.length > 0 && plan.goals.every((g) => g.votes[i] != null));
+  const allSaid = paired && said.every(Boolean);
   const differing = paired ? plan.goals.filter(votesDiffer).length : 0;
-  const filtering = onlyDiffer && differing > 0;
+  const filtering = onlyDiffer && differing > 0 && person === null;
   const priced = plan.goals.some((g) => g.amount > 0);
   const cost = goalsCost(plan.goals);
   /** Said once, beside the total: when the goals come to more than the pay they live on now. */
@@ -165,22 +170,45 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               Your goals <span className="su-count">{rows.length}</span>
             </h3>
             {paired && (
-              <button type="button" className="btn btn--line btn--sm" aria-expanded={each} onClick={() => setEach((v) => !v)}>
-                <Users size={14} strokeWidth={1.9} aria-hidden /> {each ? "Hide separate ratings" : "Rate them separately"}
-              </button>
+              <Segmented
+                label="Whose answers to show"
+                size="sm"
+                value={by}
+                options={[
+                  { value: "us", label: "Together" },
+                  { value: "0", label: said[0] ? `${names[0]} ✓` : names[0] },
+                  { value: "1", label: said[1] ? `${names[1]} ✓` : names[1] },
+                ]}
+                onChange={(v) => {
+                  setBy(v);
+                  setEditing(null);
+                }}
+              />
             )}
           </div>
           <p className="su-tiers">
+            {person !== null && `How much does each goal matter to ${names[person]}? `}
             <b>Need</b>: must happen · <b>Want</b>: flexible · <b>Wish</b>: if things go well
           </p>
+          {person === null && paired && !allSaid && <p className="note">Give each goal a cost here. Then take turns: choose a name above and say how much each one matters to you.</p>}
+          {person === null && differing > 0 && (
+            <div className="su-differ">
+              <button type="button" className="chip" aria-pressed={filtering} onClick={() => setOnlyDiffer((v) => !v)}>
+                You see {differing} differently
+              </button>
+              <span className="note">Tell each other why it matters, then agree.</span>
+            </div>
+          )}
           <ul className="su-goals">
-            {rows.map((g) => (
+            {rows.filter((g) => !filtering || votesDiffer(g)).map((g) => (
               <GoalItem
                 key={g.id}
                 goal={g}
                 tpl={byGoal.get(g.id)}
                 suggest={byGoal.get(g.id)?.goal.name === "Everyday living" ? livingGuess : 0}
                 people={people}
+                person={person}
+                                onVote={(v) => person !== null && setVote(g.id, person, v)}
                 open={editing === g.id}
                 autoFocus={focusId === g.id}
                 onToggle={() => setEditing((e) => (e === g.id ? null : g.id))}
@@ -190,7 +218,15 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               />
             ))}
           </ul>
-          {priced && (
+          {person !== null && said[person] && (
+            <p className="su-differ" role="status">
+              <button type="button" className="btn btn--line btn--sm" onClick={() => setBy(allSaid ? "us" : person === 0 ? "1" : "0")}>
+                {!allSaid ? `${names[person === 0 ? 1 : 0]}'s turn` : differing > 0 ? `Agree on ${differing} together` : "Back to the costs"}
+              </button>
+              {allSaid && differing === 0 && <span className="note">You see every goal the same way.</span>}
+            </p>
+          )}
+          {priced && person === null && (
             <p className="su-total" role="status">
               Your goals so far: about <b className="num">{estimate(cost.yearly)}</b> a year
               {cost.oneOff > 0 && (
@@ -201,65 +237,8 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
               .<span className="su-total__note"> Built-in costs and tax come later.</span>
             </p>
           )}
-          {reality && <p className="note">{reality}</p>}
+          {reality && person === null && <p className="note">{reality}</p>}
         </>
-      )}
-
-      {each && paired && rows.length > 0 && (
-        <div className="su-rate">
-          <div className="su-rate__head">
-            <b>How much does each goal matter to each of you?</b>
-            {differing > 0 ? (
-              <button type="button" className="su-chip su-chip--amber" aria-pressed={filtering} onClick={() => setOnlyDiffer((v) => !v)}>
-                <MessageCircle size={13} strokeWidth={2} aria-hidden /> You see {differing} differently{filtering ? ": show all" : ""}
-              </button>
-            ) : (
-              <span className="su-rate__same">The plan uses the more important of your two answers.</span>
-            )}
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Goal</th>
-                {people.map((p, i) => (
-                  <th key={i} scope="col">
-                    <span className="su-rate__who">
-                      <Avatar index={i} name={p.name} size={24} />
-                      {nameOf(p, i)}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows
-                .filter((g) => !filtering || votesDiffer(g))
-                .map((g) => {
-                  const label = g.name.trim() || "this goal";
-                  const differ = votesDiffer(g);
-                  const bothSkip = g.votes[0] === "skip" && g.votes[1] === "skip";
-                  return [
-                    <tr key={g.id} className={differ ? "is-differ" : undefined}>
-                      <th scope="row">{g.name.trim() || "Unnamed goal"}</th>
-                      {people.map((p, i) => (
-                        <td key={i}>
-                          <Segmented label={`${nameOf(p, i)}: how much does ${label} matter`} size="sm" value={g.votes[i] ?? null} options={VOTE_OPTIONS} onChange={(v) => setVote(g.id, i, v)} />
-                        </td>
-                      ))}
-                    </tr>,
-                    (differ || bothSkip) && (
-                      <tr key={`${g.id}-talk`} className="su-rate__talk">
-                        <td colSpan={1 + people.length}>
-                          <MessageCircle size={14} strokeWidth={1.75} aria-hidden />
-                          {differ ? votePrompt(g.votes[0] as Vote, g.votes[1] as Vote, names) : "You'd both leave this out. Remove it, or keep it as a wish."}
-                        </td>
-                      </tr>
-                    ),
-                  ];
-                })}
-            </tbody>
-          </table>
-        </div>
       )}
     </>
   );
@@ -271,6 +250,9 @@ interface GoalItemProps {
   /** A yearly amount to offer while the cost is empty; 0 when there is none to offer. */
   suggest: number;
   people: Person[];
+  /** Whose own answers the list shows; null for the plan's. */
+  person: number | null;
+  onVote: (v: Vote) => void;
   open: boolean;
   autoFocus: boolean;
   onToggle: () => void;
@@ -280,13 +262,32 @@ interface GoalItemProps {
 }
 
 /** One line per goal with its cost field; the rest (how many, how often, when) opens underneath on request. */
-function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
+function GoalItem({ goal: g, tpl, suggest, people, person, onVote, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
   const costRef = useRef<HTMLSpanElement>(null);
   const Icon = (tpl && TEMPLATE_ICON[tpl.label]) || Sparkles;
   const recurring = g.frequency === "recurring";
   const shown = tpl && g.name === tpl.goal.name ? tpl.label : g.name.trim() || "Unnamed goal";
   const label = g.name.trim() ? shown : "this goal";
   const editorId = `su-edit-${g.id}`;
+  /** The answers they could settle on: only what one of them said. */
+  const differ = people.length > 1 && votesDiffer(g);
+  const agree = differ ? PRIORITIES.filter((p) => g.votes.includes(p)) : [];
+  // One person's answers: the goal and the one question. That the other sees it differently waits for Together, so neither is steered.
+  if (person !== null)
+    return (
+      <li id={g.id} className={`su-goal su-goal--${g.priority}`}>
+        <div className="su-goal__line su-goal__line--rate">
+          <span className="su-goal__icon" aria-hidden>
+            <Icon size={16} strokeWidth={1.75} />
+          </span>
+          <span className="su-goal__text">
+            <b className="su-goal__name">{shown}</b>
+            <small>{g.amount > 0 ? `${estimate(g.amount)} ${cadence(g, true)}` : cadence(g)}</small>
+          </span>
+          <Segmented label={`${nameOf(people[person], person)}: how much does ${label} matter`} size="sm" value={g.votes[person] ?? null} options={VOTE_OPTIONS} onChange={onVote} />
+        </div>
+      </li>
+    );
   return (
     <li id={g.id} className={`su-goal su-goal--${g.priority}${open ? " is-open" : ""}`}>
       <div className="su-goal__line">
@@ -310,7 +311,11 @@ function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, on
               </button>
             ))}
         </span>
-        <Segmented label={`${label}: how much does it matter`} size="sm" value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
+        {differ ? (
+          <span className="tag tag--now su-goal__open">Not agreed yet: counts as a {PRIORITY_LABEL[g.priority].toLowerCase()}</span>
+        ) : (
+          <Segmented label={`${label}: how much does it matter`} size="sm" value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
+        )}
         <button type="button" className="btn btn--line btn--sm su-goal__edit" aria-expanded={open} aria-controls={editorId} aria-label={`${open ? "Close details for" : "Details for"} ${label}`} onClick={onToggle}>
           {open ? "Done" : "Details"}
         </button>
@@ -318,6 +323,29 @@ function GoalItem({ goal: g, tpl, suggest, people, open, autoFocus, onToggle, on
           <Trash2 size={15} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
+      {(differ || (people.length > 1 && g.votes[0] === "skip" && g.votes[1] === "skip")) && (
+        <div className="su-goal__talk">
+          {people.map((p, i) => (
+            <span key={i} className="su-goal__said">
+              <Avatar index={i} name={p.name} size={24} />
+              {nameOf(p, i)}: <b>{VOTE_OPTIONS.find((o) => o.value === g.votes[i])?.label}</b>
+            </span>
+          ))}
+          <span className="su-goal__agree">
+            {agree.length > 0 && <span>Agree on</span>}
+            {agree.map((p) => (
+              <button key={p} type="button" className="btn btn--line btn--sm" aria-label={`Agree on ${PRIORITY_LABEL[p]} for ${label}`} onClick={() => onPriority(p)}>
+                {PRIORITY_LABEL[p]}
+              </button>
+            ))}
+            {g.votes.includes("skip") && (
+              <button type="button" className="btn btn--line btn--sm" aria-label={`Leave out ${label}`} onClick={onRemove}>
+                Leave it out
+              </button>
+            )}
+          </span>
+        </div>
+      )}
 
       {open && (
         <div className="su-goal__editor" id={editorId} role="group" aria-label={`Edit ${label}`}>

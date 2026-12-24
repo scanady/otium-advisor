@@ -6,8 +6,8 @@ import { useToday } from "../../components/today";
 import { OtherIncomeFields } from "../../components/OtherIncomeFields";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { AutoName, Slider } from "../../components/fields";
-import { monthAtAge, socialSecurityFactor } from "@kumiren/engine";
-import { ageLabel, estimate, money, monthLabel, percent } from "@kumiren/engine/format";
+import { freedomMonth, monthAtAge, socialSecurityFactor } from "@kumiren/engine";
+import { ageLabel, duration, estimate, money, monthLabel, percent } from "@kumiren/engine/format";
 import { limitsFor } from "@kumiren/engine/limits";
 import { nameOf } from "@kumiren/engine/people";
 import { newId, type IncomeSource, type PersonIndex, type Plan, INCOME_SOURCES, incomeLabel, newIncome } from "@kumiren/engine/plan";
@@ -25,6 +25,11 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
   const others = plan.income.filter(isOther);
   // The SSA's largest benefit at full retirement age this year (limits.ts), a month.
   const most = limitsFor(useToday().getFullYear()).socialSecurityMaxAtFullAge;
+
+  // When the first benefit arrives, against when freedom starts: the years between lean on savings.
+  const starts = plan.income.filter(isSocialSecurity).filter((s) => s.amount > 0 && people[s.person]).map((s) => monthAtAge(people[s.person], s.claimAge));
+  const first = starts.length > 0 ? Math.min(...starts) : null;
+  const freedom = freedomMonth(plan);
 
   const setSS = (i: number, change: Partial<SocialSecurity>) =>
     update((p) => {
@@ -67,7 +72,7 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
         <p className="comment">
           {people.length > 1 ? "Each of you has your own record." : "It is your own record."} Sign in at ssa.gov to <b>my Social Security</b> and find your statement. Look for the benefit at <b>full retirement age (67)</b>; it is shown a month, in today's dollars. About $2,000 a month is typical; the most anyone gets is {money(most)}.
         </p>
-        <div className="su-people">
+        <div className="person-cards">
           {people.map((person, i) => {
             const s = plan.income.find((x): x is SocialSecurity => isSocialSecurity(x) && x.person === i);
             const amount = s?.amount ?? 0;
@@ -75,10 +80,10 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
             const factor = socialSecurityFactor(claimAge);
             const claimed = amount * factor;
             return (
-              <div key={i} className="su-ss">
-                <div className="su-person__head">
+              <div key={i} className="person-card su-ss">
+                <div className="person-card__head">
                   <Avatar index={i} name={person.name} size={40} />
-                  <b>{nameOf(person, i)}</b>
+                  <span className="person-card__name">{nameOf(person, i)}</span>
                 </div>
                 <Field label={unit === "month" ? "Benefit at 67 a month" : "Benefit at 67 a year"}>
                   <NumberField
@@ -107,6 +112,11 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
         </div>
         {people.some((_, i) => !plan.income.some((x) => isSocialSecurity(x) && x.person === i && x.amount > 0)) && (
           <p className="note">No statement handy? Leave a benefit at $0: the plan then counts no Social Security for that person, the cautious choice. Add it at a later check-in.</p>
+        )}
+        {first !== null && first > freedom && (
+          <p className="note">
+            No Social Security arrives until <b>{monthLabel(first)}</b>, {duration(first - freedom)} into freedom. Savings and other income cover the years before.
+          </p>
         )}
         <Fold className="su-why" small label="How the claiming age changes the benefit">
           <p>

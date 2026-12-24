@@ -4,7 +4,7 @@ import { PlanThroughField } from "../../components/PlanThroughField";
 import { Field } from "@kumiren/ui/fields";
 import { AnnualField } from "../../components/fields";
 import { MIN_BIRTH_YEAR } from "./shared";
-import { nameOf, oneOfYou } from "@kumiren/engine/people";
+import { nameOf } from "@kumiren/engine/people";
 import { HomeStateField } from "../../components/TaxBasics";
 import { type Person, type Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../types";
@@ -50,13 +50,13 @@ export function AboutStep({
   const blur = (key: string) => setSeen((s) => ({ ...s, [key]: true }));
   return (
     <>
-      <div className="su-people">
+      <div className="person-cards">
         {plan.people.map((person, i) => (
-          <fieldset key={i} className="su-group su-person">
+          <fieldset key={i} className="person-card">
             <legend className="sr-only">Person {i + 1}</legend>
-            <div className="su-person__head">
+            <div className="person-card__head">
               <Avatar index={i} name={person.name} size={40} />
-              <b>{person.name.trim() || (couple ? `Person ${i + 1}` : "You")}</b>
+              <span className="person-card__name">{person.name.trim() || (couple ? `Person ${i + 1}` : "You")}</span>
             </div>
             <Field label="First name">
               <input
@@ -116,25 +116,18 @@ export function AboutStep({
                 Enter a four-digit year from {MIN_BIRTH_YEAR} to {today.getFullYear() - 18}, such as 1981.
               </p>
             )}
-            <Field label="Plan through age">
+            <Field label="Plan through age" hint="Most people use 90 to 95. Running out at 85 hurts far more than having money left.">
               <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
             </Field>
             <AnnualField
               label="Take-home pay"
+              hint="After tax and what you save. Leave it at zero if you'd rather not say."
               amountLabel={`${nameOf(person, i)} take-home pay`}
               value={person.workIncome}
               onChange={(workIncome) => setPerson(i, { workIncome })}
             />
           </fieldset>
         ))}
-      </div>
-      <div className="su-notes">
-        <p className="note">
-          <b>Plan through age.</b> Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95.
-        </p>
-        <p className="note">
-          <b>Take-home pay.</b> After tax and after what you save. It sets the most you could save a month{couple ? `, covers a stretch where ${oneOfYou(plan.people)} works on after the other stops,` : ""} and checks life insurance. Leave it at zero if you'd rather not say.
-        </p>
       </div>
       <div className="su-group">
         <h3 className="su-h3">Where you live</h3>
