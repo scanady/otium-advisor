@@ -141,8 +141,8 @@ export function Wizard({ title, titleLevel = 1, intro, steps, current, reached, 
               </p>
             )}
             {current > 0 && (
-              <button type="button" className="btn btn--line" onClick={() => onStep(current - 1)}>
-                <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Back
+              <button type="button" className="btn btn--line wiz__back" aria-label="Back" onClick={() => onStep(current - 1)}>
+                <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> <span>Back</span>
               </button>
             )}
             <button type="button" className="btn" onClick={next.onClick} disabled={next.disabled} aria-describedby={next.disabled && next.reason ? "wiz-reason" : undefined}>

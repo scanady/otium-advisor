@@ -19,7 +19,7 @@ export function MoneyStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
     <>
       <ImportExport plan={plan} update={update} />
       <SavingsEditor plan={plan} update={update} detailAfterFirst />
-      <h3 className="su-h3">Your home and anything else you own</h3>
+      <h3 className="su-h3 su-part">Your home and anything else you own</h3>
       <AssetsEditor plan={plan} update={update} foldGoalAssets />
       <Fold label="Life insurance, if you have it" open={plan.policies.length > 0}>
         <PoliciesEditor plan={plan} update={update} />

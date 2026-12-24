@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
+import { Fold } from "@kumiren/ui/Fold";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { Switch } from "@kumiren/ui/Switch";
 import { WithdrawalTax } from "../../components/WithdrawalTax";
@@ -47,6 +48,7 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               <RadioCard key={pr.id} className="su-choice su-choice--stack" checked={preset?.id === pr.id} onSelect={() => applyPreset(pr.id)}>
                 <span className="su-choice__row">
                   <b>{pr.label}</b>
+                  {pr.id === "middle" && <span className="tag tag--need">Suggested</span>}
                   <i className="choice__dot" aria-hidden />
                 </span>
                 <span className="su-choice__sub">{pr.summary}</span>
@@ -57,7 +59,6 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
             ))}
           </RadioGroup>
           {!preset && <p className="note">Your assumptions are set by hand. Picking a card replaces them (fees and tax stay as they are).</p>}
-          {preset?.id === "middle" && <p className="note">Middle is a sensible place to plan from.</p>}
         </div>
 
         <div className="su-group">
@@ -92,17 +93,13 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
           )}
           <p className="note">
             Fees in the plan: <b>{rate(a.fees)}</b> a year{advisor === "no" ? ", low-cost index funds" : ""}.
-            {feeCost !== undefined && Math.abs(feeCost) > 0 && <> That costs about {estimate(Math.abs(feeCost))} a year on average in freedom.</>}
+            {feeCost !== undefined && Math.abs(feeCost) >= 100 && <> That costs about {estimate(Math.abs(feeCost))} a year on average in freedom.</>}
           </p>
         </div>
       </section>
 
       <section className="su-section" aria-labelledby="su-taxes">
-        <h3 className="su-section__title" id="su-taxes">Taxes and what you leave</h3>
-        <div className="su-group">
-          <h4 className="su-h3">Tax on what you withdraw</h4>
-          <WithdrawalTax plan={plan} update={update} />
-        </div>
+        <h3 className="su-section__title" id="su-taxes">What you leave, and tax</h3>
 
         <div className="su-group">
           <h4 className="su-h3">What do you want left at the end?</h4>
@@ -127,7 +124,10 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
               <NumberField label="Amount to leave" kind="money" min={0} width="11rem" value={plan.legacy.target} onChange={(target) => update((p) => ({ ...p, legacy: { ...p.legacy, target } }))} />
             </Field>
           )}
-          {leaves && nestEgg > 0 && (
+          {plan.legacy.mode === "target" && plan.legacy.countAssets && legacyPV < 1 && plan.legacy.target > 0 && (
+            <p className="note">Your home and other assets already cover this, so it asks nothing more of your savings.</p>
+          )}
+          {leaves && nestEgg > 0 && legacyPV >= 1 && (
             <p className="note" aria-live="polite">
               {plan.legacy.mode === "target" ? "Leaving this" : "Living off the returns"} raises the nest egg you need by about <b>{estimate(Math.max(0, legacyPV))}</b>, to <b>{estimate(nestEgg)}</b>. Spend it all
               needs the least.
@@ -143,6 +143,10 @@ export function CautionStep({ plan, result, update }: { plan: Plan; result: Resu
             </Q>
           )}
         </div>
+
+        <Fold label="Tax on what you withdraw" note={a.withdrawalTaxAuto ? "Worked out for you" : "Your own rate"}>
+          <WithdrawalTax plan={plan} update={update} />
+        </Fold>
       </section>
     </>
   );

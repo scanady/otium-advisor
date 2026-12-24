@@ -349,6 +349,17 @@
   .wiz__nav .btn {
     flex: 1;
   }
+
+  /* Back is its arrow, so Next has room to name the step on one line. */
+  .wiz__nav .wiz__back {
+    flex: none;
+    width: 48px;
+    padding: 0;
+  }
+
+  .wiz__back span {
+    display: none;
+  }
 }
 
 /* A very short window (400% zoom, a phone on its side): a footer that sticks would leave little of the step to read. */

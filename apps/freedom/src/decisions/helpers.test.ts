@@ -20,7 +20,7 @@ const couple = (goals: Partial<Goal>[]): Plan => {
 describe("goals against pay", () => {
   it("says what the goals come to against what they live on now, once the goals are more than a tenth over", () => {
     const plan = couple([{ amount: 118_000 }, { amount: 24_000 }, { amount: 30_000, priority: "want" }]);
-    expect(realityLine(plan)).toBe("Your goals come to $172,000 a year; you live on about $140,000 now.");
+    expect(realityLine(plan)).toBe("Your goals come to $172,000 a year; the take-home pay you entered is about $140,000.");
     // Exactly a tenth over pay is not more than a tenth over.
     expect(realityLine(couple([{ amount: 154_000 }]))).toBeNull();
     expect(realityLine(couple([{ amount: 154_100 }]))).not.toBeNull();

@@ -41,12 +41,12 @@ export function FreedomStep({ plan, update }: { plan: Plan; update: UpdatePlan }
 
   return (
     <>
-      <div className="su-people">
+      <div className="person-cards">
         {people.map((person, i) => (
-          <div key={i} className="su-group su-vision">
-            <label className="su-vision__head" htmlFor={`su-vision-${i}`}>
+          <div key={i} className="person-card su-vision">
+            <label className="person-card__head" htmlFor={`su-vision-${i}`}>
               <Avatar index={i} name={person.name} size={40} />
-              <b>{couple ? `${nameOf(person, i)}'s freedom` : "Your freedom"}</b>
+              <span className="person-card__name">{couple ? `${nameOf(person, i)}'s freedom` : "Your freedom"}</span>
             </label>
             <textarea
               id={`su-vision-${i}`}

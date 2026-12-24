@@ -35,11 +35,16 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
               <span className="su-cost__icon" aria-hidden>
                 <Icon size={20} strokeWidth={1.75} />
               </span>
-              <h3 className="su-cost__label">{info.label}</h3>
+              <div className="su-cost__text">
+                <h3 className="su-cost__label">{info.label}</h3>
+                <small>{!b.enabled ? "Left out. The plan won't count this." : avg > 0 ? `About ${estimate(avg)} a year, averaged over freedom` : "Doesn't apply on this plan"}</small>
+              </div>
               <Switch checked={b.enabled} onChange={(enabled) => patch(b.id, { enabled })} label={`Include ${info.label}`} />
             </div>
+            <Fold className="su-why" small label={changed ? "Changed by you" : "Kept as suggested"} note="Details">
+            <div className="su-cost__inside">
             <p className="su-cost__explain">{info.explain}</p>
-            {b.enabled ? (
+            {b.enabled && (
               <div className="su-cost__fields">
                 {info.unit === "share" ? (
                   <Field label="Share of recurring goals">
@@ -61,24 +66,17 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
                   </>
                 )}
               </div>
-            ) : (
-              <p className="su-cost__off">Left out. The plan won't count this.</p>
             )}
-            <div className="su-cost__foot">
-              {b.enabled && avg > 0 && (
-                <span className="su-cost__avg">
-                  {info.unit === "share" ? "" : `${money(b.amount)} a year${n > 1 ? " each" : ""} while it applies: `}about {estimate(avg)} a year averaged over freedom
-                </span>
-              )}
-              <span className={`tag${changed ? " tag--soon" : ""}`}>{changed ? "Changed by you" : "Kept as suggested"}</span>
-              {changed && (
-                <button type="button" className="link" onClick={() => patch(b.id, { enabled: d.enabled, amount: d.amount, startAge: d.startAge, years: d.years })}>
-                  Use the suggested values
-                </button>
-              )}
+            <p className="note">
+              {b.enabled && avg > 0 && info.unit !== "share" && `${money(b.amount)} a year${n > 1 ? " each" : ""} while it applies. `}
+              {info.basis}
+            </p>
+            {changed && (
+              <button type="button" className="link su-cost__back" onClick={() => patch(b.id, { enabled: d.enabled, amount: d.amount, startAge: d.startAge, years: d.years })}>
+                Use the suggested values
+              </button>
+            )}
             </div>
-            <Fold className="su-why" small label="Why this amount">
-              <p>{info.basis}</p>
             </Fold>
           </li>
         );

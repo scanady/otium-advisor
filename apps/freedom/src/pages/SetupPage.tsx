@@ -3,7 +3,7 @@ import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, money, monthLabel, percent, plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
-import { hasPricedGoal, placeholderBirthYear } from "@kumiren/engine/plan";
+import { hasPricedGoal, isBlankPlan, placeholderBirthYear } from "@kumiren/engine/plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import { decideAt } from "../routes";
@@ -110,10 +110,10 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
   const summaries: (string | undefined)[] = [
     couple ? "The two of you" : "Just you",
     people.map((p, i) => nameOf(p, i)).join(" & "),
-    `${people.length > 1 ? "ages" : "age"} ${people.map((p) => ageLabel(p.retireAge)).join(" & ")} · ${monthLabel(freedomMonth(plan))}`,
+    `${monthLabel(freedomMonth(plan))}. ${couple ? people.map((p, i) => `${nameOf(p, i)} stops at ${ageLabel(p.retireAge)}`).join(", ") : `You stop at ${ageLabel(people[0].retireAge)}`}`,
     `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}`,
     `${money(plan.savings.balance)} invested + ${money(plan.savings.monthlyContribution)}/mo${plan.assets.length > 0 ? ` · ${plan.assets.length} ${plural(plan.assets.length, "asset", "assets")} owned` : ""}`,
-    income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year in freedom`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "No freedom income yet",
+    income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year once it all starts`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "No freedom income yet",
     `${costsOn} of ${plan.baseline.length} included`,
     `${preset?.label ?? "Custom"} · ${percent(plan.assumptions.withdrawalTax)} tax`,
     undefined,
@@ -128,7 +128,7 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
           heading: "Let's set up your plan",
           lead: "A good first meeting with a planner covers who you are, what you want, and what you have. This is that conversation, at your own pace.",
           content: <WelcomeStep plan={plan} who={who} setWho={setWho} />,
-          next: plan.synthetic ? "Start setting up" : "Continue setting up",
+          next: plan.synthetic || isBlankPlan(plan) ? "Start setting up" : "Continue setting up",
         };
       case 1:
         return {
@@ -196,7 +196,7 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
   return (
     <Wizard
       title="Set up"
-      intro="About 20 minutes, best done together at one screen. Everything saves as you go, so you can stop and pick it up later."
+      intro={step === 0 ? "About 20 minutes, best done together at one screen. Everything saves as you go, so you can stop and pick it up later." : undefined}
       steps={steps}
       current={step}
       reached={reached}

@@ -1,4 +1,4 @@
-/* Setup: a guided session inside the Wizard shell. Wash groups on a white panel; colour for people, tiers and the destination. */
+/* Setup: a guided session inside the Wizard shell. One white sheet: its parts are set apart by space and a hairline, never by boxes. */
 
 .su-h3 {
   font-size: var(--text-base);
@@ -17,17 +17,28 @@ label.su-h3 {
   align-content: start;
   min-width: 0;
   margin: 0;
-  padding: 18px 20px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
-.su-group .num-field,
-.su-group .text-input,
-.su-group select,
-.su-group textarea {
-  background-color: var(--surface);
+* + .su-group {
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+
+.su-notice + .su-group {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A line between sections, only space inside one. */
+.su-section .su-group {
+  padding-top: 6px;
+  border-top: 0;
+}
+
+.su-section + .su-section,
+.su-part {
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
 }
 
 .su-group__head {
@@ -36,11 +47,6 @@ label.su-h3 {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-}
-
-.su-link {
-  justify-self: start;
-  font-size: var(--text-sm);
 }
 
 .su-notice {
@@ -61,12 +67,6 @@ label.su-h3 {
   color: var(--ink);
 }
 
-/* Helper sentences said once for the step, under the people they are about. */
-.su-notes {
-  display: grid;
-  gap: 6px;
-}
-
 .su-hint {
   margin-top: -6px;
   font-size: var(--text-note);
@@ -74,25 +74,12 @@ label.su-h3 {
 }
 
 .su-empty {
-  padding: 22px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
   color: var(--grey);
-  text-align: center;
 }
 
 .su-unit {
   font-size: var(--text-caption);
   color: var(--grey);
-}
-
-.su-big {
-  font-size: var(--text-display-m);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  letter-spacing: var(--track-display);
-  line-height: var(--lh-tight);
-  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- welcome */
@@ -110,9 +97,6 @@ label.su-h3 {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .su-facts__icon {
@@ -196,20 +180,35 @@ label.su-h3 {
   gap: 4px 8px;
 }
 
-.su-choice__row /* ---------------------------------------------------------------- people */
-
-.su-people {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: 14px;
+.su-group > .seg {
+  justify-self: start;
 }
 
-.su-person__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--text-lg);
+.su-ss .field__control {
+  display: block;
 }
+
+.su-ss .slider {
+  width: 100%;
+}
+
+.su-choice__row b {
+  font-size: var(--text-base);
+}
+
+.su-choice__sub {
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+  color: var(--text);
+}
+
+.su-choice__fig {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- people */
 
 .su-row {
   display: grid;
@@ -227,14 +226,6 @@ label.su-h3 {
 }
 
 /* ---------------------------------------------------------------- vision + when */
-
-.su-vision__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--text-base);
-  color: var(--ink);
-}
 
 .su-vision textarea {
   min-height: 7.5rem;
@@ -268,52 +259,6 @@ label.su-h3 {
   color: var(--on-accent);
 }
 
-.su-when__out {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.su-when__date {
-  display: block;
-  font-size: var(--text-display-s);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  letter-spacing: var(--track-display);
-  line-height: var(--lh-tight);
-  color: var(--ink);
-}
-
-.su-when__away {
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
-.su-ages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.su-ages li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--text-base);
-}
-
-.su-ages b {
-  font-size: var(--text-base);
-}
-
 /* ---------------------------------------------------------------- goals */
 
 .su-picker {
@@ -330,8 +275,8 @@ label.su-h3 {
   padding: 5px 8px 5px 10px;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--wash);
-  box-shadow: inset 0 0 0 2px transparent;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--ink);
   font: inherit;
   font-size: var(--text-sm);
@@ -347,11 +292,10 @@ label.su-h3 {
 }
 
 .su-pick:hover {
-  background: var(--wash-2);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .su-pick[aria-checked="true"] {
-  background: var(--primary-soft);
   box-shadow: inset 0 0 0 2px var(--primary);
 }
 
@@ -370,7 +314,7 @@ label.su-h3 {
 
 .su-pick--add {
   background: transparent;
-  box-shadow: inset 0 0 0 2px var(--rule);
+  box-shadow: none;
   color: var(--primary-ink);
 }
 
@@ -408,7 +352,6 @@ label.su-h3 {
 
 .su-goals {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -418,10 +361,10 @@ label.su-h3 {
   --tier: var(--tier-need);
   --tier-soft: var(--primary-soft);
   position: relative;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-  overflow: hidden;
-  transition: background-color 200ms ease-out;
+}
+
+.su-goal + .su-goal {
+  border-top: 1px solid var(--rule);
 }
 
 .su-goal--want {
@@ -434,16 +377,12 @@ label.su-h3 {
   --tier-soft: var(--tier-wish-soft);
 }
 
-.su-goal.is-open {
-  box-shadow: inset 0 0 0 2px var(--primary-soft);
-}
-
 .su-goal__line {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 52px;
-  padding: 6px 6px 6px 14px;
+  padding: 10px 0;
 }
 
 .su-goal__icon {
@@ -481,11 +420,6 @@ label.su-h3 {
   color: var(--amber);
 }
 
-.su-goal__line .seg {
-  flex: none;
-  background: var(--surface);
-}
-
 .su-goal__edit {
   flex: none;
 }
@@ -499,7 +433,7 @@ label.su-h3 {
 .su-goal__editor {
   display: grid;
   gap: 12px;
-  padding: 4px 16px 16px 18px;
+  padding: 4px 0 18px 36px;
 }
 
 .su-goal__fields {
@@ -514,110 +448,115 @@ label.su-h3 {
   color: var(--grey);
 }
 
-.su-rate {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px 8px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-.su-rate__head {
+.su-goal__talk {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-  font-size: var(--text-base);
+  gap: 8px;
+  padding: 0 0 12px 36px;
+  color: var(--text);
+  font-size: var(--text-note);
 }
 
-.su-rate__same {
-  font-size: var(--text-sm);
-  color: var(--grey);
-}
-
-.su-rate table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.su-rate th,
-.su-rate td {
-  padding: 5px 6px 5px 0;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.su-rate thead th {
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--grey);
-}
-
-.su-rate tbody th {
-  max-width: 8rem;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.su-rate__who {
+.su-goal__said {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink);
+  margin-right: 10px;
 }
 
-.su-rate .seg {
-  background: var(--surface);
+.su-goal__agree {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: 6px;
+  padding-left: 16px;
+  border-left: 1px solid var(--rule);
 }
 
-.su-rate tr.is-differ th,
-.su-rate tr.is-differ td {
-  background: var(--amber-soft);
-}
-
-.su-rate tr.is-differ th {
-  padding-left: 8px;
-  border-radius: var(--radius-sm) 0 0 0;
-}
-
-.su-rate__talk td {
-  padding: 0 8px 8px;
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-  background: var(--amber-soft);
-  color: var(--ink);
-  font-size: var(--text-note);
-  line-height: var(--lh-snug);
-}
-
-.su-rate__talk svg {
-  display: inline;
-  margin: -2px 6px 0 0;
-  vertical-align: middle;
-}
-
-.su-chip--amber {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-
-.su-chip--amber:hover,
-.su-chip--amber[aria-pressed="true"] {
-  background: var(--amber);
-  color: var(--surface);
-}
-
-@media (max-width: 560px) {
-  .su-goal__line {
-    flex-wrap: wrap;
+/* One width for the rating and for what stands in its place, so the costs line up. */
+@media (min-width: 861px) {
+  .su-goal__line > .seg,
+  .su-goal__open {
+    flex: none;
+    width: 13.5rem;
+    justify-content: center;
+    text-align: center;
   }
 
-  .su-goal__text {
-    flex-basis: calc(100% - 100px);
+  .su-goal__line > .seg .seg__opt {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .su-goal__line--rate > .seg {
+    width: 18rem;
+  }
+}
+
+/* Details and Done take the same room, so opening a goal moves nothing. */
+.su-goal__edit {
+  min-width: 5rem;
+  justify-content: center;
+}
+
+.su-differ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* On a phone a goal is three lines: what it is, what it costs, how much it matters. */
+@media (max-width: 860px) {
+  .su-goal__line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .su-goal__cost {
+    grid-row: 2;
+    grid-column: 1 / 3;
+  }
+
+  .su-goal__edit {
+    grid-row: 2;
+    grid-column: 3;
+    align-self: start;
+  }
+
+  .su-goal__remove {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .su-goal__line .seg {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+
+  .su-goal__line .seg__opt {
+    flex: 1;
+    justify-content: center;
+    padding: 0 4px;
+  }
+
+  .su-goal__talk {
+    padding-left: 0;
+  }
+
+  .su-goal__agree {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .su-goal__open {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }
 
@@ -680,29 +619,6 @@ label.su-h3 {
 
 /* ---------------------------------------------------------------- money, income */
 
-.su-split {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 12px 16px;
-  align-items: end;
-}
-
-.su-split__total {
-  display: grid;
-  gap: 2px;
-  font-size: var(--text-sm);
-  color: var(--grey);
-}
-
-.su-ss {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  padding: 16px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
 .su-ss__out {
   display: flex;
   flex-wrap: wrap;
@@ -732,8 +648,8 @@ label.su-h3 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 12px 16px;
   padding: 14px 52px 14px 16px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface);
 }
 
 .su-other__remove {
@@ -746,25 +662,20 @@ label.su-h3 {
 
 .su-costs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.su-cost + .su-cost {
+  border-top: 1px solid var(--rule);
 }
 
 .su-cost {
   display: grid;
   gap: 10px;
   align-content: start;
-  padding: 18px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-  transition: opacity 200ms ease-out;
-}
-
-.su-cost.is-off {
-  opacity: 0.8;
+  padding: 14px 0;
 }
 
 .su-cost__top {
@@ -782,6 +693,28 @@ label.su-h3 {
   border-radius: var(--radius-md);
   background: var(--wash-2);
   color: var(--tier-base);
+}
+
+.su-cost .su-why > summary > span {
+  color: var(--grey);
+  font-weight: 500;
+}
+
+.su-cost__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.su-cost__text small {
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+.su-cost__inside {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0 4px;
 }
 
 .su-cost__label {
@@ -803,21 +736,8 @@ label.su-h3 {
   gap: 12px 18px;
 }
 
-.su-cost__off {
-  font-size: var(--text-base);
-  color: var(--grey);
-}
-
-.su-cost__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: var(--text-note);
-}
-
-.su-cost__avg {
-  color: var(--grey);
+.su-cost__back {
+  justify-self: start;
 }
 
 .su-why {
@@ -826,9 +746,6 @@ label.su-h3 {
 
 .su-why p {
   margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
   color: var(--text);
   line-height: var(--lh-body);
 }
@@ -900,31 +817,6 @@ label.su-h3 {
   color: var(--on-hero-3);
 }
 
-.su-two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.su-lasts {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.su-lasts .gauge {
-  flex: none;
-  width: 150px;
-  height: 84px;
-}
-
-.su-lasts p {
-  display: grid;
-  gap: 2px;
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
 .su-stmt {
   display: grid;
   margin: 0;
@@ -952,68 +844,12 @@ label.su-h3 {
   color: var(--ink);
 }
 
-/* ---------------------------------------------------------------- live destination (aside) */
-
-.su-dest {
-  position: relative;
-  display: grid;
-  gap: 6px;
-  overflow: hidden;
-  padding: 18px 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--hero);
-  color: var(--on-hero);
-  box-shadow: var(--shadow-hero-sm);
-  isolation: isolate;
-}
-
-.su-dest__title {
-  color: var(--on-hero);
-  font-size: var(--text-title);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-title);
-}
-
-.su-dest__sub {
-  font-size: var(--text-note);
-  color: var(--on-hero-2);
-}
-
-.su-dest__body {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 8px;
-}
-
-.su-dest__facts {
-  display: grid;
-  gap: 6px;
-  font-size: var(--text-base);
-  line-height: var(--lh-snug);
-}
-
-.su-dest__facts b {
-  color: var(--on-hero);
-  font-weight: 650;
-}
-
-.su-dest__wait {
-  margin-top: 6px;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-  color: var(--on-hero-2);
-}
-
 /* ---------------------------------------------------------------- narrow */
 
 @media (max-width: 860px) {
   .su-facts,
   .su-choices--2,
-  .su-choices--3,
-  .su-two {
+  .su-choices--3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1021,21 +857,6 @@ label.su-h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .su-costs {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .su-people {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .su-group {
-    padding: 16px;
-  }
-
-  .su-lasts {
-    flex-wrap: wrap;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
