@@ -161,6 +161,10 @@ export function incomeStart(i: IncomeStream, people: Person[], freedom: Month): 
   return { start: resolveWhen(i.start, people, freedom), annual: i.amount };
 }
 
+/** What `annual` of this income, paid in month `m`, buys in today's dollars: a fixed dollar amount buys less each year. */
+export const incomeInTodaysDollars = (i: IncomeStream, annual: number, m: Month, today: Month, inflation: number): number =>
+  i.kind === "other" && !i.indexed ? annual / Math.pow(1 + inflation, Math.max(0, m - today) / 12) : annual;
+
 /** Months an asset is owned: [from, to). */
 interface Ownership {
   from: Month;
@@ -324,9 +328,8 @@ function incomeFlows(i: IncomeStream, t: Timeline, people: Person[], inflation: 
     if (start >= t.start && start < t.end) flows[start - t.start] = i.amount;
     return flows;
   }
-  const fixed = i.kind === "other" && !i.indexed;
   const e = Math.min(i.kind === "other" ? resolveUntil(i.end, people, t.freedom) : Infinity, t.end);
-  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = fixed ? annual / 12 / Math.pow(1 + inflation, (m - t.start) / 12) : annual / 12;
+  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = incomeInTodaysDollars(i, annual, m, t.start, inflation) / 12;
   return flows;
 }
 
@@ -2234,7 +2237,7 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
     }
     const s = Math.max(start, t.freedom);
     // Income already being paid today isn't news.
-    if (within(s) && (s > t.start || start >= t.start)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(annual)} a year` });
+    if (within(s) && (s > t.start || start >= t.start)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(incomeInTodaysDollars(i, annual, s, t.start, plan.assumptions.inflation))} a year` });
   }
   for (const p of f.policies) {
     if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${estimate(p.benefit)}` });

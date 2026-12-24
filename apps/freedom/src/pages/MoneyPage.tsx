@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { ageAt, deathMonth, firstRetiree, incomeStart, monthOf, resolveUntil, retireMonth, socialSecurityFactor } from "@kumiren/engine";
+import { ageAt, deathMonth, firstRetiree, incomeInTodaysDollars, incomeStart, monthOf, personContribution, resolveUntil, retireMonth, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, estimate, monthLabelLong, percent } from "@kumiren/engine/format";
 import { DEFINITIONS, named } from "../narrative";
 import { useDrivers } from "../useDrivers";
@@ -8,7 +8,7 @@ import { decideAt, hrefTo } from "../routes";
 import { nameOf } from "@kumiren/engine/people";
 import { ImportExport } from "../components/ImportExport";
 import { Avatar } from "@kumiren/ui/Avatar";
-import { OtherIncomeFields } from "../components/OtherIncomeFields";
+import { OtherIncomes } from "../components/OtherIncomes";
 import { RetirementDates, retirementSummary } from "../components/RetirementDates";
 import { DefineFigure } from "../components/answer";
 import { DecidedNote } from "../components/DecidedNote";
@@ -17,16 +17,14 @@ import { PoliciesEditor } from "../components/PoliciesEditor";
 import { SavingsEditor } from "../components/SavingsEditor";
 import { PlanThroughField } from "../components/PlanThroughField";
 import { Field, NumberField } from "@kumiren/ui/fields";
-import { AnnualAmount, AnnualField, AutoName, Slider } from "../components/fields";
-import { INCOME_SOURCES, LUMP_SUM_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, newIncome, placeholderBirthYear, type IncomeSource, type IncomeStream, type Person, type PersonIndex } from "@kumiren/engine/plan";
+import { AnnualAmount, AnnualField, Slider } from "../components/fields";
+import { LUMP_SUM_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, placeholderBirthYear, type IncomeStream, type Person, type PersonIndex } from "@kumiren/engine/plan";
 import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
 import { PageTabs } from "../components/PageTabs";
-import { AddRow } from "@kumiren/ui/AddRow";
 import "./MoneyPage.css";
 
 type SocialSecurity = Extract<IncomeStream, { kind: "social-security" }>;
-type OtherIncome = Extract<IncomeStream, { kind: "other" }>;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -46,7 +44,7 @@ function ClaimBars({ amount, claimAge, name }: { amount: number; claimAge: numbe
         const picked = a === claimAge;
         return (
           <li key={a} className={`mn-bar${picked ? " is-pick" : ""}`}>
-            <span className="mn-bar__value">{picked ? "Your choice" : estimate(values[k])}</span>
+            <span className="mn-bar__value">{estimate(values[k])}</span>
             <span className="mn-bar__col" aria-hidden>
               <i style={{ height: `${Math.max(4, (values[k] / max) * 100)}%` }} />
             </span>
@@ -101,24 +99,17 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     pendingFocus.current = null;
     const target = p.selectors.map((s) => root.current?.querySelector<HTMLElement>(s)).find(Boolean);
     target?.focus();
-    if (p.reveal) target?.closest("li, .mn-ss-item")?.scrollIntoView({ block: "nearest" });
+    if (p.reveal) target?.closest("li, .person-card")?.scrollIntoView({ block: "nearest" });
   }, [plan.income]);
 
-  const setIncome = (id: string, patch: Partial<SocialSecurity> | Partial<OtherIncome>) =>
+  const setIncome = (id: string, patch: Partial<SocialSecurity>) =>
     update((p) => ({ ...p, income: p.income.map((s) => (s.id === id ? ({ ...s, ...patch } as IncomeStream) : s)) }));
 
-  const others = plan.income.filter((s): s is OtherIncome => s.kind === "other");
+  const others = plan.income.filter((s) => s.kind === "other");
 
-  const removeIncome = (id: string) => {
-    const gone = plan.income.find((s) => s.id === id);
-    if (gone?.kind === "social-security") {
-      pendingFocus.current = { selectors: [`[data-ss="${gone.person}"] [data-ctl="add"]`] };
-    } else {
-      const at = others.findIndex((s) => s.id === id);
-      const next = others[at + 1] ?? others[at - 1];
-      pendingFocus.current = { selectors: [...(next ? [`[data-income="${next.id}"] [data-ctl="remove"]`] : []), `[aria-labelledby="m-other"] .addrow button`] };
-    }
-    update((p) => ({ ...p, income: p.income.filter((s) => s.id !== id) }), { undo: gone ? `Removed ${incomeLabel(gone, people)}` : undefined });
+  const removeSocialSecurity = (s: SocialSecurity) => {
+    pendingFocus.current = { selectors: [`[data-ss="${s.person}"] [data-ctl="add"]`] };
+    update((p) => ({ ...p, income: p.income.filter((x) => x.id !== s.id) }), { undo: `Removed ${incomeLabel(s, people)}` });
   };
 
   const addSocialSecurity = (person: PersonIndex) => {
@@ -132,12 +123,6 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     }));
   };
 
-  const addOther = (source: IncomeSource) => {
-    const added = newIncome(source);
-    pendingFocus.current = { selectors: [`[data-income="${added.id}"] input[inputmode="decimal"]`], reveal: true };
-    update((p) => ({ ...p, income: [...p.income, added] }));
-  };
-
   const blank = isBlankPlan(plan);
   const begun = result.timeline.freedom <= result.timeline.start;
   const spending = result.spendingAtFreedom;
@@ -147,6 +132,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   // A policy with no death benefit pays nothing yet, so it isn't cover; its premium is a cost all the same.
   const counted = policies.filter((p) => p.benefit > 0);
   const cover = counted.reduce((sum, p) => sum + p.benefit, 0);
+  const uncovered = people.filter((_, i) => !counted.some((p) => p.insured === i)).map((p) => nameOf(p, people.indexOf(p)));
   const premiums = policies.reduce((sum, p) => sum + p.premium, 0);
 
   // Every source of income in freedom, with what it brings a year and when it starts: Social Security and the other incomes alike.
@@ -156,6 +142,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     .filter((s) => s.amount > 0 && !(s.kind === "other" && LUMP_SUM_SOURCES.includes(s.source) && s.payout === "once"))
     .map((s) => ({
       id: s.id,
+      stream: s,
       label: incomeLabel(s, people),
       ...incomeStart(s, people, freedom),
       end: s.kind === "social-security" ? deathMonth(people[s.person] ?? people[0]) : resolveUntil(s.end, people, freedom),
@@ -165,17 +152,25 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     // Only what pays during freedom: an income that stops before it isn't part of this tab's answer.
     .filter((x) => x.end > freedom)
     .sort((a, b) => a.start - b.start);
+  /** What a source brings a year in month `m`, in today's dollars like every other figure: a fixed pension buys less each year. */
+  const worth = (x: (typeof sources)[number], m: number) => incomeInTodaysDollars(x.stream, x.annual, m, nowMonth, plan.assumptions.inflation);
   // The most that comes in at once during freedom: sources start and stop at different times, so it isn't simply their sum.
   const peak = sources.reduce<{ amount: number; from: number }>(
     (best, at) => {
       const m = Math.max(at.start, freedom);
-      const amount = sources.filter((x) => x.start <= m && m < x.end).reduce((sum, x) => sum + x.annual, 0);
+      const amount = sources.filter((x) => x.start <= m && m < x.end).reduce((sum, x) => sum + worth(x, m), 0);
       return amount > best.amount + 0.5 ? { amount, from: m } : best;
     },
     { amount: 0, from: freedom },
   );
+  /** Beside the headline each source shows its amount in the headline's month, so the parts add up to it; one not paying then, as it starts. */
+  const shown = (x: (typeof sources)[number]) => worth(x, x.start <= peak.from && peak.from < x.end ? peak.from : Math.max(x.start, freedom));
   // Whose money the first year of freedom rests on: pay from whoever is still working (with what they would have saved from it), and any source already paying.
   const payers = people.filter((p) => retireMonth(p) > freedom && p.workIncome > 0);
+  // What someone still working would have saved in that first year goes to spending too, beside their pay.
+  const contributions = people.map((_, i) => personContribution(plan, i));
+  const contributed = contributions.reduce((a, b) => a + b, 0);
+  const stillSaved = payers.reduce((sum, p) => sum + (contributed > 0 ? contributions[people.indexOf(p)] / contributed : 1 / people.length) * plan.savings.monthlyContribution * Math.min(12, retireMonth(p) - Math.max(freedom, nowMonth)), 0);
   const lastPay = payers.length ? Math.max(...payers.map(retireMonth)) : null;
   const paying = [...payers.map((p) => `${nameOf(p, people.indexOf(p))}'s pay`), ...sources.filter((x) => x.start < freedom + 12).map((x) => x.label)];
   const paidBy = paying.length ? named(paying, 4) : "other income";
@@ -256,10 +251,10 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <span className="sr-only">: </span>
                   <span className="mn-hero__figure num">{blank || sources.length === 0 ? "Nothing counted yet" : `${estimate(peak.amount)} a year`}</span>
                 </h2>
-                {sources.length > 1 && <p className="mn-hero__cover">{lastPay !== null ? "Not counting pay, and at its most:" : "At its most,"} {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}, when those sources overlap.</p>}
+                {sources.length > 1 && <p className="mn-hero__cover">At its highest, {peak.from <= freedom ? "from the start of freedom" : `from ${monthLabelLong(peak.from)}`}.{lastPay !== null && " Pay isn't counted."}</p>}
                 {!blank && share !== null && (
                   <p className="mn-hero__cover">
-                    {begun ? "This year" : "In the first year of freedom"} {paidBy} {paidBy.includes(" and ") ? "cover" : "covers"} {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}{plan.goals.some((g) => g.frequency === "once") ? ", one-off purchases aside" : ""}).{lastPay !== null && ` Pay stops in ${monthLabelLong(lastPay)}.`}{"\u00a0"}
+                    {begun ? "This year" : "In the first year of freedom"} {paidBy} {paidBy.includes(" and ") ? "cover" : "covers"} {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}{plan.goals.some((g) => g.frequency === "once") ? ", one-off purchases aside" : ""}).{stillSaved > 0 && ` Pay includes ${estimate(stillSaved)} that would have been saved.`}{lastPay !== null && ` Pay stops in ${monthLabelLong(lastPay)}.`}{"\u00a0"}
                     <DefineFigure term="Income at freedom" plan={plan} metric="income" today={today} onHero>
                       {DEFINITIONS.income}
                     </DefineFigure>
@@ -276,9 +271,10 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                         <small>
                           {startWords(x.start)}
                           {x.until !== null && ` until ${monthLabelLong(x.until)}`}
+                          {shown(x) < x.annual - 0.5 && `, fixed at ${estimate(x.annual)}`}
                         </small>
                       </span>
-                      <b className="num">{estimate(x.annual)}</b>
+                      <b className="num">{estimate(shown(x))}</b>
                     </li>
                   ))}
                 </ul>
@@ -297,7 +293,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 {policies.length > 0 && (
                   <p className="mn-hero__cover">
                     {counted.length > 0 ? `${counted.length} ${counted.length === 1 ? "policy" : "policies"}, ` : "Enter a death benefit for it to count as cover. "}
-                    <span className="num">{estimate(premiums)}</span> a year in premiums
+                    <span className="num">{estimate(premiums)}</span> a year in premiums.{couple && uncovered.length > 0 && ` No cover on ${named(uncovered, 2)}.`}
                   </p>
                 )}
               </div>
@@ -361,16 +357,16 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                     <NumberField label={`${nameOf(person, i)} birth year`} value={person.birthYear} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
                   </Field>
                 </div>
-                <Field label="Plan through age" hint="Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95.">
+                <Field label="Plan through age" hint="Most people use 90 to 95. Running out at 85 hurts far more than having money left.">
                   <PlanThroughField person={person} index={i} onChange={(lifeExpectancy) => setPerson(i, { lifeExpectancy })} />
                 </Field>
-                <AnnualField
+                {(retireMonth(person) > nowMonth || person.workIncome > 0) && <AnnualField
                   label="Take-home pay"
                   amountLabel={`${nameOf(person, i)} take-home pay`}
-                  hint={couple && anyWorking ? "After tax and after what you save. Used if one of you stops working before the other, and to check life insurance." : "After tax and after what you save. Used to check life insurance."}
+                  hint={couple && anyWorking ? "After tax and what you save. Used to check life insurance, and if one of you works on after the other." : "After tax and what you save. Used to check life insurance."}
                   value={person.workIncome}
                   onChange={(workIncome) => setPerson(i, { workIncome })}
-                />
+                />}
               </fieldset>
             ))}
           </div>
@@ -391,11 +387,11 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
         <section className={`sec mn-span-12${blank ? " mn-blank" : ""}`} aria-labelledby="m-freedom">
           <div className="sec__head">
             <h2 className="sec__title" id="m-freedom">
-              {people.length > 1 ? "When each of you stops working" : "When you stop working"}
+              {!anyWorking ? "When you stopped working" : couple ? "When each of you stops working" : "When you stop working"}
             </h2>
           </div>
           <RetirementDates plan={plan} update={update} showSummary={false} showNote={false} />
-          {retirementNote && <p className="note">{retirementNote}</p>}
+          {retirementNote && <p className="note mn-after">{retirementNote}</p>}
         </section>
         </>
         )}
@@ -408,8 +404,8 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               Savings
             </h2>
           </div>
-          <ImportExport plan={plan} update={update} />
           <SavingsEditor plan={plan} update={update} />
+          <ImportExport plan={plan} update={update} />
         </section>
 
         <section className="sec mn-span-12" aria-labelledby="m-assets">
@@ -433,8 +429,8 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
           </div>
           <p className="comment mn-note">
             {couple
-              ? "Premiums are a cost from freedom. A payout joins your savings; one paid at the second death goes to your heirs and counts toward the amount you plan to leave."
-              : "Premiums are a cost from freedom. A payout goes to your heirs and counts toward the amount you plan to leave."}
+              ? "The plan counts premiums once freedom starts. A payout joins your savings; one paid at the second death goes to your heirs and counts toward the amount you plan to leave."
+              : "The plan counts premiums once freedom starts. A payout goes to your heirs and counts toward the amount you plan to leave."}
           </p>
           <PoliciesEditor plan={plan} update={update} result={result} />
         </section>
@@ -447,17 +443,17 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             <h2 className="sec__title" id="m-ss">
               Social Security
             </h2>
-            <span className="sec__aside">{couple ? "Each person's own record" : "Your own record"}</span>
           </div>
-          <div className="mn-ss">
+          <p className="comment mn-note">From each Social Security statement (ssa.gov): the benefit at full retirement age, 67, in today's dollars. The plan takes off tax and Medicare premiums.</p>
+          <div className="person-cards">
             {people.map((person, i) => {
               const s = plan.income.find((x): x is SocialSecurity => x.kind === "social-security" && x.person === i);
               if (!s) {
                 return (
-                  <div key={i} className="mn-ss-item" data-ss={i}>
-                    <div className="mn-ss-head">
+                  <div key={i} className="person-card" data-ss={i}>
+                    <div className="person-card__head">
                       <Avatar index={i} name={person.name} size={44} />
-                      <h3 className="mn-h3">{nameOf(person, i)}</h3>
+                      <h3 className="person-card__name">{nameOf(person, i)}</h3>
                     </div>
                     <p className="comment">Not counted yet. Add it if {nameOf(person, i)} has worked long enough to qualify; your statement at ssa.gov shows the figure.</p>
                     <button type="button" className="btn btn--line btn--sm mn-ss-add" data-ctl="add" onClick={() => addSocialSecurity(i as PersonIndex)}>
@@ -473,15 +469,15 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
               const paying = incomeStart(s, people, freedom).start <= nowMonth;
               const changing = claimEdit.includes(i);
               return (
-                <div key={i} className="mn-ss-item" data-ss={i}>
-                  <div className="mn-ss-head">
+                <div key={i} className="person-card" data-ss={i}>
+                  <div className="person-card__head">
                     <Avatar index={i} name={person.name} size={44} />
-                    <h3 className="mn-h3">{nameOf(person, i)}</h3>
-                    <button type="button" className="icon-btn mn-ss-remove" aria-label={`Remove Social Security for ${nameOf(person, i)}`} onClick={() => removeIncome(s.id)}>
+                    <h3 className="person-card__name">{nameOf(person, i)}</h3>
+                    <button type="button" className="icon-btn mn-ss-remove" aria-label={`Remove Social Security for ${nameOf(person, i)}`} onClick={() => removeSocialSecurity(s)}>
                       <Trash2 size={16} strokeWidth={1.75} aria-hidden />
                     </button>
                   </div>
-                  <Field label="Benefit at 67, before tax" hint="From your Social Security statement, in today's dollars: the line for full retirement age. Tax and Medicare premiums come off it in the plan.">
+                  <Field label="Benefit at 67, before tax">
                     <AnnualAmount label={`${nameOf(person, i)} benefit at 67`} maxYearly={MOST_SOCIAL_SECURITY} value={s.amount} onChange={(amount) => setIncome(s.id, { amount })} />
                   </Field>
                   {paying && !changing ? (
@@ -507,7 +503,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                           min={62}
                           max={70}
                           step={0.25}
-                          format={(n) => `Age ${ageLabel(n)}`}
+                          format={(n) => `age ${ageLabel(n)}`}
                           mark={67}
                           onChange={(claimAge) => setIncome(s.id, { claimAge })}
                         />
@@ -516,7 +512,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                       <p className="mn-claimed">
                         <b className="num">{estimate(claimed)}</b>
                         <span>a year</span>
-                        <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>
+                        {tone !== "same" && <span className={`tag mn-claimed__pill mn-claimed__pill--${tone}`}>{percent(factor)} of the age-67 benefit</span>}
                       </p>
                       <ClaimBars amount={s.amount} claimAge={s.claimAge} name={nameOf(person, i)} />
                     </>
@@ -547,31 +543,12 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             <h2 className="sec__title" id="m-other">
               Other income in freedom
             </h2>
-            <span className="sec__aside">Pensions, part-time work, annuities. Rent goes under assets.</span>
+            <span className="sec__aside">Pensions, part-time work, annuities. Add rent to the property, under Assets.</span>
           </div>
-          {others.length === 0 ? (
-            <p className="comment mn-empty">Nothing else is counted. {lastPay !== null ? `Once pay stops in ${monthLabelLong(lastPay)}, what` : "What"} Social Security doesn't cover comes from your savings.</p>
-          ) : (
-            <ul className="mn-other">
-              {others.map((s) => (
-                <li key={s.id} className="mn-other-item" data-income={s.id}>
-                  <div className="mn-other-item__head">
-                    <AutoName thing="Income" value={s.name} auto={incomeLabel({ ...s, name: "" }, people)} onChange={(name) => setIncome(s.id, { name })} />
-                    <button type="button" className="icon-btn" data-ctl="remove" aria-label={`Remove ${incomeLabel(s, people)}`} onClick={() => removeIncome(s.id)}>
-                      <Trash2 size={16} strokeWidth={1.75} aria-hidden />
-                    </button>
-                  </div>
-                  <div className="mn-other-item__fields">
-                    <OtherIncomeFields income={s} people={people} onChange={(patch) => setIncome(s.id, patch)} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+          {others.length === 0 && (
+            <p className="comment mn-note">Nothing else is counted. {lastPay !== null ? `Once pay stops in ${monthLabelLong(lastPay)}, what` : "What"} Social Security doesn't cover comes from your savings.</p>
           )}
-          <AddRow
-            label="Add income"
-            options={(["pension", "work", "annuity", "other"] as IncomeSource[]).map((k) => ({ key: k, label: INCOME_SOURCES[k].label, onAdd: () => addOther(k) }))}
-          />
+          <OtherIncomes plan={plan} update={update} />
         </section>
         </>
         )}

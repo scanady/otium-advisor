@@ -3,7 +3,7 @@ import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
 import { freedomMonth, project, socialSecurityFactor } from "@kumiren/engine";
 import { ageLabel, money, monthLabel, percent, plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
-import { hasPricedGoal, isBlankPlan, placeholderBirthYear } from "@kumiren/engine/plan";
+import { hasPricedGoal, isBlankPlan, placeholderBirthYear, type Plan } from "@kumiren/engine/plan";
 import { matchingPreset } from "../presets";
 import { completeReview } from "../review";
 import { decideAt } from "../routes";
@@ -27,6 +27,9 @@ import "./SetupPage.css";
 const STEP_COUNT = SETUP_STEPS.length;
 
 /* ---------------------------------------------------------------- the page */
+
+/** Assets owned today, not ones a goal buys later. */
+const ownedNow = (plan: Plan) => plan.assets.filter((a) => a.purchaseGoal === null).length;
 
 export function SetupPage({ plan, result, update, agenda, agendaReady, go, advisor, today, section, openWhatIf }: PageProps) {
   const [start] = useState(() => ({ plan: structuredClone(plan), rerun: plan.setupDone && !plan.synthetic }));
@@ -112,7 +115,7 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
     people.map((p, i) => nameOf(p, i)).join(" & "),
     `${monthLabel(freedomMonth(plan))}. ${couple ? people.map((p, i) => `${nameOf(p, i)} stops at ${ageLabel(p.retireAge)}`).join(", ") : `You stop at ${ageLabel(people[0].retireAge)}`}`,
     `${plan.goals.length} ${plural(plan.goals.length, "goal", "goals")}`,
-    `${money(plan.savings.balance)} invested + ${money(plan.savings.monthlyContribution)}/mo${plan.assets.length > 0 ? ` · ${plan.assets.length} ${plural(plan.assets.length, "asset", "assets")} owned` : ""}`,
+    `${money(plan.savings.balance)} invested + ${money(plan.savings.monthlyContribution)}/mo${ownedNow(plan) > 0 ? ` · ${ownedNow(plan)} ${plural(ownedNow(plan), "asset", "assets")} owned` : ""}`,
     income > 0 || lumpSums > 0 ? [income > 0 && `${money(income)} a year once it all starts`, lumpSums > 0 && `${money(lumpSums)} lump sum`].filter(Boolean).join(" + ") : "No freedom income yet",
     `${costsOn} of ${plan.baseline.length} included`,
     `${preset?.label ?? "Custom"} · ${percent(plan.assumptions.withdrawalTax)} tax`,

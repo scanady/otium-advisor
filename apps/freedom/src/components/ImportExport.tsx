@@ -1,4 +1,5 @@
-import { ClipboardPaste, Download, FileSpreadsheet, Upload } from "lucide-react";
+import { ClipboardPaste, Download, Upload } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { useRef, useState } from "react";
 import { accountLabel } from "@kumiren/engine/accounts";
 import { money } from "@kumiren/engine/format";
@@ -16,7 +17,6 @@ import "./ImportExport.css";
  */
 export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan }) {
   const today = useToday();
-  const [open, setOpen] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -51,19 +51,9 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
   };
 
   return (
-    <section className={`ie${open ? " is-open" : ""}`} aria-label="Spreadsheet import and export">
-      <button type="button" className="ie__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="ie__icon" aria-hidden>
-          <FileSpreadsheet size={18} strokeWidth={1.9} />
-        </span>
-        <span className="ie__title">
-          <b>Use a spreadsheet instead</b>
-          <small>Download your accounts, income and home, fill them in at your own pace, and bring them back.</small>
-        </span>
-      </button>
-
-      {open && (
+    <Fold className="ie" label="Fill in from a spreadsheet">
         <div className="ie__body">
+          <p className="note">For accounts, income and home. Download it, fill it in at your own pace, then choose the filled-in file. It never leaves this computer.</p>
           <ol className="ie__steps">
             <li>
               <button type="button" className="btn btn--line btn--sm" onClick={download}>
@@ -77,8 +67,8 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
               </span>
             </li>
             <li className="ie__in">
-              <button type="button" className="btn btn--sm" onClick={() => file.current?.click()}>
-                <Upload size={15} strokeWidth={2} aria-hidden /> Upload it
+              <button type="button" className="btn btn--line btn--sm" onClick={() => file.current?.click()}>
+                <Upload size={15} strokeWidth={2} aria-hidden /> Choose your filled-in file
               </button>
               <input
                 ref={file}
@@ -200,13 +190,8 @@ export function ImportExport({ plan, update }: { plan: Plan; update: UpdatePlan 
             </p>
           )}
 
-          <p className="note">
-            The file is saved to and read from this computer; nothing is uploaded anywhere. To keep it private, fill it in with a spreadsheet app on this computer rather than
-            an online one.
-          </p>
         </div>
-      )}
-    </section>
+    </Fold>
   );
 }
 
