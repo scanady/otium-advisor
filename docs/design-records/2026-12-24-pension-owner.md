@@ -36,3 +36,5 @@ A fresh reviewer passed the form with changes and rejected the headline. The fix
 ![Desktop, dark, empty: no other income yet](2026-12-24-pension-owner/dark.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Yes merge and update. Then fix the remaining issues."
