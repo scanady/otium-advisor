@@ -36,11 +36,14 @@ Found after the review: on a phone the sun sat behind the second quote and "Add 
 
 Found by the household: in the preview, Estate's menu had no background and its scene was black. The preview server had been running for hours and was still sending the old colours; the page check starts its own server, so it missed this. The review guide now says to restart a preview and look at the link itself. Then, comparing every shared part in both apps by measurement, choice cards, pills, people's initials, the logo, the menu's spacing and the scene panel were each drawn twice. Each is now one shared part.
 
+The household then found Overview overloaded. Considered: folding both sections shut (still two more things to pass), or moving them. Moved: "If things go differently" is a view on Year by year, with one line about a worse market left on Overview; what waits is only on Decide. To-dos already agreed stay, because they happen outside the app.
+
 ## Pictures
 ![Desktop, full: Overview](2026-12-24-first-light/overview.webp)
 ![Desktop, dark: Overview](2026-12-24-first-light/overview-dark.webp)
 ![Phone: Overview](2026-12-24-first-light/overview-phone.webp)
 ![Desktop, empty: Overview with nothing entered](2026-12-24-first-light/overview-empty.webp)
+![Desktop: If things go differently, now on Year by year](2026-12-24-first-light/goes-differently.webp)
 ![Desktop: Goals](2026-12-24-first-light/goals.webp)
 ![Desktop: Assumptions as plain rows](2026-12-24-first-light/assumptions.webp)
 ![Desktop: Our advice](2026-12-24-first-light/advice.webp)

@@ -240,6 +240,17 @@ export function worseCuts(r: Result): { month: Month; line: string } | null {
   return { month: m.worse.cutsFrom, line: `${when}${needsFrom}` };
 }
 
+/** What a worse market would do, in one line for the page that opens first; the rest is on Year by year. */
+export function marketsLine(r: Result): string {
+  const m = r.odds.markets;
+  if (!m) return "Working out what a worse market would do…";
+  const short = planShortYear(r);
+  if (short !== null) return `Your plan already runs short in ${short}, before markets come into it.`;
+  if (m.worse.cutsFrom === null) return "In a worse market, nothing is cut.";
+  const out = pathRunsOut(r, m.worse.path);
+  return out !== null ? `In a worse market, the money runs out in ${out}.` : `In a worse market, cuts start in ${yearOfMonth(m.worse.cutsFrom)}.`;
+}
+
 /**
  * How you'd see it coming: "If the nest egg is under $2.6M in 2037, two years into freedom, you're tracking a worse market."
  * Null until the markets have run.

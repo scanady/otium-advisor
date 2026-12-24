@@ -297,62 +297,12 @@
 }
 
 /* ---- Next steps */
-.ov-steps__list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 28px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ov-steps__list li {
-  border-bottom: 1px solid var(--rule);
-}
-
-.ov-more {
-  text-align: center;
-}
-
-/* The whole row opens the item: one large target, text left-aligned like any list. */
-.ov-steps__row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  padding: 10px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink);
-  text-decoration: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 140ms ease-out;
-}
-
-.ov-steps__row:hover {
-  background: var(--wash);
-}
-
-.ov-steps__text {
-  display: grid;
-  gap: 1px;
-  font-size: var(--text-base);
-  line-height: var(--lh-snug);
-}
-
-.ov-steps__text b {
-  font-weight: 600;
-}
-
-.ov-steps__text small {
-  color: var(--grey);
+.ov-markets {
+  margin-top: 14px;
   font-size: var(--text-note);
 }
 
+/* The whole row opens the item: one large target, text left-aligned like any list. */
 @media (max-width: 1180px) {
   .ov-hero {
     grid-column: 1 / -1;
@@ -376,10 +326,6 @@
 
   .ov-next .btn {
     grid-column: 1 / -1;
-  }
-
-  .ov-steps__list {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   /* "All 3" is a short word: 44px wide, still at the right edge. */

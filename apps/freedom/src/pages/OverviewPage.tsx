@@ -1,6 +1,6 @@
 import { Fragment, useMemo } from "react";
 import { Scene } from "@kumiren/ui/Scene";
-import { firstSentence, URGENCY_LABEL } from "../decide/agenda";
+import { firstSentence } from "../decide/agenda";
 import { setActionDone, standingActions } from "../decisions";
 import { isoDay } from "../figures";
 import { dateText } from "./decide/shared";
@@ -8,11 +8,10 @@ import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answe
 import { AdvisorAvatar } from "@kumiren/ui/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
-import { DifferentPaths } from "../components/DifferentPaths";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "@kumiren/engine";
 import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded } from "@kumiren/engine/format";
 import { initial, nameOf, youAll } from "@kumiren/engine/people";
-import { assumptionsName, changeSegments, DEFINITIONS, onPlanSegments } from "../narrative";
+import { assumptionsName, changeSegments, DEFINITIONS, marketsLine, onPlanSegments } from "../narrative";
 import { confirmedSaving, confirmSaving, hasPricedGoal, isBlankPlan, unconfirmedSaving, type Plan } from "@kumiren/engine/plan";
 import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
@@ -220,11 +219,8 @@ function PlanIt({
 
 /**
  * What to do next, from the one source every page uses: the agenda's first item (the item Decide opens on and Set up
- * hands over to), named once, with the page's one primary button. Then the to-dos from what was decided, which happen
- * outside the app and so need a place on the page that opens first, then the rest of Now.
- *
- * While a check-in is due or half done the next step is the check-in's: it is offered here and nowhere else, so this
- * block goes at the top (`part="lead"`) and the rest of the agenda stays below (`part="rest"`).
+ * hands over to), named once, with the page's one primary button. Then only the to-dos from what was decided, which happen
+ * outside the app and so need a place on the page that opens first. Everything else waiting is Decide's, one press away.
  */
 function Steps({
   plan,
@@ -232,12 +228,10 @@ function Steps({
   ready,
   update,
   today,
-  part,
   due,
   primary,
 }: Pick<PageProps, "plan" | "agenda" | "update" | "today"> & {
   ready: boolean;
-  part: "all" | "lead" | "rest";
   /** The check-in is due, not just begun early. */
   due: boolean;
   /** Whether this block carries the page's one blue button. */
@@ -247,23 +241,19 @@ function Steps({
   const done = steps.filter((i) => i.state === "done").length;
   const lead = agenda.first;
   const day = isoDay(today);
-  const todos = part === "lead" ? [] : standingActions(plan).filter((t) => !t.action.done);
-  const rest = part === "lead" ? [] : agenda.now.filter((r) => r.id !== lead?.id).slice(0, 3);
-  if (part === "rest" && todos.length === 0 && rest.length === 0) return null;
+  const todos = standingActions(plan).filter((t) => !t.action.done);
   const inCheckin = !!lead?.checkin;
   return (
-    <section className="sec ov-steps" aria-labelledby={`ov-steps-${part}`}>
+    <section className="sec ov-steps" aria-labelledby="ov-steps">
       <div className="sec__head">
-        <h2 className="sec__title" id={`ov-steps-${part}`}>
-          {part === "rest" ? "On the agenda" : "Next up"}
+        <h2 className="sec__title" id="ov-steps">
+          Next up
         </h2>
-        {part !== "rest" && (
-          <a className="link" href={hrefTo("decide")}>
-            {ready ? `All ${agenda.count}` : "See all"}
-          </a>
-        )}
+        <a className="link" href={hrefTo("decide")}>
+          {ready ? `All ${agenda.count}` : "See all"}
+        </a>
       </div>
-      {part === "rest" ? null : !ready ? (
+      {!ready ? (
         <p className="note" role="status">
           Working out what to look at first…
         </p>
@@ -282,7 +272,7 @@ function Steps({
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}
-      {part !== "rest" && ready && unconfirmedSaving(plan) >= 1 && (
+      {ready && unconfirmedSaving(plan) >= 1 && (
         <p className="note ov-saving" role="status">
           The plan assumes {money(plan.savings.monthlyContribution)} a month saved; {money(confirmedSaving(plan))} is what you've confirmed. Check the next statement, then confirm it or say what you save now on Money.{" "}
           <button type="button" className="btn btn--line btn--sm" onClick={() => update(confirmSaving, { undo: "Saving confirmed" })}>
@@ -309,25 +299,6 @@ function Steps({
         </>
       )}
 
-      {rest.length > 0 && (
-        <>
-          <h3 className="ov-steps__h">{part === "rest" ? "Waiting in Decide" : "Also on the agenda"}</h3>
-          <ul className="ov-steps__list">
-            {rest.map((r) => (
-              <li key={r.id}>
-                <a className="ov-steps__row" href={hrefTo("decide", decideAt.item(r.id))}>
-                  <AdvisorAvatar who={r.advisor} size={34} />
-                  <span className="ov-steps__text">
-                    <b>{r.title}</b>
-                    <small>{r.who}</small>
-                  </span>
-                  <span className={`tag tag--${r.urgency}`}>{URGENCY_LABEL[r.urgency]}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }
@@ -454,7 +425,7 @@ export function OverviewPage(props: PageProps) {
   return (
     <div className="stack ov" data-settling={settling ? "" : undefined}>
       <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-      {checkinOn ? <Steps {...next} part="lead" /> : <SessionPrompt plan={plan} today={today} />}
+      {checkinOn ? <Steps {...next} /> : <SessionPrompt plan={plan} today={today} />}
       <div className="grid ov-top">
         <Destination plan={plan} basis={dirty ? draft : plan} r={r} dirty={dirty} today={today} />
         <PlanIt
@@ -472,7 +443,7 @@ export function OverviewPage(props: PageProps) {
           openWhatIf={explore}
         />
       </div>
-      {!checkinOn && <Steps {...next} part="lead" />}
+      {!checkinOn && <Steps {...next} />}
 
       <div className="grid ov-stats">
         <section className="sec ov-stat ov-stat--egg" aria-labelledby="ov-egg">
@@ -491,6 +462,12 @@ export function OverviewPage(props: PageProps) {
                 <small> of {estimate(r.requirement.nestEgg)} needed after income</small>
               </p>
               <TierBar result={r} compact />
+              <p className="ov-markets" data-markets>
+                {marketsLine(r)}{" "}
+                <a className="link" href={hrefTo("years", "markets")}>
+                  If things go differently ›
+                </a>
+              </p>
             </>
           ) : (
             <>
@@ -510,13 +487,6 @@ export function OverviewPage(props: PageProps) {
         </section>
       </div>
 
-      {priced && <DifferentPaths plan={dirty ? draft : plan} movePlan={plan} result={r} advisor={props.advisor} today={today} />}
-
-      <Steps {...next} part="rest" />
-
-      <p className="note ov-more">
-        Where the money comes from and how the nest egg grows: <a href="#/years/picture">the picture, year by year</a>
-      </p>
     </div>
   );
 }
