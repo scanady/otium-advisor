@@ -247,6 +247,8 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
         <p>What happens in each year of the plan, and why. Amounts are in today's dollars unless a column says otherwise.</p>
       </header>
 
+      <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
+
       <section className="yr-hero" aria-label="Freedom and how long the money lasts">
         <div className="yr-hero__main">
           <span className="yr-hero__label">{begun ? "Freedom since" : "Freedom begins"}</span>
@@ -289,8 +291,6 @@ export function YearsPage({ plan, result, today, section }: PageProps) {
           </div>
         )}
       </section>
-
-      <PageTabs page="years" label="Year by year views" current={tab} tabs={YEARS_TABS} />
 
       {tab === "picture" && <Picture plan={plan} result={result} today={today} />}
 

@@ -25,7 +25,7 @@
 }
 
 .rd-person__name {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -42,7 +42,7 @@
 
 .rd-person__when b {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .rd-avatar {
@@ -100,7 +100,7 @@
 }
 
 .rd-lane__work--0 {
-  background: var(--primary);
+  background: var(--person-1);
 }
 
 .rd-lane__work--1 {
@@ -189,7 +189,7 @@
 }
 
 .rd-lane__tick--freedom {
-  font-weight: 700;
+  font-weight: 650;
   color: var(--ink);
 }
 
@@ -215,7 +215,7 @@
 .rd-sum__date {
   font-size: var(--text-display-m);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }

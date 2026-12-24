@@ -93,7 +93,7 @@ export function TryLife(props: PlanProps) {
   return (
     <div className="stack">
       <Head title="What if">Try a life, and see if the plan holds. Nothing is saved unless you say so.</Head>
-      <section className="sec" aria-label="The life you're trying">
+      <section className="sec es-band" aria-label="The life you're trying">
         <div className="es-lives">
           <fieldset className="es-side">
             <legend>What happens?</legend>

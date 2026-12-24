@@ -2,6 +2,7 @@ import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
 import { DESIGN, placeOf } from "@kumiren/engine/estateAdvice";
 import { estimate } from "@kumiren/engine/format";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
+import { Scene } from "@kumiren/ui/Scene";
 import { CircleAlert, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { listed } from "./model";
@@ -81,7 +82,8 @@ export function NotYet({ title, holds, view }: { title: string; holds: string } 
   return (
     <div className="stack">
       <Head title={title}>{holds}</Head>
-      <section className="sec sec--start" aria-labelledby="es-not-yet">
+      <section className="sec sec--start sec--sky" aria-labelledby="es-not-yet">
+        <Scene />
         <h2 className="sec__title" id="es-not-yet">
           Nothing to show yet
         </h2>

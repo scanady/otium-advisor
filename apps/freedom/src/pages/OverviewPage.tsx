@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import { Scene } from "@kumiren/ui/Scene";
 import { firstSentence, URGENCY_LABEL } from "../decide/agenda";
 import { setActionDone, standingActions } from "../decisions";
 import { isoDay } from "../figures";
@@ -45,11 +46,7 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
   const priced = hasPricedGoal(plan);
   return (
     <section className="ov-hero" aria-labelledby="ov-hero-title">
-      <svg className="ov-hero__ridges" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 150 L90 98 L160 130 L250 62 L340 120 L420 84 L520 140 L610 70 L700 112 L800 80 L800 220 L0 220Z" fill="var(--hero-ridge-1)" />
-        <path d="M0 178 L70 140 L150 168 L240 118 L330 160 L430 126 L540 172 L640 128 L730 156 L800 136 L800 220 L0 220Z" fill="var(--hero-ridge-2)" />
-        <path d="M0 204 L110 176 L210 196 L320 168 L440 198 L560 172 L680 196 L800 178 L800 220 L0 220Z" fill="var(--hero-ridge-3)" />
-      </svg>
+      <Scene />
       <div className="ov-hero__body">
         <div className="ov-hero__text">
           <p className="ov-hero__kind">{dirty ? "Your destination, with your changes" : "Your destination"}</p>
@@ -435,10 +432,11 @@ export function OverviewPage(props: PageProps) {
     return (
       <div className="stack ov">
         <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-        <section className="sec ov-empty" aria-labelledby="ov-empty-title">
+        <section className="sec sec--start sec--sky" aria-labelledby="ov-empty-title">
           <h2 className="sec__title" id="ov-empty-title">
             Nothing to plan yet
           </h2>
+          <Scene />
           <p>Start with what you want freedom to hold: a home, trips, time with family. Add what you have saved, and the plan works out the date, the saving it takes and whether freedom is funded.</p>
           <div className="ov-empty__actions">
             <a className="btn" href={hrefTo("setup")}>

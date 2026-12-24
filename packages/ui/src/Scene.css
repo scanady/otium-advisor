@@ -1,0 +1,20 @@
+/* Anchored to the foot and the right edge, never stretched: a narrow panel sees the right of the picture, where the light is. */
+.scene {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  width: max(100%, 52rem);
+  max-width: none;
+  height: auto;
+}
+
+.scene--small {
+  width: max(100%, 30rem);
+}
+
+@media (max-width: 860px) {
+  .scene {
+    width: max(100%, 34rem);
+  }
+}

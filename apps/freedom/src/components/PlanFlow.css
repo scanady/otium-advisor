@@ -15,7 +15,7 @@
   margin-bottom: 6px;
   font-size: var(--text-base);
   color: var(--ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .pflow__link {
@@ -177,12 +177,12 @@
 }
 
 .pflow__label--tier .pflow__name {
-  font-weight: 700;
+  font-weight: 650;
   fill: var(--ink);
 }
 
 .pflow__value {
-  font-weight: 700;
+  font-weight: 650;
   fill: var(--ink);
 }
 
@@ -266,7 +266,7 @@
 
 .pflow-list__title {
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -335,7 +335,7 @@
 
 .pflow-list__value {
   font-size: var(--text-base);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--ink);
   white-space: nowrap;
 }

@@ -5,12 +5,12 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-round);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--on-accent);
 }
 
 .avatar--0 {
-  background: var(--primary);
+  background: var(--person-1);
 }
 
 .avatar--1 {
@@ -54,7 +54,7 @@
   display: grid;
   place-items: center;
   border-radius: var(--radius-round);
-  font-weight: 700;
+  font-weight: 650;
   background: var(--primary-soft);
   color: var(--primary-ink);
 }

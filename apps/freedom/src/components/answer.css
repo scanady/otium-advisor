@@ -146,7 +146,7 @@
 /* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */
 .sentence--hero .em {
   color: var(--on-hero);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 @media (max-width: 860px) {

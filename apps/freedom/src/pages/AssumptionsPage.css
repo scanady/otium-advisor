@@ -15,16 +15,14 @@
 /* ---- One row card per assumption: what it is, the value, what it is worth */
 .as-rows {
   display: grid;
-  gap: 12px;
 }
 
 .as-row {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
-  gap: 16px 20px;
-  padding: 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  gap: 16px 32px;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
 }
 
 .as-row__what {
@@ -32,12 +30,11 @@
   gap: 6px;
   align-content: start;
   justify-items: start;
-  padding: 2px 4px;
 }
 
 .as-row__what h3 {
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-title);
 }
 
@@ -53,9 +50,6 @@
   display: grid;
   gap: 10px;
   align-content: start;
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
 }
 
 .as-row__input {
@@ -64,27 +58,15 @@
 
 .as-row__input .num-field input {
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 650;
 }
 
-.as-row__reset {
-  padding: 3px 11px;
-  border-radius: var(--radius-pill);
-  background: var(--primary-soft);
-  font-size: var(--text-sm);
-}
-
-.as-row__reset:hover {
-  text-decoration: none;
-  background: var(--primary-soft-2);
+.as-row__reset,
+.as-same {
+  font-size: var(--text-note);
 }
 
 .as-same {
-  padding: 3px 11px;
-  border-radius: var(--radius-pill);
-  background: var(--wash-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
   color: var(--grey);
 }
 
@@ -105,7 +87,7 @@
 }
 
 .as-growth__label {
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .as-sens {
@@ -141,9 +123,6 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 3px 12px 3px 3px;
-  border-radius: var(--radius-pill);
-  background: var(--wash);
 }
 
 .as-pill .delta {
@@ -173,16 +152,8 @@
 
 .as-fees-cost {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--primary-soft);
-  font-size: var(--text-base);
+  font-size: var(--text-note);
   line-height: var(--lh-body);
-  color: var(--primary-ink);
-}
-
-.as-fees-cost b {
-  font-size: var(--text-lg);
 }
 
 /* ---- Closed by default: the how-it-works notes are reference, not the answer. */
@@ -192,7 +163,7 @@
   justify-content: space-between;
   gap: 12px;
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
   cursor: pointer;
@@ -220,20 +191,19 @@
 .as-how {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0 32px;
   margin: 0;
 }
 
 .as-how > div {
-  padding: 14px 16px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--rule);
 }
 
 .as-how dt {
   margin-bottom: 4px;
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -270,9 +240,6 @@
     align-items: center;
     gap: 0 12px;
     padding: 12px 0 4px;
-    border-top: 1px solid var(--rule);
-    border-radius: 0;
-    background: none;
   }
 
   .as-row__what {
@@ -282,14 +249,12 @@
 
   .as-row__what h3 {
     font-size: var(--text-base);
-    font-weight: 650;
+    font-weight: 600;
   }
 
   .as-row__input {
     justify-items: end;
     gap: 4px;
-    padding: 0;
-    background: none;
   }
 
   .as-row__input .as-same,
@@ -316,7 +281,6 @@
 
   .as-row .pfold .as-row__sens {
     margin: 8px 0 12px;
-    background: var(--wash);
   }
 
   /* A preset's own four numbers show on the one in use; the others say in words what they are for. */

@@ -34,7 +34,7 @@
   padding: 2px 10px;
   color: var(--nav-ink);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   font-size: var(--text-lg);
   letter-spacing: var(--track-title);
   text-decoration: none;
@@ -70,7 +70,7 @@
 /* The sun takes the colour of wants; its edge is the tile's blue, so it sits on the ring rather than in it. */
 .brand__sun {
   fill: var(--tier-want);
-  stroke: var(--primary);
+  stroke: var(--nav-bg);
   stroke-width: 1;
 }
 
@@ -130,17 +130,17 @@
 .nav a[aria-current="page"] {
   background: var(--nav-active);
   color: var(--on-accent);
-  font-weight: 650;
+  font-weight: 600;
   box-shadow: var(--shadow-accent);
 }
 
 .nav a[aria-current="page"] svg {
-  color: var(--on-accent);
+  color: var(--nav-count);
 }
 
 .nav a[aria-current="page"] .nav__count {
-  background: var(--on-accent);
-  color: var(--primary);
+  background: var(--nav-count);
+  color: var(--nav-count-ink);
 }
 
 /* The one count on the nav: neutral, because an open decision is an invitation, not an alarm. */
@@ -156,7 +156,7 @@
   background: var(--nav-count);
   color: var(--nav-count-ink);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -248,6 +248,10 @@
 }
 
 /* On the rail the dot's halo is the rail's own colour, so it reads as a dot, not a ring. */
+.sidebar .status--saved .status__dot {
+  background: var(--green-mid);
+}
+
 .sidebar .status .status__dot {
   box-shadow: 0 0 0 3px var(--nav-bg);
 }
@@ -321,8 +325,9 @@
   gap: 8px 20px;
   padding: 6px 8px 6px 14px;
   border-radius: var(--radius-md);
-  background: var(--amber-soft);
-  color: var(--amber);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
   font-size: var(--text-note);
 }
 
@@ -342,19 +347,18 @@
 }
 
 /* Only Overview (and Explore) carry the saturated hero. Other pages' header figures sit on a page band: the same
-   markup, its hero tokens re-pointed, so saturated blue stays rare enough to mean "the destination". The band is a
-   widget (white, with the widget shadow) that warms to a blue tint on its far side: a pale tint straight on the
-   periwinkle ground would blend into it. */
+   markup, its hero tokens re-pointed, so the sky stays rare enough to mean "the destination". The band is a
+   widget (white, with a hairline) that warms toward first light on its far side: a pale tint straight on the
+   paper ground would blend into it. */
 .ge-hero,
 .mn-hero,
 .yr-hero {
   --hero: var(--band);
-  --hero-glow: none;
   --shadow-hero: var(--shadow);
   --on-hero: var(--ink);
   --on-hero-2: var(--text);
-  --on-hero-3: var(--primary-ink);
-  --hero-glass: var(--wash);
+  --on-hero-3: var(--grey);
+  --hero-glass: transparent;
   --hero-glass-strong: var(--wash-2);
   --hero-line: var(--rule);
   --hero-btn: var(--primary-soft);
@@ -469,8 +473,8 @@
 }
 
 .sec__title {
-  font-size: var(--text-lg);
-  font-weight: 650;
+  font-size: var(--text-title);
+  font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
 }
@@ -533,7 +537,7 @@
 .stmt__value {
   font-size: var(--text-title);
   font-stretch: var(--stretch-display);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
   text-align: right;
@@ -594,7 +598,7 @@
 
 .table tfoot th,
 .table tfoot td {
-  font-weight: 700;
+  font-weight: 650;
   color: var(--ink);
   border-bottom: 0;
 }
@@ -634,7 +638,7 @@
 
 .outcome__value {
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-title);
   color: var(--ink);
   line-height: var(--lh-snug);
@@ -653,7 +657,7 @@
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 650;
   white-space: nowrap;
   animation: delta-in 500ms var(--ease);
 }
@@ -792,7 +796,7 @@
 
 .tiers__state.is-funded {
   color: var(--green);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .tiers__caption {
@@ -888,7 +892,7 @@
 .bchart__marker text {
   fill: var(--ink);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .bchart__marker--red line {
@@ -921,7 +925,7 @@
 .bchart__target text {
   fill: var(--green);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .bchart__hover line {
@@ -948,7 +952,7 @@
 }
 
 .bchart__readout-year {
-  font-weight: 700;
+  font-weight: 650;
   color: var(--readout-ink);
   margin-bottom: 6px;
 }
@@ -978,7 +982,7 @@
 }
 
 .bchart__readout dd {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--readout-ink);
   white-space: nowrap;
 }
@@ -1055,7 +1059,7 @@
   padding: 2px 9px;
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   background: var(--wash-2);
   color: var(--text);
@@ -1221,7 +1225,7 @@ details > summary::-webkit-details-marker {
 
 .item__name b {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -1268,6 +1272,45 @@ details > summary::-webkit-details-marker {
   margin: 0;
 }
 
+/* The first thing a newcomer sees: the same words and the one way to start, on the sky. */
+.sec.sec--sky {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  max-width: none;
+  min-height: 340px;
+  padding: 34px 32px 128px;
+  background: var(--hero);
+  color: var(--on-hero-2);
+}
+
+.sec.sec--sky > .sec__title {
+  color: var(--on-hero);
+  font-size: var(--text-display-m);
+  line-height: var(--lh-tight);
+}
+
+@media (max-width: 860px) {
+  .sec.sec--sky {
+    padding: 24px 20px 170px;
+  }
+}
+
+.sec--sky p {
+  max-width: 48ch;
+}
+
+.sec--sky .btn {
+  background: var(--hero-btn);
+  color: var(--hero-btn-ink);
+}
+
+.sec--sky .btn--line {
+  border-color: var(--hero-line);
+  background: var(--hero-glass);
+  color: var(--on-hero);
+}
+
 /* ------------------------------------------------------------ the people a plan is for */
 
 .person-cards {
@@ -1283,9 +1326,8 @@ details > summary::-webkit-details-marker {
   min-width: 0;
   margin: 0;
   padding: 18px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--wash);
 }
 
 .person-card__head {
@@ -1304,7 +1346,7 @@ details > summary::-webkit-details-marker {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-title);
   color: var(--ink);
 }
@@ -1497,8 +1539,8 @@ details > summary::-webkit-details-marker {
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    background: var(--primary-soft);
-    color: var(--primary-ink);
+    background: var(--nav-count);
+    color: var(--nav-count-ink);
     font-size: var(--text-xs);
     box-shadow: 0 0 0 2px var(--surface);
   }
@@ -1670,7 +1712,7 @@ details > summary::-webkit-details-marker {
 .autoname b {
   min-width: 0;
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -1763,7 +1805,7 @@ details > summary::-webkit-details-marker {
 
 .page-tab[aria-current="page"] {
   color: var(--primary-ink);
-  font-weight: 700;
+  font-weight: 650;
   border-bottom-color: var(--primary);
 }
 
@@ -1780,7 +1822,7 @@ details > summary::-webkit-details-marker {
   background: var(--wash-2);
   color: var(--text);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .page-tab[aria-current="page"] .page-tab__count {
@@ -1795,7 +1837,7 @@ details > summary::-webkit-details-marker {
   background: var(--primary-soft);
   color: var(--primary-ink);
   font-size: var(--text-caption);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 @media (max-width: 520px) {
@@ -1918,7 +1960,7 @@ details > summary::-webkit-details-marker {
 .settings__title {
   margin: 0;
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--ink);
 }
 
@@ -1980,7 +2022,7 @@ details > summary::-webkit-details-marker {
   align-items: center;
   gap: 6px;
   font-size: var(--text-caption);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -2022,7 +2064,7 @@ details > summary::-webkit-details-marker {
   align-items: center;
   gap: 6px;
   font-size: var(--text-caption);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -2179,7 +2221,7 @@ details > summary::-webkit-details-marker {
 }
 
 .toast__body b {
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .toast__text {
@@ -2211,7 +2253,7 @@ details > summary::-webkit-details-marker {
   background: var(--hero-glass);
   color: inherit;
   font: inherit;
-  font-weight: 700;
+  font-weight: 650;
   cursor: pointer;
 }
 

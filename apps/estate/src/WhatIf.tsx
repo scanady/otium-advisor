@@ -137,7 +137,7 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           ))}
         </nav>
       )}
-      <section className="sec es-answer" aria-label="Who gets what">
+      <section className="sec es-answer es-band" aria-label="Who gets what">
         <h2 className="es-answer__words" aria-live="polite">
           {total === 0
             ? `If ${who} died today, nothing would change hands.`

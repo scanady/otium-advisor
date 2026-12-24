@@ -1,4 +1,4 @@
-import { FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { FileCheck, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 
 export type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
 export interface Page {
@@ -38,7 +38,7 @@ export const GROUPS: { label: string; short: string; icon: LucideIcon; pages: Pa
   {
     label: "Where you are now", short: "Today", icon: Milestone,
     pages: [
-      { id: "what-if", label: "As signed today", icon: Milestone },
+      { id: "what-if", label: "As signed today", icon: FileCheck },
       { id: "people", label: "People", icon: UsersRound },
       { id: "details", label: "Important details", icon: Phone },
       { id: "things", label: "What you own", icon: HousePlus },

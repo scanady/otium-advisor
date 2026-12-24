@@ -34,7 +34,7 @@
   width: 18px;
   height: 18px;
   border-radius: var(--radius-round);
-  background: var(--on-accent);
+  background: var(--knob);
   box-shadow: var(--shadow-knob-sm);
   transition: transform 200ms var(--ease);
 }

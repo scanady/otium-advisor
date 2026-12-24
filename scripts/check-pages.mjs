@@ -87,13 +87,15 @@ function measure({ phone, title }) {
   if (document.querySelector('.boot[role="alert"]')) add("text", "the app couldn't open");
   const controls = all.filter((el) => el.matches("a[href],button,input,select,textarea,summary") && shown(el) && !el.disabled);
   const family = getComputedStyle(document.body).fontFamily;
+  // What the household writes for itself is set in a typeface of its own (--serif), and nothing else is.
+  const theirs = getComputedStyle(document.documentElement).getPropertyValue("--serif").trim();
   const limit = phone ? 44 : 24;
   for (const el of controls) {
     const label = el.labels?.[0];
     const name = el.getAttribute("aria-label") || el.innerText?.trim() || label?.innerText?.trim() || el.getAttribute("title") || el.getAttribute("aria-labelledby");
     if (!name) add("name", who(el));
     const plain = el.matches("input[type=checkbox],input[type=radio],input[type=range]");
-    if (!plain && (el.innerText?.trim() || el.matches("input,select,textarea")) && getComputedStyle(el).fontFamily !== family) add("typeface", who(el), words(el));
+    if (!plain && (el.innerText?.trim() || el.matches("input,select,textarea")) && getComputedStyle(el).fontFamily !== family && !(el.matches("textarea") && getComputedStyle(el).fontFamily === theirs)) add("typeface", who(el), words(el));
     const inline = el.matches("a") && getComputedStyle(el).display === "inline" && (el.parentElement.innerText?.length ?? 0) > (el.innerText?.length ?? 0) + 15;
     if (inline) continue;
     let { width, height } = el.getBoundingClientRect();

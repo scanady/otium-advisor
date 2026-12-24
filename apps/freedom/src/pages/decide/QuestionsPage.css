@@ -41,7 +41,7 @@
 .qp-filter__label {
   margin-right: 4px;
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -79,7 +79,7 @@
 
 .qp-chip span:last-child {
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--grey);
 }
 
@@ -252,7 +252,7 @@
 
   .qp-subject .sec__title {
     font-size: var(--text-lg);
-    font-weight: 650;
+    font-weight: 600;
     color: var(--print-ink);
   }
 

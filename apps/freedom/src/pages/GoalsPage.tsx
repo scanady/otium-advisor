@@ -249,6 +249,13 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
         <p>What freedom should hold: in your own words, as needs, wants and wishes with their costs, the costs every household has, and what you leave.</p>
       </header>
 
+      <PageTabs
+        page="goals"
+        label="Goals sections"
+        current={tab}
+        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: plan.goals.length || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
+      />
+
       {/* The cost of freedom belongs with the goals and the built-in costs that make it up, not above the words or what you leave. */}
       {(tab === "goals" || tab === "built-in") &&
         (blank ? (
@@ -301,13 +308,6 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             </div>
           </section>
         ))}
-
-      <PageTabs
-        page="goals"
-        label="Goals sections"
-        current={tab}
-        tabs={GOALS_TABS.map((t) => (t.id === "goals" ? { ...t, count: plan.goals.length || undefined } : t.id === "built-in" ? { ...t, count: plan.baseline.filter((b) => b.enabled).length } : t))}
-      />
 
       {tab === "words" && (
         <section className="sec" aria-labelledby="ge-words">

@@ -44,7 +44,7 @@
 
 .ad-role__do {
   font-size: var(--text-lg);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--lh-snug);
   color: var(--ink);
 }

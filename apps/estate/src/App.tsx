@@ -6,7 +6,7 @@ import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
-import { Check, Lock, Settings as Gear } from "lucide-react";
+import { Lock, Settings as Gear } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Advice } from "./Advice";
 import { After } from "./After";
@@ -274,7 +274,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
                                 {count}
                               </span>
                             )}
-                            {gone(p.id) && <Check className="es-agreed" size={16} strokeWidth={2.6} aria-label="Gone through" />}
+                            {gone(p.id) && <span className="es-agreed">Done</span>}
                           </span>
                           <span className="nav__label">{named(p, trust)}</span>
                           <span className="es-short">{g.short}</span>

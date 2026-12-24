@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Scene } from "@kumiren/ui/Scene";
 import { Fold } from "@kumiren/ui/Fold";
 import { CharCount } from "../../components/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
@@ -57,11 +58,7 @@ export function PlanStep({
   return (
     <>
       <section className="su-reveal" aria-label="Your destination">
-        <svg className="su-reveal__ridges" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 150 L90 98 L160 130 L250 62 L340 120 L420 84 L520 140 L610 70 L700 112 L800 80 L800 220 L0 220Z" fill="var(--hero-ridge-1)" />
-          <path d="M0 178 L70 140 L150 168 L240 118 L330 160 L430 126 L540 172 L640 128 L730 156 L800 136 L800 220 L0 220Z" fill="var(--hero-ridge-2)" />
-          <path d="M0 204 L110 176 L210 196 L320 168 L440 198 L560 172 L680 196 L800 178 L800 220 L0 220Z" fill="var(--hero-ridge-3)" />
-        </svg>
+        <Scene />
         <div className="su-reveal__body">
           <div className="su-reveal__text">
             <h3 className="su-reveal__title">{away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[lead]))}`}</h3>

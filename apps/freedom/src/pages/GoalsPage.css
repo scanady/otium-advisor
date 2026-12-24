@@ -13,18 +13,6 @@
   isolation: isolate;
 }
 
-.ge-hero::before {
-  content: "";
-  position: absolute;
-  top: -90px;
-  right: 140px;
-  width: 240px;
-  height: 240px;
-  border-radius: var(--radius-round);
-  background: var(--hero-glow);
-  z-index: -1;
-}
-
 /* Two halves on a wide screen: what freedom costs, and what the plan funds of it. */
 .ge-hero {
   display: grid;
@@ -67,7 +55,7 @@
   white-space: normal;
   font-size: var(--text-display-l);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
 }
@@ -84,7 +72,7 @@
 .ge-hero__figure small {
   font-size: var(--text-title);
   font-stretch: var(--stretch-display);
-  font-weight: 550;
+  font-weight: 500;
   letter-spacing: var(--track-title);
   color: var(--on-hero-3);
 }
@@ -134,7 +122,7 @@
   right: 18px;
   font-size: var(--text-glyph);
   line-height: var(--lh-none);
-  font-weight: 700;
+  font-weight: 650;
   color: var(--primary-mid);
   opacity: 0.45;
   pointer-events: none;
@@ -148,7 +136,7 @@
 
 .ge-vision__name {
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -156,7 +144,8 @@
   width: 100%;
   background: var(--surface);
   border-color: transparent;
-  font-size: var(--text-base);
+  font-family: var(--serif);
+  font-size: var(--text-title);
   line-height: var(--lh-body);
 }
 
@@ -252,7 +241,7 @@
 .ge-tierhead__title .sec__title {
   font-size: var(--text-title);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: var(--track-title);
 }
 
@@ -288,7 +277,7 @@
 .ge-stat b {
   font-size: var(--text-display-s);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
   color: var(--ink);
@@ -309,8 +298,8 @@
 .ge-tierhead__state {
   flex: none;
   font-size: var(--text-sm);
-  font-weight: 650;
-  color: var(--tier-ink);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .ge-cover {
@@ -401,7 +390,7 @@
   gap: 8px;
   margin-top: 2px;
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------ built-in costs */
@@ -428,9 +417,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--wash);
-  transition: box-shadow 160ms ease-out, background-color 160ms ease-out;
+  transition: box-shadow 160ms ease-out;
 }
 
 .ge-bl.is-open {
@@ -458,7 +447,7 @@
 
 .ge-bl__label {
   font-size: var(--text-base);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--lh-snug);
   letter-spacing: var(--track-title);
   color: var(--ink);
@@ -475,7 +464,7 @@
 .ge-bl__fig b {
   font-size: var(--text-display-s);
   font-stretch: var(--stretch-display);
-  font-weight: 700;
+  font-weight: 650;
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
   color: var(--ink);
@@ -493,7 +482,7 @@
   background: var(--tier-soft);
   color: var(--tier-ink);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ge-bl__off {
@@ -551,7 +540,7 @@
 
 .ge-bl__why h3 {
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------ inline editor */
