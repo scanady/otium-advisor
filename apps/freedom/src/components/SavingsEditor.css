@@ -64,7 +64,6 @@
 
 .sav__groups {
   display: grid;
-  gap: 8px;
 }
 
 .sav__group {
@@ -72,9 +71,8 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
 }
 
 .sav__icon {
@@ -83,8 +81,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 .sav__group-text {
@@ -103,95 +101,10 @@
   min-width: 0;
 }
 
-.sav__head,
-.sav__acct {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1.7fr) minmax(10.5rem, 1.5fr) minmax(9rem, 1.3fr) minmax(7rem, 1fr) minmax(6rem, 0.9fr) minmax(5.5rem, 0.8fr) 34px;
-  gap: 8px;
-  align-items: start;
-}
-
-.sav__head {
-  padding: 0 10px 0 12px;
-  font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--grey);
-}
-
-.sav__list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sav__acct {
-  padding: 8px 10px 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-/* The name sits above the row as a label: it's worked out, not something to fill in. */
-.sav__name {
-  grid-row: 1;
-  grid-column: 1 / -2;
-  padding: 2px 2px 0;
-}
-
-.sav__acct .icon-btn {
-  grid-row: 1;
-  grid-column: -2;
-}
-
-.sav__head {
-  margin-bottom: -4px;
-}
-
-.sav__acct .text-input,
-.sav__acct select {
-  width: 100%;
-  min-width: 0;
-  /* What doesn't fit ends in an ellipsis; the whole text is the control's title. */
-  text-overflow: ellipsis;
-}
-
-
-
-
-
-/* A quiet question under the account's figures, asked only where a beneficiary form overrides a will. */
-.sav__ben {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: var(--text-sm);
-  color: var(--text);
-}
-
-.sav__acct .sav__ben select {
-  width: auto;
-}
-
-/* Shown only where the column headings are not. */
-.sav__cap {
-  display: none;
-  font-size: var(--text-note);
-  font-weight: 600;
-  color: var(--grey);
-}
-
 .sav__bal {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
-  min-width: 0;
-}
-
-.sav__acct .num-field {
-  width: 100% !important;
   min-width: 0;
 }
 
@@ -295,54 +208,28 @@
   max-width: 80ch;
 }
 
-/* Breakpoints follow the editor's own width, so it adapts inside a wizard step as well as on a page. */
-@container sav (max-width: 58rem) {
-  .sav__head {
-    display: none;
-  }
-
-  .sav__cap {
-    display: block;
-  }
-
-  .sav__acct {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .sav__name {
-    grid-column: 1 / span 2;
-  }
-
-  .sav__acct .icon-btn {
-    grid-column: 3;
-    justify-self: end;
-  }
-
-  /* The figures lead: Balance, what you add, the match; then who owns it, its type, where it's held. */
-  .sav__f--balance { order: 1; }
-  .sav__f--add { order: 2; }
-  .sav__f--match { order: 3; }
-  .sav__f--owner { order: 4; }
-  .sav__f--type { order: 5; grid-column: span 2; }
-  .sav__f--held { order: 6; grid-column: 1 / -1; }
-  .sav__ben { order: 7; }
+.sav__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  align-items: start;
+  gap: 14px 16px;
 }
 
+.sav__fields select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.sav__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+/* Follows the editor's own width, so it adapts inside a wizard step as well as on a page. */
 @container sav (max-width: 38rem) {
-  .sav__acct {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sav__name {
-    grid-column: 1;
-  }
-
-  .sav__acct .icon-btn {
-    grid-column: 2;
-  }
-
-  .sav__f--type { grid-column: 1 / -1; }
-
   .sav__group {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -350,16 +237,6 @@
   .sav__group .num-field {
     grid-column: 1 / -1;
   }
-}
-
-/* Automatic names (from owner and type) read as real names, not hints. */
-.sav__acct .text-input::placeholder {
-  color: var(--ink);
-  opacity: 1;
-}
-
-.sav__acct .sav__held::placeholder {
-  color: var(--grey-mid);
 }
 
 .sav__empty {

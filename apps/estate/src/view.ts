@@ -41,10 +41,10 @@ export function viewOf(doc: Doc, today: Date, freedom: Raw | null): View {
     blocked:
       s.heirs.length === 0
         ? others
-          ? { why: "Say who it should go to in the end, and there's something to advise on.", at: "#/matters", action: "Say who it goes to" }
-          : { why: "There's nobody listed yet for it to go to. Add the people in your life, or a charity.", at: "#/people", action: "Add someone" }
+          ? { why: "First say who it should go to in the end.", at: "#/matters", action: "Say who it goes to" }
+          : { why: "First add the people in your life, or a charity: there's nobody listed yet for it to go to.", at: "#/people", action: "Add someone" }
         : plan.aim === null
-          ? { why: "One answer decides most of it: what the money should do once you're gone.", at: "#/matters", action: "Start with what matters" }
+          ? { why: "First say what the money should do once you're gone. That decides most of it.", at: "#/matters", action: "Start with what matters" }
           : null,
   };
 }

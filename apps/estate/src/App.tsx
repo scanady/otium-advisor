@@ -1,12 +1,12 @@
 import { toSettle } from "@kumiren/engine/estate";
 import { answered, startAsks } from "@kumiren/engine/estateAfter";
 import { todosFor } from "@kumiren/engine/estateNext";
-import { count } from "@kumiren/engine/format";
+import { count, estimate } from "@kumiren/engine/format";
 import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
-import { Check, FileSignature, HousePlus, Landmark, Lightbulb, ListTodo, Lock, Milestone, Network, PenLine, ScrollText, Settings as Gear, LifeBuoy, Phone, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { Check, Lock, Settings as Gear } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Advice } from "./Advice";
 import { After } from "./After";
@@ -15,6 +15,7 @@ import { GoesIn } from "./GoesIn";
 import { Matters, MattersFields } from "./Matters";
 import { Letter } from "./Letter";
 import { listed, things as thingsIn, type PageProps, type Update } from "./model";
+import { GROUPS, named, PAGES, type PageId } from "./pages";
 import { Relatives, You } from "./People";
 import { Real } from "./Real";
 import { Runs } from "./Runs";
@@ -26,52 +27,6 @@ import { viewOf, type PlanProps } from "./view";
 import { WhatIf } from "./WhatIf";
 import { Works } from "./Works";
 
-type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
-interface Page {
-  id: PageId;
-  label: string;
-  /** What it is called when the plan is wills alone. */
-  will?: string;
-  icon: LucideIcon;
-}
-/** What to think about, in order. On a phone each group is one tab, with its pages above the page. */
-const GROUPS: { label: string; short: string; icon: LucideIcon; pages: Page[] }[] = [
-  {
-    label: "Think it through", short: "Advice", icon: Lightbulb,
-    pages: [
-      { id: "matters", label: "What matters", icon: Target },
-      { id: "advice", label: "Our advice", icon: Lightbulb },
-    ],
-  },
-  {
-    label: "Your plan", short: "Plan", icon: Network,
-    pages: [
-      { id: "plan", label: "How it works", icon: Network },
-      { id: "in", label: "What goes in", will: "How things pass", icon: Landmark },
-      { id: "who", label: "Who runs it", will: "Who is in charge", icon: UserCheck },
-      { id: "terms", label: "The terms", will: "What a will can say", icon: ScrollText },
-    ],
-  },
-  {
-    label: "Get it ready", short: "Ready", icon: FileSignature,
-    pages: [
-      { id: "try", label: "What if", icon: SlidersHorizontal },
-      { id: "real", label: "Make it real", icon: ListTodo },
-      { id: "letter", label: "Family letter", icon: PenLine },
-      { id: "after", label: "After a death", icon: LifeBuoy },
-    ],
-  },
-  {
-    label: "Where you are now", short: "Today", icon: Milestone,
-    pages: [
-      { id: "what-if", label: "As signed today", icon: Milestone },
-      { id: "people", label: "People", icon: UsersRound },
-      { id: "details", label: "Important details", icon: Phone },
-      { id: "things", label: "What you own", icon: HousePlus },
-    ],
-  },
-];
-const PAGES = GROUPS.flatMap((g) => g.pages);
 const STEPS = ["you", "people", "things", "matters"] as const;
 
 const route = () => {
@@ -79,7 +34,7 @@ const route = () => {
   return { page: page ?? null, at: path[0] ?? null, sub: path[1] ?? null };
 };
 
-function Setup({ props, step, found, onDone }: { props: PlanProps; step: string | null; found: boolean; onDone: () => void }) {
+function Setup({ props, step, found, onDone, onLater }: { props: PlanProps; step: string | null; found: boolean; onDone: () => void; onLater: () => void }) {
   const { doc, today, things } = props;
   const current = Math.max(0, STEPS.indexOf(step as (typeof STEPS)[number]));
   const why = missing(doc.household, today.getFullYear());
@@ -105,11 +60,11 @@ function Setup({ props, step, found, onDone }: { props: PlanProps; step: string 
       heading: "Who is this for?",
       lead: props.planned.size > 0 ? "These come from your freedom plan. Check them, and add what's missing." : "Start with whose estate this is. Rough answers are fine, and everything can be changed later.",
       body: <You {...props} />,
-      next: "Next: people in your life",
+      next: "Next: People in your life",
     },
-    { heading: "Who matters to you?", lead: "Anyone you'd want to leave something to: children first, then anyone else, and any charity. A birth year tells you who is under 18.", body: <Relatives {...props} />, next: "Next: what you own" },
-    { heading: "What do you own?", lead: `Accounts, home, other property and life insurance, at roughly what they're worth today.${props.planned.size > 0 ? " What your freedom plan buys later isn't here until you own it." : ""}`, body: <Things {...props} show="facts" />, next: "Next: what matters" },
-    { heading: "What is this plan for?", lead: "The advice comes from these answers. You can change any of them later.", body: <div className="es-blocks"><MattersFields {...props} /></div>, next: "See our advice" },
+    { heading: "Who matters to you?", lead: "Anyone you'd want to leave something to: children first, then anyone else, and any charity. A birth year tells you who is under 18.", body: <Relatives {...props} />, next: "Next: What you own" },
+    { heading: "What do you own?", lead: `Accounts, home, other property and life insurance, at roughly what they're worth today.${props.planned.size > 0 ? " What your freedom plan buys later isn't here until you own it." : ""}`, body: <Things {...props} show="facts" />, next: "Next: What matters" },
+    { heading: "What is this plan for?", lead: "The advice comes from these answers. You can change any of them later.", body: <div className="es-blocks"><MattersFields {...props} /></div>, next: "Next: Our advice" },
   ][current];
   return (
     <Wizard
@@ -119,6 +74,9 @@ function Setup({ props, step, found, onDone }: { props: PlanProps; step: string 
       current={current}
       reached={reached}
       onStep={go}
+      // Who it is for comes first: without that there is nothing to come back to.
+      onExit={why ? undefined : onLater}
+      exitLabel="Finish later"
       heading={view.heading}
       lead={view.lead}
       next={{ label: view.next, onClick: () => (current === STEPS.length - 1 ? onDone() : go(current + 1)), disabled: current === 0 && why !== null, reason: why ?? undefined }}
@@ -274,7 +232,8 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
       row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
     }
   }, [page, at.at, fresh]);
-  const named = (p: Page) => (!view.trust && p.will ? p.will : p.label);
+  // Until there is advice nothing says it will be wills alone.
+  const trust = view.trust || (view.blocked !== null && view.plan.design === null);
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page));
   const open = useMemo(() => (fresh ? 0 : toSettle(things, doc.household, doc.estate, today.getFullYear()).length), [fresh, things, doc, today]);
 
@@ -306,7 +265,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
                     const count = p.id === "what-if" && open > 0 ? open : 0;
                     return (
                       <li key={p.id} data-lead={i === 0}>
-                        <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p)}, ${count} to settle` : undefined}>
+                        <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p, trust)}, ${count} to settle` : undefined}>
                           <span className="nav__icon">
                             <Icon className="es-icon" size={19} strokeWidth={1.9} aria-hidden />
                             <g.icon className="es-icon--group" size={20} strokeWidth={1.9} aria-hidden />
@@ -317,7 +276,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
                             )}
                             {gone(p.id) && <Check className="es-agreed" size={16} strokeWidth={2.6} aria-label="Gone through" />}
                           </span>
-                          <span className="nav__label">{named(p)}</span>
+                          <span className="nav__label">{named(p, trust)}</span>
                           <span className="es-short">{g.short}</span>
                         </a>
                       </li>
@@ -345,14 +304,14 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
             <nav className="page-tabs es-phone-tabs no-print" aria-label={group.label}>
               {group.pages.map((p) => (
                 <a key={p.id} className="page-tab" href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined}>
-                  {named(p)}
+                  {named(p, trust)}
                 </a>
               ))}
             </nav>
           )}
           {page === "matters" && !unready && <Matters {...props} />}
           {page === "advice" && !unready && <Advice {...props} />}
-          {page === "plan" && !unready && <Works {...props} />}
+          {page === "plan" && !unready && <Works {...props} at={at.at} />}
           {page === "in" && !unready && <GoesIn {...props} />}
           {page === "who" && !unready && <Runs {...props} />}
           {page === "terms" && !unready && <Terms {...props} at={at.at} />}
@@ -366,6 +325,11 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
               props={props}
               step={at.at}
               found={opened.found}
+              // Every step has a page of its own, so leaving early lands on the first page still to answer.
+              onLater={() => {
+                update((d) => ({ ...d, estate: { ...d.estate, setupDone: true } }));
+                location.hash = doc.estate.relatives.length === 0 ? "#/people" : things.length === 0 ? "#/things" : "#/matters";
+              }}
               onDone={() => {
                 update((d) => ({ ...d, estate: { ...d.estate, setupDone: true, plan: { ...d.estate.plan, agreed: [...new Set([...d.estate.plan.agreed, "matters"])] } } }));
                 location.hash = "#/advice";
@@ -447,7 +411,10 @@ function ThingsPage(props: PageProps & { at: string | null }) {
         <p>What each thing is worth today, and where it goes as things are signed now.</p>
       </header>
       <section className="sec" aria-label="Accounts, property and life insurance">
-        <h2 className="sec__title">Accounts, property and life insurance</h2>
+        <div className="es-place__head">
+          <h2 className="sec__title">Accounts, property and life insurance</h2>
+          {props.things.length > 1 && <span className="num">{estimate(props.things.reduce((a, t) => a + t.value, 0))}</span>}
+        </div>
         <Things {...props} show="both" open={at && at !== "wills" ? at : undefined} />
       </section>
       <section className="sec" ref={wills} aria-label="What you've signed">

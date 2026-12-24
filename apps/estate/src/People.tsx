@@ -1,10 +1,12 @@
 import type { Relation, Relative } from "@kumiren/engine/estate";
+import { dateMonthLong } from "@kumiren/engine/format";
 import { newId } from "@kumiren/engine/plan";
 import { AddRow } from "@kumiren/ui/AddRow";
 import { Field, Segmented } from "@kumiren/ui/fields";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { Switch } from "@kumiren/ui/Switch";
-import { Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ChevronDown, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ageIn, asOne, namer, RELATION, withoutRelative, type PageProps } from "./model";
 
 /** A year as typed: empty until it is one, so nobody has to give it. */
@@ -50,14 +52,25 @@ export function You({ doc, update, today, planned }: PageProps) {
           />
         </div>
       )}
+      <div className="person-cards">
       {household.people.map((p, i) => (
-        <div className="es-pair" key={p.id}>
-          <Field label={two ? (i === 0 ? "First person's name" : "Second person's name") : "Your name"}>
-            <input className="text-input" value={p.name} autoComplete="off" onChange={(e) => setPerson(p.id, { name: e.target.value })} />
+        <fieldset className="person-card" key={p.id}>
+          <legend className="sr-only">{two ? `Person ${i + 1}` : "You"}</legend>
+          <div className="person-card__head">
+            <Avatar index={i} name={p.name} size={44} />
+            <div className="person-card__who">
+              <span className="person-card__name">{p.name.trim() || (two ? `Person ${i + 1}` : "You")}</span>
+              {/* The month is known only for someone the freedom plan already has. */}
+              <span className="person-card__meta">{!p.birthYear ? "Birth year not given yet" : `Born ${planned.has(p.id) ? dateMonthLong(new Date(p.birthYear, p.birthMonth - 1)) : p.birthYear}`}</span>
+            </div>
+          </div>
+          <Field label="Name">
+            <input className="text-input" aria-label={two ? (i === 0 ? "First person's name" : "Second person's name") : "Your name"} value={p.name} autoComplete="off" onChange={(e) => setPerson(p.id, { name: e.target.value })} />
           </Field>
-          <YearField label={two ? `${p.name.trim() || (i === 0 ? "First person" : "Second person")}'s birth year` : "Your birth year"} value={p.birthYear || null} to={today.getFullYear()} onChange={(y) => setPerson(p.id, { birthYear: y ?? 0 })} />
-        </div>
+          <YearField label="Birth year" value={p.birthYear || null} to={today.getFullYear()} onChange={(y) => setPerson(p.id, { birthYear: y ?? 0 })} />
+        </fieldset>
       ))}
+      </div>
       {two && (
         <div className="field">
           <span className="field__label">Are you married to each other?</span>
@@ -79,12 +92,16 @@ export function You({ doc, update, today, planned }: PageProps) {
 
 const ADD: Relation[] = ["child", "grandchild", "partner", "parent", "sibling", "other", "charity"];
 
-/** Everyone who might get something. `open` is the one an address points at. */
+/** Everyone who might get something, a row each and one open at a time. `open` is the one an address points at. */
 export function Relatives({ doc, update, today, open }: PageProps & { open?: string }) {
   const { relatives } = doc.estate;
   const name = namer(doc);
   const added = useRef<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<string | null>(open ?? null);
+  useEffect(() => {
+    if (open) setAt(open);
+  }, [open]);
   useEffect(() => {
     const id = added.current ?? open;
     if (!id) return;
@@ -92,21 +109,34 @@ export function Relatives({ doc, update, today, open }: PageProps & { open?: str
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
     added.current = null;
-  }, [open, relatives.length]);
+  }, [open, at, relatives.length]);
   const set = (id: string, patch: Partial<Relative>) => update((d) => ({ ...d, estate: { ...d.estate, relatives: d.estate.relatives.map((r) => (r.id === id ? { ...r, ...patch } : r)) } }));
   const children = relatives.filter((r) => r.relation === "child");
   const kinds = ADD.filter((k) => (k !== "grandchild" || children.length > 0) && (k !== "partner" || doc.household.people.length === 1));
   return (
     <div className="es-list" ref={list}>
+      {relatives.length > 0 && (
+      <div className="items">
       {relatives.map((r) => {
         const age = ageIn(r, today);
+        const isOpen = at === r.id;
         return (
-          <div className="es-person" key={r.id} data-id={r.id}>
+          <div key={r.id} data-id={r.id}>
+            <button type="button" className="item__head" aria-expanded={isOpen} onClick={() => setAt(isOpen ? null : r.id)}>
+              <span className="item__name">
+                <b>{r.name.trim() || "No name yet"}</b>
+                <small>{[RELATION[r.relation], r.parent && `${name(r.parent)}'s child`, r.benefits && "gets SSI or Medicaid"].filter(Boolean).join(" · ")}</small>
+              </span>
+              <span className="item__value">{r.relation === "charity" ? "" : age === null ? "Age not given" : `About ${age}`}</span>
+              <ChevronDown size={18} aria-hidden />
+            </button>
+            {isOpen && (
+            <div className="item__body">
             <div className="es-person__fields">
               <Field label={r.relation === "charity" ? "Charity's name" : `${RELATION[r.relation]}'s name`}>
                 <input className="text-input" value={r.name} autoComplete="off" onChange={(e) => set(r.id, { name: e.target.value })} />
               </Field>
-              {r.relation !== "charity" && <YearField label={`Birth year${age !== null ? ` (about ${age})` : ""}`} value={r.birthYear} to={today.getFullYear()} onChange={(birthYear) => set(r.id, { birthYear })} />}
+              {r.relation !== "charity" && <YearField label="Birth year" value={r.birthYear} to={today.getFullYear()} onChange={(birthYear) => set(r.id, { birthYear })} />}
               {r.relation === "grandchild" && children.length > 0 && (
                 <Field label="Whose child">
                   <select value={r.parent ?? ""} onChange={(e) => set(r.id, { parent: e.target.value || null })}>
@@ -119,19 +149,6 @@ export function Relatives({ doc, update, today, open }: PageProps & { open?: str
                   </select>
                 </Field>
               )}
-              <button
-                type="button"
-                className="icon-btn es-person__remove"
-                aria-label={`Remove ${name(r.id)}`}
-                title={`Remove ${name(r.id)}`}
-                onClick={() => {
-                  const next = relatives[relatives.indexOf(r) + 1] ?? relatives[relatives.indexOf(r) - 1];
-                  update((d) => withoutRelative(d, r.id), { undo: `Removed ${name(r.id)}` });
-                  requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(next ? `[data-id="${CSS.escape(next.id)}"] input` : ".addrow__btn")?.focus());
-                }}
-              >
-                <Trash2 size={17} aria-hidden />
-              </button>
             </div>
             {r.relation !== "charity" && (
               <div className="es-switch">
@@ -141,9 +158,24 @@ export function Relatives({ doc, update, today, open }: PageProps & { open?: str
                 </span>
               </div>
             )}
+            <button
+              type="button"
+              className="btn btn--quiet btn--sm item__remove"
+              onClick={() => {
+                const next = relatives[relatives.indexOf(r) + 1] ?? relatives[relatives.indexOf(r) - 1];
+                update((d) => withoutRelative(d, r.id), { undo: `Removed ${name(r.id)}` });
+                requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(next ? `[data-id="${CSS.escape(next.id)}"] .item__head` : ".addrow__btn")?.focus());
+              }}
+            >
+              <Trash2 size={15} aria-hidden /> Remove {name(r.id)}
+            </button>
+            </div>
+            )}
           </div>
         );
       })}
+      </div>
+      )}
       <AddRow
         label="Add someone"
         options={kinds.map((relation) => ({
@@ -152,6 +184,7 @@ export function Relatives({ doc, update, today, open }: PageProps & { open?: str
           onAdd: () => {
             const id = newId();
             added.current = id;
+            setAt(id);
             update((d) => ({ ...d, estate: { ...d.estate, relatives: [...d.estate.relatives, { id, name: "", relation, birthYear: null, parent: relation === "grandchild" && children.length === 1 ? children[0].id : null, benefits: false }] } }));
           },
         }))}

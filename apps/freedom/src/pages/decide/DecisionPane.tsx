@@ -1,4 +1,5 @@
 import { ExternalLink, RotateCcw } from "lucide-react";
+import { inSentence } from "../../decide/inSentence";
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { firstSentence, type AgendaItem } from "../../decide/agenda";
 import { asksOf, describeChanges, othersStop } from "../../changes";
@@ -50,7 +51,6 @@ function worseText(w: DecisionMetrics["worse"]): string {
 }
 
 /** A label inside a sentence: its first letter small, unless it starts with one of your names. */
-const inSentence = (label: string, plan: Plan) => (plan.people.some((p, i) => label.startsWith(nameOf(p, i))) ? label : `${label.charAt(0).toLowerCase()}${label.slice(1)}`);
 
 const BETWEEN = "between";
 /** The option made of what was tried in Explore or on Overview: the stop-working ages and the monthly saving, nothing else of the what-if. */

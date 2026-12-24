@@ -1,4 +1,5 @@
 import { Check as CheckIcon, CircleAlert, Info } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { useMemo } from "react";
 import { NumberField, Segmented } from "@kumiren/ui/fields";
 import { WhenPicker } from "../../components/fields";
@@ -146,10 +147,7 @@ export function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
   const rows = tp.years.filter((y) => y.fromPreTax + y.fromTaxable + y.fromCash + y.fromRoth + y.fromHsa + y.converted + y.federal > 0);
   if (!rows.length) return null;
   return (
-    <details className="dc-more dc-taxyears">
-      <summary>
-        Year by year as the plan stands: {percent(tp.taxShare)} of withdrawals go to tax
-      </summary>
+    <Fold className="dc-more dc-taxyears" label={<>Year by year as the plan stands: {percent(tp.taxShare)} of withdrawals go to tax</>}>
       <div className="dc-taxyears__scroll">
         <table>
           <thead>
@@ -193,6 +191,6 @@ export function TaxYears({ plan, today }: { plan: Plan; today: Date }) {
       <p className="note">
         Today's dollars, on the steady path. Brackets, deductions, gains rates, tax on Social Security, Medicare's income-related premiums and required withdrawals follow federal law for {taxTable(today.getFullYear()).year} ({taxTable(today.getFullYear()).sources.join("; ")}). Brokerage is taken as half gain; dividends aren't taxed as earned. Rows in red are years savings fall short.
       </p>
-    </details>
+    </Fold>
   );
 }

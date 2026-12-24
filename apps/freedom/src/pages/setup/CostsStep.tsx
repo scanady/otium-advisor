@@ -1,4 +1,5 @@
 import { HandHeart, HeartPulse, Stethoscope, Umbrella, type LucideIcon } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { Field, NumberField } from "@kumiren/ui/fields";
 import { AnnualAmount } from "../../components/fields";
 import { Switch } from "@kumiren/ui/Switch";
@@ -76,10 +77,9 @@ export function CostsStep({ plan, result, update }: { plan: Plan; result: Result
                 </button>
               )}
             </div>
-            <details className="su-why">
-              <summary>Why this amount</summary>
+            <Fold className="su-why" small label="Why this amount">
               <p>{info.basis}</p>
-            </details>
+            </Fold>
           </li>
         );
       })}

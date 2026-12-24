@@ -132,7 +132,7 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
         };
       case 1:
         return {
-          heading: couple ? "About each of you" : "About you",
+          heading: couple ? "Who are the two of you?" : "Who are you?",
           lead: "Names and birthdays set the timeline: when freedom can start, when Medicare begins at 65, when Social Security can begin.",
           content: <AboutStep plan={plan} update={update} today={today} yearText={yearText} setYearText={setYearText} yearOk={yearOk} />,
           next: nextLabel,
@@ -157,21 +157,21 @@ export function SetupPage({ plan, result, update, agenda, agendaReady, go, advis
         };
       case 4:
         return {
-          heading: "Assets",
+          heading: "What do you have?",
           lead: "Round numbers from your most recent statements are enough.",
           content: <MoneyStep plan={plan} update={update} />,
           next: nextLabel,
         };
       case 5:
         return {
-          heading: "Income",
+          heading: "What money will come in?",
           lead: "Money that arrives in freedom without touching your savings: Social Security first, then anything else.",
           content: <IncomeStep plan={plan} update={update} />,
           next: nextLabel,
         };
       case 6:
         return {
-          heading: "Built-in costs",
+          heading: "What might you forget to count?",
           lead: "Costs nearly every household has in freedom, listed or not. They are already in your plan so the numbers aren't too rosy. Keep them as they are unless you know better.",
           content: <CostsStep plan={plan} result={result} update={update} />,
           next: nextLabel,

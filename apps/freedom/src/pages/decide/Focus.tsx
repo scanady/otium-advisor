@@ -1,4 +1,5 @@
 import { ArrowRight, ChevronLeft } from "lucide-react";
+import { inSentence } from "../../decide/inSentence";
 import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import { GOALS_ID } from "../../decisions";
 import type { AgendaItem } from "../../decide/agenda";
@@ -196,7 +197,7 @@ export function Focus({ page, parking, item, next, lead, checked, onToggle, href
               )
             }
           >
-            <b>Suggested:</b> {item.rec.action}
+            <b>We suggest:</b> {inSentence(item.rec.action, plan)}
           </Suggestion>
         )}
         <Behind title={item.rec?.action ? "Behind this suggestion" : "Behind this"} open={item.state === "asked"}>

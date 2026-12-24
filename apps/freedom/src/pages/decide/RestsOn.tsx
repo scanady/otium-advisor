@@ -1,4 +1,5 @@
 import { Check as CheckIcon } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { FIGURES_ID } from "../../decide/agenda";
 import { figureStatus, isoDay, listFigures, type Check } from "../../figures";
 import { money } from "@kumiren/engine/format";
@@ -19,10 +20,7 @@ export function RestsOn({ checks, plan, update, today, hrefOf }: { checks: Check
   const shown = checks.slice(0, SHOWN);
   const more = checks.length - shown.length;
   return (
-    <details className="gd-rests">
-      <summary>
-        Check the {checks.length === 1 ? "figure" : `${checks.length} figures`} it rests on
-      </summary>
+    <Fold className="gd-rests" label={<>Check the {checks.length === 1 ? "figure" : `${checks.length} figures`} it rests on</>}>
       <ul>
         {shown.map((c) => {
           const fig = c.figure ? figures.get(c.figure) : undefined;
@@ -56,6 +54,6 @@ export function RestsOn({ checks, plan, update, today, hrefOf }: { checks: Check
           Check {more} more
         </a>
       )}
-    </details>
+    </Fold>
   );
 }

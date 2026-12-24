@@ -6,8 +6,8 @@ import { Field, NumberField } from "@kumiren/ui/fields";
 import { Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { listed } from "./model";
-import { Choices, Head, NotYet, SoFar } from "./parts";
-import { agree, cap, setPlan, type PlanProps } from "./view";
+import { Choices, Head, NextPage, NotYet, SoFar, Warn } from "./parts";
+import { cap, setPlan, type PlanProps } from "./view";
 
 /** What a choice does, where the figures can say. */
 function effectOf(t: Term, value: string, { view, doc }: PlanProps): string | undefined {
@@ -25,7 +25,7 @@ function effectOf(t: Term, value: string, { view, doc }: PlanProps): string | un
     const apart = s.heirs.filter((h) => h.benefits).map((h) => h.name);
     return `If ${dies?.name} died next year, the harder of the two: ${r.gift > 0 ? `about ${estimate(r.gift)} for the family then${apart.length ? ` (${listed(apart)}'s part in the special needs trust)` : ""}, and ` : ""}${stays?.name}'s freedom ${fundedPercent(r.core)} funded.`;
   }
-  if (t.id === "gift") return `${r.gift > 0 ? `About ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of savings." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
+  if (t.id === "gift") return `${r.gift > 0 ? `About ${estimate(r.gift)} in all. ` : ""}${r.ranOut !== null ? "Whoever is left runs out of money." : `Whoever is left still has ${estimate(r.savings)} in savings at the end.`}`;
   if (t.id === "keepFor") return r.fund > 0 ? `Takes about ${estimate(r.fund)}.` : "Takes nothing.";
   return `About ${estimate(r.passed * (Number(value) / 100))} a year between them. ${estimate(r.atEnd)} is left 30 years later.`;
 }
@@ -45,8 +45,7 @@ export function Terms(props: PlanProps & { at: string | null }) {
   useEffect(() => {
     if (at !== null) setOpen(at);
   }, [at]);
-  if (view.blocked) return <NotYet title="The terms" view={view} />;
-  const next = () => agree(props, "terms", "#/try");
+  if (view.blocked) return <NotYet title="The terms" holds="The instructions someone will follow when you can't be asked, each filled in with our suggestion." view={view} />;
   if (!trust) {
     const who = [view.who("first"), view.who("next")].filter(Boolean).join(", then ");
     const rows: [boolean, string, string][] = [
@@ -78,15 +77,12 @@ export function Terms(props: PlanProps & { at: string | null }) {
             </div>
           ))}
           <p className="es-note">A will can also set up a trust when you die, which could do some of these. Ask the attorney if you want that.</p>
-          <div className="es-foot-row">
-            <button type="button" className="btn" onClick={next}>
-              That's enough{s.two ? " for us" : ""}
-            </button>
-            <a className="link" href="#/advice">
-              One of these matters: compare again
-            </a>
-          </div>
         </section>
+        <NextPage {...props} from="terms">
+          <a className="link" href="#/advice">
+            One of these matters: compare again
+          </a>
+        </NextPage>
       </div>
     );
   }
@@ -105,10 +101,10 @@ export function Terms(props: PlanProps & { at: string | null }) {
           <span>
             <small>{t.title}</small>
             <b>{now.label}</b>
-            {!isOpen && chosen?.why && <span className={chosen.warn ? "es-term__why es-warn" : "es-term__why"}>{chosen.why}</span>}
+            {!isOpen && chosen?.why && <span className="es-term__why">{chosen.warn ? <Warn>{chosen.why}</Warn> : chosen.why}</span>}
           </span>
           {changed(t) && <span className="es-tag es-tag--yours">Your choice</span>}
-          <span className="es-term__do">{isOpen ? "Close" : "Change"}</span>
+          <ChevronDown size={18} aria-hidden />
         </button>
         {isOpen && (
           <div className="es-term__body">
@@ -129,13 +125,13 @@ export function Terms(props: PlanProps & { at: string | null }) {
   const last = Number((terms.find((t) => t.id === "ages") ? termOf(terms.find((t) => t.id === "ages")!, doc.estate).value : "0").split(",").pop());
   return (
     <div className="stack">
-      <Head title="The terms">The instructions someone will follow when you can't be asked. Each starts as we'd suggest.</Head>
+      <Head title="The terms">The instructions someone will follow when you can't be asked. Each starts as we suggest.</Head>
       <div className="es-split">
         <section className="sec" aria-label="Each term">
           <h2 className="es-block__title">The main decisions</h2>
           <ul className="es-rows es-terms__key">{key.map(row)}</ul>
           <h2 className="es-block__title es-terms__rest">The rest</h2>
-          <p className="es-note">{yours === 0 ? "All as we'd suggest. Open any part to read it or change it." : `You've changed ${yours} of the ${terms.length}. The others are as we'd suggest.`}</p>
+          <p className="es-note">{yours === 0 ? "All as we suggest. Open any part to read it or change it." : `You've changed ${yours} of the ${terms.length}. The others are as we suggest.`}</p>
           <ol className="es-stages es-terms__folds">
             {groups.map((g) => {
               const isOpen = parts[g.id] ?? g.terms.some((t) => t.id === open);
@@ -166,14 +162,10 @@ export function Terms(props: PlanProps & { at: string | null }) {
               .
             </p>
           )}
-          <div className="es-foot-row">
-            <button type="button" className="btn" onClick={next}>
-              {yours === 0 ? "Go with these" : `Go with ${s.two ? "our" : "my"} choices`}
-            </button>
-          </div>
         </section>
         <SoFar {...props} />
       </div>
+      <NextPage {...props} from="terms" />
     </div>
   );
 }

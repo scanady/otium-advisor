@@ -46,6 +46,7 @@ function decide(ctx: DecisionContext): Decision[] {
       options.push({
         id,
         label,
+        asks: `Claim Social Security with ${label}`,
         detail:
           ss.map((s) => `${nameOf(plan.people[s.person], s.person)}: ${estimate((s.amount * socialSecurityFactor(c[s.id])) / 12)} a month`).join("; ") +
           (ss.some((s) => monthAtAge(plan.people[s.person], c[s.id]) < t.freedom) ? ". Claimed before freedom, so the plan counts it from freedom: while you work, the earnings test holds most of it back." : ""),
@@ -62,6 +63,7 @@ function decide(ctx: DecisionContext): Decision[] {
         "Each year of waiting from 62 to 70 raises the benefit, for life and with inflation: 70 pays about 77% more than 62." +
         (couple ? " A spouse can take up to half the other's full-age benefit, once both have claimed. The survivor keeps the larger benefit, so the higher earner's age protects whoever lives longer." : "") +
         ((ctx.result.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995 ? " Your savings run short of needs, so money sooner can matter more here than a larger benefit later. Close the shortfall first: it can change this answer." : ""),
+      whyIsGeneral: true,
       advisor: "planner",
       needs: ["social-security", "savings", "spending"],
       after: ["freedom-date"],

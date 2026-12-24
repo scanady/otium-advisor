@@ -71,8 +71,6 @@
   margin: 0;
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
   color: var(--grey);
 }
 

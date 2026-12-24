@@ -68,7 +68,7 @@ export function compare(s: Situation, estate: Estate): CompareRow[] {
     },
     paid.length > 0 && {
       about: paid.length > 1 ? (helped.length ? "What everyone else gets" : "What each person gets") : `What ${paid[0].name} gets`,
-      says: nothing ? (Object.fromEntries(DESIGNS.map((d) => [d, { mark: "costs", text: "Nothing: the savings run out first" }])) as CompareRow["says"]) : {
+      says: nothing ? (Object.fromEntries(DESIGNS.map((d) => [d, { mark: "costs", text: "Nothing: the money runs out first" }])) as CompareRow["says"]) : {
         will: { mark: "check", text: `${amount("will")}, theirs outright${youngest ? `, ${youngest.name} at about ${youngest.age! + life.y2}` : ""}${s.place ? `. That counts ${s.place.called}` : ""}` },
         stage: { mark: "check", text: `${amount("stage")}, ${outright ? "theirs outright: the ages you set are long past" : "handed over at the ages you set"}${besides("stage")}` },
         long: { mark: "good", text: `${amount("long")}, in ${paid.length > 1 ? "their own trust" : "a trust"}${estate.plan.terms.pay === "none" ? ", paid when they ask" : `, paying about ${estimate((typical("long") * (Number(estate.plan.terms.pay) || 4)) / 100)} a year${eachOf}`}${besides("long")}` },
@@ -116,7 +116,7 @@ export function asides(s: Situation, estate: Estate, design: Design): string[] {
   const later = r.passed + r.tax + r.fund + (r.kept ? r.place : 0);
   const old = Math.min(...s.people.map((p) => p.age)) + r.life.y2;
   return [
-    ...(r.ranOut !== null ? [`${s.two ? "If you both live long lives" : `If you live to ${old}`}, your savings run out first, so this matters most if you die sooner.`] : []),
+    ...(r.ranOut !== null ? [`${s.two ? "If you both live long lives" : `If you live to ${old}`}, the money runs out first, so this matters most if you die sooner.`] : []),
     s.total > limit
       ? `Ask about federal estate tax first: you have about ${estimate(s.total)}, and one person can leave ${estimate(free)} free of it. That could change this advice.`
       : later > limit
@@ -130,11 +130,13 @@ export function answerOf(s: Situation, r: Outcome): { holds: boolean; text: stri
   const first = s.people.find((p) => p.id === r.life.first)!;
   const left = s.people.find((p) => p.id !== r.life.first);
   const years = (n: number) => `${n} ${n === 1 ? "year" : "years"}`;
+  // Beside a freedom plan nothing is cut here, while Kumiren cuts goals as money runs short: said, so the two don't seem to argue.
+  const money = (who: string) => (s.money?.own ? `If you spend everything you planned, ${who}` : who.charAt(0).toUpperCase() + who.slice(1));
   if (r.ranOut !== null) {
-    if (!left) return { holds: false, text: `Your savings would run out in ${years(r.ranOut)}, at ${first.age + r.ranOut}.` };
+    if (!left) return { holds: false, text: `${money("the money")} would run out in ${years(r.ranOut)}, at ${first.age + r.ranOut}.` };
     // Running out in the year of the first death is still while both were living.
-    if (r.ranOut <= r.life.y1) return { holds: false, text: `Your savings would run out in ${years(r.ranOut)}, while you're both living.` };
-    return { holds: false, text: `${left.name}'s savings would run out at ${left.age + r.ranOut}, ${years(r.ranOut - r.life.y1)} after ${first.name} dies.` };
+    if (r.ranOut <= r.life.y1) return { holds: false, text: `${money("the money")} would run out in ${years(r.ranOut)}, while you're both living.` };
+    return { holds: false, text: `${money(`${left.name}'s money`)} would run out at ${left.age + r.ranOut}, ${years(r.ranOut - r.life.y1)} after ${first.name} dies.` };
   }
   if (!left) return { holds: true, text: `Your savings would last, with ${estimate(r.savings)} left at ${first.age + r.life.y2}.` };
   // What they control can go long before what is locked for them does.

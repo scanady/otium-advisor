@@ -112,6 +112,9 @@ export interface AgendaItem {
   lever?: LeverImpact;
   /** The label of the option the advisor recommends. */
   recommended: string | null;
+  /** That option as something to do, and the reason for it where the item's own `why` is about the question. */
+  asks?: string | null;
+  because?: string;
   /** Why a decision already made is worth another look. */
   revisit: string | null;
   /** ISO date a decision was made, and when it is worth looking at again. */
@@ -229,7 +232,7 @@ function decisionTitle(plan: Plan, key: string, question: string): string {
   const [base, subject] = key.split(":");
   if (base === "life-cover") {
     const p = plan.people[Number(subject)];
-    return p ? `Life cover on ${nameOf(p, Number(subject))}` : "Life cover";
+    return p ? `Life insurance on ${nameOf(p, Number(subject))}` : "Life insurance";
   }
   return TITLES[base] ?? question;
 }
@@ -238,7 +241,7 @@ function decisionLead(plan: Plan, key: string, title: string): string {
   const [base, subject] = key.split(":");
   if (base === "life-cover") {
     const p = plan.people[Number(subject)];
-    return `life cover on ${p ? nameOf(p, Number(subject)) : oneOfYou(plan.people)}`;
+    return `life insurance on ${p ? nameOf(p, Number(subject)) : oneOfYou(plan.people)}`;
   }
   return LEADS[base] ?? lowerFirst(title);
 }
@@ -331,6 +334,8 @@ export function buildAgenda(input: AgendaInput): Agenda {
       lever: leverOf(d.leverId),
       questions: d.questions ?? [],
       recommended: d.options.find((o) => o.id === advice.recommended)?.label ?? null,
+      asks: d.options.find((o) => o.id === advice.recommended)?.asks ?? null,
+      because: d.whyIsGeneral && advice.recommended ? advice.reason : undefined,
       revisit,
       decidedOn: rec?.date ?? null,
       revisitOn: rec && d.revisitMonths !== null ? addMonths(rec.date, d.revisitMonths) : null,

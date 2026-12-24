@@ -9,9 +9,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--text-xs);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  font-size: var(--text-caption);
+  font-weight: 650;
   color: var(--grey);
 }
 

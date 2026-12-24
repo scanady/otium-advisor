@@ -151,12 +151,6 @@
   color: inherit;
 }
 
-.yr-empty {
-  display: grid;
-  gap: 6px;
-  max-width: 44rem;
-}
-
 /* ---------------------------------------------------------------- table widget */
 
 .yr-legend {
@@ -500,7 +494,18 @@
 }
 
 .yr-card > summary::after {
-  color: var(--grey);
+  width: 7px;
+  height: 7px;
+  margin: -4px 5px 0;
+  border-right: 2px solid var(--grey);
+  border-bottom: 2px solid var(--grey);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.yr-card[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
 }
 
 .yr-card.is-quiet > summary .yr-card__what,
@@ -601,26 +606,6 @@
   margin: 0 0 8px;
   font-size: var(--text-base);
   color: var(--text);
-}
-
-details.yr-foot {
-  margin-top: 14px;
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
-details.yr-foot summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--primary-ink);
-}
-
-@media (max-width: 860px) {
-  details.yr-foot summary {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
 }
 
 /* The year a worse market (1 in 10) first has to cut: marked in the table, the cards and the hero. */

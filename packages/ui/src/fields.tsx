@@ -201,7 +201,7 @@ interface SegmentedProps<V extends string> {
 export function Segmented<V extends string>({ label, value, options, onChange, size = "md" }: SegmentedProps<V>) {
   const name = useId();
   return (
-    <fieldset className={`seg seg--${size}`}>
+    <fieldset className={`seg seg--${size}`} data-empty={options.every((o) => o.value !== value) || undefined}>
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <label key={o.value} title={o.title} className={`seg__opt seg__opt--${o.value}`} data-checked={value === o.value}>

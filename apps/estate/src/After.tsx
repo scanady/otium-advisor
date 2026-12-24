@@ -5,8 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { DetailsCard } from "./Details";
 import { listed } from "./model";
-import { Head } from "./parts";
-import { PrintIt } from "./Real";
+import { Head, PrintIt } from "./parts";
 import { setPlan, type PlanProps } from "./view";
 
 const MONTH = 30.44 * 24 * 60 * 60 * 1000;
@@ -53,7 +52,7 @@ export function After({ view, doc, update, today, at }: PlanProps & { at: string
   return (
     <div className="stack">
       <div className="no-print">
-        <Head title="After a death">What to do and when, for whoever is left.</Head>
+        <Head title="After a death" action={<PrintIt />}>What to do and when, for whoever is left.</Head>
       </div>
       {cases.length > 1 && (
         <nav className="page-tabs no-print" aria-label="Which death">
@@ -149,7 +148,6 @@ export function After({ view, doc, update, today, at }: PlanProps & { at: string
           <section className="sec" aria-label="Who to call, and where things are">
             <h2 className="sec__title">Who to call, and where things are</h2>
             <DetailsCard view={view} doc={doc} />
-            <PrintIt />
           </section>
           <section className="sec no-print" aria-label="If this has happened">
             <h2 className="sec__title">If this has happened</h2>

@@ -1,18 +1,18 @@
 import { AIMS, DESIGN, MATTER, placeOf, placesFor, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
 import { beforeYes, CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
 import { dateLong, estimate, money, percent } from "@kumiren/engine/format";
-import { Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { goesWords, listed, namer, RELATION, willOf } from "./model";
-import { Head, NotYet } from "./parts";
+import { Head, NextPage, NotYet, PrintIt, TabName, Warn } from "./parts";
+import { named, PAGES } from "./pages";
 import { setPlan, type PlanProps } from "./view";
 
 const TABS = [
-  { id: "todo", label: "What to do" },
-  { id: "plan", label: "In plain words" },
-  { id: "brief", label: "For your attorney" },
-  { id: "people", label: "For the people you name" },
-  { id: "keep", label: "Keep it current" },
+  { id: "todo", label: "What to do", short: "To do" },
+  { id: "plan", label: "In plain words", short: "Plan" },
+  { id: "brief", label: "For your attorney", short: "Attorney" },
+  { id: "people", label: "For the people you name", short: "People" },
+  { id: "keep", label: "Keep it current", short: "Keep" },
 ] as const;
 
 /** A page to print or hand over. */
@@ -25,13 +25,12 @@ function Paper({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export const PrintIt = () => (
-  <div className="no-print">
-    <button type="button" className="btn btn--line" onClick={() => print()}>
-      <Printer size={16} strokeWidth={2} aria-hidden /> Print this
-    </button>
-  </div>
-);
+/** A link says where it goes: the page's name in the menu. */
+const opens = (at: string, trust: boolean) => {
+  const id = at.replace(/^#\//, "").split("/")[0];
+  const page = PAGES.find((p) => p.id === id);
+  return page ? named(page, trust) : "Open it";
+};
 
 function Todos(props: PlanProps) {
   const { view, doc, update } = props;
@@ -47,7 +46,11 @@ function Todos(props: PlanProps) {
       {groups.map((g) => (
         <div key={g.title} className="es-todos">
           <h2 className="es-block__title">{g.title}</h2>
-          {g.note && <p className="es-warn">{g.note}</p>}
+          {g.note && (
+            <p>
+              <Warn>{g.note}</Warn>
+            </p>
+          )}
           <ul className="es-rows">
             {g.todos.map((t) => {
               const done = plan.done.includes(t.id);
@@ -62,7 +65,7 @@ function Todos(props: PlanProps) {
                   </label>
                   {t.at && !done && (
                     <a className="link" href={t.at}>
-                      Open it
+                      {opens(t.at, view.trust)}
                     </a>
                   )}
                 </li>
@@ -122,7 +125,6 @@ function PlainWords({ view, doc }: PlanProps) {
           </ul>
         </>
       )}
-      <PrintIt />
     </Paper>
   );
 }
@@ -221,7 +223,6 @@ function Brief(props: PlanProps) {
         Signed today:{" "}
         {listed(s.people.map((p) => { const d = willOf(doc.estate, p.id).document; return `${p.name}, ${d === null ? "not said" : d === "none" ? "nothing" : d === "will" ? "a will" : "a living trust"}`; }))}.
       </p>
-      <PrintIt />
     </Paper>
   );
 }
@@ -267,7 +268,6 @@ function PeopleSheets({ view, doc }: PlanProps) {
           </p>
         </Paper>
       ))}
-      <PrintIt />
     </>
   );
 }
@@ -304,13 +304,27 @@ function Keep({ view, update, today, at }: PlanProps & { at: string | null }) {
           </div>
         )}
       </section>
-      <section className="sec es-start" aria-label="Your yearly look">
-        <h2 className="sec__title">{next === null ? "Look it over once a year" : due ? "It's time to look it over" : `Look again around ${dateLong(next)}`}</h2>
-        <p>Ten minutes. Are the people still right? Do the forms still match? Is anything new outside the trust? Does it still sound like you?</p>
-        {last && <p className="es-note">Last looked over: {dateLong(last)}.</p>}
+      <section className="sec es-start" aria-label="Your yearly check-in">
+        <h2 className="sec__title">{next === null ? "Check in once a year" : due ? "It's time to check in" : `Next check-in around ${dateLong(next)}`}</h2>
+        <p>Ten minutes, both of you if there are two.</p>
+        <ul className="es-bullets">
+          <li>
+            Are the <a className="link" href="#/people">people</a> still right?
+          </li>
+          <li>
+            Do the <a className="link" href="#/things">forms</a> still match?
+          </li>
+          <li>
+            Is anything new <a className="link" href="#/in">{view.trust ? "outside the trust" : "not covered"}</a>?
+          </li>
+          <li>
+            Does {view.trust ? <a className="link" href="#/real/plan">the plan, in plain words,</a> : <a className="link" href="#/real/plan">the plan</a>} still sound like you?
+          </li>
+        </ul>
+        {last && <p className="es-note">Last check-in: {dateLong(last)}.</p>}
         {!isToday && (
-          <button type="button" className="btn" onClick={() => setPlan(update, { reviewed: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}` }, "Marked as looked over today")}>
-            We've looked it over today
+          <button type="button" className="btn" onClick={() => setPlan(update, { reviewed: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}` }, "Marked today's check-in")}>
+            We've checked in today
           </button>
         )}
       </section>
@@ -321,21 +335,27 @@ function Keep({ view, update, today, at }: PlanProps & { at: string | null }) {
 /** From a plan to something signed: what to do, and every page to hand over. */
 export function Real(props: PlanProps & { at: string | null; sub: string | null }) {
   const { view, at, sub } = props;
-  if (view.blocked) return <NotYet title="Make it real" view={view} />;
+  if (view.blocked) return <NotYet title="Make it real" holds="Everything to do to get it signed, and a page to print for each person who needs one." view={view} />;
   const tab = TABS.find((t) => t.id === at)?.id ?? "todo";
+  const paper = tab === "todo" || tab === "plan" || tab === "brief" || (tab === "people" && jobs(view.s, props.doc.estate, view.design).length > 0);
   return (
     <div className="stack">
       <div className="no-print">
-        <Head title="Make it real">{view.trust ? "A trust is signed once, then filled. Both halves matter." : "Sign, then bring every form up to date."}</Head>
+        <Head title="Make it real" action={paper ? <PrintIt /> : undefined}>{view.trust ? "A trust is signed once, then filled. Both halves matter." : "Sign, then bring every form up to date."}</Head>
       </div>
-      <nav className="page-tabs no-print" aria-label="Make it real">
+      <nav className="page-tabs page-tabs--short no-print" aria-label="Make it real">
         {TABS.map((t) => (
           <a key={t.id} className="page-tab" href={`#/real/${t.id}`} aria-current={t.id === tab ? "page" : undefined}>
-            {t.label}
+            <TabName {...t} />
           </a>
         ))}
       </nav>
-      {tab === "todo" && <Todos {...props} />}
+      {tab === "todo" && (
+        <>
+          <Todos {...props} />
+          <NextPage {...props} from="real" />
+        </>
+      )}
       {tab === "plan" && <PlainWords {...props} />}
       {tab === "brief" && <Brief {...props} />}
       {tab === "people" && <PeopleSheets {...props} />}

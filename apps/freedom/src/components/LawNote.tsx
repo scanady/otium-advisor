@@ -1,4 +1,5 @@
 import { lawNotice } from "../lawNotice";
+import { Fold } from "@kumiren/ui/Fold";
 import type { Plan } from "@kumiren/engine/plan";
 import "./LawNote.css";
 
@@ -22,14 +23,13 @@ export function LawNote({ plan, today, quiet = false }: { plan: Pick<Plan, "tax"
         </p>
       ))}
       {!quiet && sources.length > 0 && (
-        <details className="law__sources">
-          <summary>Where these rules come from</summary>
+        <Fold className="law__sources" small label="Where these rules come from">
           <ul>
             {sources.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ul>
-        </details>
+        </Fold>
       )}
     </div>
   );

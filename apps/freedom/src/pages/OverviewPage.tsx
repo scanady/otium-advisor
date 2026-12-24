@@ -4,7 +4,7 @@ import { setActionDone, standingActions } from "../decisions";
 import { isoDay } from "../figures";
 import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
-import { AdvisorAvatar } from "../components/Avatar";
+import { AdvisorAvatar } from "@kumiren/ui/Avatar";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { DifferentPaths } from "../components/DifferentPaths";

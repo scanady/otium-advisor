@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
+import { Fold } from "@kumiren/ui/Fold";
 import { useState } from "react";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { useToday } from "../../components/today";
 import { OtherIncomeFields } from "../../components/OtherIncomeFields";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
@@ -107,13 +108,12 @@ export function IncomeStep({ plan, update }: { plan: Plan; update: UpdatePlan })
         {people.some((_, i) => !plan.income.some((x) => isSocialSecurity(x) && x.person === i && x.amount > 0)) && (
           <p className="note">No statement handy? Leave a benefit at $0: the plan then counts no Social Security for that person, the cautious choice. Add it at a later check-in.</p>
         )}
-        <details className="su-why">
-          <summary>How the claiming age changes the benefit</summary>
+        <Fold className="su-why" small label="How the claiming age changes the benefit">
           <p>
             Each year you wait past 67, up to 70, raises the benefit by about 8%, and it is adjusted for inflation for life. Claiming at 62 cuts it by roughly 30%.
             {people.length > 1 ? " When one of you dies, the survivor keeps the larger of the two benefits." : ""}
           </p>
-        </details>
+        </Fold>
       </div>
 
       <div className="su-group">

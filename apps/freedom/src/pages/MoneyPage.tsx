@@ -7,7 +7,7 @@ import { useDrivers } from "../useDrivers";
 import { decideAt, hrefTo } from "../routes";
 import { nameOf } from "@kumiren/engine/people";
 import { ImportExport } from "../components/ImportExport";
-import { Avatar } from "../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { OtherIncomeFields } from "../components/OtherIncomeFields";
 import { RetirementDates, retirementSummary } from "../components/RetirementDates";
 import { DefineFigure } from "../components/answer";
@@ -331,15 +331,15 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
             </h2>
             <span className="tag mn-count">{couple ? "Two people" : "One person"}</span>
           </div>
-          <div className="mn-people">
+          <div className="person-cards">
             {people.map((person, i) => (
-              <fieldset key={i} className="mn-person">
+              <fieldset key={i} className="person-card">
                 <legend className="sr-only">Person {i + 1}</legend>
-                <div className="mn-person__head">
+                <div className="person-card__head">
                   <Avatar index={i} name={person.name} size={44} />
-                  <div className="mn-person__who">
-                    <span className="mn-person__name">{nameOf(person, i)}</span>
-                    <span className="mn-person__meta">
+                  <div className="person-card__who">
+                    <span className="person-card__name">{nameOf(person, i)}</span>
+                    <span className="person-card__meta">
                       {standIn(person) ? "Birth date and age not entered yet" : `Born ${MONTHS[person.birthMonth - 1]} ${person.birthYear} · plans through ${person.lifeExpectancy}`}
                     </span>
                   </div>
@@ -367,7 +367,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 <AnnualField
                   label="Take-home pay"
                   amountLabel={`${nameOf(person, i)} take-home pay`}
-                  hint={couple && anyWorking ? "After tax and after what you save. Used if one of you stops working before the other, and to check life cover." : "After tax and after what you save. Used to check life cover."}
+                  hint={couple && anyWorking ? "After tax and after what you save. Used if one of you stops working before the other, and to check life insurance." : "After tax and after what you save. Used to check life insurance."}
                   value={person.workIncome}
                   onChange={(workIncome) => setPerson(i, { workIncome })}
                 />

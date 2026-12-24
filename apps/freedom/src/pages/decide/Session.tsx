@@ -177,19 +177,17 @@ export function Session(props: ExploreProps) {
             <h1>Decide</h1>
           </div>
         </header>
-        <section className="sec gd-blank" aria-labelledby="gd-blank-title">
+        <section className="sec sec--start" aria-labelledby="gd-blank-title">
           <h2 className="sec__title" id="gd-blank-title">
             Nothing to decide yet
           </h2>
           <p>
             Decide weighs what you want freedom to hold against what you have, so it needs your savings and at least one goal with a price first. Until then anything it said would be made up.
           </p>
-          <p>
-            <a className="link" href="#/setup">
-              Set up your plan
-            </a>{" "}
-            takes about 20 minutes and saves as you go. The first things to decide appear here once it does.
-          </p>
+          <a className="btn" href="#/setup">
+            Set up your plan
+          </a>
+          <p className="note">About 20 minutes, saved as you go.</p>
         </section>
       </div>
     );

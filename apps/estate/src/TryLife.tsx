@@ -5,8 +5,9 @@ import { estimate, fundedPercent, percent, plural } from "@kumiren/engine/format
 import { Segmented } from "@kumiren/ui/fields";
 import { useMemo, useState, type CSSProperties } from "react";
 import { LifeChart } from "./LifeChart";
-import { Head, NotYet } from "./parts";
-import { agree, setPlan, type PlanProps } from "./view";
+import { Fold } from "@kumiren/ui/Fold";
+import { Head, NextPage, NotYet, Warn } from "./parts";
+import { setPlan, type PlanProps } from "./view";
 
 function Slide({ label, says, min, max, step, value, onChange }: { label: string; says: string; min: number; max: number; step: number; value: number; onChange: (n: number) => void }) {
   return (
@@ -32,7 +33,7 @@ export function TryLife(props: PlanProps) {
   const [tried, setTried] = useState<Tried>({});
   const runs = useMemo(() => (view.blocked ? null : (Object.fromEntries(DESIGNS.map((d) => [d, live(s, doc.estate, d, life, tried)])) as Record<(typeof DESIGNS)[number], Outcome>)), [view.blocked, s, doc.estate, life, tried]);
   const before = useMemo(() => (view.blocked ? null : live(s, doc.estate, design, usual)), [view.blocked, s, doc.estate, design, usual]);
-  if (!runs || !before) return <NotYet title="What if" view={view} />;
+  if (!runs || !before) return <NotYet title="What if" holds="Try a long life, a new marriage or a divorce on the plan, and see if it holds." view={view} />;
   const now = runs[design];
   const first = s.people.find((p) => p.id === life.first)!;
   const left = s.people.find((p) => p.id !== life.first) ?? null;
@@ -116,13 +117,11 @@ export function TryLife(props: PlanProps) {
           </fieldset>
         </div>
         <div aria-live="polite" className="es-says">
-          <h2 className="es-answer__words" data-holds={answer.holds}>
+          <h2 className="es-answer__words">
             {answer.text}
           </h2>
           {says.map((x) => (
-            <p key={x.text} className={x.bad ? "is-bad" : undefined}>
-              {x.text}
-            </p>
+            <p key={x.text}>{x.bad ? <Warn>{x.text}</Warn> : x.text}</p>
           ))}
         </div>
         {!answer.holds && (planned ? life.spend > 0.55 : life.draw > 1000) && (
@@ -189,9 +188,7 @@ export function TryLife(props: PlanProps) {
                 ))}
               </div>
             )}
-          </section>
-          <details className="sec es-how">
-            <summary>What this assumes, and leaves out</summary>
+            <Fold className="es-how" label="What this assumes, and leaves out">
             <ul>
               {planned ? (
                 <li>Your savings follow your freedom plan: what you earn, save, spend, buy and sell, Social Security, tax and life insurance. It assumes everything you planned is spent, and {left ? "that living and travel costs fall to 70% once one of you has died. Change the plan in Kumiren and this follows." : "changing the plan in Kumiren changes this."}</li>
@@ -204,11 +201,12 @@ export function TryLife(props: PlanProps) {
               <li>A new marriage takes everything it could. A divorce takes half of what someone holds in their own hands.</li>
               <li>Left out: court and funeral costs, state estate tax, {planned ? "" : "Social Security, "}and what a husband or wife can claim by law.</li>
             </ul>
-          </details>
+            </Fold>
+          </section>
         </div>
         <section className="sec es-try" aria-label="Change the details">
           {/* On a phone the answer is above, out of sight while a slider moves: this line stays with it. */}
-          <p className="es-try__answer" aria-hidden data-holds={answer.holds}>
+          <p className="es-try__answer" aria-hidden>
             {answer.text}
           </p>
           <div className="es-try__head">
@@ -240,15 +238,14 @@ export function TryLife(props: PlanProps) {
           )}
           <Slide label="Growth above inflation" says={`${Math.round(life.growth * 1000) / 10}% a year`} min={0} max={0.08} step={planned ? 0.001 : 0.005} value={life.growth} onChange={(growth) => set({ growth })} />
           {trust && terms.some((t) => (TRIED as readonly string[]).includes(t.id)) && (
-            <details className="es-try__terms" open={changed.length > 0 || undefined}>
-              <summary>Try different terms</summary>
+            <Fold className="es-try__terms" label="Try different terms" open={changed.length > 0 || undefined}>
               {agreed("gift") !== null && <Slide label="To the family at the first death" says={percent(value("gift") / 100)} min={0} max={50} step={5} value={value("gift")} onChange={(gift) => setTried((t) => ({ ...t, gift }))} />}
               {agreed("keepFor") !== null && <Slide label={`Money to run ${s.place!.called}`} says={value("keepFor") === 0 ? "None" : `${value("keepFor")} years, ${estimate(now.fund)}`} min={0} max={40} step={5} value={value("keepFor")} onChange={(keepFor) => setTried((t) => ({ ...t, keepFor }))} />}
               {agreed("pay") !== null && <Slide label="Paid out each year" says={`${value("pay")}%`} min={2} max={8} step={0.5} value={value("pay")} onChange={(pay) => setTried((t) => ({ ...t, pay }))} />}
-            </details>
+            </Fold>
           )}
-          <div className="es-foot-row">
-            {changed.length > 0 ? (
+          {changed.length > 0 && (
+            <div className="es-foot-row">
               <button
                 type="button"
                 className="btn"
@@ -261,14 +258,11 @@ export function TryLife(props: PlanProps) {
               >
                 Use these terms in the plan
               </button>
-            ) : (
-              <button type="button" className={answer.holds ? "btn" : "btn btn--line"} onClick={() => agree(props, "try", "#/real")}>
-                Go on to make it real
-              </button>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </div>
+      <NextPage {...props} from="try" quiet={changed.length > 0 || !answer.holds} />
     </div>
   );
 }

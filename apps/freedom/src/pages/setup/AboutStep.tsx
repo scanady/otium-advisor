@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { PlanThroughField } from "../../components/PlanThroughField";
 import { Field } from "@kumiren/ui/fields";
 import { AnnualField } from "../../components/fields";
@@ -133,7 +133,7 @@ export function AboutStep({
           <b>Plan through age.</b> Plan past the average lifespan. Running out at 85 hurts far more than having money left at 95. Most people use 90 to 95.
         </p>
         <p className="note">
-          <b>Take-home pay.</b> After tax and after what you save. It sets the most you could save a month{couple ? `, covers a stretch where ${oneOfYou(plan.people)} works on after the other stops,` : ""} and checks life cover. Leave it at zero if you'd rather not say.
+          <b>Take-home pay.</b> After tax and after what you save. It sets the most you could save a month{couple ? `, covers a stretch where ${oneOfYou(plan.people)} works on after the other stops,` : ""} and checks life insurance. Leave it at zero if you'd rather not say.
         </p>
       </div>
       <div className="su-group">

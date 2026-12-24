@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Avatar } from "../../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { CharCount } from "../../components/fields";
 import { RetirementDates } from "../../components/RetirementDates";
 import { nameOf } from "@kumiren/engine/people";

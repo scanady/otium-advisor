@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Fold } from "@kumiren/ui/Fold";
 import "./PhoneFold.css";
 
 /** Whether the viewport is a phone's. */
@@ -20,10 +21,9 @@ export function usePhone(): boolean {
  */
 export function PhoneFold({ label, children }: { label: string; children: ReactNode }) {
   return usePhone() ? (
-    <details className="pfold">
-      <summary>{label}</summary>
+    <Fold className="pfold" label={label}>
       {children}
-    </details>
+    </Fold>
   ) : (
     children
   );

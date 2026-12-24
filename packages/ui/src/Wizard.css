@@ -10,6 +10,11 @@
   gap: 16px;
 }
 
+.wiz__top .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 .wiz__title {
   font-size: var(--text-page);
   font-stretch: var(--stretch-display);
@@ -69,7 +74,6 @@
   margin: 12px 10px 4px;
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: var(--track-caps);
   color: var(--grey);
 }
 

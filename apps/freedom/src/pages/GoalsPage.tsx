@@ -5,7 +5,7 @@ import { estimate, money, percent, plural, rate } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { AnnualAmount, WhenPicker } from "../components/fields";
-import { Avatar } from "../components/Avatar";
+import { Avatar } from "@kumiren/ui/Avatar";
 import { Switch } from "@kumiren/ui/Switch";
 import { Define, DefineFigure, TierBar } from "../components/answer";
 import { CutOrderField } from "../components/CutOrderField";

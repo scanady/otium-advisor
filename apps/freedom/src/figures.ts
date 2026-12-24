@@ -540,7 +540,7 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
         kind: "policy",
         figure: `policy:${pol.id}`,
         title: `${policyLabel(pol, plan.people)} has already ended`,
-        detail: "Term cover that has run out pays nothing. Remove it, or update the end date if it was renewed.",
+        detail: "Term life insurance that has ended pays nothing. Remove it, or update the end date if it was renewed.",
         where: where("protection"),
       });
     }

@@ -1105,17 +1105,6 @@
   gap: 12px;
 }
 
-.ci-expand > summary {
-  font-size: var(--text-base);
-  font-weight: 650;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.ci-expand[open] > summary {
-  margin-bottom: 12px;
-}
-
 /* ---- Last year's spending, typed beside the everyday living amount it checks */
 
 .ci-row__extra {

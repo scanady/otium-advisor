@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Fold } from "@kumiren/ui/Fold";
 import { CharCount } from "../../components/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { AnswerRing, DefineFigure, Sentence } from "../../components/answer";
@@ -122,8 +123,7 @@ export function PlanStep({
         )}
       </section>
 
-      <details className="su-more">
-        <summary>The figures behind it</summary>
+      <Fold className="su-more" label="The figures behind it">
       {priced && <DifferentPaths plan={plan} movePlan={plan} result={r} advisor={advisor} today={today} />}
 
       <div className="su-group">
@@ -149,7 +149,7 @@ export function PlanStep({
           <p className="note">Goals, built-in costs and tax, in today's dollars, before income.</p>
       </div>
 
-      </details>
+      </Fold>
 
       <div className="su-group">
         <h3 className="su-h3">How often will you check in?</h3>

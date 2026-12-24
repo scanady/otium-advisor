@@ -22,6 +22,8 @@ export interface Option {
   label: string;
   /** What choosing this means in the household's own terms ("Work longer to keep your goals"), said before its figures. */
   lead?: string;
+  /** The option as something to do, where its label alone doesn't say what it is about ("claim Social Security with…"). */
+  asks?: string;
   detail: string;
   /** Where its figures come from, in one sentence, when the row says the rest ("The least saving that meets both bars."). */
   basis?: string;
@@ -116,6 +118,8 @@ export interface Decision {
   question: string;
   /** Why it matters, in this plan's numbers. */
   why: string;
+  /** `why` explains the question, not the answer: beside a suggestion, the suggestion's own reason is said instead. */
+  whyIsGeneral?: true;
   advisor: Advisor;
   /** Kinds of figure it rests on: unresolved checks on them hold it up. */
   needs: readonly FigureKind[];
