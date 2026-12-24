@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets.ts";
-import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, incomeInTodaysDollars, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine.ts";
+import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, incomeInTodaysDollars, incomeShare, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine.ts";
 import { newAsset, newIncome, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan.ts";
 
 const today = new Date(2026, 10, 1);
@@ -124,6 +124,25 @@ describe("project", () => {
     expect(incomeInTodaysDollars(pension, 12_000, 120, 0, 0.03)).toBeCloseTo(12_000 / Math.pow(1.03, 10), 6);
     expect(incomeInTodaysDollars(pension, 12_000, 0, 60, 0.03)).toBe(12_000);
     expect(incomeInTodaysDollars({ ...pension, indexed: true }, 12_000, 120, 0, 0.03)).toBe(12_000);
+  });
+
+  it("a pension stops when its owner dies, or drops to what the other keeps", () => {
+    const base = together(samplePlan());
+    const yearsAfter = (owner: 0 | 1 | "joint" | undefined, survivor?: number) => {
+      const people = base.people.map((p, i) => ({ ...p, lifeExpectancy: i === 0 ? 75 : 95 }));
+      const r = run({ ...base, people, income: [{ ...newIncome("pension"), id: "p", amount: 30_000, indexed: true, owner, survivor }] });
+      return r.years.at(-2)!.income;
+    };
+    const full = yearsAfter(undefined);
+    expect(full).toBeCloseTo(30_000, 0);
+    expect(yearsAfter("joint", 0.5)).toBeCloseTo(full, 6);
+    expect(yearsAfter(1)).toBeCloseTo(full, 6);
+    expect(yearsAfter(0)).toBe(0);
+    expect(yearsAfter(0, 0.5)).toBeCloseTo(full / 2, 6);
+    // Work ends with the person, whatever a file says.
+    const work = { ...newIncome("work"), owner: 0 as const, survivor: 1, end: { type: "end" as const } };
+    expect(incomeShare(work, base.people, deathMonth(base.people[0]))).toBe(0);
+    expect(incomeShare(work, base.people.slice(0, 1), deathMonth(base.people[0]))).toBe(1);
   });
 
   it("a goal grows at its kind's rate above inflation unless it sets its own", () => {

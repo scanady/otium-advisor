@@ -110,9 +110,16 @@ export type IncomeStream =
       start: When;
       /** Ignored when paid once. */
       end: Until;
+      /** Whose it is: payments stop, or drop to `survivor`, when they die. "joint", or not answered, runs while either of you lives. */
+      owner?: PersonIndex | "joint";
+      /** Share of the payments the other person keeps after the owner dies, 0 to 1; not answered counts as none. */
+      survivor?: number;
     };
 
 export type Payout = "yearly" | "once";
+
+/** Kinds of income that can go on to the other person when the one who earned it dies. */
+export const SURVIVOR_SOURCES: readonly IncomeSource[] = ["pension", "annuity"];
 
 /** Kinds of income that can come as one lump sum instead of payments. */
 export const LUMP_SUM_SOURCES: readonly IncomeSource[] = ["pension", "annuity", "other"];
@@ -1051,6 +1058,8 @@ function cleanIncome(r: Raw, n: number, people: Person[]): IncomeStream[] {
       indexed: typeof r.indexed === "boolean" ? r.indexed : info.indexed,
       start: cleanWhen(w, "start", r.start, n, info.start),
       end: cleanUntil(w, "end", r.end, n, info.end),
+      owner: r.owner === undefined || r.owner === null ? undefined : ownerOf(w, "owner", r.owner, n),
+      survivor: typeof r.survivor === "number" && Number.isFinite(r.survivor) ? Math.min(1, Math.max(0, r.survivor)) : undefined,
     },
   ];
 }
@@ -1514,7 +1523,10 @@ export function incomeLabel(i: IncomeStream, people: Person[]): string {
     const who = people[i.person]?.name?.trim();
     return who ? `${who}'s Social Security` : "Social Security";
   }
-  return INCOME_SOURCES[i.source ?? "other"].label;
+  const label = INCOME_SOURCES[i.source ?? "other"].label;
+  // With two of you, one that belongs to one says whose.
+  const whose = people.length > 1 && typeof i.owner === "number" ? people[i.owner]?.name?.trim() : "";
+  return whose ? `${whose}'s ${label.toLowerCase()}` : label;
 }
 
 export function newIncome(source: IncomeSource): Extract<IncomeStream, { kind: "other" }> {

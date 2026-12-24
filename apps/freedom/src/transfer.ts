@@ -52,6 +52,7 @@ export const COLUMNS = [
   "Loan rate",
   "Source",
   "As of",
+  "Survivor keeps",
 ] as const;
 
 type Row = Record<(typeof COLUMNS)[number], string>;
@@ -152,6 +153,8 @@ export function exportRows(plan: Plan): Row[] {
     rows.push({
       ...blankRow(),
       What: "Income",
+      Owner: i.owner === undefined ? "" : ownerText(i.owner, plan.people),
+      "Survivor keeps": i.survivor === undefined ? "" : csvRate(i.survivor),
       Type: INCOME_SOURCES[i.source].label,
       "Name (optional)": i.name,
       ...sourceCells(plan, `income:${i.id}`),
@@ -408,6 +411,11 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       from(`income:${id}`);
     } else if (what === "income") {
       const source = SOURCE_ALIASES[norm(get(r, "Type"))] ?? "other";
+      const who = get(r, "Owner") === "" ? undefined : owner(get(r, "Owner"), people, true);
+      if (who === null) return problem(`Owner "${get(r, "Owner")}" doesn't match ${people.map((p) => p.name).join(" or ")}${people.length > 1 ? " or Joint" : ""}.`);
+      const keeps = get(r, "Survivor keeps") === "" ? undefined : money(get(r, "Survivor keeps").replace("%", ""));
+      if (keeps === null || (keeps ?? 0) > 100) return problem("Survivor keeps should be a percentage, like 50%.");
+      const whose = { ...(who === undefined ? {} : { owner: who }), ...(keeps === undefined ? {} : { survivor: keeps / 100 }) };
       if (get(r, "Lump sum") !== "") {
         const lump = money(get(r, "Lump sum"));
         if (lump === null) return problem("Lump sum needs to be a number, like 250000.");
@@ -415,7 +423,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
         const paid = when(get(r, "Starts"), people, INCOME_SOURCES[source].start);
         if (!paid || paid.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
         const id = newId();
-        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: toCents(lump), indexed: INCOME_SOURCES[source].indexed, start: paid, end: { type: "end" } });
+        out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "once", amount: toCents(lump), indexed: INCOME_SOURCES[source].indexed, start: paid, end: { type: "end" }, ...whose });
         from(`income:${id}`);
         out.read++;
         return;
@@ -427,7 +435,7 @@ export function readImport(text: string, plan: Plan, today: Date): ImportPreview
       if (!start || start.type === "end") return problem(`Starts "${get(r, "Starts")}" should be freedom, a year like 2032, or a person and age like "${people[0]?.name} 65".`);
       if (!end) return problem(`Ends "${get(r, "Ends")}" should be life, a year, or a person and age.`);
       const id = newId();
-      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: yearly(monthly), indexed: INCOME_SOURCES[source].indexed, start, end });
+      out.income.push({ id, kind: "other", name: get(r, "Name (optional)"), source, payout: "yearly", amount: yearly(monthly), indexed: INCOME_SOURCES[source].indexed, start, end, ...whose });
       from(`income:${id}`);
     } else if (what === "asset") {
       const kind = ASSET_ALIASES[norm(get(r, "Type"))];

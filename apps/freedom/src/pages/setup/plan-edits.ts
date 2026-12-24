@@ -50,7 +50,8 @@ export function withoutPartner(p: Plan): Plan {
     })),
     goals: p.goals.map((g) => ({ ...g, votes: g.votes.slice(0, 1), start: demote(g.start), end: demote(g.end) })),
     income: p.income
-      .filter((s) => !(isSocialSecurity(s) && s.person === 1))
+      // What is theirs alone goes with them.
+      .filter((s) => !(isSocialSecurity(s) ? s.person === 1 : s.owner === 1))
       .map((s) => (isOther(s) ? { ...s, start: demote(s.start), end: demote(s.end) } : s)),
     policies: p.policies
       .filter((x) => x.insured !== 1)

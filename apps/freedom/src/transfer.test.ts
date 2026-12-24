@@ -96,6 +96,15 @@ describe("round trips that used to change the plan", () => {
     expect(next.income.at(-1)).toMatchObject({ start: { type: "retire", person: 0 }, end: { type: "age", person: 0, age: 70 } });
   });
 
+  it("keeps whose pension it is and what the other keeps, and reads a sheet without either", () => {
+    const plan = planWithAccounts();
+    const pensions = [{ ...newIncome("pension"), amount: 24_000, owner: 1 as const, survivor: 0.5 }, { ...newIncome("annuity"), amount: 12_000, owner: "joint" as const }, { ...newIncome("pension"), amount: 6_000 }];
+    const next = back({ ...plan, income: pensions }).income.slice(-3);
+    expect(next.map((i) => i.kind === "other" && [i.owner, i.survivor])).toEqual([[1, 0.5], ["joint", undefined], [undefined, undefined]]);
+    const wrong = readImport("What,Owner,Type,Amount per month,Survivor keeps\nIncome,Alex,Pension,1000,150%\nIncome,Nobody,Pension,1000,", plan, today);
+    expect(wrong.problems.map((p) => p.row)).toEqual([2, 3]);
+  });
+
   it("keeps names with commas, quotes and line breaks", () => {
     const plan = planWithAccounts();
     const name = 'Smith, "Joe"\nold 401(k)';
