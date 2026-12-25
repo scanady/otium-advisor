@@ -312,7 +312,7 @@ function Steps({
   const suggests = pick ? (pick.current ? "We suggest keeping what you have." : `We suggest: ${inSentence(pick.label, plan)}.`) : null;
   const says = short !== null ? `Needs are about ${estimate(short)} a year short at any date within reach. Decide shows what could change that.` : (suggests ?? reality ?? (lead?.why ? firstSentence(lead.why) : null));
   return (
-    <section className="sec ov-steps" aria-labelledby="ov-steps">
+    <section className={`sec ov-steps${inCheckin ? " ov-steps--checkin" : ""}`} aria-labelledby="ov-steps">
       <div className="sec__head">
         <h2 className="sec__title" id="ov-steps">
           Next up
@@ -459,7 +459,7 @@ export function OverviewPage(props: PageProps) {
     sliders.discard();
   };
   const review = reviewState(plan, today);
-  // A due or half-done check-in is the next step, offered once at the top; otherwise Next up sits where the agenda goes.
+  // A due or half-done check-in is the next step, offered once, in Next up.
   const checkinOn = review.state === "due" || readDraft(plan) !== null;
   const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty };
 
@@ -493,26 +493,28 @@ export function OverviewPage(props: PageProps) {
   return (
     <div className="stack ov" data-settling={settling ? "" : undefined}>
       <h1 className="sr-only" tabIndex={-1}>Overview</h1>
-      {checkinOn ? <Steps {...next} /> : <SessionPrompt plan={plan} today={today} />}
+      {!checkinOn && <SessionPrompt plan={plan} today={today} />}
       <div className="grid ov-top">
         <Destination plan={plan} basis={dirty ? draft : plan} r={r} dirty={dirty} today={today} />
-        <PlanIt
-          plan={plan}
-          base={result}
-          ages={ages}
-          setAge={setAge}
-          saving={saving}
-          setSaving={setSaving}
-          draft={draft}
-          draftResult={r}
-          dirty={dirty}
-          onDecide={decide}
-          onReset={reset}
-          openWhatIf={explore}
-          short={props.agendaReady ? (props.agenda.byId.get("freedom-date")?.view?.decision.needsShort ?? null) : null}
-        />
+        <div className="ov-side">
+          <PlanIt
+            plan={plan}
+            base={result}
+            ages={ages}
+            setAge={setAge}
+            saving={saving}
+            setSaving={setSaving}
+            draft={draft}
+            draftResult={r}
+            dirty={dirty}
+            onDecide={decide}
+            onReset={reset}
+            openWhatIf={explore}
+            short={props.agendaReady ? (props.agenda.byId.get("freedom-date")?.view?.decision.needsShort ?? null) : null}
+          />
+          <Steps {...next} />
+        </div>
       </div>
-      {!checkinOn && <Steps {...next} />}
 
       <div className="grid ov-stats">
         <section className="sec ov-stat ov-stat--egg" aria-labelledby="ov-egg">
