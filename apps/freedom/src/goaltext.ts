@@ -1,5 +1,5 @@
-import { ageLabel, money } from "@kumiren/engine/format";
-import type { Goal, Person, When } from "@kumiren/engine/plan";
+import { ageLabel, estimate, money } from "@kumiren/engine/format";
+import { mortgagePayment, type Goal, type GoalCategory, type Mortgage, type Person, type When } from "@kumiren/engine/plan";
 
 /** "freedom", "2031", "Alex stops working", "Alex is 65": a moment in a goal's life, to follow "from", "until" or "when". */
 export function whenWords(w: When, people: Person[]): string {
@@ -22,4 +22,21 @@ export function costWords(g: Goal, people: Person[]): string {
   const from = g.start.type === "freedom" ? "from freedom" : g.start.type === "year" ? `from ${g.start.year}` : `from when ${whenWords(g.start, people)}`;
   const to = g.end.type === "end" ? ", for life" : g.end.type === "freedom" ? " until freedom" : g.end.type === "year" ? ` until ${g.end.year}` : ` until ${whenWords(g.end, people)}`;
   return `${units} ${rate} ${from}${to}`;
+}
+
+/** Kinds with one home on the list, whatever the household calls it, so they aren't offered twice; trips, gifts and the like are told apart by name. */
+export const ONE_OF_A_KIND: ReadonlySet<GoalCategory> = new Set<GoalCategory>(["living", "home", "property", "giving"]);
+
+/** What a goal costs, as short as it can be said: "$90,000 a year", "$45,000 every 8 years", "$650,000 once". */
+export function costShort(g: Goal): string {
+  const total = money(g.amount * g.count);
+  if (g.frequency === "once") return `${total} once`;
+  const every = Math.max(1, Math.round(g.everyYears));
+  return every === 1 ? `${total} a year` : `${total} every ${every} years`;
+}
+
+/** What buying a home asks: the price or what goes down, the payments, then the cost of keeping it. */
+export function homeCost(price: number, mortgage: Mortgage | undefined, upkeep: number): string {
+  const buy = mortgage ? `${estimate(price * mortgage.down)} down, ${estimate(mortgagePayment(price * (1 - mortgage.down), mortgage))} a month` : `${money(price)} once`;
+  return upkeep > 0 ? `${buy}, ${money(upkeep)} a year to keep` : buy;
 }

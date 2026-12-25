@@ -137,9 +137,9 @@ export function DefineFigure({ term, plan, metric, today, onHero, children, also
 /**
  * The answer ring: how much of the core (built-in costs, needs, wants, what you leave) your plan funds. A coverage
  * figure, worked out from the planned path, so it is there before the markets are. One figure for the hero of Overview,
- * Goals and setup; the chance across the markets sits beside it as detail, never in the ring.
+ * and setup, except while needs themselves fall short, when it is needs; the chance across the markets sits beside it as detail, never in the ring.
  */
-export function AnswerRing({ plan, result, size, stroke, className, pctClass, labelClass }: { plan: Plan; result: Result; size: number; stroke: number; className: string; pctClass: string; labelClass: string }) {
+export function AnswerRing({ plan, result, size, stroke, className, pctClass, labelClass, core }: { /** Always the core, where the page compares it with a change to it. */ core?: boolean; plan: Plan; result: Result; size: number; stroke: number; className: string; pctClass: string; labelClass: string }) {
   // With no priced goal nothing is being asked of the money, so "funded" would only read as a pass.
   if (!hasPricedGoal(plan))
     return (
@@ -148,11 +148,14 @@ export function AnswerRing({ plan, result, size, stroke, className, pctClass, la
         <span className={labelClass}>add a priced goal</span>
       </Ring>
     );
-  const c = result.onPlan.coreCoverage;
+  // While needs themselves fall short, that is the answer: a share of the core could look better than a plan whose needs are met.
+  const needs = result.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1;
+  const short = !core && needs < 0.995;
+  const c = short ? needs : result.onPlan.coreCoverage;
   return (
     <Ring value={c} size={size} stroke={stroke} className={className}>
       <span className={pctClass}>{fundedPercent(c)}</span>
-      <span className={labelClass}>core funded</span>
+      <span className={labelClass}>{short ? "needs funded" : "core funded"}</span>
     </Ring>
   );
 }

@@ -24,19 +24,19 @@ describe("the price columns, in goals", () => {
   it("names what a worse market cuts by goal, and what you leave by its amount", () => {
     const leave = { amount: 1_400_000, planned: 2_000_000 };
     const cell = worseCell(metrics({ worse: market({ core: false, cuts: [item("Small trips"), { id: "@leave", name: "What you leave", funded: 0.7 }], leave }) }), obj);
-    expect(cell).toMatchObject({ text: "cuts Small trips", sub: "leave $1.40M of the $2.00M you aim to leave", tone: "short" });
+    expect(cell).toMatchObject({ text: "cuts Small trips", sub: "leave $1.40M, not the planned $2.00M", tone: "short" });
     expect(worseCell(metrics({ worse: market({ cuts: [item("Big trips")] }) }), obj)).toMatchObject({ text: "core ✓", sub: "cuts Big trips", tone: "good" });
   });
 
   it("says what you'd leave only against the aim, and only when it differs", () => {
     const aim = 2_000_000;
     const at = (amount: number) => market({ leave: { amount, planned: aim } });
-    expect(leaveClause(at(1_400_000))).toBe("leave $1.40M of the $2.00M you aim to leave");
+    expect(leaveClause(at(1_400_000))).toBe("leave $1.40M, not the planned $2.00M");
     expect(leaveClause(at(2_100_000))).toBeNull();
     expect(leaveClause(at(2_100_000), at(1_400_000))).toBe("leave the full $2.00M");
     expect(leaveClause(at(1_390_000), at(1_400_000))).toBeNull();
     expect(leaveClause(market())).toBeNull();
-    expect(cutsText(market({ cuts: [item("Small trips")], leave: { amount: 1_400_000, planned: aim } }))).toBe("cuts Small trips; leave $1.40M of the $2.00M you aim to leave");
+    expect(cutsText(market({ cuts: [item("Small trips")], leave: { amount: 1_400_000, planned: aim } }))).toBe("cuts Small trips; leave $1.40M, not the planned $2.00M");
   });
 
   it("calls needs missed in the worse market a miss only when the household asked for more than the markets give", () => {

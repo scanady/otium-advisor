@@ -14,7 +14,7 @@ describe("what a change asks of you, in one line", () => {
 
   it("adds the saving and what goes from the goals", () => {
     const less = { ...later([7.5, 7.5]), savings: { ...plan.savings, monthlyContribution: plan.savings.monthlyContribution + 3_400 }, goals: plan.goals.map((g, i) => (i < 2 ? { ...g, amount: g.amount / 2 } : g)) };
-    expect(asksOf(plan, less)).toBe(`You both work 7½ years longer, save $10,900 a month ($3,400 more) and spend less on ${plan.goals[0].name} and ${plan.goals[1].name} (about $57,000 a year less)`);
+    expect(asksOf(plan, less)).toBe(`You both work 7½ years longer, save $10,900 a month ($3,400 more) and spend less on Everyday living, as today and Tampa residence upkeep (about $57,000 a year less)`);
     expect(asksOf(plan, { ...plan, goals: plan.goals.slice(1) })).toBe(`Leave out ${plan.goals[0].name} (about $90,000 a year less)`);
   });
 

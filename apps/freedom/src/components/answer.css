@@ -107,9 +107,9 @@
 }
 
 .rests__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   gap: 14px;
 }
 
@@ -138,9 +138,7 @@
 }
 
 .rests__row b {
-  flex: none;
   color: var(--ink);
-  text-align: right;
 }
 
 /* Emphasis in a sentence on a hero card: weight, not the page's blue or green, which would vanish on the blue. */

@@ -197,7 +197,6 @@
 
 .dc-fig__value {
   color:var(--ink);
-  text-align:right;
   font-size:var(--text-base);
   font-weight: 650;
 }
@@ -210,7 +209,6 @@
 
 .dc-fig__weight {
   color:var(--grey);
-  text-align:right;
   font-size:var(--text-note);
   font-weight:600;
 }
@@ -331,13 +329,13 @@
 
 .dc-taxyears th {
   color:var(--grey);
-  text-align:right;
+  text-align:right; /* right-ok: a table of figures compared down a column */
   padding:6px 8px;
   font-weight:600;
 }
 
 .dc-taxyears td {
-  text-align:right;
+  text-align:right; /* right-ok: a table of figures compared down a column */
   color:var(--ink);
   border-top:1px solid var(--rule);
   padding:5px 8px;
@@ -481,7 +479,6 @@
 }
 
 .gd-group__h small {
-  margin-left: auto;
   font-size: var(--text-caption);
   font-weight: 500;
 }
@@ -1586,7 +1583,7 @@
 
 .gd-figrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "what value" "act act";
   align-items: start;
   gap: 10px 16px;
@@ -1621,7 +1618,6 @@
   grid-area: value;
   font-size: var(--text-lg);
   font-weight: 650;
-  text-align: right;
   color: var(--ink);
 }
 
@@ -1636,7 +1632,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 12px;
 }
 
@@ -1648,9 +1643,6 @@
   gap: 6px;
 }
 
-.gd-figrow__btns {
-  margin-left: auto;
-}
 
 /* ---- The goals, one conversation */
 
@@ -1918,9 +1910,6 @@
     grid-template-areas: "what" "value" "act";
   }
 
-  .gd-figrow__value {
-    text-align: left;
-  }
 
   .gd-figrow__btns {
     width: 100%;

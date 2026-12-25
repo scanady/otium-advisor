@@ -239,7 +239,6 @@ p + .es-note,
 .es-get__top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 12px;
   font-size: var(--text-lg);
 }
@@ -274,10 +273,6 @@ p + .es-note,
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 7rem;
   gap: 12px;
-}
-
-.es-get__things .num {
-  text-align: right;
 }
 
 .es-get__things small {
@@ -1130,7 +1125,7 @@ a.es-box:hover {
 
 .es-stage__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 12px;
   width: 100%;
@@ -1588,7 +1583,6 @@ a.es-box:hover {
 .es-place__head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 16px;
 }
 
@@ -1640,10 +1634,6 @@ a.es-box:hover {
 }
 
 .es-place__cols > :nth-child(2),
-.es-place__worth {
-  text-align: right;
-}
-
 .es-place__today {
   font-size: var(--text-note);
 }

@@ -1,0 +1,66 @@
+/* ---- The one next step: the agenda's first item, the same one Decide opens on */
+.next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+}
+
+/* The step's own height while it is worked out, so nothing below it moves. */
+.next--wait {
+  display: block;
+  min-height: 86px;
+}
+
+.next .advisor-avatar {
+  background: var(--surface);
+}
+
+.next__text {
+  display: grid;
+  gap: 2px;
+  line-height: var(--lh-snug);
+}
+
+.next__text small {
+  color: var(--grey);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.next__text b {
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.next__text span {
+  color: var(--text);
+  font-size: var(--text-note);
+  line-height: var(--lh-body);
+}
+
+.next--plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 860px) {
+  .next--wait {
+    min-height: 190px;
+  }
+
+  .next {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .next .btn {
+    grid-column: 1 / -1;
+  }
+
+  .next--plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

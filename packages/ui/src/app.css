@@ -465,8 +465,7 @@
 .sec__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  align-items: baseline;
   gap: 6px 20px;
   margin-bottom: 16px;
 }
@@ -510,7 +509,7 @@
 
 .stmt__row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: baseline;
   column-gap: 16px;
   padding: 11px 0 10px;
@@ -539,7 +538,6 @@
   font-weight: 600;
   letter-spacing: var(--track-title);
   color: var(--ink);
-  text-align: right;
   white-space: nowrap;
 }
 
@@ -604,7 +602,7 @@
 
 .table .num,
 .table .r {
-  text-align: right;
+  text-align: right; /* right-ok: a table of figures compared down a column */
 }
 
 /* ------------------------------------------------------------ outcome chips */
@@ -850,7 +848,7 @@
 
 .bchart__ages b {
   max-width: 100%;
-  text-align: right;
+  text-align: right; /* right-ok: the last age ends where the chart does */
 }
 
 .bchart__ages div {
@@ -1132,16 +1130,15 @@ details > summary::-webkit-details-marker {
 }
 
 .fold > summary > span {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
 .fold > summary > small {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   color: var(--grey);
   font-size: var(--text-note);
   font-weight: 400;
-  text-align: right;
 }
 
 .fold > summary:hover > span {
@@ -1152,6 +1149,7 @@ details > summary::-webkit-details-marker {
 /* The same turning chevron on everything that opens in place, so a press is never a guess. */
 .fold > summary > svg {
   flex: none;
+  margin-left: auto;
   color: var(--grey);
   transition: transform 160ms var(--ease);
 }
@@ -1189,9 +1187,9 @@ details > summary::-webkit-details-marker {
 
 .item__head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 2px 20px;
   width: 100%;
   min-height: 56px;
   padding: 8px 0;
@@ -1202,6 +1200,11 @@ details > summary::-webkit-details-marker {
   line-height: var(--lh-snug);
   text-align: left;
   cursor: pointer;
+}
+
+/* The arrow keeps its place at the end, whether or not the row has a value. */
+.item__head > svg {
+  grid-column: 3;
 }
 
 .item__head svg {
@@ -1242,13 +1245,30 @@ details > summary::-webkit-details-marker {
 }
 
 .item__value {
-  justify-items: end;
+  grid-column: 2;
   color: var(--ink);
 }
 
 .item__value small {
   color: var(--grey);
   font-size: var(--text-caption);
+}
+
+/* On a phone what a thing is worth reads on, under its name. */
+@media (max-width: 760px) {
+  .item__head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .item__value {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .item__head > svg {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
 }
 
 .item__body {

@@ -3,7 +3,7 @@ import { chancePercent } from "@kumiren/engine/format";
 import { ADVISOR_ORDER } from "../guidance";
 import { planHasRoomToSpare } from "../narrative";
 import { alignment } from "../votes";
-import { hasPricedGoal, type Plan } from "@kumiren/engine/plan";
+import { listedGoals, hasPricedGoal, type Plan } from "@kumiren/engine/plan";
 import type { Urgency } from "../decisions";
 import { URGENCY_LABEL, type Agenda, type AgendaItem } from "./agenda";
 
@@ -59,8 +59,9 @@ function strengthOf(who: Advisor, plan: Plan, r: Result): string | null {
       return plan.policies.length > 0 ? `${plan.policies.length === 1 ? "A policy is" : `${plan.policies.length} policies are`} in the plan, so the early-death check counts it.` : null;
     case "you": {
       if (plan.people.length < 2) return null;
-      const agreed = plan.goals.filter((g) => alignment(g, true) === "agree").length;
-      return plan.goals.length > 0 && agreed / plan.goals.length >= 0.75 ? `You agree on ${agreed} of ${plan.goals.length} goals.` : null;
+      const goals = listedGoals(plan);
+      const agreed = goals.filter((g) => alignment(g, true) === "agree").length;
+      return goals.length > 0 && agreed / goals.length >= 0.75 ? `You agree on ${agreed} of ${goals.length} goals.` : null;
     }
   }
 }

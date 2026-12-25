@@ -1,7 +1,7 @@
 import { removeGoal } from "@kumiren/engine/assets";
 import { fundedPercent } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
-import { PRIORITY_LABEL, type Priority, type Vote } from "@kumiren/engine/plan";
+import { listedGoals, withPriority, PRIORITY_LABEL, type Priority, type Vote } from "@kumiren/engine/plan";
 import { r2, PRIORITY_RANK } from "./helpers";
 import { meetsBars } from "./answer";
 import { barsText, standingText } from "./objective";
@@ -15,7 +15,7 @@ function decide(ctx: DecisionContext): Decision[] {
 
   const names = plan.people.map((p, i) => nameOf(p, i));
   if (couple) {
-    for (const g of plan.goals) {
+    for (const g of listedGoals(plan)) {
       const [a, b] = g.votes;
       if (!a || !b || a === b) continue;
       const votes = [a, b] as Vote[];
@@ -24,7 +24,7 @@ function decide(ctx: DecisionContext): Decision[] {
         id: p,
         label: PRIORITY_LABEL[p],
         detail: votes.map((v, k) => (v === p ? names[k] : null)).filter(Boolean).join(" and ") + (votes.includes(p) ? "'s view" : "Neither of you said this"),
-        apply: (q) => ({ ...q, goals: q.goals.map((x) => (x.id === g.id ? { ...x, priority: p, votes: x.votes.map(() => p) } : x)) }),
+        apply: (q) => withPriority({ ...q, goals: q.goals.map((x) => (x.id === g.id ? { ...x, votes: x.votes.map(() => p) } : x)) }, g.id, p),
         current: g.priority === p,
       }));
       options.push({ id: "skip", label: "Leave it out", detail: votes.includes("skip") ? `${names[votes.indexOf("skip")]}'s view` : "Neither of you said this", apply: (q) => removeGoal(q, g.id) });

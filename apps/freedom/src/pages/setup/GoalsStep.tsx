@@ -8,7 +8,7 @@ import { estimate } from "@kumiren/engine/format";
 import { Avatar } from "@kumiren/ui/Avatar";
 import { goalsCost, takeHomePay } from "./plan-edits";
 import { realityLine } from "../../decisions/helpers";
-import { GOAL_TEMPLATES, newId, PRIORITIES, PRIORITY_LABEL, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "@kumiren/engine/plan";
+import { listedGoals, purchaseOf, withPriority, GOAL_TEMPLATES, newId, PRIORITIES, PRIORITY_LABEL, type Goal, type GoalTemplate, type Person, type Plan, type Priority, type Vote } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, votesDiffer } from "../../votes";
 import type { UpdatePlan } from "../types";
@@ -116,22 +116,21 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
     update((p) => addFromTemplate(p, other, id));
   };
 
-  const setPriority = (g: Goal, priority: Priority) => patch(g.id, { priority, votes: people.map(() => priority) });
+  const setPriority = (g: Goal, priority: Priority) => update((p) => withPriority({ ...p, goals: p.goals.map((x) => (x.id === g.id ? { ...x, votes: p.people.map(() => priority) } : x)) }, g.id, priority));
   const setVote = (id: string, person: number, vote: Vote) =>
-    update((p) => ({
-      ...p,
-      goals: p.goals.map((g) => {
-        if (g.id !== id) return g;
-        const votes = p.people.map((_, i) => (i === person ? vote : (g.votes[i] ?? null)));
-        return { ...g, votes, priority: agreedPriority(votes, g.priority) };
-      }),
-    }));
+    update((p) => {
+      const g = p.goals.find((x) => x.id === id);
+      if (!g) return p;
+      const votes = p.people.map((_, i) => (i === person ? vote : (g.votes[i] ?? null)));
+      return withPriority({ ...p, goals: p.goals.map((x) => (x.id === id ? { ...x, votes } : x)) }, id, agreedPriority(votes, g.priority));
+    });
 
   const names: [string, string] = [people[0] ? nameOf(people[0], 0) : "One of you", people[1] ? nameOf(people[1], 1) : "the other"];
   /** Who has said how much every goal matters. */
-  const said = people.map((_, i) => plan.goals.length > 0 && plan.goals.every((g) => g.votes[i] != null));
+  const listed = listedGoals(plan);
+  const said = people.map((_, i) => listed.length > 0 && listed.every((g) => g.votes[i] != null));
   const allSaid = paired && said.every(Boolean);
-  const differing = paired ? plan.goals.filter(votesDiffer).length : 0;
+  const differing = paired ? listed.filter(votesDiffer).length : 0;
   const filtering = onlyDiffer && differing > 0 && person === null;
   const priced = plan.goals.some((g) => g.amount > 0);
   const cost = goalsCost(plan.goals);
@@ -140,7 +139,7 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
   /** Take-home pay is a fair first guess at a normal year's living, so Everyday living never starts as a sum to work out. */
   const livingGuess = takeHomePay(people);
   /** Chosen shapes in the order they are offered, then the household's own goals. */
-  const rows = [...templates.flatMap((t) => byTemplate.get(t.label) ?? []), ...plan.goals.filter((g) => !byGoal.has(g.id))];
+  const rows = [...templates.flatMap((t) => byTemplate.get(t.label) ?? []), ...plan.goals.filter((g) => !byGoal.has(g.id))].filter((g) => person === null || !purchaseOf(plan, g));
 
   return (
     <>
@@ -200,10 +199,11 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
             </div>
           )}
           <ul className="su-goals">
-            {rows.filter((g) => !filtering || votesDiffer(g)).map((g) => (
+            {rows.filter((g) => !filtering || (votesDiffer(g) && !purchaseOf(plan, g))).map((g) => (
               <GoalItem
                 key={g.id}
                 goal={g}
+                part={purchaseOf(plan, g) !== undefined}
                 tpl={byGoal.get(g.id)}
                 suggest={byGoal.get(g.id)?.goal.name === "Everyday living" ? livingGuess : 0}
                 people={people}
@@ -246,6 +246,8 @@ export function GoalsStep({ plan, update }: { plan: Plan; update: UpdatePlan }) 
 
 interface GoalItemProps {
   goal: Goal;
+  /** It comes with a home they mean to buy, so it matters as much as the home does. */
+  part: boolean;
   tpl: GoalTemplate | undefined;
   /** A yearly amount to offer while the cost is empty; 0 when there is none to offer. */
   suggest: number;
@@ -262,7 +264,7 @@ interface GoalItemProps {
 }
 
 /** One line per goal with its cost field; the rest (how many, how often, when) opens underneath on request. */
-function GoalItem({ goal: g, tpl, suggest, people, person, onVote, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
+function GoalItem({ goal: g, part, tpl, suggest, people, person, onVote, open, autoFocus, onToggle, onPatch, onPriority, onRemove }: GoalItemProps) {
   const costRef = useRef<HTMLSpanElement>(null);
   const Icon = (tpl && TEMPLATE_ICON[tpl.label]) || Sparkles;
   const recurring = g.frequency === "recurring";
@@ -270,7 +272,7 @@ function GoalItem({ goal: g, tpl, suggest, people, person, onVote, open, autoFoc
   const label = g.name.trim() ? shown : "this goal";
   const editorId = `su-edit-${g.id}`;
   /** The answers they could settle on: only what one of them said. */
-  const differ = people.length > 1 && votesDiffer(g);
+  const differ = !part && people.length > 1 && votesDiffer(g);
   const agree = differ ? PRIORITIES.filter((p) => g.votes.includes(p)) : [];
   // One person's answers: the goal and the one question. That the other sees it differently waits for Together, so neither is steered.
   if (person !== null)
@@ -313,6 +315,8 @@ function GoalItem({ goal: g, tpl, suggest, people, person, onVote, open, autoFoc
         </span>
         {differ ? (
           <span className="tag tag--now su-goal__open">Not agreed yet: counts as a {PRIORITY_LABEL[g.priority].toLowerCase()}</span>
+        ) : part ? (
+          <span className="note">Part of buying the home</span>
         ) : (
           <Segmented label={`${label}: how much does it matter`} size="sm" value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
         )}

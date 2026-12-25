@@ -64,6 +64,12 @@ export function buildFlow(plan: Plan, r: Result): Flow {
   const order = payOrder(plan);
   const layer = new Map(r.onPlan.layers.map((l) => [l.layer, l.funded]));
   const planState = (u: UseId) => (u === "cushion" ? undefined : stateOf(layer.get(u === "base" || u === "need" ? "needs" : u) ?? 1));
+  // One home left out of a kind the plan otherwise pays for is said of the home, not of the kind.
+  const paid = new Map(r.onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
+  const itemState = (id: string, tier: Tier) => {
+    const f = tier === "want" || tier === "wish" ? (paid.get(id) ?? paid.get(plan.assets.find((a) => `loan-${a.id}` === id)?.purchaseGoal ?? "")) : undefined;
+    return f === undefined ? planState(tier) : stateOf(f);
+  };
   const t = r.timeline;
   const req = r.requirement;
   const scale = plan.legacy.mode === "preserve" && req.spendingPV > 0 ? req.nestEgg / req.spendingPV : 1;
@@ -139,7 +145,7 @@ export function buildFlow(plan: Plan, r: Result): Flow {
     const v = itemValue(c);
     if (v <= 1) continue;
     const tier = c.group as Tier;
-    nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]), state: planState(tier) });
+    nodes.push({ id: `i-${c.id}`, label: c.label, value: v, col: 2, kind: tier, funded: 1 - shortTo[tier] / Math.max(1, useValue[tier]), state: itemState(c.id, tier) });
     links.push({ source: `u-${tier}`, target: `i-${c.id}`, value: v, kind: tier });
   }
   return { nodes, links, total: Math.max(usesTotal, have), shortfall, roomy, income: income + assets, projected };

@@ -6,18 +6,22 @@ import { realityLine } from "../decisions/helpers";
 import { isoDay } from "../figures";
 import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
+import { Fold } from "@kumiren/ui/Fold";
+import { usePhone } from "../components/PhoneFold";
 import { AdvisorAvatar } from "@kumiren/ui/Avatar";
+import { NextStep, NextStepWait } from "../components/NextStep";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "@kumiren/engine";
 import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded } from "@kumiren/engine/format";
 import { initial, nameOf, youAll } from "@kumiren/engine/people";
-import { assumptionsName, changeSegments, DEFINITIONS, marketsLine, onPlanSegments } from "../narrative";
+import { assumptionsName, changeSegments, DEFINITIONS, marketsLine, onPlanSegments, planHasRoomToSpare } from "../narrative";
 import { confirmedSaving, confirmSaving, hasPricedGoal, isBlankPlan, unconfirmedSaving, type Plan } from "@kumiren/engine/plan";
 import { lastReview, reviewState } from "../review";
 import type { PageProps } from "./types";
 import { patchDraft, readDraft } from "./decide/checkin/draft";
 import { CHECKIN_SUMMARY } from "./decide/checkin/items";
+import { inSentence } from "../decide/inSentence";
 import { decideAt, hrefTo } from "../routes";
 import { useDraft } from "../drafts";
 import { useDrivers } from "../useDrivers";
@@ -51,7 +55,7 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
         <div className="ov-hero__text">
           <p className="sky__kind">{dirty ? "Your destination, with your changes" : "Your destination"}</p>
           <h2 id="ov-hero-title" className="sky__title sky__title--short">
-            {away > 0 ? `Freedom in ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[first]))}`}
+            {away > 0 ? `${priced && r.onPlan.coreCoverage < 0.995 ? "Aiming for" : "Freedom in"} ${monthLabelLong(t.freedom)}` : `Freedom since ${monthLabelLong(retireMonth(plan.people[first]))}`}
           </h2>
           <p className="ov-hero__sub">{away > 0 ? setBy : `${ages} today`}</p>
           {priced ? (
@@ -71,7 +75,7 @@ function Destination({ plan, basis, r, dirty, today }: { plan: Plan; basis: Plan
           )}
           {priced && (
             <p className="ov-hero__risk" data-markets>
-              {marketsLine(r)}{" "}
+              {marketsLine(r, basis)}{" "}
               <a className="ov-hero__link" href={hrefTo("years", "markets")}>
                 If things go differently
               </a>
@@ -110,7 +114,10 @@ function PlanIt({
   onDecide,
   onReset,
   openWhatIf,
+  short,
 }: {
+  /** What needs lack a year at any date or saving within reach: moving either can't be the way out. */
+  short: number | null;
   plan: Plan;
   base: Result;
   ages: number[];
@@ -126,6 +133,11 @@ function PlanIt({
 }) {
   // A date already passed can't be moved, and with everyone stopped there is no saving to change.
   const now = base.timeline.start;
+  const phone = usePhone();
+  // A saving beyond what take-home pay could add is no target.
+  const pay = plan.people.reduce((n, p) => n + (retireMonth(p) > now ? p.workIncome : 0), 0) / 12;
+  const target = draftResult.requiredMonthly ?? base.requiredMonthly;
+  const beyondPay = target !== null && pay > 0 && target - plan.savings.monthlyContribution > pay;
   const working = plan.people.map((person, i) => ({ person, i })).filter(({ person }) => retireMonth(person) > now);
   if (working.length === 0) {
     // What is still open: spending always, Social Security only while someone has yet to claim, and what you leave.
@@ -163,19 +175,35 @@ function PlanIt({
       </section>
     );
   }
-  return (
-    <section className="sec ov-plan" aria-labelledby="ov-plan-title">
-      <div className="sec__head">
+  if (short !== null && !dirty) {
+    return (
+      <section className="sec ov-plan" aria-labelledby="ov-plan-title">
         <h2 className="sec__title" id="ov-plan-title">
-          Try a different date or saving
+          What could change this
         </h2>
-        {dirty && (
-          <button type="button" className="link" onClick={onReset}>
-            Reset
-          </button>
-        )}
-      </div>
-
+        <p className="comment">No date or saving within reach pays for your needs. They would have to come to about {estimate(short)} a year less, or that much more would have to come in.</p>
+        <ul className="ov-ways">
+          <li>
+            <a className="link" href={hrefTo("goals", "goals")}>
+              What your needs cost
+            </a>
+          </li>
+          <li>
+            <a className="link" href="#/money/income">
+              What else could come in
+            </a>
+          </li>
+        </ul>
+      </section>
+    );
+  }
+  const body = (
+    <>
+      {phone && dirty && (
+        <button type="button" className="link" onClick={onReset}>
+          Reset
+        </button>
+      )}
       {working.map(({ person, i }) => (
         <div key={i} className="ov-plan__control">
           <div className="ov-plan__label">
@@ -198,7 +226,7 @@ function PlanIt({
         <div className="ov-plan__label">
           <span>Saving a month</span>
           {base.requiredMonthly !== null && (
-            <span className="muted">{(draftResult.requiredMonthly ?? base.requiredMonthly) > 0 ? `funded in full at ${savingNeeded(draftResult.requiredMonthly ?? base.requiredMonthly)}` : "no saving needed"}</span>
+            <span className="muted">{(target ?? 0) <= 0 ? "no saving needed" : beyondPay ? "saving alone won't close this" : `funded in full at ${savingNeeded(target!)}`}</span>
           )}
         </div>
         <Slider label="Saving a month" value={saving} min={0} max={Math.max(40_000, Math.ceil((base.requiredMonthly ?? 0) / 5000) * 5000)} step={250} mark={plan.savings.monthlyContribution} onChange={setSaving} format={money} />
@@ -222,6 +250,30 @@ function PlanIt({
           <p className="muted">Drag a slider to see what it does; nothing changes until {youAll(plan.people)} agree in Decide.</p>
         )}
       </div>
+    </>
+  );
+  if (phone)
+    return (
+      <section className="sec ov-plan" aria-label="Try a different date or saving">
+        <Fold label="Try a different date or saving" note={`${monthLabel(base.timeline.freedom)} · ${money(plan.savings.monthlyContribution)} a month`} open={dirty}>
+          <div className="ov-plan__body">{body}</div>
+        </Fold>
+      </section>
+    );
+  return (
+    <section className="sec ov-plan" aria-labelledby="ov-plan-title">
+      <div className="sec__head">
+        <h2 className="sec__title" id="ov-plan-title">
+          Try a different date or saving
+        </h2>
+        {dirty && (
+          <button type="button" className="link" onClick={onReset}>
+            Reset
+          </button>
+        )}
+      </div>
+
+      {body}
     </section>
   );
 }
@@ -254,32 +306,35 @@ function Steps({
   const inCheckin = !!lead?.checkin;
   /** Goals against pay: the plainest reason the date doesn't work yet, so it is the one given. */
   const reality = lead?.id === "freedom-date" ? realityLine(plan) : null;
+  // When no date is enough, the step is the cost of needs, not a date. Otherwise what we suggest, not the gap again.
+  const short = lead?.view?.decision.needsShort ?? null;
+  const pick = lead?.view?.advice.recommended ? lead.view.decision.options.find((o) => o.id === lead.view!.advice.recommended) : undefined;
+  const suggests = pick ? (pick.current ? "We suggest keeping what you have." : `We suggest: ${inSentence(pick.label, plan)}.`) : null;
+  const says = short !== null ? `Needs are about ${estimate(short)} a year short at any date within reach. Decide shows what could change that.` : (suggests ?? reality ?? (lead?.why ? firstSentence(lead.why) : null));
   return (
     <section className="sec ov-steps" aria-labelledby="ov-steps">
       <div className="sec__head">
         <h2 className="sec__title" id="ov-steps">
           Next up
         </h2>
-        <a className="link" href={hrefTo("decide")}>
-          {ready ? `All ${agenda.count}` : "See all"}
-        </a>
+        {(!ready || agenda.count > 1) && (
+          <a className="link" href={hrefTo("decide")}>
+            {ready ? `All ${agenda.count}` : "See all"}
+          </a>
+        )}
       </div>
       {!ready ? (
-        <p className="note" role="status">
-          Working out what to look at first…
-        </p>
+        <NextStepWait>Working out what to look at first…</NextStepWait>
       ) : lead ? (
-        <div className="ov-next">
-          <AdvisorAvatar who={lead.advisor} size={34} />
-          <div className="ov-next__text">
-            <small>{inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}</small>
-            <b>{lead.title}</b>
-            {inCheckin && done === 0 ? <span>{CHECKIN_SUMMARY}</span> : (reality ?? lead.why) && <span>{reality ?? firstSentence(lead.why!)}</span>}
-          </div>
-          <a className={primary ? "btn" : "btn btn--line"} href={hrefTo("decide", decideAt.item(lead.id))}>
-            {inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
-          </a>
-        </div>
+        <NextStep
+          who={<AdvisorAvatar who={lead.advisor} size={34} />}
+          kicker={inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}
+          title={short !== null ? "Bring the cost of freedom down" : lead.checks?.length === 1 && lead.checks[0].severity === "fix" ? lead.checks[0].title : lead.title}
+          says={inCheckin && done === 0 ? CHECKIN_SUMMARY : says}
+          href={hrefTo("decide", decideAt.item(lead.id))}
+          cta={inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
+          quiet={!primary}
+        />
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}
@@ -342,8 +397,8 @@ function SessionPrompt({ plan, today }: { plan: Plan; today: Date }) {
         <p>{copy.body}</p>
       </div>
       <a
-        // Setting up is the page's one call to action; checking in early is only an option, so it stays quiet.
-        className={s.state === "setup" ? "btn" : "btn btn--line"}
+        // The next step below is the page's one call to action: setting up or checking in early stays quiet beside it.
+        className="btn btn--line"
         href={copy.href}
         // Checking in early is the same as one being due: its steps appear on the agenda.
         onClick={s.state === "soon" ? () => patchDraft(plan, () => ({})) : undefined}
@@ -406,7 +461,7 @@ export function OverviewPage(props: PageProps) {
   const review = reviewState(plan, today);
   // A due or half-done check-in is the next step, offered once at the top; otherwise Next up sits where the agenda goes.
   const checkinOn = review.state === "due" || readDraft(plan) !== null;
-  const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty && !(review.state === "setup" && !plan.synthetic) };
+  const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty };
 
   const priced = hasPricedGoal(plan);
   // Freedom already begun: the nest egg is what there is now.
@@ -454,6 +509,7 @@ export function OverviewPage(props: PageProps) {
           onDecide={decide}
           onReset={reset}
           openWhatIf={explore}
+          short={props.agendaReady ? (props.agenda.byId.get("freedom-date")?.view?.decision.needsShort ?? null) : null}
         />
       </div>
       {!checkinOn && <Steps {...next} />}
@@ -472,8 +528,9 @@ export function OverviewPage(props: PageProps) {
             <>
               <p className="ov-stat__big">
                 {estimate(r.projectedAtFreedom)}
-                <small> of {estimate(r.requirement.nestEgg)} needed after income</small>
+                <small>{r.projectedAtFreedom >= r.requirement.nestEgg ? ", against" : " of the"} {estimate(r.requirement.nestEgg)} needed on top of other income</small>
               </p>
+              {planHasRoomToSpare(r) && <p className="ov-stat__sub">About {estimate(r.projectedAtFreedom - r.requirement.nestEgg)} to spare.</p>}
               <TierBar result={r} compact />
             </>
           ) : (

@@ -1,5 +1,5 @@
 import { chancePercent, estimate, fundedPercent } from "@kumiren/engine/format";
-import type { DecisionMetrics, MarketFunds, MetricItem, Objective } from "@kumiren/engine/plan";
+import { goalInSentence, type DecisionMetrics, type MarketFunds, type MetricItem, type Objective } from "@kumiren/engine/plan";
 
 /*
  * What the household asks of an option, as two bars (PRODUCT.md, "The freedom answer"):
@@ -25,7 +25,7 @@ export const BETTER = "a better market";
 const LEAVE = "@leave";
 
 /** A goal, or what you leave, as a name inside a sentence. */
-export const itemName = (i: MetricItem) => (i.id === LEAVE ? "what you leave" : i.name.trim() || "an unnamed goal");
+export const itemName = (i: MetricItem) => (i.id === LEAVE ? "what you leave" : goalInSentence(i.name));
 
 /** "Small trips", "Small trips and Car", "Small trips, Car and 2 more". */
 export function listNames(items: MetricItem[], show = 2): string {
@@ -36,7 +36,7 @@ export function listNames(items: MetricItem[], show = 2): string {
 }
 
 /**
- * What you'd leave in a market, always against the aim (what you set out to leave): "leave $1.4M of the $2M you aim to leave".
+ * What you'd leave in a market, always against the aim (what you set out to leave): "leave $1.4M, not the planned $2M".
  * Meeting the aim says nothing, unless `other` (the market it is set beside) falls short: then "leave the full $2M".
  * Two markets that end within 2% of the aim of each other say nothing. Null when there is nothing to say.
  */
@@ -46,13 +46,13 @@ export function leaveClause(f: MarketFunds, other?: MarketFunds): string | null 
   const met = (x: MarketFunds) => !x.leave || x.leave.amount >= aim * 0.995;
   if (met(f)) return other && !met(other) ? `leave the full ${estimate(aim)}` : null;
   if (other?.leave && Math.abs(f.leave.amount - other.leave.amount) <= 0.02 * aim) return null;
-  return `leave ${estimate(Math.max(0, f.leave.amount))} of the ${estimate(aim)} you aim to leave`;
+  return `leave ${estimate(Math.max(0, f.leave.amount))}, not the planned ${estimate(aim)}`;
 }
 
 /** The goals a market cuts, by name; what you leave is said by its amount against the aim (`leaveClause`). */
 const goalCuts = (f: MarketFunds) => f.cuts.filter((x) => x.id !== LEAVE);
 
-/** What a market cuts, in a sentence: "cuts Small trips and Car; leave $1.4M of the $2M you aim to leave", or "cuts nothing". `other` is the market it is set beside. */
+/** What a market cuts, in a sentence: "cuts Small trips and Car; leave $1.4M, not the planned $2M", or "cuts nothing". `other` is the market it is set beside. */
 export function cutsText(f: MarketFunds, other?: MarketFunds): string {
   const goals = goalCuts(f);
   const parts = [goals.length ? `cuts ${listNames(goals)}` : "", leaveClause(f, other) ?? ""].filter(Boolean);

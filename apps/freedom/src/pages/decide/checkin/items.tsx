@@ -6,7 +6,7 @@ import { matchingPreset } from "../../../presets";
 import { checkinChanges, completeReview, lastReview, reviewState, snapshotOf } from "../../../review";
 import { useProjection } from "../../../useProjection";
 import { alignment } from "../../../votes";
-import type { Plan } from "@kumiren/engine/plan";
+import { listedGoals, type Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../../types";
 import { clearDraft, markDone, patchDraft, readDraft, useDraft, ensureDraft, loadDraft, type Draft, type LifeState } from "./draft";
 import { AssumptionsStep } from "./AssumptionsStep";
@@ -182,7 +182,7 @@ export function checkinItems(plan: Plan, today: Date): CheckinItem[] {
   const spend = spendingAdjusted(before, plan);
   const goalsN = goalChanges(before, plan);
   const assumpN = assumptionChanges(before, plan);
-  const differ = plan.people.length > 1 ? plan.goals.filter((g) => alignment(g, true) === "differ").length : 0;
+  const differ = plan.people.length > 1 ? listedGoals(plan).filter((g) => alignment(g, true) === "differ").length : 0;
   const changes = (n: number) => `${n} ${plural(n, "change", "changes")} so far`;
 
   const balances = !h

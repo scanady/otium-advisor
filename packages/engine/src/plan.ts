@@ -363,6 +363,40 @@ export interface Loan {
   monthlyPayment: number;
 }
 
+/** How a home bought later is paid for when not in cash: part down, the rest borrowed at purchase and repaid in even monthly payments. */
+export interface Mortgage {
+  /** Share of the price paid up front, 0 to 1. */
+  down: number;
+  /** Yearly interest rate. */
+  rate: number;
+  years: number;
+}
+
+/** Where a mortgage starts until someone says otherwise: a fifth down over 30 years, at a rate to check on the day. */
+export const DEFAULT_MORTGAGE: Mortgage = { down: 0.2, rate: 0.065, years: 30 };
+
+/** The even monthly payment that repays `borrowed` with interest. */
+export function mortgagePayment(borrowed: number, { rate, years }: Mortgage): number {
+  const n = Math.max(1, Math.round(years * 12));
+  const r = rate / 12;
+  return r === 0 ? borrowed / n : (borrowed * r) / (1 - Math.pow(1 + r, -n));
+}
+
+/** The goal that buys what this one belongs to: a second home's upkeep is part of buying it. Undefined for the purchase itself, and for what you own today. */
+export function purchaseOf(plan: Pick<Plan, "goals" | "assets">, g: Goal): Goal | undefined {
+  if (!g.asset) return undefined;
+  const id = plan.assets.find((a) => a.id === g.asset)?.purchaseGoal;
+  return id && id !== g.id ? plan.goals.find((x) => x.id === id) : undefined;
+}
+
+/** The goals a household weighs: every one but what comes with a home they mean to buy, which is part of buying it. */
+export const listedGoals = (plan: Pick<Plan, "goals" | "assets">): Goal[] => plan.goals.filter((g) => !purchaseOf(plan, g));
+
+/** The plan with a goal's priority set; a home's upkeep always has the priority of the home. */
+export function withPriority(plan: Plan, id: string, priority: Priority): Plan {
+  return { ...plan, goals: plan.goals.map((g) => (g.id === id || purchaseOf(plan, g)?.id === id ? { ...g, priority } : g)) };
+}
+
 export interface Asset {
   id: string;
   /** Your own name; empty means named from kind and owner (see assetLabel). */
@@ -384,6 +418,8 @@ export interface Asset {
   income: number;
   /** The one-time goal that buys it later; null when you own it today. */
   purchaseGoal: string | null;
+  /** Bought later: how it is paid for; absent when in cash. */
+  mortgage?: Mortgage;
   /** When you plan to sell; null to keep it. */
   sale: { when: When } | null;
   /** The asset this one replaces, when it was bought with what a downsize freed up. */
@@ -985,6 +1021,10 @@ function cleanAsset(r: Raw, n: number, homeState: string | null): Asset {
     depreciated: num(w, r, "depreciated", 0),
     depreciation: num(w, r, "depreciation", 0),
     borrow: borrow as Borrowing | null,
+    mortgage:
+      purchaseGoal && isRaw(r.mortgage)
+        ? { down: num(w, r.mortgage, "down", DEFAULT_MORTGAGE.down, [0, 1]), rate: num(w, r.mortgage, "rate", DEFAULT_MORTGAGE.rate, RATES), years: num(w, r.mortgage, "years", DEFAULT_MORTGAGE.years, [1, 40]) }
+        : undefined,
   };
 }
 
@@ -1303,13 +1343,14 @@ function buildPlan(input: unknown): Plan {
   );
   const legacy: Raw = isRaw(saved.legacy) ? saved.legacy : {};
   const homeState = tax.homeSaid ? (tax.homes[0]?.state ?? "") : null;
+  const assets = uniqueIds(migrated.assets.map((a) => cleanAsset(a, n, homeState)), (a) => `Asset "${a.name || a.kind}"`);
   return {
     ...saved,
     version: 3,
     synthetic: saved.synthetic === true,
     people,
     savings: cleanSavings(saved.savings, n),
-    assets: uniqueIds(migrated.assets.map((a) => cleanAsset(a, n, homeState)), (a) => `Asset "${a.name || a.kind}"`),
+    assets,
     policies: uniqueIds(rawList(saved.policies, "Policies").flatMap((p) => cleanPolicy(p, n)), (p) => `Policy "${p.name || p.kind}"`),
     assumptions: cleanAssumptions(saved.assumptions),
     legacy: {
@@ -1318,7 +1359,7 @@ function buildPlan(input: unknown): Plan {
       target: num("What you leave", legacy, "target", 0),
       countAssets: typeof legacy.countAssets === "boolean" ? legacy.countAssets : true,
     },
-    goals: migrated.goals,
+    goals: migrated.goals.map((g) => ({ ...g, priority: (purchaseOf({ goals: migrated.goals, assets }, g) ?? g).priority })),
     baseline: cleanBaseline(saved.baseline),
     income: uniqueIds(rawIncome.flatMap((i) => cleanIncome(i, n, people)), (i) => `Income "${i.name || i.id}"`),
     setupDone: saved.setupDone === true,
@@ -1519,6 +1560,9 @@ export function blankPlan(today: Date): Plan {
   };
 }
 
+/** A goal inside a sentence, where its commas would read as more goals: "NC retreat: tax, insurance, upkeep" is "NC retreat upkeep". */
+export const goalInSentence = (name: string): string => name.trim().replace(/:\s*tax, insurance,?(?: and)? upkeep$/i, " upkeep") || "an unnamed goal";
+
 /** What to call an income stream: your own name, or who and what it is. */
 export function incomeLabel(i: IncomeStream, people: Person[]): string {
   if (i.name.trim()) return i.name.trim();
@@ -1561,11 +1605,17 @@ export function newAsset(kind: AssetKind): Asset {
   };
 }
 
+/** What a goal is called: one that buys a home goes by the home's name. */
+export function goalLabel(g: Goal, plan: Pick<Plan, "goals" | "assets" | "people">): string {
+  const home = plan.assets.find((a) => a.purchaseGoal === g.id);
+  return home ? assetLabel(home, plan) : g.name.trim();
+}
+
 /** What to call an asset: your own name, the goal that buys it, or whose and what it is. */
 export function assetLabel(a: Asset, plan: Pick<Plan, "goals" | "people">): string {
   if (a.name.trim()) return a.name.trim();
   const purchase = a.purchaseGoal ? plan.goals.find((g) => g.id === a.purchaseGoal) : undefined;
-  if (purchase?.name.trim()) return purchase.name.trim().replace(/\s+purchase$/i, "");
+  if (purchase?.name.trim()) return purchase.name.trim().replace(/ purchase$/i, "").trimEnd();
   const kind = ASSET_KINDS[a.kind].label;
   const owner = a.owner === "joint" ? undefined : plan.people[a.owner]?.name?.trim();
   return owner && plan.people.length > 1 ? `${owner}'s ${kind.toLowerCase()}` : kind;

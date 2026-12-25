@@ -409,17 +409,13 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     const cuts = w.cuts.filter((x) => x.id !== "@leave");
     const leave = leaveClause(w);
     return [
-      asks && `${asks}${later ? `. ${later.replace(/ (?=[A-Z][a-z]{2} \d{4})/g, " stops in ")}` : ""}.`,
+      asks && `${asks}${later ? `; ${later.replace(/ (?=[A-Z][a-z]{2} \d{4})/g, " stops in ")}` : ""}.`,
       `${coreFunded(m) ? "Everything in your core is funded" : `${fundedPercent(m.coreOnPlan)} of your core is funded`}, and needs last in ${chancePercent(m.needsHold)} of market runs${was}.`,
       w.needs ? (cuts.length || leave ? `In a worse market needs still last, but ${[cuts.length ? `${listNames([...cuts].reverse(), 2)} are cut` : null, leave ? `you'd ${leave}` : null].filter(Boolean).join(" and ")}.` : "In a worse market nothing is cut.") : "In a worse market needs fall short.",
     ].filter((x): x is string => !!x);
   })();
   const savingAsk = (n: number) => <CapField ask={`Could you save ${estimate(n)} a month? It's worked out from your pay, and is ${estimate(n - confirmedSaving(plan))} more than you've confirmed saving.`} start={n} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />;
-  // What the sooner date asks beyond the years, which its own sentence gives; then what the later one is for.
-  const soonerCosts = (() => {
-    const to = sooner?.option.apply?.(plan);
-    return to ? (asksOf({ ...plan, people: to.people }, to)?.replace(/^./, (c) => c.toLowerCase()) ?? null) : null;
-  })();
+  // The sooner option's own row says what it asks; here only that it is there, and what the later one is for.
   const laterFor = sooner && suggested!.metrics!.worse.funds - sooner.metrics!.worse.funds >= 0.01 ? " We suggest the later date because it pays for more in a worse market." : "";
   // Agreeing waits for the one answer the choice rests on: whether that much can be saved.
   const unanswered = asksSaving !== null && !!pickedOption && pickedOption.id === asked?.id ? `First say if you can save ${estimate(asksSaving)} a month.` : null;
@@ -642,7 +638,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             ) : (
               <Suggestion sure={sooner ? null : sure} action={<>{sooner && (
                 <p className="gd-suggest__sure">
-                  {confidence?.kind === "close" && "It's a close call. "}You could stop {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} sooner, in {monthLabel(sooner.metrics!.freedom)}, with "{sooner.option.lead ?? sooner.option.label}"{soonerCosts ? `: ${soonerCosts}` : ""}.{laterFor}
+                  {confidence?.kind === "close" && "It's a close call. "}You could stop {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} sooner, in {monthLabel(sooner.metrics!.freedom)}, with "{sooner.option.lead ?? sooner.option.label}".{laterFor}
                 </p>
               )}
               {asksSaving !== null && savingAsk(asksSaving)}</>} rests={<RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>

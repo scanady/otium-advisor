@@ -41,7 +41,7 @@ describe("one answer to are-we-ok", () => {
 
   it("names what the plan cuts, in cut order, when the core falls short", () => {
     const line = text(onPlanSegments(plan, project(plan, { today, runs: 0 })));
-    expect(line).toMatch(/^Freedom \d+% funded\. (Wants are cut \(.+\)|You'd leave .+)/);
+    expect(line).toMatch(/^Freedom \d+% funded\. Built-in costs and needs are covered\. (You'd go without .+|Wants are \d+% funded, short on .+|You'd leave .+)/);
   });
 
   it("says a chance as a percentage of market runs, and nothing before the markets have run", () => {

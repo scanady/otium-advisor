@@ -145,7 +145,6 @@
   line-height: var(--lh-body);
   font-weight: 600;
   color: var(--green-ink);
-  text-align: right;
 }
 
 /* A move that closes little of the gap is not good news: no green. */

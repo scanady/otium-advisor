@@ -9,6 +9,7 @@ import {
   BASELINE_INFO,
   PRIORITIES,
   assetLabel,
+  goalInSentence,
   incomeLabel,
   policyLabel,
   type Asset,
@@ -84,7 +85,7 @@ export function asksOf(plan: Plan, s: Plan, goalsOnly = false): string | null {
   const gone = cut.filter((g) => cost(s.goals.find((x) => x.id === g.id)) === 0);
   if (cut.length) {
     const some = gone.length === cut.length ? gone : cut;
-    const what = named(some.map((g) => g.name.trim() || "an unnamed goal"), 3);
+    const what = named(some.map((g) => goalInSentence(g.name)), 3);
     // By how much, where the line stands on its own: what repeats by the year, what is bought once.
     const less = (once: boolean) => cut.filter((g) => (g.frequency === "once") === once).reduce((n, g) => n + (cost(g) - cost(s.goals.find((x) => x.id === g.id))) / (once ? 1 : Math.max(1, g.everyYears)), 0);
     const [yearly, single] = [less(false), less(true)];
@@ -275,6 +276,7 @@ function assetChanges(plan: Plan, s: Plan): string[] {
       else if (a.loan.balance !== was.loan.balance) out.push(`${label}: ${money(a.loan.balance)} owed instead of ${money(was.loan.balance)}.`);
       else out.push(`${label}: loan terms updated.`);
     }
+    if (differs(a.mortgage, was.mortgage)) out.push(a.mortgage ? `${label}: bought with ${percent(a.mortgage.down)} down and a ${a.mortgage.years}-year mortgage at ${rate(a.mortgage.rate)}.` : `${label}: bought in cash.`);
     if (a.income !== was.income) out.push(`${label}: ${money(a.income)} a year of income instead of ${money(was.income)}.`);
     const now = downsizeOf(s, a.id);
     const then = downsizeOf(plan, a.id);
