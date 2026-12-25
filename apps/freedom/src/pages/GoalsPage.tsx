@@ -12,7 +12,7 @@ import { addFromTemplate, removeGoal as removeGoalAndAsset, setUpkeep } from "@k
 import { DefineFigure, Sentence } from "../components/answer";
 import { CutOrderField, cutOrderWords } from "../components/CutOrderField";
 import { LegacyGoal } from "../components/LegacyGoal";
-import { NextStep } from "../components/NextStep";
+import { NextStep } from "@kumiren/ui/NextStep";
 import { PageTabs } from "../components/PageTabs";
 import { buildFlow } from "../components/PlanFlow";
 import { GOALS_ID } from "../decisions/moves";

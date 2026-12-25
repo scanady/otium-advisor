@@ -26,6 +26,12 @@ export const HOUSEHOLDS = [
     plan: withAccounts(accounts),
     estate: estate({ relatives: [...kids, relative("e", "Ellis", "child", 30, { benefits: true })], wills: { "person-1": { document: "trust", first: [], backup: [] }, "person-2": { document: "trust", first: [], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice"], done: ["trust", "wills", "after:person-1:someone"], died: { "person-1": new Date(Date.now() - 75 * 86_400_000).toISOString().slice(0, 10) }, start: { call: { what: "Morgan Reyes", phone: "555-0101" }, attorney: { what: "Pat Lee, Lee Law", phone: "555-0100" }, originals: { what: "Fireproof box, study", phone: "" } } }),
   },
+  {
+    // Gone through and signed, with the wills entered: what is left is filling the trust.
+    id: "signed",
+    plan: withAccounts(accounts),
+    estate: estate({ relatives: kids, wills: { "person-1": { document: "trust", first: ["trust:person-1"], backup: [] }, "person-2": { document: "trust", first: ["trust:person-2"], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"], roles: { health: "d", guardian: "d" }, done: ["forms", "ask-d", "attorney", "trust", "wills", "powers"] }),
+  },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
     id: "one-person-will",
@@ -39,5 +45,5 @@ export const HOUSEHOLDS = [
   },
 ];
 
-export const PAGES = ["matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
+export const PAGES = ["overview", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
 export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];

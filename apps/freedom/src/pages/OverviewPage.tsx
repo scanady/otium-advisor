@@ -9,7 +9,7 @@ import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answe
 import { Fold } from "@kumiren/ui/Fold";
 import { usePhone } from "../components/PhoneFold";
 import { AdvisorAvatar } from "@kumiren/ui/Avatar";
-import { NextStep, NextStepWait } from "../components/NextStep";
+import { NextStep, NextStepWait } from "@kumiren/ui/NextStep";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "@kumiren/engine";

@@ -17,6 +17,7 @@ import { Letter } from "./Letter";
 import { listed, things as thingsIn, type PageProps, type Update } from "./model";
 import { GROUPS, named, PAGES, type PageId } from "./pages";
 import { Relatives, You } from "./People";
+import { Overview } from "./Overview";
 import { Real } from "./Real";
 import { Runs } from "./Runs";
 import { changedElsewhere, keepDraft, missing, open, put, saveOver, type Doc, type Opened } from "./store";
@@ -198,8 +199,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   }, [saver]);
 
   const fresh = !doc.estate.setupDone;
-  const page = at.page === null ? (fresh ? "setup" : doc.estate.plan.aim === null ? "matters" : doc.estate.plan.design === null ? "advice" : "plan") : at.page;
-  // Home is wherever they had got to when it opened. It becomes that page's address, so answering a question doesn't move them on.
+  const page = at.page === null ? (fresh ? "setup" : "overview") : at.page;
   useEffect(() => {
     if (at.page === null && !fresh) location.replace(`#/${page}`);
   }, [at.page, fresh, page]);
@@ -235,7 +235,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   // Until there is advice nothing says it will be wills alone.
   const trust = view.trust || (view.blocked !== null && view.plan.design === null);
   const group = GROUPS.find((g) => g.pages.some((p) => p.id === page));
-  const open = useMemo(() => (fresh ? 0 : toSettle(things, doc.household, doc.estate, today.getFullYear()).length), [fresh, things, doc, today]);
+  const open = useMemo(() => (fresh || Object.keys(doc.estate.plan.died).length > 0 ? 0 : toSettle(things, doc.household, doc.estate, today.getFullYear()).length), [fresh, things, doc, today]);
 
   return (
     <div className="app es-app">
@@ -257,8 +257,8 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
         {!fresh && (
           <nav aria-label="Sections" className="nav-groups">
             {GROUPS.map((g) => (
-              <div className="nav-group nav-group--main" key={g.label} data-current={g === group}>
-                <p className="nav-group__label">{g.label}</p>
+              <div className="nav-group nav-group--main" key={g.short} data-current={g === group}>
+                {g.label && <p className="nav-group__label">{g.label}</p>}
                 <ul className="nav">
                   {g.pages.map((p, i) => {
                     const Icon = p.icon;
@@ -300,7 +300,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
       </aside>
       <div className="workspace">
         <main className="main" id="main" tabIndex={-1}>
-          {group && !fresh && (
+          {group && group.pages.length > 1 && !fresh && (
             <nav className="page-tabs es-phone-tabs no-print" aria-label={group.label}>
               {group.pages.map((p) => (
                 <a key={p.id} className="page-tab" href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined}>
@@ -309,6 +309,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
               ))}
             </nav>
           )}
+          {page === "overview" && !unready && <Overview {...props} went={gone} />}
           {page === "matters" && !unready && <Matters {...props} />}
           {page === "advice" && !unready && <Advice {...props} />}
           {page === "plan" && !unready && <Works {...props} at={at.at} />}
@@ -358,7 +359,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
             <section className="sec es-start">
               <h1 className="sec__title">That page isn't here</h1>
               <a className="btn" href="#/">
-                {fresh ? "Go to set up" : "Go to your plan"}
+                {fresh ? "Go to set up" : "Go to Overview"}
               </a>
             </section>
           )}
