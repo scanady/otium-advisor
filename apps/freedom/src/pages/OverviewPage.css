@@ -123,8 +123,35 @@
 }
 
 /* ---- Plan it */
-.ov-plan {
+/* Beside the destination: trying another date, then the one next step, which takes what height is left. */
+.ov-side {
   grid-column: 9 / span 4;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--gutter);
+}
+
+/* Too narrow for the button beside the words: it goes under them. */
+@media (min-width: 1181px) {
+  .ov-side:not(:has(.ov-plan--begun)) .next {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ov-side:not(:has(.ov-plan--begun)) .next .btn {
+    grid-column: 1 / -1;
+  }
+
+  .ov-side:not(:has(.ov-plan--begun)) .next--wait {
+    min-height: 152px;
+  }
+}
+
+.ov-side .next--wait {
+  max-width: none;
+}
+
+.ov-plan {
   display: grid;
   gap: 16px;
   align-content: start;
@@ -287,7 +314,7 @@
     grid-column: 1 / -1;
   }
 
-  .ov-plan {
+  .ov-side {
     grid-column: 1 / -1;
   }
 }
@@ -306,11 +333,12 @@
     align-items: stretch;
   }
 
-  .ov-top {
+  .ov-top,
+  .ov-side {
     display: contents;
   }
 
-  .ov-top > .ov-plan {
+  .ov-plan {
     order: 3;
   }
 
@@ -322,8 +350,8 @@
     order: 1;
   }
 
-  .ov > .ov-steps:first-of-type:has(~ .ov-top) {
-    order: 0;
+  .ov-steps--checkin {
+    order: -1;
   }
 
   .ov-ways .link {
