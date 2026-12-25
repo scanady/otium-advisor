@@ -47,3 +47,5 @@ A fresh reviewer rejected Explore, then passed all four views with changes. The 
 ![Desktop, empty: Money on a blank plan](2026-12-24-open-issues/blank.webp)
 
 ## Seen first
+Shown: 2026-12-24
+They said: "Yes, merge it and update my running copy."
