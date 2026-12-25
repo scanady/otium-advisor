@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useProjection } from "../../useProjection";
 import { useSettled } from "../../useSettled";
 import { AnswerRing, Delta, OutcomeBar, Sentence, TierBar } from "../../components/answer";
@@ -122,16 +122,34 @@ const DIMENSIONS: { label: string; take: (from: Plan, to: Plan, base: Plan) => P
     piece: (p) => ({ ...p.assumptions, fees: 0, withdrawalTax: 0, withdrawalTaxAuto: false }),
   },
   { label: "the investment fees", take: (p, s) => ({ ...p, assumptions: { ...p.assumptions, fees: s.assumptions.fees } }), piece: (p) => p.assumptions.fees },
+  {
+    label: "the life insurance",
+    // Cover added on the plan since the draft began stays.
+    take: (p, s, base) => ({ ...p, policies: [...s.policies, ...p.policies.filter((x) => !s.policies.some((y) => y.id === x.id) && !base.policies.some((y) => y.id === x.id))] }),
+    piece: (p) => p.policies,
+  },
   { label: "the built-in costs", take: (p, s) => ({ ...p, baseline: s.baseline }), piece: (p) => p.baseline },
 ];
+
+/** Goals tied to an asset sit with the home and assets, so a cut to wants moves both of these: they are read as one change. */
+const TIED = ["your home and other assets", "changes to your goals"];
+/** Whether a home or another asset is itself sold, downsized, borrowed on or left out, not just a goal that goes with it. */
+const assetsMoved = (plan: Plan, s: Plan) => differs(plan.assets.map((a) => [a.id, a.sale, a.borrow]), s.assets.map((a) => [a.id, a.sale, a.borrow]));
+
+/** What differs between two plans, by what it is about: each is credited, listed and undone as one. */
+function changesBetween(plan: Plan, s: Plan): { label: string; ds: typeof DIMENSIONS }[] {
+  const moved = DIMENSIONS.filter((d) => differs(d.piece(plan), d.piece(s)));
+  const tied = moved.filter((d) => TIED.includes(d.label));
+  const rest = moved.filter((d) => !tied.includes(d)).map((d) => ({ label: d.label, ds: [d] }));
+  return tied.length ? [...rest, { label: assetsMoved(plan, s) ? (tied.length > 1 ? "your home and your goals" : TIED[0]) : TIED[1], ds: tied }] : rest;
+}
 
 /** Applies each changed decision alone to the plan to see which one does the work. Steady path only, so it's quick. */
 function drivers(plan: Plan, scenario: Plan, base: Result, today: Date): Driver[] {
   const out: Driver[] = [];
-  for (const d of DIMENSIONS) {
-    if (!differs(d.piece(plan), d.piece(scenario))) continue;
-    const r = project(d.take(plan, scenario, plan), { runs: 0, skipEarliest: true, today });
-    out.push({ label: d.label, funded: (r.fundedRatio - base.fundedRatio) * 100 });
+  for (const { label, ds } of changesBetween(plan, scenario)) {
+    const r = project(ds.reduce((p, d) => d.take(p, scenario, plan), plan), { runs: 0, skipEarliest: true, today });
+    out.push({ label, funded: (r.fundedRatio - base.fundedRatio) * 100 });
   }
   return out.sort((a, b) => Math.abs(b.funded) - Math.abs(a.funded));
 }
@@ -140,7 +158,7 @@ function drivers(plan: Plan, scenario: Plan, base: Result, today: Date): Driver[
  * The plan with the draft's What-if choices applied, and nothing else from the draft: only the
  * choices the draft changed from where it began (`base`), so edits made elsewhere since then stay.
  */
-/** How many of the changes are listed beside the button that makes them the plan; the rest fold under it. */
+/** How many of the changes to one thing are spelled out before the rest are counted. */
 const SHOWN_CHANGES = 4;
 
 export function adoptScenario(plan: Plan, scenario: Plan, base: Plan): Plan {
@@ -211,7 +229,7 @@ function Facts({ parts }: { parts: (string | null)[] }) {
   return <p className="wi-move__facts" data-markets>{parts.filter(Boolean).join(" · ")}</p>;
 }
 
-function Move({ impact, adding, onTry }: { impact: LeverImpact; /** Something has changed already: this goes on top. */ adding: boolean; onTry: () => void }) {
+function Move({ impact, adding, added, onTry }: { impact: LeverImpact; /** Already in this what-if. */ added: boolean; /** Something has changed already: this goes on top. */ adding: boolean; onTry: () => void }) {
   const { lever } = impact;
   return (
     <li className="wi-move">
@@ -223,8 +241,8 @@ function Move({ impact, adding, onTry }: { impact: LeverImpact; /** Something ha
       <span className="wi-move__fx">
         <Effect value={impact.dFunded} format={(n) => `${points(n)} funded`} better="up" />
       </span>
-      <button type="button" className="btn btn--line btn--sm" onClick={onTry} aria-label={`${adding ? "Add it" : "Try it"}: ${lever.label}`}>
-        {adding ? "Add it" : "Try it"}
+      <button type="button" className="btn btn--line btn--sm" disabled={added} onClick={onTry} aria-label={`${added ? "Added" : adding ? "Add it" : "Try it"}: ${lever.label}`}>
+        {added ? "Added" : adding ? "Add it" : "Try it"}
       </button>
     </li>
   );
@@ -248,6 +266,26 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
   const out = projection.result ?? result;
   const outPlan = active ? draft : plan;
   const changes = useMemo(() => (active ? describeChanges(plan, draft) : []), [active, plan, draft]);
+  // The same changes by what they are about, so one can be dropped and the rest kept.
+  const parts = useMemo(
+    () =>
+      active
+        ? changesBetween(plan, draft)
+            .map(({ label, ds }) => {
+              const says = describeChanges(plan, ds.reduce((p, d) => d.take(p, draft, plan), plan));
+              // Which account the saving goes into is not what is being tried: only the total is.
+              return { label, ds, says: label === "the saving a month" ? says.slice(0, 1) : says };
+            })
+            .filter((x) => x.says.length > 0)
+        : [],
+    [active, plan, draft],
+  );
+  const drop = (ds: typeof DIMENSIONS) => {
+    // The draft is its own base: nothing in it counts as added elsewhere since, so what it added goes too.
+    setAdded([]);
+    const next = ds.reduce((p, d) => d.take(p, plan, draft), draft);
+    setScenario(DIMENSIONS.some((x) => differs(x.piece(plan), x.piece(next))) ? next : null);
+  };
   // When you stop working and what you save are agreed by both of you in Decide, never made the plan from here.
   const against = scenarioBase ?? plan;
   const datesChanged = !!scenario && (scenario.people.some((p, i) => p.retireAge !== against.people[i]?.retireAge) || scenario.savings.monthlyContribution !== against.savings.monthlyContribution);
@@ -414,6 +452,15 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
     setScenario(null);
   };
 
+  /** Moves already in this what-if, so none is added twice by mistake; undoing anything offers them all again. */
+  const [added, setAdded] = useState<string[]>([]);
+  useEffect(() => {
+    if (!active) setAdded([]);
+  }, [active]);
+  const add = (id: string, next: Plan) => {
+    setAdded((all) => [...all, id]);
+    setScenario(next);
+  };
   const tryRow = (m: (typeof picks)[number]) => (
     <li key={`${m.key}:${m.option}`} className="wi-move">
       <div className="wi-move__main">
@@ -426,8 +473,8 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
           ]}
         />
       </div>
-      <button type="button" className="btn btn--line btn--sm" onClick={() => setScenario(m.apply(draft))} aria-label={`${active ? "Add it" : "Try it"}: ${m.label}`}>
-        {active ? "Add it" : "Try it"}
+      <button type="button" className="btn btn--line btn--sm" disabled={added.includes(m.label)} onClick={() => add(m.label, m.apply(draft))} aria-label={`${added.includes(m.label) ? "Added" : active ? "Add it" : "Try it"}: ${m.label}`}>
+        {added.includes(m.label) ? "Added" : active ? "Add it" : "Try it"}
       </button>
     </li>
   );
@@ -450,17 +497,17 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                 <p className="wi-hero__now" data-markets>
                   <b>{begun ? "In freedom" : monthLabel(out.timeline.freedom)}</b>
                   <span>
-                    Core <b>{fundedPercent(out.onPlan.coreCoverage)}</b> <Delta value={dCore} format={points} better="up" />
+                    Core <b>{fundedPercent(out.onPlan.coreCoverage)}</b> {needsOut.length > 0 ? "with a need left out" : <Delta value={dCore} format={points} better="up" />}
                   </span>
                   <span>
-                    Needs last <b>{out.odds.markets ? chancePercent(out.odds.markets.needsHold) : "—"}</b> <Delta value={dHolds} format={points} better="up" />
+                    Needs last <b>{out.odds.markets ? chancePercent(out.odds.markets.needsHold) : "—"}</b> {needsOut.length === 0 && <Delta value={dHolds} format={points} better="up" />}
                   </span>
                 </p>
               )}
               {active && (
               <div className="wi-hero__actions">
                 <button type="button" className="btn btn--line btn--sm" onClick={() => setScenario(null)}>
-                  Reset
+                  {parts.length > 1 ? "Undo all" : "Undo"}
                 </button>
                 {datesChanged ? (
                   <a className="btn btn--sm" href={hrefTo("decide", "freedom-date")}>
@@ -478,38 +525,40 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
               {changes.length > 0 && (
                 <div className="wi-hero__changes">
                   <ul aria-label="What making this the plan changes">
-                    {changes.slice(0, SHOWN_CHANGES).map((c) => (
-                      <li key={c}>{c}</li>
+                    {parts.map(({ label, ds, says }) => (
+                      <li key={label}>
+                        <span>
+                          {says.slice(0, SHOWN_CHANGES).join(" ")}
+                          {says.length > SHOWN_CHANGES && ` And ${says.length - SHOWN_CHANGES} more.`}
+                        </span>
+                        <button type="button" className="wi-hero__drop" onClick={() => drop(ds)} aria-label={`Undo ${label}`}>
+                          Undo
+                        </button>
+                      </li>
                     ))}
                   </ul>
-                  {changes.length > SHOWN_CHANGES && (
-                    <details>
-                      <summary>and {changes.length - SHOWN_CHANGES} more</summary>
-                      <ul>
-                        {changes.slice(SHOWN_CHANGES).map((c) => (
-                          <li key={c}>{c}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
                 </div>
               )}
-              <div className="wi-hero__body">
-                <div className="wi-answer">
-                  <h2 className="answer wi-answer__title">{begun ? `Freedom since ${monthLabelLong(retireMonth(outPlan.people[firstRetiree(outPlan.people)]))}` : `Freedom in ${monthLabelLong(out.timeline.freedom)}`}</h2>
-                  <Sentence className="wi-answer__line" segments={onPlanSegments(outPlan, out)} />
-                </div>
-                <div className="wi-hero__ringcol">
-                  <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
-                  {active && <Delta value={dCore} format={points} better="up" />}
-                </div>
-              </div>
               {needsOut.length > 0 && (
                 <p className="comment wi-hero__missing" role="status">
                   <b>{named(needsOut, 3)}</b> {needsOut.length === 1 ? "is a need, and this what-if leaves it out" : "are needs, and this what-if leaves them out"}. It looks better only because it no longer pays for {needsOut.length === 1 ? "it" : "them"}.
                 </p>
               )}
-              <Commentary active={changes.length > 0} base={result} now={out} list={list} />
+              <div className="wi-hero__body">
+                <div className="wi-answer">
+                  <h2 className="answer wi-answer__title">{begun ? `Freedom since ${monthLabelLong(retireMonth(outPlan.people[firstRetiree(outPlan.people)]))}` : `Freedom in ${monthLabelLong(out.timeline.freedom)}`}</h2>
+                  {needsOut.length > 0 ? (
+                    <p className="wi-answer__line">What is left is {fundedPercent(out.onPlan.coreCoverage)} funded, without {named(needsOut, 3)}.</p>
+                  ) : (
+                    <Sentence className="wi-answer__line" segments={onPlanSegments(outPlan, out)} />
+                  )}
+                </div>
+                <div className="wi-hero__ringcol">
+                  <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
+                  {active && needsOut.length === 0 && <Delta value={dCore} format={points} better="up" />}
+                </div>
+              </div>
+              <Commentary active={changes.length > 0 && needsOut.length === 0} base={result} now={out} list={list} />
             </section>
 
             <OutcomeBar plan={outPlan} result={out} baseline={active ? result : undefined} label="Outcome of this what-if" live withoutCore />
@@ -584,7 +633,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                     <ul className="wi-moves">
                       {picks.slice(MOVES_FIRST).map(tryRow)}
                       {more.map((l) => (
-                        <Move key={l.lever.id} impact={l} adding={active} onTry={() => setScenario(l.lever.apply(draft))} />
+                        <Move key={l.lever.id} impact={l} adding={active} added={added.includes(l.lever.id)} onTry={() => add(l.lever.id, l.lever.apply(draft))} />
                       ))}
                     </ul>
                     </Fold>
@@ -654,7 +703,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
           <h2 className="sec__title" id="wi-more-title">
             Change something else
           </h2>
-          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." changed={moved("changes to your goals")}>
+          <Group id="wi-life" title="Lifestyle" summary={lifestyleSummary} note="Needs are protected first, so test wants and wishes." changed={active && differs(plan.goals, draft.goals)}>
             {(["want", "wish"] as const).map((p) => {
               const inPlan = plan.goals.filter((g) => g.priority === p);
               if (inPlan.length === 0) return null;
@@ -804,7 +853,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
           </Group>
 
           {home && (
-            <Group id="wi-home" title="Home" summary={homeSummary} changed={moved("your home and other assets")} note="Selling a bigger home for a smaller one frees up money for savings. Sale costs, the loan and tax on any gain are taken out.">
+            <Group id="wi-home" title="Home" summary={homeSummary} changed={active && assetsMoved(plan, draft)} note="Selling a bigger home for a smaller one frees up money for savings. Sale costs, the loan and tax on any gain are taken out.">
               <Control label="Your home" hint={homeSale && !homeNext ? "This home is set to sell without a replacement; change that under Money." : undefined}>
                 {homeSale && !homeNext ? null : (
                   <Segmented
@@ -966,7 +1015,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
 
           </section>
 
-          <div className="wi-mini" data-active={active} aria-hidden>
+          <div className="wi-mini" aria-hidden>
             <span>
               <b>{begun ? "In freedom" : monthLabel(out.timeline.freedom)}</b>
             </span>

@@ -107,6 +107,8 @@ export type IncomeStream =
        * amount (most pensions and annuities), so it buys less each year.
        */
       indexed: boolean;
+      /** When it isn't `indexed`: how much the dollar amount goes up each year once it is paid, e.g. 0.02. None when absent. */
+      rise?: number;
       start: When;
       /** Ignored when paid once. */
       end: Until;
@@ -1056,6 +1058,7 @@ function cleanIncome(r: Raw, n: number, people: Person[]): IncomeStream[] {
       payout: pick(w, r, "payout", ["yearly", "once"], "yearly"),
       amount: num(w, r, "amount", 0),
       indexed: typeof r.indexed === "boolean" ? r.indexed : info.indexed,
+      rise: typeof r.rise === "number" && r.rise > 0 && r.rise <= 0.2 ? r.rise : undefined,
       start: cleanWhen(w, "start", r.start, n, info.start),
       end: cleanUntil(w, "end", r.end, n, info.end),
       owner: r.owner === undefined || r.owner === null ? undefined : ownerOf(w, "owner", r.owner, n),

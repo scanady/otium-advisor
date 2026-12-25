@@ -121,9 +121,11 @@ describe("project", () => {
 
   it("states a fixed pension in today's dollars, and leaves one that rises with inflation alone", () => {
     const pension = newIncome("pension");
-    expect(incomeInTodaysDollars(pension, 12_000, 120, 0, 0.03)).toBeCloseTo(12_000 / Math.pow(1.03, 10), 6);
-    expect(incomeInTodaysDollars(pension, 12_000, 0, 60, 0.03)).toBe(12_000);
-    expect(incomeInTodaysDollars({ ...pension, indexed: true }, 12_000, 120, 0, 0.03)).toBe(12_000);
+    expect(incomeInTodaysDollars(pension, 12_000, 0, 120, 0, 0.03)).toBeCloseTo(12_000 / Math.pow(1.03, 10), 6);
+    expect(incomeInTodaysDollars(pension, 12_000, 0, 0, 60, 0.03)).toBe(12_000);
+    // A set rise counts from the first payment, not from today.
+    expect(incomeInTodaysDollars({ ...pension, rise: 0.02 }, 12_000, 60, 120, 0, 0.03)).toBeCloseTo((12_000 * Math.pow(1.02, 5)) / Math.pow(1.03, 10), 6);
+    expect(incomeInTodaysDollars({ ...pension, indexed: true }, 12_000, 0, 120, 0, 0.03)).toBe(12_000);
   });
 
   it("a pension stops when its owner dies, or drops to what the other keeps", () => {

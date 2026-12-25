@@ -1,6 +1,6 @@
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { money } from "@kumiren/engine/format";
+import { money, percent } from "@kumiren/engine/format";
 import { INCOME_SOURCES, SURVIVOR_SOURCES, incomeLabel, newIncome, type IncomeSource, type IncomeStream, type Plan } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
 import { AddRow } from "@kumiren/ui/AddRow";
@@ -66,7 +66,7 @@ export function OtherIncomes({ plan, update }: { plan: Plan; update: UpdatePlan 
                   <span className="item__name">
                     <b>{label}</b>
                     <small>
-                      {[s.name.trim() && INCOME_SOURCES[s.source].label, s.payout === "once" ? "Lump sum" : s.indexed ? "Rises with inflation" : "Fixed amount", gap(s)].filter(Boolean).join(" · ")}
+                      {[s.name.trim() && INCOME_SOURCES[s.source].label, s.payout === "once" ? "Lump sum" : s.indexed ? "Rises with inflation" : s.rise ? `Rises ${percent(s.rise)} a year` : "Fixed amount", gap(s)].filter(Boolean).join(" · ")}
                     </small>
                   </span>
                   <span className="item__value num">{s.amount > 0 ? `${money(s.amount)}${s.payout === "once" ? " once" : " a year"}` : "No amount yet"}</span>

@@ -111,7 +111,16 @@ export function Dock({
   }, [noting]);
   const decide = useRef<HTMLSpanElement>(null);
   const phone = usePhone();
-  useClearance([dock, decide], signing);
+  // On a phone the ticks stick once the choices have been reached: nobody is asked to agree above what they'd be agreeing to.
+  const [reached, setReached] = useState(false);
+  useEffect(() => {
+    const choices = dock.current?.parentElement?.querySelector(".gd-options");
+    if (!choices) return setReached(true);
+    const seen = new IntersectionObserver(([e]) => setReached(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: "0px 0px -35% 0px" });
+    seen.observe(choices);
+    return () => seen.disconnect();
+  }, [signing]);
+  useClearance([dock, decide], `${signing} ${reached}`);
   const ticks = (
     <div className="gd-dock__agree" role="group" aria-label="Agreement">
       {plan.people.map((p, i) => (
@@ -154,7 +163,7 @@ export function Dock({
               }}
             />
           )}
-          <span className="gd-dock__decide" ref={decide}>
+          <span className={`gd-dock__decide${reached ? "" : " is-early"}`} ref={decide}>
             {phone && choosing && !canDecide && (
               <p className="gd-dock__what">
                 Your choice: <b>{choosing}</b>

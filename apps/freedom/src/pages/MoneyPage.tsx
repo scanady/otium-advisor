@@ -21,6 +21,7 @@ import { AnnualAmount, AnnualField, Slider } from "../components/fields";
 import { LUMP_SUM_SOURCES, hasPricedGoal, isBlankPlan, newId, incomeLabel, placeholderBirthYear, type IncomeStream, type Person, type PersonIndex } from "@kumiren/engine/plan";
 import { withoutPartner } from "./setup/plan-edits";
 import type { PageProps } from "./types";
+import { PhoneFold } from "../components/PhoneFold";
 import { PageTabs } from "../components/PageTabs";
 import "./MoneyPage.css";
 
@@ -74,6 +75,8 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const { people } = plan;
   const couple = people.length > 1;
   /** People whose Social Security claim age is open to change although the benefit is already in pay. */
+  /** A blank plan's year that someone has typed, even when it is the stand-in's own. */
+  const [typedYear, setTypedYear] = useState<number[]>([]);
   const [claimEdit, setClaimEdit] = useState<number[]>([]);
   // What the figures at the top of each tab rest on is worked out in the background from the moment the page opens.
   useDrivers(plan, today);
@@ -153,7 +156,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
     .filter((x) => x.end > freedom)
     .sort((a, b) => a.start - b.start);
   /** What a source brings a year in month `m`, in today's dollars like every other figure: a fixed pension buys less each year. */
-  const worth = (x: (typeof sources)[number], m: number) => incomeInTodaysDollars(x.stream, x.annual, m, nowMonth, plan.assumptions.inflation) * incomeShare(x.stream, people, m);
+  const worth = (x: (typeof sources)[number], m: number) => incomeInTodaysDollars(x.stream, x.annual, x.start, m, nowMonth, plan.assumptions.inflation) * incomeShare(x.stream, people, m);
   // The most that comes in at once during freedom: sources start and stop at different times, so it isn't simply their sum.
   const peak = sources.reduce<{ amount: number; from: number }>(
     (best, at) => {
@@ -172,11 +175,17 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
   const contributed = contributions.reduce((a, b) => a + b, 0);
   const stillSaved = payers.reduce((sum, p) => sum + (contributed > 0 ? contributions[people.indexOf(p)] / contributed : 1 / people.length) * plan.savings.monthlyContribution * Math.min(12, retireMonth(p) - Math.max(freedom, nowMonth)), 0);
   const lastPay = payers.length ? Math.max(...payers.map(retireMonth)) : null;
+  // The first stretch of freedom with no pay and no income: the years that lean on savings alone.
+  const dry = (() => {
+    const from = Math.max(freedom, nowMonth, lastPay ?? 0);
+    const to = Math.min(...sources.map((x) => x.start));
+    return sources.length > 0 && to > from ? { from, to } : null;
+  })();
   const paying = [...payers.map((p) => `${nameOf(p, people.indexOf(p))}'s pay`), ...sources.filter((x) => x.start < freedom + 12).map((x) => x.label)];
   const paidBy = paying.length ? named(paying, 4) : "other income";
   const startWords = (start: number) => (start <= freedom ? (start <= nowMonth ? "already paying" : "from freedom") : `from ${monthLabelLong(start)}`);
   // The birth year a blank plan fills in so the page has something to work on: not a fact anybody entered.
-  const standIn = (p: Person) => blank && p.birthYear === placeholderBirthYear(today) && p.birthMonth === 1;
+  const standIn = (p: Person, i: number) => blank && p.birthYear === placeholderBirthYear(today) && !typedYear.includes(i);
   const anyWorking = people.some((p) => retireMonth(p) > nowMonth);
   const ssWaiting = !plan.income.some((x) => x.kind === "social-security") || plan.income.some((x) => x.kind === "social-security" && incomeStart(x, people, freedom).start > nowMonth);
   /** What the age rules mean for the household, in the words of where it stands: before freedom, in it, or past 65. Nothing once it no longer applies. */
@@ -201,16 +210,17 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
 
       <PageTabs page="money" tabs={MONEY_TABS} current={tab} label="Money sections" />
 
+      {!(blank && tab === "people") && (
       <section className="mn-hero" aria-labelledby="mn-hero-title">
         <div className="mn-hero__body">
           {tab === "people" && (
             <div className="mn-hero__text">
               <h2 id="mn-hero-title" className="mn-hero__title">
-                <span className="mn-hero__lead">{blank ? "Who is in the plan" : begun ? "Freedom since" : "Freedom starts"}</span>
-                {!blank && <span className="sr-only">: </span>}
-                {!blank && <span className="mn-hero__figure num">{monthLabelLong(begun ? retireMonth(people[firstRetiree(people)]) : result.timeline.freedom)}</span>}
+                <span className="mn-hero__lead">{begun ? "Freedom since" : "Freedom starts"}</span>
+                <span className="sr-only">: </span>
+                <span className="mn-hero__figure num">{monthLabelLong(begun ? retireMonth(people[firstRetiree(people)]) : result.timeline.freedom)}</span>
               </h2>
-              {!blank && <p className="mn-hero__cover">{retirementSummary(people, monthOf(today.getFullYear(), today.getMonth() + 1))}</p>}
+              {<p className="mn-hero__cover">{retirementSummary(people, monthOf(today.getFullYear(), today.getMonth() + 1))}</p>}
             </div>
           )}
 
@@ -225,6 +235,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 {plan.assets.length > 0 && <p className="mn-hero__cover">Savings, and your home and other assets after loans.</p>}
               </div>
               {plan.assets.length > 0 && (
+                <PhoneFold label="What makes it up">
                 <ul className="mn-hero__in mn-hero__list" aria-label="What makes it up">
                   <li>
                     <span>Savings</span>
@@ -239,6 +250,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                       </li>
                     ))}
                 </ul>
+                </PhoneFold>
               )}
             </>
           )}
@@ -252,6 +264,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <span className="mn-hero__figure num">{blank || sources.length === 0 ? "Nothing counted yet" : `${estimate(peak.amount)} a year`}</span>
                 </h2>
                 {sources.length > 1 && <p className="mn-hero__cover">At its highest, {peak.from <= freedom ? "at the start of freedom" : `in ${monthLabelLong(peak.from)}`}.{lastPay !== null && " Pay isn't counted."}</p>}
+                {dry && <p className="mn-hero__cover">Nothing comes in from {monthLabelLong(dry.from)} to {monthLabelLong(dry.to)}: savings pay for everything until then.</p>}
                 {!blank && share !== null && (
                   <p className="mn-hero__cover">
                     {begun ? "This year" : "In the first year of freedom"} {paidBy} {paidBy.includes(" and ") ? "cover" : "covers"} {share >= 1 ? <b>all</b> : <b>{percent(share)}</b>} of what you spend ({estimate(result.incomeAtFreedom)} of {estimate(spending)}{plan.goals.some((g) => g.frequency === "once") ? ", one-off purchases aside" : ""}).{stillSaved > 0 && ` Pay includes ${estimate(stillSaved)} that would have been saved.`}{lastPay !== null && ` Pay stops in ${monthLabelLong(lastPay)}.`}{"\u00a0"}
@@ -263,6 +276,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                 {!blank && share === null && <p className="mn-hero__cover">Add goals to see how much of your spending income covers.</p>}
               </div>
               {sources.length > 0 && (
+                <PhoneFold label="What makes it up">
                 <ul className="mn-hero__in mn-hero__list" aria-label="Where it comes from">
                   {sources.map((x) => (
                     <li key={x.id}>
@@ -278,6 +292,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                     </li>
                   ))}
                 </ul>
+                </PhoneFold>
               )}
             </>
           )}
@@ -316,6 +331,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
           )}
         </div>
       </section>
+      )}
 
       <div className="grid mn-grid">
         {tab === "people" && (
@@ -336,16 +352,17 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                   <div className="person-card__who">
                     <span className="person-card__name">{nameOf(person, i)}</span>
                     <span className="person-card__meta">
-                      {standIn(person) ? "Birth date and age not entered yet" : `Born ${MONTHS[person.birthMonth - 1]} ${person.birthYear} · plans through ${person.lifeExpectancy}`}
+                      {standIn(person, i) ? "Birth date not entered yet" : `Born ${MONTHS[person.birthMonth - 1]} ${person.birthYear} · plans through ${person.lifeExpectancy}`}
                     </span>
                   </div>
                 </div>
                 <Field label="Name">
-                  <input className="text-input" value={person.name} onChange={(e) => setPerson(i, { name: e.target.value })} />
+                  <input className="text-input" placeholder={`Person ${i + 1}`} value={blank && person.name === `Person ${i + 1}` ? "" : person.name} onChange={(e) => setPerson(i, { name: e.target.value })} />
                 </Field>
                 <div className="mn-row">
                   <Field label="Born, month">
-                    <select value={person.birthMonth} onChange={(e) => setPerson(i, { birthMonth: Number(e.target.value) })}>
+                    <select value={standIn(person, i) && person.birthMonth === 1 ? "" : person.birthMonth} onChange={(e) => setPerson(i, { birthMonth: Number(e.target.value) })}>
+                      {standIn(person, i) && person.birthMonth === 1 && <option value="">Choose</option>}
                       {MONTHS.map((m, k) => (
                         <option key={m} value={k + 1}>
                           {m}
@@ -354,7 +371,7 @@ export function MoneyPage({ plan, result, update, section, today }: PageProps) {
                     </select>
                   </Field>
                   <Field label="Born, year">
-                    <NumberField label={`${nameOf(person, i)} birth year`} value={person.birthYear} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
+                    <NumberField label={`${nameOf(person, i)} birth year`} value={person.birthYear} empty={standIn(person, i)} onTyped={() => setTypedYear((all) => (all.includes(i) ? all : [...all, i]))} min={1900} max={today.getFullYear()} width="5.5rem" onChange={(birthYear) => setPerson(i, { birthYear })} />
                   </Field>
                 </div>
                 <Field label="Plan through age" hint="Most people use 90 to 95. Running out at 85 hurts far more than having money left.">

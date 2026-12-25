@@ -118,6 +118,8 @@ export interface Decision {
   question: string;
   /** Why it matters, in this plan's numbers. */
   why: string;
+  /** What needs still lack a year at the best date and saving within reach, when no date is enough. */
+  needsShort?: number;
   /** `why` explains the question, not the answer: beside a suggestion, the suggestion's own reason is said instead. */
   whyIsGeneral?: true;
   advisor: Advisor;

@@ -12,9 +12,10 @@ const PAYOUT_OPTIONS: { value: Payout; label: string }[] = [
   { value: "once", label: "Lump sum" },
 ];
 
-const INDEXED_OPTIONS: { value: "yes" | "no"; label: string }[] = [
+const INDEXED_OPTIONS: { value: "yes" | "no" | "set"; label: string }[] = [
   { value: "yes", label: "Rises with inflation" },
   { value: "no", label: "Stays the same" },
+  { value: "set", label: "Rises by a set %" },
 ];
 
 /** More a year than any pension, annuity or job in a household plan: a guide for the limit message, not a rule of the engine. */
@@ -94,8 +95,19 @@ export function OtherIncomeFields({ income: s, people, onChange }: { income: Oth
           <Group label="Amount" hint={s.indexed ? "In today's dollars, before tax." : goesOn ? "Before tax, for the age it starts. If the other person would keep a share, use the lower amount the statement gives with it." : "The dollar amount, before tax."}>
             <AnnualAmount label={label} maxYearly={MOST_YEARLY} value={s.amount} onChange={(amount) => onChange({ amount })} />
           </Group>
-          <Group label="Each year it" hint={s.indexed ? "Keeps pace with prices, like Social Security." : "It buys less each year. Most pensions and annuities work this way."}>
-            <Segmented label={`${label}: rises`} value={s.indexed ? "yes" : "no"} options={INDEXED_OPTIONS} onChange={(v) => onChange({ indexed: v === "yes" })} />
+          <Group label="Each year it" hint={s.indexed ? "Keeps pace with prices, like Social Security." : s.rise ? "The rise on the statement, from when it starts." : "It buys less each year. Most pensions and annuities work this way."}>
+            <select
+              aria-label={`${label}: rises`}
+              value={s.indexed ? "yes" : s.rise ? "set" : "no"}
+              onChange={(e) => onChange({ indexed: e.target.value === "yes", rise: e.target.value === "set" ? 0.02 : undefined })}
+            >
+              {INDEXED_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {!s.indexed && s.rise !== undefined && <NumberField kind="percent" label={`${label}: rise a year`} min={0.001} max={0.2} width="6.5rem" value={s.rise} onChange={(rise) => onChange({ rise })} />}
           </Group>
         </>
       )}

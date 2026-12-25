@@ -13,6 +13,10 @@ interface NumberFieldProps {
   width?: string;
   /** What the number counts, shown after it: "years", "times". Money and percent show their own sign. */
   unit?: string;
+  /** Nobody has entered it yet: the box is empty, whatever the value stands in for. */
+  empty?: boolean;
+  /** Something was typed, even the value already held. */
+  onTyped?: () => void;
 }
 
 /** What a field shows when you're not typing in it: money to the dollar when whole (1,250,000), to the cent when not (1,250.50); rates to two decimals. */
@@ -107,8 +111,9 @@ export function typedEntry(
  * range. When it isn't, the field shows what is wrong beneath it and the plan holds the value the field had when it was
  * focused (also after leaving the box); Escape goes back to that value.
  */
-export function NumberField({ value, onChange, kind = "plain", min = ANY[kind].min, max = ANY[kind].max, label, width, unit }: NumberFieldProps) {
-  const [text, setText] = useState(() => display(value, kind));
+export function NumberField({ value, onChange, kind = "plain", min = ANY[kind].min, max = ANY[kind].max, label, width, unit, empty, onTyped }: NumberFieldProps) {
+  const shown = empty ? "" : display(value, kind);
+  const [text, setText] = useState(shown);
   const [error, setError] = useState<string | null>(null);
   const focused = useRef(false);
   /** The value when the box was focused: what an invalid or abandoned entry goes back to. */
@@ -118,15 +123,18 @@ export function NumberField({ value, onChange, kind = "plain", min = ANY[kind].m
   // The value moved (an undo, another control): show it, unless the person is in the middle of typing.
   useEffect(() => {
     if (!focused.current) {
-      setText(display(value, kind));
+      setText(shown);
       setError(null);
     }
-  }, [value, kind]);
+  }, [shown]);
 
   const type = (raw: string) => {
     setText(raw);
+    // Emptied again before anything was entered: still nothing, not a mistake.
+    if (empty && raw === "") return setError(null);
     const entry = typedEntry(raw, value, start.current, kind, min, max);
     setError(entry.error);
+    if (entry.error === null) onTyped?.();
     if (entry.commit !== null) onChange(entry.commit);
   };
 
@@ -148,12 +156,12 @@ export function NumberField({ value, onChange, kind = "plain", min = ANY[kind].m
           onBlur={() => {
             focused.current = false;
             // An entry that isn't a number stays as typed beside its message; the plan already holds the value from before.
-            if (!error) setText(display(value, kind));
+            if (!error) setText(shown);
           }}
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
-              if (!error) setText(display(value, kind));
+              if (!error) setText(shown);
             } else if (e.key === "Escape") {
               setText(display(start.current, kind));
               setError(null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { samplePlan, type Plan } from "@kumiren/engine/plan";
+import { newPolicy, samplePlan, type Plan } from "@kumiren/engine/plan";
 import { adoptScenario } from "./Explore";
 import { newAccount, setSavings, syncTotals } from "@kumiren/engine/accounts";
 import { withMonthlySaving } from "../../decisions/helpers";
@@ -36,6 +36,14 @@ describe("adopting a What-if draft", () => {
     expect(adopted.decisions).toHaveLength(1);
     expect(adopted.assumptions.withdrawalTax).toBe(0.123);
     expect(adopted.assumptions.withdrawalTaxAuto).toBe(true);
+  });
+
+  it("keeps life insurance added in the draft, and cover added on the plan since", () => {
+    const base = samplePlan();
+    const tried = { ...newPolicy(1), id: "tried", benefit: 300_000 };
+    const since = { ...newPolicy(0), id: "since", benefit: 50_000 };
+    const adopted = adoptScenario({ ...base, policies: [...base.policies, since] }, { ...base, policies: [...base.policies, tried] }, base);
+    expect(adopted.policies.map((p) => p.id).sort()).toEqual([...base.policies.map((p) => p.id), "since", "tried"].sort());
   });
 
   it("takes the asset along when the draft left out the purchase that buys it", () => {
