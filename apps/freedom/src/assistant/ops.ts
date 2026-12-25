@@ -1,5 +1,5 @@
 import { ageLabel, chancePercent, money, rate } from "@kumiren/engine/format";
-import { CUT_LAYERS, newId, type CutLayer, type GoalCategory, type LegacyMode, type Plan, type Priority } from "@kumiren/engine/plan";
+import { withPriority, CUT_LAYERS, newId, type CutLayer, type GoalCategory, type LegacyMode, type Plan, type Priority } from "@kumiren/engine/plan";
 import { withMonthlySaving } from "../decisions/helpers";
 
 /*
@@ -161,8 +161,10 @@ function applyOp(plan: Plan, op: Op): Plan {
       return withMonthlySaving(plan, op.amount);
     case "setSocialSecurityAge":
       return { ...plan, income: plan.income.map((i) => (i.kind === "social-security" && i.person === op.person ? { ...i, claimAge: op.age } : i)) };
-    case "setGoal":
-      return { ...plan, goals: plan.goals.map((g) => (g.id === op.id ? { ...g, ...(op.amount !== undefined && { amount: op.amount }), ...(op.count !== undefined && { count: op.count }), ...(op.priority && { priority: op.priority }) } : g)) };
+    case "setGoal": {
+      const next = op.priority ? withPriority(plan, op.id, op.priority) : plan;
+      return { ...next, goals: next.goals.map((g) => (g.id === op.id ? { ...g, ...(op.amount !== undefined && { amount: op.amount }), ...(op.count !== undefined && { count: op.count }) } : g)) };
+    }
     case "addGoal":
       return {
         ...plan,

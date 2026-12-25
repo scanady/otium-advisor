@@ -9,6 +9,7 @@ import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answe
 import { Fold } from "@kumiren/ui/Fold";
 import { usePhone } from "../components/PhoneFold";
 import { AdvisorAvatar } from "@kumiren/ui/Avatar";
+import { NextStep, NextStepWait } from "../components/NextStep";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "@kumiren/engine";
@@ -323,21 +324,17 @@ function Steps({
         )}
       </div>
       {!ready ? (
-        <p className="note ov-next ov-next--wait" role="status">
-          Working out what to look at first…
-        </p>
+        <NextStepWait>Working out what to look at first…</NextStepWait>
       ) : lead ? (
-        <div className="ov-next">
-          <AdvisorAvatar who={lead.advisor} size={34} />
-          <div className="ov-next__text">
-            <small>{inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}</small>
-            <b>{short !== null ? "Bring the cost of freedom down" : lead.checks?.length === 1 && lead.checks[0].severity === "fix" ? lead.checks[0].title : lead.title}</b>
-            {inCheckin && done === 0 ? <span>{CHECKIN_SUMMARY}</span> : says && <span>{says}</span>}
-          </div>
-          <a className={primary ? "btn" : "btn btn--line"} href={hrefTo("decide", decideAt.item(lead.id))}>
-            {inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
-          </a>
-        </div>
+        <NextStep
+          who={<AdvisorAvatar who={lead.advisor} size={34} />}
+          kicker={inCheckin ? `Your check-in${due ? " is due" : ""}: ${done} of ${steps.length} done` : "Start with"}
+          title={short !== null ? "Bring the cost of freedom down" : lead.checks?.length === 1 && lead.checks[0].severity === "fix" ? lead.checks[0].title : lead.title}
+          says={inCheckin && done === 0 ? CHECKIN_SUMMARY : says}
+          href={hrefTo("decide", decideAt.item(lead.id))}
+          cta={inCheckin ? (done > 0 ? "Resume the check-in" : "Start the check-in") : "Open it in Decide"}
+          quiet={!primary}
+        />
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}

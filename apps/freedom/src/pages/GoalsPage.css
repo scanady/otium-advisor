@@ -1,75 +1,81 @@
-/* Goals: what freedom costs, the two visions, then built-in costs and needs, wants and wishes. */
+/* Goals: whether the plan funds them, the one thing to do next, then the list itself. */
 
-/* ------------------------------------------------------------ header widget */
+/* ------------------------------------------------------------ the answer and the next step */
 
 .ge-hero {
-  position: relative;
-  overflow: hidden;
-  padding: 22px 26px 24px;
+  display: grid;
+  gap: 8px;
+  padding: 24px 20px 26px;
   border-radius: var(--radius-lg);
   background: var(--hero);
   color: var(--on-hero);
   box-shadow: var(--shadow-hero);
-  isolation: isolate;
 }
 
-/* Two halves on a wide screen: what freedom costs, and what the plan funds of it. */
-.ge-hero {
-  display: grid;
-  gap: 22px 56px;
-}
-
-@media (min-width: 1100px) {
-  .ge-hero {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: end;
-  }
-}
-
-.ge-hero__tiers {
-  display: grid;
-  gap: 8px;
-}
-
-.ge-hero__figures {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 56px;
-}
-
-/* What the year goes on: parts that add up to the figure above them. */
-.ge-hero__parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 16px 0 0;
-}
-
-.ge-hero__parts > div {
-  display: grid;
-  gap: 1px;
-}
-
-.ge-hero__parts dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-caption);
-  color: var(--on-hero-2);
-}
-
-.ge-hero__parts dd {
+.ge-hero__says {
+  max-width: 60ch;
   margin: 0;
-  padding-left: 16px;
-  font-size: var(--text-lg);
-  font-weight: 600;
+  font-size: var(--text-display-s);
+  font-stretch: var(--stretch-display);
+  font-weight: 650;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  text-wrap: balance;
   color: var(--on-hero);
 }
 
-.ge-hero__parts .ge-dot {
+.ge-hero > p {
+  margin: 0;
+  color: var(--on-hero-2);
+}
+
+.ge-hero > p b {
+  color: var(--on-hero);
+}
+
+.ge-hero > p .link {
+  color: var(--on-hero);
+}
+
+.ge-hero .next {
+  margin-top: 12px;
+}
+
+/* ------------------------------------------------------------ the list */
+
+.ge-list {
+  display: grid;
+  gap: 28px;
+}
+
+.ge-kind__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+}
+
+.ge-kind__head h3 {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.ge-kind__head h3 small {
+  margin-left: 6px;
+  font-size: var(--text-note);
+  font-weight: 400;
+  color: var(--grey);
+}
+
+.ge-dot {
+  display: inline-block;
   width: 10px;
   height: 10px;
+  margin-right: 8px;
+  border-radius: var(--radius-round);
+  background: var(--tier-base);
 }
 
 .ge-dot--need {
@@ -84,81 +90,126 @@
   background: var(--tier-wish);
 }
 
-.ge-dot--base {
-  background: var(--tier-base);
-}
-
-.ge-dot--rest {
-  background: var(--tier-tax);
-}
-
-.ge-hero__says {
-  margin: 0;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-  color: var(--on-hero);
-}
-
-/* Who calls it what, on the closed row: the disagreement itself, not that there is one. */
-.ge-says {
-  display: inline-flex;
+/* A state, and beside the first kind that isn't funded, where to go about it. */
+.ge-kind__state {
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-left: 6px;
-  vertical-align: middle;
-  color: var(--ink);
-  font-weight: 600;
+  justify-content: flex-end;
+  gap: 2px 16px;
+  font-size: var(--text-sm);
 }
 
-.ge-says > span {
+.ge-state {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 5px;
-}
-
-.ge-hero__title {
-  display: grid;
-  gap: 2px;
-  color: var(--on-hero);
-}
-
-.ge-hero__lead {
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: var(--track-normal);
-  color: var(--on-hero-3);
+  color: var(--grey);
 }
 
-.ge-hero__figure {
+.ge-state.is-funded {
+  color: var(--green-ink);
+}
+
+.ge-row__cost {
   white-space: normal;
-  font-size: var(--text-display-l);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
+  text-align: right;
+  color: var(--text);
 }
 
-.ge-hero__figure--second {
-  font-size: var(--text-display-m);
-  font-stretch: var(--stretch-display);
-}
+/* ------------------------------------------------------------ one goal, opened */
 
-.ge-hero__title--second {
-  margin: 0;
-}
-
-.ge-hero__figure small {
-  font-size: var(--text-title);
-  font-stretch: var(--stretch-display);
-  font-weight: 500;
-  letter-spacing: var(--track-title);
-  color: var(--on-hero-3);
-}
-
-.ge-empty {
+.ge-fields {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 16px 24px;
+  align-items: start;
+}
+
+.ge-fields > * {
+  min-width: 0;
+}
+
+/* How it is paid for starts a line of its own. */
+.ge-fields__new {
+  grid-column-start: 1;
+}
+
+.ge-fields__wide {
+  grid-column: 1 / -1;
+}
+
+/* A date's words are long: the field keeps to its column. */
+.ge-fields .when,
+.ge-fields select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ge-every {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  max-width: 44rem;
+}
+
+.ge-more {
+  display: grid;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.ge-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ge-cut {
+  padding-block: 8px;
+}
+
+.ge-cut .fold,
+.ge-add .fold {
+  border-top: 0;
+}
+
+/* The fold's own title already says what the choices are for. */
+.ge-add .addrow {
+  padding: 0;
+  border: 0;
+}
+
+.ge-add .addrow__label {
+  display: none;
+}
+
+.ge-add summary > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Open, the list says it, the other way up. */
+.ge-cut .fold[open] > summary > small {
+  display: none;
+}
+
+/* What the changes on this visit did, in sight wherever you scroll, over nothing you are typing in. */
+.ge-change {
+  position: sticky;
+  z-index: 5;
+  bottom: 16px;
+  justify-self: end;
+  max-width: 34rem;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  color: var(--text);
 }
 
 /* ------------------------------------------------------------ the two visions */
@@ -171,10 +222,6 @@
 
 .ge-visions--one {
   grid-template-columns: minmax(0, 40rem);
-}
-
-.ge-visions__note {
-  margin-top: 14px;
 }
 
 .ge-vision {
@@ -217,472 +264,20 @@
   border-color: transparent;
 }
 
-/* ------------------------------------------------------------ how you set priorities */
-
-.ge-align {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-.ge-align__summary {
-  max-width: 72ch;
-}
-
-.ge-align__help {
-  margin-top: -2px;
-}
-
-.ge-tier .addrow {
-  margin-top: 12px;
-}
-
-.ge-tierhead__why {
-  margin: 6px 0 0;
-  font-size: var(--text-note);
-  color: var(--text);
-}
-
-/* ------------------------------------------------------------ tier widgets */
-
-.ge-tiers {
-  display: grid;
-  gap: var(--gutter);
-}
-
-.ge-tier {
-  --tier: var(--tier-need);
-  --tier-soft: var(--primary-soft);
-  --tier-ink: var(--primary-ink);
-  box-shadow: var(--shadow);
-}
-
-.ge-tier--base {
-  --tier: var(--tier-base);
-  --tier-soft: var(--tier-base-soft);
-  --tier-ink: var(--tier-base);
-}
-
-.ge-tier--need {
-  --tier: var(--tier-need);
-  --tier-soft: var(--primary-soft);
-  --tier-ink: var(--primary-ink);
-}
-
-.ge-tier--want {
-  --tier: var(--tier-want);
-  --tier-soft: var(--tier-want-soft);
-  --tier-ink: var(--tier-want-ink);
-}
-
-.ge-tier--wish {
-  --tier: var(--tier-wish);
-  --tier-soft: var(--tier-wish-soft);
-  --tier-ink: var(--tier-wish-ink);
-}
-
-/* The tier's header is the top of its widget, its tint running to the edges; the goals sit beneath it on white. */
-.ge-tierhead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 28px;
-  margin: calc(-1 * var(--sec-top)) calc(-1 * var(--sec-x)) 0;
-  padding: 16px var(--sec-x);
-  border-radius: inherit;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  background: var(--tier-soft);
-}
-
-.ge-tierhead__title {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-  min-width: 0;
-}
-
-.ge-tierhead__title .sec__title {
-  font-size: var(--text-title);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  letter-spacing: var(--track-title);
-}
-
-.ge-tierhead__hint {
-  grid-column: 2;
-  font-size: var(--text-note);
-  color: var(--text);
-}
-
-.ge-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-round);
-  background: var(--tier);
-}
-
-.ge-tierhead__sum {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-}
-
-.ge-tierhead__sum .ge-stat {
-  justify-items: end;
-  text-align: right;
-}
-
-.ge-stat {
-  display: grid;
-  gap: 1px;
-}
-
-.ge-stat b {
-  font-size: var(--text-display-s);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
-  color: var(--ink);
-}
-
-.ge-stat small {
-  font-size: var(--text-caption);
-  color: var(--text);
-}
-
-.ge-tierhead__cover {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 16px;
-}
-
-.ge-tierhead__state {
-  flex: none;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.ge-cover {
-  position: relative;
-  display: block;
-  flex: 1;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tier) 50%, transparent) 0 2px, color-mix(in srgb, var(--tier) 14%, var(--surface)) 2px 6px);
-  overflow: hidden;
-}
-
-.ge-cover i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--radius-pill);
-  background: var(--tier);
-  transition: width 500ms var(--ease);
-}
-
-.ge-empty {
-  padding: 14px 16px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-.ge-tier > .ge-empty,
-.ge-tier > .items {
-  margin-top: 16px;
-}
-
-/* ------------------------------------------------------------ goal row */
-
-.ge-goal__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ge-cut__lead {
-  max-width: 62ch;
-  margin: 4px 0 8px;
-}
-
-.ge-cut {
-  padding-block: 8px;
-}
-
-.ge-cut .fold {
-  border-top: 0;
-}
-
-.ge-goal__chev {
-  transition: transform 200ms var(--ease);
-}
-
-.ge-bl__adjust[aria-expanded="true"] .ge-goal__chev {
-  transform: rotate(180deg);
-}
-
-/* ------------------------------------------------------------ each-of-you votes */
-
-.ge-votes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  align-items: center;
-  padding-bottom: 12px;
-}
-
-.ge-vote {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ge-vote__plan {
-  font-size: var(--text-note);
-  color: var(--grey);
-}
-
-/* ------------------------------------------------------------ you see this differently */
-
-.ge-split {
-  display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  background: var(--wash);
-  border-radius: var(--radius-md);
-}
-
-.ge-split__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-/* ------------------------------------------------------------ built-in costs */
-
-.ge-base {
-  scroll-margin-top: 16px;
-}
-
-.ge-base__intro {
-  margin-top: 14px;
-}
-
-.ge-base__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
-  gap: 12px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ge-bl {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  transition: box-shadow 160ms ease-out;
-}
-
-.ge-bl.is-open {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--focus);
-}
-
-.ge-bl__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.ge-bl__icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: var(--tier-soft);
-  color: var(--tier);
-  transition: background-color 160ms ease-out, color 160ms ease-out;
-}
-
-.ge-bl__label {
-  font-size: var(--text-base);
-  font-weight: 600;
-  line-height: var(--lh-snug);
-  letter-spacing: var(--track-title);
-  color: var(--ink);
-}
-
-.ge-bl__fig {
-  display: grid;
-  gap: 2px;
-  justify-items: start;
-  min-height: 4.6rem;
-  align-content: start;
-}
-
-.ge-bl__fig b {
-  font-size: var(--text-display-s);
-  font-stretch: var(--stretch-display);
-  font-weight: 650;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--track-display);
-  color: var(--ink);
-}
-
-.ge-bl__fig small {
-  font-size: var(--text-caption);
-  color: var(--grey);
-}
-
-.ge-bl__pill {
-  margin-top: 6px;
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--tier-soft);
-  color: var(--tier-ink);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.ge-bl__off {
-  padding-top: 4px;
-  font-size: var(--text-sm);
-  color: var(--grey);
-}
-
-.ge-bl__words {
-  font-size: var(--text-note);
-  line-height: var(--lh-body);
-  color: var(--grey);
-}
-
-/* Every card's button sits on the bottom edge, however long its words. */
-.ge-bl__adjust {
-  align-self: flex-start;
-  margin-top: auto;
-}
-
-.ge-bl.is-off .ge-bl__icon {
-  background: var(--wash-2);
-  color: var(--grey-mid);
-}
-
-.ge-bl.is-off .ge-bl__label,
-.ge-bl.is-off .ge-bl__fig b {
-  color: var(--grey);
-}
-
-.ge-bl__editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 20px 40px;
-  margin-top: 14px;
-  padding: 18px 20px;
-  background: var(--wash);
-  border-radius: var(--radius-md);
-}
-
-.ge-bl__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 16px 24px;
-  align-content: start;
-}
-
-.ge-bl__why {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  font-size: var(--text-base);
-  line-height: var(--lh-body);
-}
-
-.ge-bl__why h3 {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-/* ------------------------------------------------------------ inline editor */
-
-.ge-editor__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 16px 24px;
-  align-items: start;
-}
-
-.ge-editor__grid > * {
-  min-width: 0;
-}
-
-.ge-editor__grid select {
-  max-width: 100%;
-}
-
-.ge-editor__priority {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--wash);
-}
-
-.ge-editor__grid > .field:last-child {
-  grid-column: 1 / -1;
-}
-
-.ge-select {
-  width: 100%;
-}
-
-.ge-every {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-base);
-}
-
-/* ------------------------------------------------------------ narrow */
-
-@media (max-width: 860px) {
-  .ge-hero {
-    padding: 22px 18px 24px;
-  }
-
-  .ge-hero__figure {
-    font-size: var(--text-display-m);
-    font-stretch: var(--stretch-display);
-  }
-
-  .ge-hero__figure--second {
-    font-size: var(--text-display-s);
-    font-stretch: var(--stretch-display);
-  }
-}
-
 @media (max-width: 760px) {
-  /* The tabs say it: the first goal comes sooner. */
-  .ge > .page-head p {
-    display: none;
+  .ge-hero {
+    padding: 20px 16px;
+  }
+
+  .ge-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+
+  .ge-row__cost {
+    grid-row: 2;
+    grid-column: 1;
+    text-align: left;
   }
 
   .ge-cut .fold > summary {
@@ -700,47 +295,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .ge-editor__grid {
-    grid-template-columns: minmax(0, 1fr);
+  .ge-change {
+    bottom: calc(var(--tabbar, 64px) + 8px);
   }
-
-  .ge-bl__editor {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 14px 12px;
-  }
-
-  .ge-base__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ge-bl__fig {
-    min-height: 0;
-  }
-
-  .ge-tierhead {
-    align-items: flex-start;
-  }
-
-  .ge-tierhead__sum .ge-stat {
-    justify-items: start;
-    margin-left: 24px;
-    text-align: left;
-  }
-
-  .ge-tierhead__cover {
-    flex-wrap: wrap;
-    gap: 6px 12px;
-  }
-
-  .ge-stat b {
-    font-size: var(--text-title);
-    font-stretch: var(--stretch-display);
-  }
-}
-
-/* A date's words are long: the field keeps to its column. */
-.ge-editor__grid .when,
-.ge-editor__grid select {
-  min-width: 0;
-  max-width: 100%;
 }

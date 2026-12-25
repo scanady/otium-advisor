@@ -4,10 +4,10 @@ import { Avatar } from "@kumiren/ui/Avatar";
 import { Segmented } from "@kumiren/ui/fields";
 import { plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
-import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "@kumiren/engine/plan";
+import { listedGoals, withPriority, GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "@kumiren/engine/plan";
 import { PRIORITY_OPTIONS, TIER_TITLE, VOTE_OPTIONS, alignment, votePrompt, votesOf } from "../../../votes";
 import { ONE_OF_A_KIND } from "../../../goaltext";
-import { Chips, type Ctx, NewGoalFields, addGoalFrom, patchGoalIn, removeGoalFrom, yearlyWords } from "./shared";
+import { Chips, type Ctx, NewGoalFields, addGoalFrom, removeGoalFrom, yearlyWords } from "./shared";
 
 export function GoalsStep({ plan, before, update }: Ctx) {
   const people = plan.people;
@@ -23,7 +23,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
     }));
   /** Settle a goal on one priority: the plan uses it and both of you have said it. */
   const agree = (g: Goal, priority: Priority) =>
-    update((p) => ({ ...p, goals: p.goals.map((x) => (x.id === g.id ? { ...x, priority, votes: p.people.map(() => priority) } : x)) }));
+    update((p) => withPriority({ ...p, goals: p.goals.map((x) => (x.id === g.id ? { ...x, votes: p.people.map(() => priority) } : x)) }, g.id, priority));
 
   // A kind already on the list isn't offered again; "Something else" always is.
   const have = new Set(plan.goals.map((g) => g.name.trim().toLowerCase()));
@@ -31,8 +31,9 @@ export function GoalsStep({ plan, before, update }: Ctx) {
   const offered = GOAL_TEMPLATES.filter((t) => t.label === "Something else" || !(have.has(t.goal.name.toLowerCase()) || (ONE_OF_A_KIND.has(t.goal.category) && haveKind.has(t.goal.category)))).map((t) => t.label);
 
   const counts = { agree: 0, differ: 0, open: 0 };
-  for (const g of plan.goals) counts[alignment(g, paired)]++;
-  const total = plan.goals.length;
+  const listed = listedGoals(plan);
+  for (const g of listed) counts[alignment(g, paired)]++;
+  const total = listed.length;
 
   return (
     <>
@@ -61,7 +62,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
       )}
 
       {PRIORITIES.map((priority) => {
-        const goals = plan.goals.filter((g) => g.priority === priority);
+        const goals = listed.filter((g) => g.priority === priority);
         return (
           <section key={priority} className={`ci-tier ci-tier--${priority}`} aria-label={TIER_TITLE[priority]}>
             <div className="ci-tier__head">
@@ -102,7 +103,7 @@ export function GoalsStep({ plan, before, update }: Ctx) {
                               </span>
                             ))
                           ) : (
-                            <Segmented size="sm" label={`Agreed priority for ${label}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={(p) => patchGoalIn(update, g.id, { priority: p })} />
+                            <Segmented size="sm" label={`Agreed priority for ${label}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={(p) => update((q) => withPriority(q, g.id, p))} />
                           )}
                         </div>
                         <button type="button" className="icon-btn" aria-label={`Remove ${label}`} onClick={() => removeGoalFrom(update, g.id, g.name)}>

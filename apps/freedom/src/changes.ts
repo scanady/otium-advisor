@@ -276,6 +276,7 @@ function assetChanges(plan: Plan, s: Plan): string[] {
       else if (a.loan.balance !== was.loan.balance) out.push(`${label}: ${money(a.loan.balance)} owed instead of ${money(was.loan.balance)}.`);
       else out.push(`${label}: loan terms updated.`);
     }
+    if (differs(a.mortgage, was.mortgage)) out.push(a.mortgage ? `${label}: bought with ${percent(a.mortgage.down)} down and a ${a.mortgage.years}-year mortgage at ${rate(a.mortgage.rate)}.` : `${label}: bought in cash.`);
     if (a.income !== was.income) out.push(`${label}: ${money(a.income)} a year of income instead of ${money(was.income)}.`);
     const now = downsizeOf(s, a.id);
     const then = downsizeOf(plan, a.id);

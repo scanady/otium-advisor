@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Result } from "@kumiren/engine";
 import { estimate, fundedPercent } from "@kumiren/engine/format";
-import { goalInSentence, type CutLayer, type Plan } from "@kumiren/engine/plan";
+import { goalLabel, listedGoals, goalInSentence, type CutLayer, type Plan } from "@kumiren/engine/plan";
 import { named } from "../narrative";
 import type { UpdatePlan } from "../pages/types";
 import "./CutOrderField.css";
@@ -22,13 +22,12 @@ function holds(plan: Plan, result: Result, layer: CutLayer): string {
   if (layer === "legacy") {
     if (plan.legacy.mode === "spend") return "Nothing to leave: you spend it all.";
     const leaves = o.leaving?.amount;
-    const what = plan.legacy.mode === "preserve" ? `Your savings kept intact, ${estimate(o.leave)}` : estimate(o.leave);
-    return leaves !== undefined && leaves < o.leave * 0.995 ? `${what}. On your plan, ${estimate(Math.max(0, leaves))}.` : `${what}.`;
+    return leaves !== undefined && leaves < o.leave * 0.995 ? `You mean to leave ${estimate(o.leave)}. Your plan leaves ${estimate(Math.max(0, leaves))}.` : `${estimate(o.leave)}, funded.`;
   }
-  const names = plan.goals.filter((g) => g.priority === layer && g.amount > 0).map((g) => goalInSentence(g.name));
+  const names = listedGoals(plan).filter((g) => g.priority === layer && g.amount > 0).map((g) => goalInSentence(goalLabel(g, plan)));
   if (!names.length) return "Nothing here yet.";
   const funded = o.layers.find((l) => l.layer === layer)?.funded ?? 0;
-  return `${named(names, 3)}. On your plan, ${funded >= 0.995 ? "kept" : funded <= 0.005 ? "cut" : `${fundedPercent(funded)} kept`}.`;
+  return `${named(names, 3)}. ${funded >= 0.995 ? "Funded" : funded <= 0.005 ? "Not funded yet" : `${fundedPercent(funded)} funded`}.`;
 }
 
 /**

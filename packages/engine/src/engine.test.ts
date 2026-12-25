@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { downsize, downsizeOf, cancelSale } from "./assets.ts";
 import { assetWarnings, availableLevers, deathMonth, earlyDeathCheck, evaluateLevers, freedomMonth, incomeInTodaysDollars, incomeShare, shiftRetirement, HOME_EXCLUSION, monthAtAge, monthOf, project, retireMonth, socialSecurityFactor, spousalFactor, survivorFactor, survivorFullAge, SURVIVOR_SPENDING, taxFlows, withContribution, withEarlyDeath, type Result } from "./engine.ts";
-import { newAsset, newIncome, newPolicy, normalizePlan, samplePlan as basePlan, type Asset, type Plan, type When } from "./plan.ts";
+import { newAsset, newIncome, newPolicy, DEFAULT_MORTGAGE, mortgagePayment, normalizePlan, samplePlan as basePlan, type Asset, type Mortgage, type Plan, type When } from "./plan.ts";
 
 const today = new Date(2026, 10, 1);
 const run = (plan: Plan, runs = 0) => project(plan, { today, runs });
@@ -817,4 +817,98 @@ describe("assets that cost money", () => {
   it("says nothing about an asset worth more than its loan", () => {
     expect(warn({ loan: { balance: 100_000, rate: 0.05, monthlyPayment: 2_000 } }).warnings).toEqual([]);
   });
+});
+
+describe("a home bought later", () => {
+  const RETREAT = ["g-nc-buy", "g-nc-run"];
+  /** The sample with this much saved, wants ahead of what they leave, and the retreat paid for this way. */
+  const withSaved = (balance: number, mortgage?: Mortgage, change: (p: Plan) => Plan = (p) => p): Result => {
+    const p = samplePlan();
+    return run(change({ ...p, cutOrder: ["wish", "legacy", "want"], savings: { ...p.savings, balance }, assets: p.assets.map((a) => (a.id === "a-nc" ? { ...a, mortgage } : a)) }));
+  };
+  const pays = (r: Result, id: string) => !r.onPlan.leftOut.includes(id);
+  const TERMS: Mortgage = { down: 0.2, rate: 0.065, years: 30 };
+
+  it("is bought with its upkeep or not at all, whatever is saved", () => {
+    const seen = new Set<string>();
+    for (let b = 1_000_000; b <= 3_000_000; b += 200_000) {
+      const r = withSaved(b);
+      const bought = RETREAT.map((id) => pays(r, id));
+      expect(new Set(bought).size).toBe(1);
+      seen.add(String(bought[0]));
+      for (const id of RETREAT) expect(r.onPlan.layers.flatMap((l) => l.items).find((i) => i.id === id)!.funded).toBe(Number(bought[0]));
+    }
+    expect([...seen].sort()).toEqual(["false", "true"]);
+  });
+
+  it("stays whole when its upkeep was given another priority", () => {
+    const r = withSaved(1_000_000, undefined, (p) => ({ ...p, goals: p.goals.map((g) => (g.id === "g-nc-run" ? { ...g, priority: "need" } : g)) }));
+    expect(RETREAT.map((id) => pays(r, id))).toEqual([false, false]);
+  });
+
+  it("costs nothing when it doesn't fit: the plan is the one without it, and its money goes on to the next goals", () => {
+    for (const terms of [undefined, TERMS]) {
+      const r = withSaved(1_500_000, terms);
+      const without = withSaved(1_500_000, undefined, (p) => ({ ...p, goals: p.goals.filter((g) => g.asset !== "a-nc"), assets: p.assets.filter((a) => a.id !== "a-nc") }));
+      expect(r.onPlan.leftOut).toEqual(expect.arrayContaining(RETREAT));
+      expect(pays(r, "g-big")).toBe(true);
+      expect(r.onPlan.path).toEqual(without.onPlan.path);
+      expect(r.onPlan.leaving!.amount).toBe(without.onPlan.leaving!.amount);
+    }
+  });
+
+  it("makes room for a later kind of goal too", () => {
+    // What they leave goes first, so past the wants the money reaches the wishes.
+    const r = withSaved(1_500_000, undefined, (p) => ({ ...p, cutOrder: ["legacy", "wish", "want"] }));
+    expect(["g-nc-buy", "g-big", "g-small"].map((id) => pays(r, id))).toEqual([false, true, true]);
+    expect(r.onPlan.wishes!.funded).toBe(1);
+  });
+
+  it("is whole in the good and bad markets as well", () => {
+    for (const b of [1_400_000, 2_000_000, 2_600_000]) {
+      const p = samplePlan();
+      const { worse, better } = run({ ...p, cutOrder: ["wish", "legacy", "want"], savings: { ...p.savings, balance: b } }, 300).odds.markets!;
+      for (const k of [worse, better]) expect(new Set(k.funding.filter((x) => RETREAT.includes(x.id)).map((x) => x.funded)).size).toBe(1);
+    }
+  });
+
+  it("on a mortgage takes the down payment, then even payments, and can be within reach when cash isn't", () => {
+    const cash = withSaved(1_880_000);
+    const r = withSaved(1_880_000, TERMS);
+    // Borrowing 520,000 at 6.5% over 30 years.
+    expect(mortgagePayment(520_000, TERMS)).toBeCloseTo(3_286.75, 1);
+    expect(mortgagePayment(360_000, { down: 0, rate: 0, years: 30 })).toBeCloseTo(1_000, 6);
+    const cost = (x: Result, id: string) => x.costs.find((c) => c.id === id);
+    expect(cost(r, "g-nc-buy")!.averageAnnual).toBeCloseTo(cost(cash, "g-nc-buy")!.averageAnnual * 0.2, 0);
+    expect(cost(cash, "loan-a-nc")).toBeUndefined();
+    expect(cost(r, "loan-a-nc")!.averageAnnual).toBeGreaterThan(0);
+    const bought = (x: Result) => RETREAT.every((id) => pays(x, id));
+    const reach = (terms?: Mortgage) => [1.6, 1.65, 1.7, 1.75, 1.8, 1.85, 1.9, 1.95].find((b) => bought(withSaved(b * 1e6, terms)))!;
+    expect(reach(TERMS)).toBeLessThanOrEqual(reach());
+  });
+});
+
+describe("a mortgage on a home bought later", () => {
+  const cleaned = (mortgage: unknown, purchaseGoal: string | null = "g-nc-buy") => {
+    const p = samplePlan();
+    return normalizePlan(JSON.parse(JSON.stringify({ ...p, assets: p.assets.map((a) => (a.id === "a-nc" ? { ...a, mortgage, purchaseGoal } : a)) }))).assets.find((a) => a.id === "a-nc")!.mortgage;
+  };
+  it("is kept, falls back to our starting terms where one makes no sense, and is dropped where there is nothing to buy", () => {
+    expect(cleaned({ down: 0.3, rate: 0.07, years: 15 })).toEqual({ down: 0.3, rate: 0.07, years: 15 });
+    expect(cleaned({ down: 3, years: 90 })).toEqual(DEFAULT_MORTGAGE);
+    expect(cleaned(undefined)).toBeUndefined();
+    expect(cleaned({ down: 0.3, rate: 0.07, years: 15 }, null)).toBeUndefined();
+  });
+});
+
+it("never makes a year look cheaper because the money runs out: the costs are priced as the nest egg is", () => {
+  const p = samplePlan();
+  const less = run(p);
+  const more = run({ ...p, goals: p.goals.map((g) => (g.id === "g-living" ? { ...g, amount: g.amount * 1.5 } : g)) });
+  const tax = (r: Result) => r.costs.find((c) => c.id === "tax")!.averageAnnual;
+  expect(less.onPlan.coreCoverage).toBeLessThan(1);
+  expect(tax(more)).toBeGreaterThan(tax(less));
+  // The lines still add up to the nest egg they explain when the plan is far short of it.
+  const far = run({ ...p, savings: { ...p.savings, balance: 300_000, monthlyContribution: 500 } });
+  expect(Math.abs(far.costs.reduce((s, c) => s + c.nestEggShare, 0) / far.requirement.nestEgg - 1)).toBeLessThan(0.1);
 });

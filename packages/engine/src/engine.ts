@@ -3,7 +3,9 @@ import {
   BASELINE_INFO,
   DEPRECIATION_RECAPTURE,
   incomeLabel,
+  mortgagePayment,
   policyLabel,
+  purchaseOf,
   SURVIVOR_SOURCES,
   type Asset,
   type BaselineCost,
@@ -11,6 +13,7 @@ import {
   type CutLayer,
   type Goal,
   type IncomeStream,
+  type Loan,
   type Person,
   type PersonIndex,
   type Plan,
@@ -276,7 +279,9 @@ function assetPath(a: Asset, plan: Plan, t: Timeline): AssetPath | null {
   const income = new Float64Array(n);
   const lump = new Float64Array(n);
   const equity = new Float64Array(n);
-  const loan = a.purchaseGoal === null ? a.loan : null;
+  // Bought later on a mortgage: borrowed in dollars of the day it is bought, and paid back in them.
+  const borrowed = a.purchaseGoal !== null && a.mortgage ? price * infl(from) * (1 - a.mortgage.down) : 0;
+  const loan: Loan | null = a.purchaseGoal === null ? a.loan : borrowed > 0 ? { balance: borrowed, rate: a.mortgage!.rate, monthlyPayment: mortgagePayment(borrowed, a.mortgage!) } : null;
   let owed = loan ? loan.balance : 0; // nominal
   const rate = loan ? loan.rate / 12 : 0;
   // A reverse mortgage on the home you own today: draws with nothing to repay until it's sold.
@@ -446,16 +451,20 @@ function withSchedule(f: Flows, s: Schedule | null): Flows {
   return f;
 }
 
+/** The tax a plan is priced with: a funded plan's when this one runs short, since a plan with nothing left to withdraw pays none and would look cheaper for it. */
+const pricedTax = (f: Flows): Float64Array | null => f.needTax ?? f.taxCost;
+
 /** With a worked-out tax: the present-value share of freedom's withdrawals that goes to tax. */
 function effectiveTax(f: Flows, t: Timeline, r: number): number {
-  if (!f.taxCost) return 0;
+  const cost = pricedTax(f);
+  if (!cost) return 0;
   let need = 0;
   let tax = 0;
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
     const k = m - t.start;
     need += Math.max(0, f.goalTotal[k] - f.incomeTotal[k]) * disc;
-    tax += f.taxCost[k] * disc;
+    tax += cost[k] * disc;
     disc /= 1 + r;
   }
   return need + tax > 0 ? tax / (need + tax) : 0;
@@ -675,10 +684,13 @@ function buildFlows(plan: Plan, t: Timeline, death?: EarlyDeath): Flows {
   const firstDeath = plan.people.length > 1 ? Math.min(...plan.people.map(deathMonth)) : Number.POSITIVE_INFINITY;
   const goalItems: Item[] = plan.goals.map((g) => {
     const flows = goalFlows(g, t, plan.people, goalGrowth(g, plan.assumptions), windowOf(g));
+    // On a mortgage only the down payment is paid at purchase; the payments follow as the asset's own.
+    const down = (plan.assets ?? []).find((a) => a.purchaseGoal === g.id)?.mortgage?.down;
+    if (down !== undefined) for (let k = 0; k < n; k++) flows[k] *= down;
     if (spending !== 1 && g.frequency === "recurring" && SURVIVOR_CATEGORIES.has(g.category)) {
       for (let m = Math.max(firstDeath, t.start); m < t.end; m++) flows[m - t.start] *= spending;
     }
-    return { id: g.id, name: g.name, tier: g.priority, source: "goal", flows };
+    return { id: g.id, name: g.name, tier: (purchaseOf(plan, g) ?? g).priority, source: "goal", flows };
   });
   const recurring = sum(
     goalItems.filter((_, gi) => plan.goals[gi].frequency === "recurring").map((i) => i.flows),
@@ -794,9 +806,10 @@ function stillWorkingFlows(plan: Plan, t: Timeline): { income: Float64Array[]; c
  * asset bought by a goal that's left out is never owned, so its income, sale and legacy go too.
  */
 function filterFlows(f: Flows, keep: (tier: Tier) => boolean, s: Schedule | null, skip?: ReadonlySet<string>): Flows {
-  const items = f.items.filter((i) => keep(i.tier) && !(skip && i.source === "goal" && skip.has(i.id)));
   const gone = (p: AssetPath) => !keep(p.tier) || (!!skip && p.asset.purchaseGoal !== null && skip.has(p.asset.purchaseGoal));
   const dropped = f.assets.filter(gone);
+  const unpaid = new Set(dropped.map((p) => `loan-${p.asset.id}`));
+  const items = f.items.filter((i) => keep(i.tier) && !(skip && i.source === "goal" && skip.has(i.id)) && !unpaid.has(i.id));
   // The tax belongs to the version of the plan it was worked out for, so the caller supplies it.
   const tax = { taxCost: s?.cost ?? null, conversionTax: s?.conversion ?? null, needTax: null };
   if (!dropped.length) return { ...f, items, goalTotal: sum(items.map((i) => i.flows), f.goalTotal.length), ...tax };
@@ -846,8 +859,7 @@ function spendingPV(plan: Plan, f: Flows, extra = 0): { pv: number; disc: number
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
   const tax = flatTax(plan.assumptions);
-  // Priced with the tax a funded plan pays, when this one runs short.
-  const cost = f.needTax ?? f.taxCost;
+  const cost = pricedTax(f);
   let pv = 0;
   let disc = 1;
   for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
@@ -1415,21 +1427,20 @@ function cutFlows(f: Flows, taxFor: TaxFor, fund: (g: Flows, keep: (t: Tier) => 
 }
 
 /**
- * The goals of one layer in the order they are funded: the household's list order, the first
- * listed protected longest; a goal tied to an asset follows the goal that buys it.
+ * The goals of one layer in the order they are funded, as what is paid for or left out together: the household's list
+ * order, the first listed protected longest; a home bought later comes with everything tied to it, whatever priority
+ * its upkeep was given, since a home nobody can run isn't one.
  */
-function layerGoals(plan: Plan, layer: AnswerLayer): Goal[] {
+function layerUnits(plan: Plan, layer: AnswerLayer): { goals: Goal[]; buys: boolean }[] {
   if (layer === "legacy") return [];
   const tier: Priority = layer === "needs" ? "need" : layer;
-  const mine = plan.goals.filter((g) => g.priority === tier);
-  const buys = new Map((plan.assets ?? []).flatMap((a) => (a.purchaseGoal !== null ? [[a.id, a.purchaseGoal] as const] : [])));
-  const buyer = (g: Goal) => (g.asset ? buys.get(g.asset) : undefined);
-  const follows = (g: Goal) => {
-    const b = buyer(g);
-    return b !== undefined && b !== g.id && mine.some((x) => x.id === b);
-  };
-  return mine.filter((g) => !follows(g)).flatMap((g) => [g, ...mine.filter((x) => follows(x) && buyer(x) === g.id)]);
+  const buyers = new Set(plan.assets.flatMap((a) => a.purchaseGoal ?? []));
+  return plan.goals
+    .filter((g) => !purchaseOf(plan, g) && g.priority === tier)
+    .map((g) => ({ goals: [g, ...plan.goals.filter((x) => purchaseOf(plan, x)?.id === g.id)], buys: buyers.has(g.id) }));
 }
+
+const layerGoals = (plan: Plan, layer: AnswerLayer): Goal[] => layerUnits(plan, layer).flatMap((u) => u.goals);
 
 const LEAVE = "@leave";
 
@@ -1457,22 +1468,76 @@ function answerClaims(plan: Plan, steps: Step[], leaves: boolean): Claim[] {
 }
 
 /** The steady path's side of the answer: how much of each layer, and of the core, the projected balance funds; with the flows it pays for and the tiers they come from. */
-function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, cut: CutFlows): { answer: OnPlan; flows: Flows; mask: number } {
+function onPlanAnswer(laid: Laid, req: Requirement): { answer: OnPlan; flows: Flows; mask: number; plan: Plan } {
+  const { plan, cut } = laid;
   const steps = answerSteps(plan.cutOrder);
+  const leave = plannedLeave(plan, req);
+  const { layers, cost } = layersOf(laid, req, steps);
+  const coreNestEgg = claimNeed(plan, cut.of(WANTS), true, req.nestEgg);
+
+  // What the planned path funds in full, layer by layer and then goal by goal in the layer it can't finish, and where that leaves it.
+  const contribution = plan.savings.monthlyContribution;
+  const pays = payDown(laid, steps, (g, st, p) => {
+    const sp = steadyPath(p, g, contribution);
+    return { ok: sp.shortAt < 0 && (!st.leave || sp.end >= leaveAmount(p, g, req.nestEgg) * 0.999), end: sp.end, info: true };
+  });
+  const { f: fm, stage } = pays;
+  const paidFor = pays.laid.plan;
+  const fin = steadyPath(paidFor, fm, contribution, true);
+  const needed = leaveAmount(paidFor, fm, req.nestEgg);
+  const kept = stage > 0 && (steps.slice(0, stage).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : stage > 0 ? clamp01(Math.max(0, fin.end) / needed) : 0;
+  const total = plan.legacy.mode === "target" ? fin.end + (plan.legacy.countAssets ? fm.assetsLeft : 0) + fm.insuranceLeft : fin.end;
+  const { years, feesPerYear } = planYears(paidFor, fm, contribution);
+  const paid = new Set(fm.items.map((i) => i.id));
+  // A home is bought or it isn't, as the path has it. Where one is left out, what it would have cost reaches further down the list.
+  const further = pays.laid === laid ? null : layersOf(pays.laid, req, steps).layers;
+  for (const [i, l] of layers.entries()) {
+    if (l.layer === "needs") continue;
+    if (further) {
+      const reach = new Map(further[i].items.map((x) => [x.id, x.funded]));
+      for (const x of l.items) x.funded = reach.get(x.id) ?? 0;
+    }
+    for (const u of layerUnits(plan, l.layer)) if (u.buys) for (const g of u.goals) l.items.find((x) => x.id === g.id)!.funded = Number(paid.has(g.id));
+    if (!further) continue;
+    const total = l.items.reduce((s, x) => s + (cost.get(x.id) ?? 0), 0);
+    l.funded = total > 0 ? l.items.reduce((s, x) => s + (cost.get(x.id) ?? 0) * x.funded, 0) / total : further[i].funded;
+  }
+  const last = layers.slice(1).flatMap((l) => l.items).at(-1) ?? null;
+  const answer: OnPlan = {
+    coreCoverage: coreNestEgg > 0 ? clamp01(laid.acc.balance / coreNestEgg) : 1,
+    coreNestEgg,
+    layers,
+    firstCut: last && last.funded < 1 ? last : null,
+    wishes: layers.find((l) => l.layer === "wish" && l.items.length > 0) ?? null,
+    leave,
+    reached: pays.reached > 0 ? steps[pays.reached - 1].layer : null,
+    leaving: leave > 0 ? { amount: total, planned: leave, funded: kept } : null,
+    path: Array.from(fin.yearEnds!),
+    years,
+    leftOut: plan.goals.filter((g) => !paid.has(g.id)).map((g) => g.id),
+    feesPerYear,
+  };
+  return { answer, flows: fm, mask: stage > 0 ? steps[stage - 1].mask : 0, plan: paidFor };
+}
+
+/** How far the savings reach down the list: each layer's nest egg, the share of it they cover, and what that means for each goal. */
+function layersOf({ plan, f, cut, acc: { balance } }: Laid, req: Requirement, steps: Step[]): { layers: LayerFunding[]; cost: Map<string, number> } {
   const leave = plannedLeave(plan, req);
   const { t } = f;
   const r = monthlyRate(returnAfter(plan));
   /** What each goal costs, as a present value at freedom: how a layer's funding is shared out between its goals. */
   const cost = new Map<string, number>();
   for (const i of f.items) {
-    if (i.source !== "goal") continue;
+    // A home's mortgage payments are part of what buying it costs.
+    const id = i.source === "goal" ? i.id : i.source === "asset" ? plan.assets.find((a) => `loan-${a.id}` === i.id)?.purchaseGoal : null;
+    if (!id) continue;
     let pv = 0;
     let disc = 1;
     for (let m = Math.max(t.freedom, t.start); m < t.end; m++) {
       pv += i.flows[m - t.start] * disc;
       disc /= 1 + r;
     }
-    cost.set(i.id, Math.max(0, pv));
+    cost.set(id, (cost.get(id) ?? 0) + Math.max(0, pv));
   }
   const itemsOf = (layer: AnswerLayer, funded: number): Funding[] => {
     if (layer === "legacy") return leave > 0 ? [{ kind: "leave", id: LEAVE, name: "What you leave", layer, funded }] : [];
@@ -1494,43 +1559,7 @@ function onPlanAnswer(plan: Plan, f: Flows, req: Requirement, balance: number, c
     prev = Math.max(prev, need);
     return { layer: st.layer, funded, items: itemsOf(st.layer, funded), need, slice };
   });
-  const coreNestEgg = claimNeed(plan, cut.of(WANTS), true, req.nestEgg);
-  const last = layers.slice(1).flatMap((l) => l.items).at(-1) ?? null;
-
-  // What the planned path funds in full, layer by layer and then goal by goal in the layer it can't finish, and where that leaves it.
-  const contribution = plan.savings.monthlyContribution;
-  const holds = (sp: { end: number; shortAt: number }, st: Step, fm: Flows) => sp.shortAt < 0 && (!st.leave || sp.end >= leaveAmount(plan, fm, req.nestEgg) * 0.999);
-  let stage = 0;
-  while (stage < steps.length && holds(steadyPath(plan, cut.of(steps[stage].mask), contribution), steps[stage], cut.of(steps[stage].mask))) stage++;
-  let fm = cut.of(stage > 0 ? steps[stage - 1].mask : 0);
-  if (stage > 0 && stage < steps.length && steps[stage].layer !== "legacy") {
-    const s = stage;
-    fm = fundGoals(plan, f, steps, s, cut, fm, cut.of(steps[s].mask), 0, (g) => {
-      const sp = steadyPath(plan, g, contribution);
-      return { ok: holds(sp, steps[s], g), end: sp.end, info: null };
-    }, null).f;
-  }
-  const fin = steadyPath(plan, fm, contribution, true);
-  const needed = leaveAmount(plan, fm, req.nestEgg);
-  const kept = stage > 0 && (steps.slice(0, stage).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : stage > 0 ? clamp01(Math.max(0, fin.end) / needed) : 0;
-  const total = plan.legacy.mode === "target" ? fin.end + (plan.legacy.countAssets ? fm.assetsLeft : 0) + fm.insuranceLeft : fin.end;
-  const { years, feesPerYear } = planYears(plan, fm, contribution);
-  const paid = new Set(fm.items.map((i) => i.id));
-  const answer: OnPlan = {
-    coreCoverage: coreNestEgg > 0 ? clamp01(balance / coreNestEgg) : 1,
-    coreNestEgg,
-    layers,
-    firstCut: last && last.funded < 1 ? last : null,
-    wishes: layers.find((l) => l.layer === "wish" && l.items.length > 0) ?? null,
-    leave,
-    reached: stage > 0 ? steps[stage - 1].layer : null,
-    leaving: leave > 0 ? { amount: total, planned: leave, funded: kept } : null,
-    path: Array.from(fin.yearEnds!),
-    years,
-    leftOut: plan.goals.filter((g) => !paid.has(g.id)).map((g) => g.id),
-    feesPerYear,
-  };
-  return { answer, flows: fm, mask: stage > 0 ? steps[stage - 1].mask : 0 };
+  return { layers, cost };
 }
 
 /** `steadyPath` told year by year: the same arithmetic, with what each year paid, drew and fell short by. */
@@ -1599,47 +1628,79 @@ const newRow = (plan: Plan, year: number, saving: boolean): YearRow => ({
 });
 
 /**
- * Goal by goal, how far into layer `s` one outcome stops short of: the most goals, first listed
- * first, it funds on top of the layers above (`base`; `next` is the layers with all of `s`). The tax is the
- * plan's with the layer left out, moved towards the plan's with all of it in by the share of the layer included.
- * `probe` tries a set of flows; `whole` stands for the first goal cut when only the whole layer was ever tried.
+ * Goal by goal, how far into a layer one outcome stops short of: the most goals, first listed first (a home with its
+ * upkeep and payments as one), it funds on top of the layers above (`base`). The tax is the plan's with the layer left
+ * out, moved towards the plan's with all of it in by the share of the layer included. `probe` tries a set of flows;
+ * `whole` stands for the first goal cut when only the whole layer was ever tried. `home`: the goals of the home it stopped at.
  */
-function fundGoals<T>(
-  plan: Plan,
-  f: Flows,
-  steps: Step[],
-  s: number,
-  cut: CutFlows,
-  base: Flows,
-  next: Flows,
-  baseEnd: number,
-  probe: (fm: Flows) => { ok: boolean; end: number; info: T },
-  whole: T,
-) {
-  const goals = layerGoals(plan, steps[s].layer);
-  const goalFlows = new Map(f.items.filter((i) => i.source === "goal").map((i) => [i.id, i.flows]));
-  const weight = goals.map((g) => goalFlows.get(g.id)?.reduce((a, x) => a + Math.abs(x), 0) ?? 0);
+function fundGoals<T>(plan: Plan, f: Flows, step: Step, cut: CutFlows, base: Flows, baseEnd: number, probe: (fm: Flows) => { ok: boolean; end: number; info: T }, whole: T) {
+  const units = layerUnits(plan, step.layer);
+  const next = cut.of(step.mask);
+  const flowsOf = new Map(f.items.filter((i) => i.source === "goal").map((i) => [i.id, i.flows]));
+  const weight = units.map((u) => u.goals.reduce((n, g) => n + (flowsOf.get(g.id)?.reduce((a, x) => a + Math.abs(x), 0) ?? 0), 0));
   const total = weight.reduce((a, b) => a + b, 0);
-  const keep = keepMask(cut.norm(steps[s].mask));
-  const tried = new Map([[0, { f: base, end: baseEnd }]]);
-  const failed = new Map<number, T>();
-  const feasible = (j: number) => {
-    const included = total > 0 ? weight.slice(0, j).reduce((a, b) => a + b, 0) / total : j / goals.length;
-    const fm = filterFlows(f, keep, blend(base, next, included), new Set(goals.slice(j).map((g) => g.id)));
-    const r = probe(fm);
-    if (r.ok) tried.set(j, { f: fm, end: r.end });
-    else failed.set(j, r.info);
-    return r.ok;
+  const keep = keepMask(cut.norm(step.mask));
+  /** The layers above with the first `n` of this one. */
+  const attempt = (n: number) => {
+    const included = total > 0 ? weight.slice(0, n).reduce((a, x) => a + x, 0) / total : n / units.length;
+    const fm = filterFlows(f, keep, blend(base, next, included), new Set(units.slice(n).flatMap((u) => u.goals.map((g) => g.id))));
+    return { f: fm, ...probe(fm) };
   };
+  let best = { f: base, end: baseEnd };
   // Everything up to the layer is funded; the whole layer isn't.
+  const failed = new Map<number, T>();
   let lo = 0;
-  let hi = goals.length;
+  let hi = units.length;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (feasible(mid)) lo = mid;
-    else hi = mid;
+    const r = attempt(mid);
+    if (r.ok) {
+      lo = mid;
+      best = { f: r.f, end: r.end };
+    } else {
+      hi = mid;
+      failed.set(mid, r.info);
+    }
   }
-  return { goals: goals.slice(0, lo), ...tried.get(lo)!, stopped: failed.get(lo + 1) ?? whole };
+  const at = units.at(lo);
+  return { ...best, stopped: failed.get(lo + 1) ?? whole, home: at?.buys ? new Set(at.goals.map((g) => g.id)) : null };
+}
+
+/** What one outcome pays for, going down the cut order: the flows it funds, how many layers in full, and what stopped it. */
+interface Paid<T> {
+  laid: Laid;
+  f: Flows;
+  stage: number;
+  /** How many layers of the whole list, any home left out included. */
+  reached: number;
+  end: number;
+  /** The first thing that didn't fit; null when everything did. */
+  stopped: T | null;
+}
+
+/**
+ * Pays layer by layer, then goal by goal in the layer it can't finish. A home that doesn't fit is worked out as if it
+ * weren't on the list, so what it would have cost goes to whatever comes next, in its own layer and the ones after.
+ */
+function payDown<T>(laid: Laid, steps: Step[], trial: (fm: Flows, st: Step, plan: Plan) => { ok: boolean; end: number; info: T }): Paid<T> {
+  const { plan, f, cut } = laid;
+  let stage = 0;
+  let end = 0;
+  let stopped: T | null = null;
+  for (; stage < steps.length; stage++) {
+    const r = trial(cut.of(steps[stage].mask), steps[stage], plan);
+    if (!r.ok) {
+      stopped = r.info;
+      break;
+    }
+    end = r.end;
+  }
+  const base = cut.of(stage > 0 ? steps[stage - 1].mask : 0);
+  if (stopped === null || stage === 0 || steps[stage].layer === "legacy") return { laid, f: base, stage, reached: stage, end, stopped };
+  const st = steps[stage];
+  const part = fundGoals(plan, f, st, cut, base, end, (fm) => trial(fm, st, plan), stopped);
+  if (part.home) return { ...payDown(laid.without(part.home), steps, trial), reached: stage, stopped: part.stopped };
+  return { laid, f: part.f, stage, reached: stage, end: part.end, stopped: part.stopped };
 }
 
 const lerp = (a: Float64Array, b: Float64Array, w: number) => a.map((x, k) => x + (b[k] - x) * w);
@@ -1653,16 +1714,15 @@ const blend = (a: Flows, b: Flows, w: number): Schedule | null =>
  * how far down the cut order they reach, and picks the worse (10th percentile) and better (75th) ones.
  * `onPlan`: the steady path's side, for what a better market adds.
  */
-function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears: boolean, cut: CutFlows, onPlan: OnPlan): Odds {
+function odds(laid: Laid, req: Requirement, runs: number, recordYears: boolean, onPlan: OnPlan): Odds {
+  const { plan, f, cut } = laid;
   const contribution = plan.savings.monthlyContribution;
   const rule = plan.investing?.guardrail ?? null;
   const n = Math.max(0, f.t.end - f.t.start);
   // Only recurring wants and wishes can be trimmed in a bad year: one-off purchases, loan payments and premiums can't.
   const recurring = new Set(plan.goals.filter((g) => g.frequency === "recurring").map((g) => g.id));
-  const trimmable = f.items.filter((i) => i.source === "goal" && recurring.has(i.id) && (i.tier === "want" || i.tier === "wish"));
   const flexFor = (fm: Flows): Flex | undefined => {
-    const mine = new Set(fm.items);
-    const used = trimmable.filter((i) => mine.has(i));
+    const used = fm.items.filter((i) => i.source === "goal" && recurring.has(i.id) && (i.tier === "want" || i.tier === "wish"));
     return rule && used.length ? { ...rule, flexible: sum(used.map((i) => i.flows), n) } : undefined;
   };
   /** What every history does with only some layers funded. */
@@ -1718,21 +1778,20 @@ function odds(plan: Plan, f: Flows, req: Requirement, runs: number, recordYears:
     p10,
     p50,
     p90,
-    markets: all.length ? marketsOf(plan, f, req, cut, onPlan, p25, layerRun, flexFor) : null,
+    markets: all.length ? marketsOf(laid, req, onPlan, p25, layerRun, flexFor) : null,
   };
 }
 
 /** The ranking, the two picks and the dot grid; `layerRun` replays every history with a layer set funded. */
 function marketsOf(
-  plan: Plan,
-  f: Flows,
+  laid: Laid,
   req: Requirement,
-  cut: CutFlows,
   onPlan: OnPlan,
   p25: number[],
   layerRun: (mask: number) => { f: Flows; out: SimOut[]; leave: number },
   flexFor: (fm: Flows) => Flex | undefined,
 ): MarketAnswer {
+  const { plan, f } = laid;
   const contribution = plan.savings.monthlyContribution;
   const n = Math.max(0, f.t.end - f.t.start);
   const steps = answerSteps(plan.cutOrder);
@@ -1766,12 +1825,6 @@ function marketsOf(
   const claims = answerClaims(plan, steps, leaves);
   const planned = new Map(onPlan.layers.flatMap((l) => l.items).map((i) => [i.id, i.funded]));
 
-  const refine = (run: number, s: number) =>
-    fundGoals(plan, f, steps, s, cut, stepRuns[s - 1].f, stepRuns[s].f, stepRuns[s - 1].out[run].end, (fm) => {
-      const o = simulate(plan, fm, contribution, 1, false, flexFor(fm), run)[0];
-      return { ok: reaches(o, steps[s], leaveAmount(plan, fm, req.nestEgg)), end: o.end, info: o };
-    }, stepRuns[s].out[run]);
-
   /** The first month a run couldn't pay for what it was asked to, or trimmed it; the last month when only what you leave fell short. */
   const biteMonth = (o: SimOut): Month => {
     const months = [o.shortAt, o.trimAt].filter((k) => k >= 0);
@@ -1781,20 +1834,23 @@ function marketsOf(
   const pick = (position: number): MarketPick => {
     const run = order[position];
     const s = stage[run];
-    let { f: fm, end } = s > 0 ? { f: stepRuns[s - 1].f, end: stepRuns[s - 1].out[run].end } : { f: stepRuns[0].f, end: 0 };
-    let funded: Goal[] = [];
-    let stopped: SimOut | null = s < steps.length ? stepRuns[s].out[run] : null;
-    if (s > 0 && s < steps.length && steps[s].layer !== "legacy") ({ goals: funded, f: fm, end, stopped } = refine(run, s));
-    const fundedIds = new Set(funded.map((g) => g.id));
-    const needed = leaveAmount(plan, fm, req.nestEgg);
-    const kept = s > 0 && (steps.slice(0, s).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : s > 0 ? clamp01(Math.max(0, end) / needed) : 0;
+    // The money goes as far down the list as it does on the plan, in this history.
+    const pays = payDown(laid, steps, (g, st, p) => {
+      const o = simulate(p, g, contribution, 1, false, flexFor(g), run)[0];
+      return { ok: reaches(o, st, leaveAmount(p, g, req.nestEgg)), end: o.end, info: o };
+    });
+    const { f: fm, end, stopped } = pays;
+    const paidFor = pays.laid.plan;
+    const paid = new Set(fm.items.map((i) => i.id));
+    const needed = leaveAmount(paidFor, fm, req.nestEgg);
+    const kept = s > 0 && (steps.slice(0, pays.stage).some((st) => st.layer === "legacy") || needed <= 0) ? 1 : s > 0 ? clamp01(Math.max(0, end) / needed) : 0;
     const funding = claims.map(
       (c): Funding => ({
         kind: c.kind,
         id: c.id,
         name: c.name,
         layer: c.layer,
-        funded: c.kind === "leave" ? (c.step < s ? 1 : kept) : c.step < s ? 1 : c.step > s ? 0 : Number(fundedIds.has(c.id)),
+        funded: c.kind === "leave" ? kept : Number(s > 0 && paid.has(c.id)),
       }),
     );
     const cuttable = funding.filter((x) => x.layer !== "needs");
@@ -1811,7 +1867,7 @@ function marketsOf(
       leave: leaves ? { amount: total, planned: plannedLeave(plan, req), funded: kept } : null,
       cutsFrom: stopped ? Math.min(biteMonth(stopped), ...stepRuns.flatMap((sr, i) => (i > s && !reaches(sr.out[run], steps[i], sr.leave) ? [biteMonth(sr.out[run])] : []))) : null,
       needsFrom: stepRuns[0].out[run].shortAt >= 0 ? f.t.start + stepRuns[0].out[run].shortAt : null,
-      path: Array.from(simulate(plan, fm, contribution, 1, true, flexFor(fm), run)[0].yearEnds!),
+      path: Array.from(simulate(paidFor, fm, contribution, 1, true, flexFor(fm), run)[0].yearEnds!),
     };
   };
 
@@ -2318,12 +2374,18 @@ function refineRequiredMonthly(plan: Plan, today: Date, t: Timeline, death: Earl
   return c;
 }
 
-export function project(input: Plan, options: ProjectOptions): Result {
-  const today = options.today;
-  const runs = options.runs ?? 1000;
-  const death = options.earlyDeath;
-  const plan = death ? withEarlyDeath(input, death) : input;
-  const t = timelineFor(plan, today, freedomMonth(plan));
+/** A plan laid out month by month: its flows with their tax, its cut-down versions, and what is saved by freedom. */
+interface Laid {
+  plan: Plan;
+  f: Flows;
+  cut: CutFlows;
+  ledger: ReturnType<typeof taxPlan>;
+  acc: ReturnType<typeof accumulate>;
+  /** The same plan without these goals and the homes they buy, taxed as such. */
+  without(gone: ReadonlySet<string>): Laid;
+}
+
+function layOut(plan: Plan, today: Date, t: Timeline, death: EarlyDeath | undefined): Laid {
   const f = buildFlows(plan, t, death);
   // The year-by-year tax plan: the tax charged each month (when worked out), the tax rate, and what heirs inherit.
   const ledger = taxPlan(plan, today, { death });
@@ -2341,6 +2403,33 @@ export function project(input: Plan, options: ProjectOptions): Result {
   const cut = cutFlows(f, taxFor, (g, keep, s) => {
     g.needTax = fundedTax(plan, today, t, { death, keep }, g, s, acc.balance);
   });
+  const lesser = new Map<string, Laid>();
+  return {
+    plan,
+    f,
+    cut,
+    ledger,
+    acc,
+    without(gone) {
+      const key = [...gone].join();
+      let x = lesser.get(key);
+      if (!x) {
+        x = layOut({ ...plan, goals: plan.goals.filter((g) => !gone.has(g.id)), assets: plan.assets.filter((a) => !a.purchaseGoal || !gone.has(a.purchaseGoal)) }, today, t, death);
+        lesser.set(key, x);
+      }
+      return x;
+    },
+  };
+}
+
+export function project(input: Plan, options: ProjectOptions): Result {
+  const today = options.today;
+  const runs = options.runs ?? 1000;
+  const death = options.earlyDeath;
+  const plan = death ? withEarlyDeath(input, death) : input;
+  const t = timelineFor(plan, today, freedomMonth(plan));
+  const laid = layOut(plan, today, t, death);
+  const { f, ledger, acc } = laid;
   const req = requirement(plan, f);
   const { inflation } = plan.assumptions;
   const fees = plan.assumptions.fees ?? 0;
@@ -2416,7 +2505,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
     return {
       id: g.id,
       name: g.name,
-      priority: g.priority,
+      priority: (purchaseOf(plan, g) ?? g).priority,
       annualAtFreedom: recurringAtFreedom[gi],
       beforeFreedom: before,
       nestEggShare: pvNet(goalItems[gi].flows) * grossUp * scale,
@@ -2425,17 +2514,17 @@ export function project(input: Plan, options: ProjectOptions): Result {
 
   // The answer on your plan, in cut order; worked out when first read, and for the market histories.
   let planned: ReturnType<typeof onPlanAnswer> | undefined;
-  const plannedOf = () => (planned ??= onPlanAnswer(plan, f, req, acc.balance, cut));
+  const plannedOf = () => (planned ??= onPlanAnswer(laid, req));
   const onPlanOf = () => plannedOf().answer;
   // What heirs get follows the same path. The mix of accounts left is the whole plan's, or, when that runs out, the cut-down plan's.
   let heirs: ReturnType<typeof toHeirs> | undefined;
   const heirsOf = () => {
     if (heirs) return heirs;
-    const { answer, flows, mask } = plannedOf();
+    const { answer, flows, mask, plan: paid } = plannedOf();
     const e = ledger.end;
     const empty = e.preTax.reduce((a, x) => a + x, 0) + e.hsa + e.roth + e.taxable + e.cash < 1;
     const end = Math.max(0, answer.path.at(-1) ?? 0);
-    return (heirs = toHeirs(plan, today, t, end, flows, empty && end > 0 ? taxPlan(plan, today, { death, keep: keepMask(mask) }) : ledger));
+    return (heirs = toHeirs(plan, today, t, end, flows, empty && end > 0 ? taxPlan(paid, today, { death, keep: keepMask(mask) }) : ledger));
   };
 
   // Year-by-year steady path.
@@ -2474,10 +2563,11 @@ export function project(input: Plan, options: ProjectOptions): Result {
   }
   if (row) years.push(row);
 
-  // The cost of freedom, line by line.
+  // The cost of freedom, line by line, priced as the nest egg is.
+  const taxed = pricedTax(f);
   const goalsPVNet = f.items.reduce((a, i) => a + pvNet(i.flows), 0);
   const netTax = (flows: Float64Array) => {
-    if (f.taxCost) return freedomAverage(f.taxCost);
+    if (taxed) return freedomAverage(taxed);
     let s = 0;
     for (let m = t.freedom; m < t.end; m++) {
       const net = flows[m - t.start];
@@ -2502,8 +2592,8 @@ export function project(input: Plan, options: ProjectOptions): Result {
       label: `Tax on withdrawals (${rate(tax)})`,
       group: "tax",
       averageAnnual: netTax(netFlows),
-      firstYear: f.taxCost ? firstYear(f.taxCost) : Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
-      nestEggShare: (f.taxCost ? pvNet(f.taxCost) : (goalsPVNet - incomePVNet - assetIncomePV) * (grossUp - 1)) * scale,
+      firstYear: taxed ? firstYear(taxed) : Math.max(0, firstYear(netFlows)) * (tax / (1 - tax)),
+      nestEggShare: (taxed ? pvNet(taxed) : (goalsPVNet - incomePVNet - assetIncomePV) * (grossUp - 1)) * scale,
     },
     {
       id: "fees",
@@ -2561,7 +2651,7 @@ export function project(input: Plan, options: ProjectOptions): Result {
 
   const o: Odds =
     runs > 0
-      ? odds(plan, f, req, runs, true, cut, onPlanOf())
+      ? odds(laid, req, runs, true, onPlanOf())
       : { runs: 0, needsLast: NaN, cutShare: NaN, p10: [], p50: [], p90: [], markets: null };
 
   return {
