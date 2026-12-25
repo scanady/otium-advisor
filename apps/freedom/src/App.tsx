@@ -576,15 +576,26 @@ export function App() {
             <div className="topbar__inner">
               {isBlankPlan(plan) ? (
                 <p className="note" role="note">
-                  No figures yet: nothing is entered.{" "}
-                  <a className="link" href="#/setup">
-                    Set up your plan
-                  </a>{" "}
-                  or{" "}
-                  <a className="link" href="#/money">
-                    add savings on Money
-                  </a>
-                  .
+                  {page === "money" ? (
+                    <>
+                      Nothing is entered yet. Start below, or let Kumiren walk you through it.{" "}
+                      <a className="btn btn--sm" href="#/setup">
+                        Set up your plan
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      No figures yet: nothing is entered.{" "}
+                      <a className="link" href="#/setup">
+                        Set up your plan
+                      </a>{" "}
+                      or{" "}
+                      <a className="link" href="#/money">
+                        enter it on Money
+                      </a>
+                      .
+                    </>
+                  )}
                 </p>
               ) : (
                 <OutcomeBar plan={plan} result={result} today={today} baseline={baseline?.page === page && baseline.checkins === checkins ? baseline.result : undefined} />

@@ -272,7 +272,22 @@
 
 @media (max-width: 860px) {
   .mn-hero {
-    padding: 22px 18px 24px;
+    padding: 14px 18px 12px;
+  }
+
+  .mn-hero__body {
+    gap: 8px;
+  }
+
+  /* The fold holds the parts: no box in a box. */
+  .mn-hero .mn-hero__list {
+    padding: 0;
+    border: 0;
+  }
+
+  /* The tabs say it: the first field comes sooner. */
+  .money > .page-head p {
+    display: none;
   }
 
   .mn-hero__figure {

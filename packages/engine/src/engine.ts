@@ -162,9 +162,15 @@ export function incomeStart(i: IncomeStream, people: Person[], freedom: Month): 
   return { start: resolveWhen(i.start, people, freedom), annual: i.amount };
 }
 
-/** What `annual` of this income, paid in month `m`, buys in today's dollars: a fixed dollar amount buys less each year. */
-export const incomeInTodaysDollars = (i: IncomeStream, annual: number, m: Month, today: Month, inflation: number): number =>
-  i.kind === "other" && !i.indexed ? annual / Math.pow(1 + inflation, Math.max(0, m - today) / 12) : annual;
+/**
+ * What `annual` of this income, first paid in month `start`, buys in month `m`, in today's dollars: a fixed dollar amount
+ * buys less each year, one with a set yearly rise loses only what the rise doesn't make up.
+ */
+export function incomeInTodaysDollars(i: IncomeStream, annual: number, start: Month, m: Month, today: Month, inflation: number): number {
+  if (i.kind !== "other" || i.indexed) return annual;
+  const grown = Math.pow(1 + (i.rise ?? 0), Math.max(0, m - Math.max(start, today)) / 12);
+  return (annual * grown) / Math.pow(1 + inflation, Math.max(0, m - today) / 12);
+}
 
 /** The share of this income still paid in month `m`: all of it while its owner lives, then what the other person keeps. */
 export function incomeShare(i: IncomeStream, people: Person[], m: Month): number {
@@ -336,7 +342,7 @@ function incomeFlows(i: IncomeStream, t: Timeline, people: Person[], inflation: 
     return flows;
   }
   const e = Math.min(i.kind === "other" ? resolveUntil(i.end, people, t.freedom) : Infinity, t.end);
-  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = (incomeInTodaysDollars(i, annual, m, t.start, inflation) * incomeShare(i, people, m)) / 12;
+  for (let m = Math.max(start, t.freedom, t.start); m < e; m++) flows[m - t.start] = (incomeInTodaysDollars(i, annual, start, m, t.start, inflation) * incomeShare(i, people, m)) / 12;
   return flows;
 }
 
@@ -2244,7 +2250,7 @@ function planEvents(plan: Plan, f: Flows, depletion: Month | null): PlanEvent[] 
     }
     const s = Math.max(start, t.freedom);
     // Income already being paid today isn't news.
-    if (within(s) && (s > t.start || start >= t.start)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(incomeInTodaysDollars(i, annual, s, t.start, plan.assumptions.inflation))} a year` });
+    if (within(s) && (s > t.start || start >= t.start)) ev.push({ month: s, kind: "income", label: `${incomeLabel(i, plan.people)} begins, ${estimate(incomeInTodaysDollars(i, annual, start, s, t.start, plan.assumptions.inflation))} a year` });
   }
   for (const p of f.policies) {
     if (p.pays !== null && within(p.pays)) ev.push({ month: p.pays, kind: "income", label: `${p.label} pays ${estimate(p.benefit)}` });

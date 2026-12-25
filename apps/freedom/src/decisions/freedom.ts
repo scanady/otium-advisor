@@ -114,6 +114,8 @@ export interface Spending {
   bare: { months: number; saving: number } | null;
   /** When built-in costs and needs alone are beyond the plan at any date, said in plain words with the figures. */
   needs: string | null;
+  /** The same shortfall, a year. */
+  needsShort: number;
 }
 
 const solved = new WeakMap<Plan, { day: string; spending: Spending }>();
@@ -170,6 +172,7 @@ export function solveSpending(ctx: DecisionContext): Spending {
   }
 
   let needs: string | null = null;
+  let needsShort = 0;
   if ((r.onPlan.layers[0]?.funded ?? 1) < 1 - EPS) {
     // The best the date and the saving can do: the latest date a search looks to, at the saving pay allows.
     const months = monthAtAge(plan.people[firstRetiree(plan.people)], LATEST_AGE) - t.freedom;
@@ -181,14 +184,15 @@ export function solveSpending(ctx: DecisionContext): Spending {
       const income = Math.max(0, -sum("income"));
       // Income pays its part first; savings fund the rest as far as the steady path funds the needs layer.
       const pays = Math.min(cost, income + funded * Math.max(0, cost - income));
+      needsShort = Math.round(cost / 100) * 100 - Math.round(pays / 100) * 100;
       const saves = plan.objective.maxMonthlySavingAuto ? estimate(top) : money(top);
       needs =
-        `Built-in costs and needs alone come to about ${estimate(cost)} a year. Even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month, your plan could pay only about ${estimate(pays)} of that, ${estimate(Math.round(cost / 100) * 100 - Math.round(pays / 100) * 100)} a year short. ` +
+        `Built-in costs and needs alone come to about ${estimate(cost)} a year. Even if ${couple ? "the two of you kept working until the first of you is" : "you kept working until you are"} ${LATEST_AGE} and ${top > contribution ? "saved" : "kept saving"} ${saves} a month, your plan could pay only about ${estimate(pays)} of that, ${estimate(needsShort)} a year short. ` +
         `Spending less on wants can't close that, and needs are never cut.`;
     }
   }
 
-  const spending = { trim, goal, combined, bare, needs };
+  const spending = { trim, goal, combined, bare, needs, needsShort };
   solved.set(plan, { day, spending });
   return spending;
 }
@@ -433,6 +437,7 @@ function decide(ctx: DecisionContext): Decision[] {
       (spend?.needs ? "" : r.gap > 0
         ? `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}; everything you want takes ${estimate(r.requirement.nestEgg)}.`
         : `Today's path reaches ${estimate(r.projectedAtFreedom)} by ${monthLabel(t.freedom)}, ${estimate(-r.gap)} more than everything you want takes. You have room to choose.`),
+    needsShort: spend?.needs ? spend.needsShort : undefined,
     advisor: "you",
     needs: ["savings", "spending", "social-security", "income", "pay", "asset"],
     after: ["goal-priority"],

@@ -10,7 +10,7 @@ import { ADVISORS } from "../../guidance";
 import { VERDICT_LABEL } from "../../decide/review";
 import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural, savingNeeded } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
-import { freedomMonth, yearOfMonth, type Result } from "@kumiren/engine";
+import { availableLevers, freedomMonth, project, yearOfMonth, type Result } from "@kumiren/engine";
 import { barsSet, confirmedSaving, type DecisionMetrics, type Objective, type Plan } from "@kumiren/engine/plan";
 import { withMonthlySaving } from "../../decisions/helpers";
 import { Define } from "../../components/answer";
@@ -293,6 +293,14 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const pending = d.priced && (evaluated.some((e) => !e.metrics) || draftPending);
   // Every option within reach leaves needs unpaid on the plan itself: there is no compromise to offer, only other decisions.
   const hopeless = !!shortfall && !pending && evaluated.every((e) => e.option.ruledOut || (e.metrics !== null && e.metrics.needsOnPlan < 0.995));
+  // What moving to a smaller home alone would do for needs, so the way out has a size.
+  const smaller = useMemo(() => {
+    if (!hopeless) return null;
+    const lever = availableLevers(plan, today).find((l) => l.id === "downsize");
+    if (!lever) return null;
+    const needs = (r: Result) => r.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1;
+    return { label: lever.label, from: needs(result), to: needs(project(lever.apply(plan), { today, runs: 0, skipEarliest: true })) };
+  }, [hopeless, plan, result, today]);
   const sameDate = evaluated.length > 1 && evaluated.every((e) => e.metrics && e.metrics.freedom === evaluated[0].metrics?.freedom);
   const known = (id: string | null) => id !== null && (d.options.some((o) => o.id === id) || (id === DRAFT && !!draftPlan));
   // Nothing is picked until the figures are in: what is selected never changes under you. Then what you tried in Explore or on Overview; else the advisor's pick; failing that the best compromise; else what the
@@ -407,7 +415,14 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
     ].filter((x): x is string => !!x);
   })();
   const savingAsk = (n: number) => <CapField ask={`Could you save ${estimate(n)} a month? It's worked out from your pay, and is ${estimate(n - confirmedSaving(plan))} more than you've confirmed saving.`} start={n} now={Math.round(plan.savings.monthlyContribution)} onSet={setMaxSaving} />;
-  const soonerCosts = sooner?.option.apply ? asksOf(plan, sooner.option.apply(plan), true)?.replace(/^./, (c) => c.toLowerCase()) : null;
+  // What the sooner date asks beyond the years, which its own sentence gives; then what the later one is for.
+  const soonerCosts = (() => {
+    const to = sooner?.option.apply?.(plan);
+    return to ? (asksOf({ ...plan, people: to.people }, to)?.replace(/^./, (c) => c.toLowerCase()) ?? null) : null;
+  })();
+  const laterFor = sooner && suggested!.metrics!.worse.funds - sooner.metrics!.worse.funds >= 0.01 ? " We suggest the later date because it pays for more in a worse market." : "";
+  // Agreeing waits for the one answer the choice rests on: whether that much can be saved.
+  const unanswered = asksSaving !== null && !!pickedOption && pickedOption.id === asked?.id ? `First say if you can save ${estimate(asksSaving)} a month.` : null;
   const { groups, hidden } = layoutOptions({ pool: showAll ? evaluated : evaluated.filter((e) => visible.includes(e)), advice, objective: plan.objective, picked, expanded: showMore, beside });
 
   const todos = record ? record.actions : [];
@@ -572,22 +587,29 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                     <b>What could change that</b>
                   </p>
                   <ul className="gd-ways">
+                    <li>
+                      <a href="#/goals">
+                        <b>What your needs cost</b>
+                        <small>{d.needsShort ? `They would have to come to about ${estimate(d.needsShort)} a year less. ` : ""}Needs are never cut, so what counts as one matters most.</small>
+                        <ChevronRight size={16} aria-hidden />
+                      </a>
+                    </li>
+                    <li>
+                      <a href="#/money/income">
+                        <b>What else could come in</b>
+                        <small>{d.needsShort ? `About ${estimate(d.needsShort)} a year more would do it: ` : ""}a pension, part-time work or rent not entered yet.</small>
+                        <ChevronRight size={16} aria-hidden />
+                      </a>
+                    </li>
                     {plan.assets.some((x) => x.kind === "home") && (
                       <li>
                         <a href={hrefOf("home")}>
                           <b>Stay or downsize</b>
-                          <small>A less costly home lowers what you need and frees money.</small>
+                          <small>{smaller && smaller.to - smaller.from < 0.01 ? "On its own, a smaller home barely changes what is funded." : smaller ? `${smaller.label}: needs go from ${fundedPercent(smaller.from)} to ${fundedPercent(smaller.to)} funded, on today's date.` : "A less costly home lowers what you need and frees money."}</small>
                           <ChevronRight size={16} aria-hidden />
                         </a>
                       </li>
                     )}
-                    <li>
-                      <a href="#/goals">
-                        <b>What your needs cost</b>
-                        <small>Look at each one: needs are never cut, so what counts as one matters most.</small>
-                        <ChevronRight size={16} aria-hidden />
-                      </a>
-                    </li>
                   </ul>
                 </>
               ) : (
@@ -620,7 +642,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
             ) : (
               <Suggestion sure={sooner ? null : sure} action={<>{sooner && (
                 <p className="gd-suggest__sure">
-                  {confidence?.kind === "close" && "It's a close call. "}You could stop {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} sooner, in {monthLabel(sooner.metrics!.freedom)}, with "{sooner.option.lead ?? sooner.option.label}"{soonerCosts ? `: ${soonerCosts}` : ""}.
+                  {confidence?.kind === "close" && "It's a close call. "}You could stop {duration(suggested!.metrics!.freedom - sooner.metrics!.freedom)} sooner, in {monthLabel(sooner.metrics!.freedom)}, with "{sooner.option.lead ?? sooner.option.label}"{soonerCosts ? `: ${soonerCosts}` : ""}.{laterFor}
                 </p>
               )}
               {asksSaving !== null && savingAsk(asksSaving)}</>} rests={<RestsOn checks={status.checks} plan={plan} update={update} today={today} hrefOf={hrefOf} />}>
@@ -793,15 +815,15 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
         plan={plan}
         signing={open}
         agreed={agreed}
-        agreeDisabled={pending}
+        agreeDisabled={pending || !!unanswered}
         ticking={pending || !!pickedOption}
         onAgree={(a) => keepDraft({ agreed: a, agreedTo: pickedOption?.label ?? null })}
         note={note}
         onNote={setNote}
         choosing={pickedOption?.label ?? null}
         decideLabel={pickedOption ? `Decide: ${inSentence(pickedOption.label, plan)}` : "Decide"}
-        canDecide={!pending && !settling && allAgree && !!pickedOption}
-        hint={pending ? "Working out the figures. You can decide once they're in." : !pickedOption ? (hopeless ? "Start with what could change it." : "Pick an option to record.") : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
+        canDecide={!unanswered && !pending && !settling && allAgree && !!pickedOption}
+        hint={pending ? "Working out the figures. You can decide once they're in." : !pickedOption ? (hopeless ? "Start with what could change it." : "Pick an option to record.") : unanswered ? unanswered : allAgree ? null : couple ? "Each of you ticks to agree before it's recorded." : "Tick to record it."}
         onDecide={decide}
         more={
           record && status.revisit.length > 0 && current ? (

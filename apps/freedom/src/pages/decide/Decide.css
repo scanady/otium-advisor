@@ -1881,6 +1881,11 @@
     box-shadow: var(--shadow-dock);
   }
 
+  .gd-dock__decide.is-early {
+    position: static;
+    box-shadow: none;
+  }
+
   .gd-dock__button {
     width: 100%;
     min-height: 44px;

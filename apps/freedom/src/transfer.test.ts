@@ -98,9 +98,10 @@ describe("round trips that used to change the plan", () => {
 
   it("keeps whose pension it is and what the other keeps, and reads a sheet without either", () => {
     const plan = planWithAccounts();
-    const pensions = [{ ...newIncome("pension"), amount: 24_000, owner: 1 as const, survivor: 0.5 }, { ...newIncome("annuity"), amount: 12_000, owner: "joint" as const }, { ...newIncome("pension"), amount: 6_000 }];
-    const next = back({ ...plan, income: pensions }).income.slice(-3);
-    expect(next.map((i) => i.kind === "other" && [i.owner, i.survivor])).toEqual([[1, 0.5], ["joint", undefined], [undefined, undefined]]);
+    const pensions = [{ ...newIncome("pension"), amount: 24_000, owner: 1 as const, survivor: 0.5 }, { ...newIncome("annuity"), amount: 12_000, owner: "joint" as const }, { ...newIncome("pension"), amount: 6_000, rise: 0.02 }, { ...newIncome("pension"), amount: 3_600, indexed: true }];
+    const next = back({ ...plan, income: pensions }).income.slice(-4);
+    expect(next.map((i) => i.kind === "other" && [i.owner, i.survivor])).toEqual([[1, 0.5], ["joint", undefined], [undefined, undefined], [undefined, undefined]]);
+    expect(next.map((i) => i.kind === "other" && [i.indexed, i.rise])).toEqual([[false, undefined], [false, undefined], [false, 0.02], [true, undefined]]);
     const wrong = readImport("What,Owner,Type,Amount per month,Survivor keeps\nIncome,Alex,Pension,1000,150%\nIncome,Nobody,Pension,1000,", plan, today);
     expect(wrong.problems.map((p) => p.row)).toEqual([2, 3]);
   });

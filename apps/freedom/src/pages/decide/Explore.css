@@ -283,24 +283,29 @@
   list-style: none;
 }
 
+.wi-hero__drop {
+  flex: none;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--on-hero);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .wi-hero__changes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   background: var(--hero-glass);
   color: var(--on-hero);
-}
-
-.wi-hero__changes details {
-  display: grid;
-  gap: 4px;
-}
-
-.wi-hero__changes summary {
-  width: fit-content;
-  min-height: 24px;
-  font-weight: 600;
-  color: var(--on-hero);
-  cursor: pointer;
 }
 
 /* ------------------------------------------------------------ control widgets */
@@ -713,8 +718,8 @@
     zoom: 0.7;
   }
 
-  /* The bar with the change says it here: one block, not two. */
-  .wi-mini[data-active="true"] {
+  /* The bar with the change says it here, and until something has changed the result above does. */
+  .wi-mini {
     display: none;
   }
 
@@ -770,11 +775,20 @@
   }
 
   .wi-side .outcome {
+    order: 3;
+  }
+
+  /* The first move is on the first screen: the other figures follow the controls. */
+  .wi-controls {
+    display: contents;
+  }
+
+  .wi-controls > * {
     order: 2;
   }
 
-  .wi-controls {
-    order: 3;
+  .wi-hero__drop {
+    min-height: 44px;
   }
 
   .wi-side .wi-hero {

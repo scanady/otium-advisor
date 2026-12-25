@@ -85,7 +85,11 @@ export function asksOf(plan: Plan, s: Plan, goalsOnly = false): string | null {
   if (cut.length) {
     const some = gone.length === cut.length ? gone : cut;
     const what = named(some.map((g) => g.name.trim() || "an unnamed goal"), 3);
-    parts.push(`${some === gone ? "leave out" : "spend less on"} ${what}`);
+    // By how much, where the line stands on its own: what repeats by the year, what is bought once.
+    const less = (once: boolean) => cut.filter((g) => (g.frequency === "once") === once).reduce((n, g) => n + (cost(g) - cost(s.goals.find((x) => x.id === g.id))) / (once ? 1 : Math.max(1, g.everyYears)), 0);
+    const [yearly, single] = [less(false), less(true)];
+    const amount = [yearly >= 1 ? `${estimate(yearly)} a year` : null, single >= 1 ? `${estimate(single)} once` : null].filter(Boolean).join(" and ");
+    parts.push(`${some === gone ? "leave out" : "spend less on"} ${what}${amount ? ` (about ${amount} less)` : ""}`);
   }
   if (!parts.length) return null;
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
