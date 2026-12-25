@@ -1,6 +1,6 @@
-import { FileCheck, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { Compass, FileCheck, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 
-export type PageId = "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
+export type PageId = "overview" | "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
 export interface Page {
   id: PageId;
   label: string;
@@ -9,7 +9,8 @@ export interface Page {
   icon: LucideIcon;
 }
 /** What to think about, in order. On a phone each group is one tab, with its pages above the page. */
-export const GROUPS: { label: string; short: string; icon: LucideIcon; pages: Page[] }[] = [
+export const GROUPS: { /** Empty for the page the app opens on, which stands alone at the top. */ label: string; short: string; icon: LucideIcon; pages: Page[] }[] = [
+  { label: "", short: "Overview", icon: Compass, pages: [{ id: "overview", label: "Overview", icon: Compass }] },
   {
     label: "Think it through", short: "Advice", icon: Lightbulb,
     pages: [

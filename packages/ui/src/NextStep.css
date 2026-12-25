@@ -1,4 +1,4 @@
-/* ---- The one next step: the agenda's first item, the same one Decide opens on */
+/* ---- The one next step: what a page asks for first */
 .next {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
