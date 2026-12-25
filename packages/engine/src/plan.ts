@@ -1615,7 +1615,7 @@ export function goalLabel(g: Goal, plan: Pick<Plan, "goals" | "assets" | "people
 export function assetLabel(a: Asset, plan: Pick<Plan, "goals" | "people">): string {
   if (a.name.trim()) return a.name.trim();
   const purchase = a.purchaseGoal ? plan.goals.find((g) => g.id === a.purchaseGoal) : undefined;
-  if (purchase?.name.trim()) return purchase.name.trim().replace(/\s+purchase$/i, "");
+  if (purchase?.name.trim()) return purchase.name.trim().replace(/ purchase$/i, "").trimEnd();
   const kind = ASSET_KINDS[a.kind].label;
   const owner = a.owner === "joint" ? undefined : plan.people[a.owner]?.name?.trim();
   return owner && plan.people.length > 1 ? `${owner}'s ${kind.toLowerCase()}` : kind;
