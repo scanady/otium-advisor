@@ -15,8 +15,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 28px;
+  gap: 10px 48px;
   margin: calc(-1 * var(--sec-top)) calc(-1 * var(--sec-x)) 0;
   padding: 16px var(--sec-x);
   border-radius: inherit;
@@ -52,11 +51,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 32px;
-}
-
-.ge-tierhead__sum .ge-stat {
-  justify-items: end;
-  text-align: right;
 }
 
 .ge-stat {
@@ -259,9 +253,7 @@
   }
 
   .ge-tierhead__sum .ge-stat {
-    justify-items: start;
     margin-left: 24px;
-    text-align: left;
   }
 
   .ge-stat b {

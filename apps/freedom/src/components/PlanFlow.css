@@ -383,8 +383,8 @@
 }
 
 .pflow-list__items li {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   font-size: var(--text-note);
 }

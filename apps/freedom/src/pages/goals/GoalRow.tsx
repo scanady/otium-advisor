@@ -91,7 +91,7 @@ export function GoalRow({ goal: g, plan, home, funded, paidFor, atFreedom, open,
               </small>
             )}
           </span>
-          <span className="ge-row__cost num">{!priced ? "Add its cost" : home ? homeCost(g.amount * g.count, home.mortgage, upkeep) : costShort(g)}</span>
+          <span className="item__value ge-row__cost num">{!priced ? "Add its cost" : home ? homeCost(g.amount * g.count, home.mortgage, upkeep) : costShort(g)}</span>
           <ChevronDown size={18} aria-hidden />
         </button>
       </div>

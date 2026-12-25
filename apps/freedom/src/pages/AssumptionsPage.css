@@ -253,7 +253,7 @@
   }
 
   .as-row__input {
-    justify-items: end;
+    justify-items: start;
     gap: 4px;
   }
 

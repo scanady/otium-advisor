@@ -154,7 +154,6 @@
 
 .ov-plan__label {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
   gap: 10px;
   font-size: var(--text-sm);
@@ -350,7 +349,6 @@
   /* "All 3" is a short word: 44px wide, still at the right edge. */
   .ov-steps .sec__head .link {
     min-width: 44px;
-    text-align: right;
   }
 
   /* The hills keep a strip of their own; the next step follows. */

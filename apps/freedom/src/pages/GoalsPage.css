@@ -48,11 +48,12 @@
   gap: 28px;
 }
 
+/* The columns of the rows beneath, so a kind's state and its goals' costs start on one line. */
 .ge-kind__head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 18px;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
+  gap: 2px 20px;
   padding-bottom: 6px;
 }
 
@@ -94,7 +95,6 @@
 .ge-kind__state {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 2px 16px;
   font-size: var(--text-sm);
 }
@@ -115,7 +115,6 @@
 
 .ge-row__cost {
   white-space: normal;
-  text-align: right;
   color: var(--text);
 }
 
@@ -269,15 +268,8 @@
     padding: 20px 16px;
   }
 
-  .ge-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-  }
-
-  .ge-row__cost {
-    grid-row: 2;
-    grid-column: 1;
-    text-align: left;
+  .ge-kind__head {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ge-cut .fold > summary {
@@ -287,7 +279,6 @@
 
   .ge-cut .fold > summary > small {
     grid-row: 2;
-    text-align: left;
   }
 
   .ge-visions,

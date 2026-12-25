@@ -481,7 +481,6 @@
 }
 
 .gd-group__h small {
-  margin-left: auto;
   font-size: var(--text-caption);
   font-weight: 500;
 }
@@ -1586,7 +1585,7 @@
 
 .gd-figrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "what value" "act act";
   align-items: start;
   gap: 10px 16px;
@@ -1621,7 +1620,6 @@
   grid-area: value;
   font-size: var(--text-lg);
   font-weight: 650;
-  text-align: right;
   color: var(--ink);
 }
 
@@ -1636,7 +1634,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 12px;
 }
 
@@ -1648,9 +1645,6 @@
   gap: 6px;
 }
 
-.gd-figrow__btns {
-  margin-left: auto;
-}
 
 /* ---- The goals, one conversation */
 
@@ -1918,9 +1912,6 @@
     grid-template-areas: "what" "value" "act";
   }
 
-  .gd-figrow__value {
-    text-align: left;
-  }
 
   .gd-figrow__btns {
     width: 100%;

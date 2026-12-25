@@ -205,9 +205,11 @@ textarea:focus,
   outline: none;
 }
 
-.num-field--money input,
-.num-field--percent input {
-  text-align: right;
+/* The sign follows the figure, not the far side of the box. */
+.num-field--percent input,
+.num-field--unit input {
+  flex: 0 1 auto;
+  field-sizing: content;
 }
 
 .num-field__affix {
@@ -503,7 +505,6 @@ textarea:focus,
 .slider__value {
   line-height: var(--slider-h);
   min-width: 5.5rem;
-  text-align: right;
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--ink);

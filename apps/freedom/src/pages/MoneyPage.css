@@ -66,9 +66,9 @@
 }
 
 .mn-hero__list li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   gap: 16px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
@@ -92,8 +92,6 @@
 }
 
 .mn-hero__list b {
-  flex: none;
-  margin-left: auto;
   font-weight: 600;
   color: var(--ink);
 }
