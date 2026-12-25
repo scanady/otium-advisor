@@ -6,6 +6,7 @@ import { plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
 import { GOAL_TEMPLATES, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Goal, type Priority, type Vote } from "@kumiren/engine/plan";
 import { PRIORITY_OPTIONS, TIER_TITLE, VOTE_OPTIONS, alignment, votePrompt, votesOf } from "../../../votes";
+import { ONE_OF_A_KIND } from "../../../goaltext";
 import { Chips, type Ctx, NewGoalFields, addGoalFrom, patchGoalIn, removeGoalFrom, yearlyWords } from "./shared";
 
 export function GoalsStep({ plan, before, update }: Ctx) {
@@ -25,10 +26,8 @@ export function GoalsStep({ plan, before, update }: Ctx) {
     update((p) => ({ ...p, goals: p.goals.map((x) => (x.id === g.id ? { ...x, priority, votes: p.people.map(() => priority) } : x)) }));
 
   // A kind already on the list isn't offered again; "Something else" always is.
-  // These kinds have one home on the list however the household named it ("Tampa residence: tax, insurance, upkeep" is home upkeep); trips, family gifts and the like are told apart by name.
   const have = new Set(plan.goals.map((g) => g.name.trim().toLowerCase()));
   const haveKind = new Set(plan.goals.map((g) => g.category));
-  const ONE_OF_A_KIND = new Set(["living", "home", "property", "giving"]);
   const offered = GOAL_TEMPLATES.filter((t) => t.label === "Something else" || !(have.has(t.goal.name.toLowerCase()) || (ONE_OF_A_KIND.has(t.goal.category) && haveKind.has(t.goal.category)))).map((t) => t.label);
 
   const counts = { agree: 0, differ: 0, open: 0 };

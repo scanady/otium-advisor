@@ -1,5 +1,5 @@
 import { ageLabel, money } from "@kumiren/engine/format";
-import type { Goal, Person, When } from "@kumiren/engine/plan";
+import type { Goal, GoalCategory, Person, When } from "@kumiren/engine/plan";
 
 /** "freedom", "2031", "Alex stops working", "Alex is 65": a moment in a goal's life, to follow "from", "until" or "when". */
 export function whenWords(w: When, people: Person[]): string {
@@ -23,3 +23,6 @@ export function costWords(g: Goal, people: Person[]): string {
   const to = g.end.type === "end" ? ", for life" : g.end.type === "freedom" ? " until freedom" : g.end.type === "year" ? ` until ${g.end.year}` : ` until ${whenWords(g.end, people)}`;
   return `${units} ${rate} ${from}${to}`;
 }
+
+/** Kinds with one home on the list, whatever the household calls it, so they aren't offered twice; trips, gifts and the like are told apart by name. */
+export const ONE_OF_A_KIND: ReadonlySet<GoalCategory> = new Set<GoalCategory>(["living", "home", "property", "giving"]);

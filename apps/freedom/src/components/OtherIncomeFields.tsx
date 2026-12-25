@@ -58,7 +58,7 @@ export function OtherIncomeFields({ income: s, people, onChange }: { income: Oth
   const keeps = KEEPS.find((k) => s.survivor !== undefined && Math.abs(k.value - s.survivor) < 0.005);
   /** Saying whose it is moves dates still on their first setting to that person: their own last day of work, their own age. */
   const setOwner = (value: string) => {
-    if (value === "" || value === "joint") return onChange({ owner: value === "" ? undefined : "joint", survivor: undefined });
+    if (value === "joint") return onChange({ owner: "joint", survivor: undefined });
     const who = Number(value) as PersonIndex;
     onChange({
       owner: who,
@@ -70,15 +70,7 @@ export function OtherIncomeFields({ income: s, people, onChange }: { income: Oth
     <>
       {couple && (
         <Group label="Whose" hint={s.owner === undefined ? "Until you say, the plan pays it in full for as long as either of you lives. That may be too much." : undefined}>
-          <select aria-label={`${label}: whose`} value={String(s.owner ?? "")} onChange={(e) => setOwner(e.target.value)}>
-            {s.owner === undefined && <option value="">Not answered</option>}
-            {people.map((p, i) => (
-              <option key={i} value={i}>
-                {nameOf(p, i)}
-              </option>
-            ))}
-            <option value="joint">Both of you</option>
-          </select>
+          <Segmented label={`${label}: whose`} value={s.owner === undefined ? null : String(s.owner)} options={[...people.map((p, i) => ({ value: String(i), label: nameOf(p, i) })), { value: "joint", label: "Both of you" }]} onChange={setOwner} />
         </Group>
       )}
       {canLump && (

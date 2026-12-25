@@ -72,7 +72,7 @@ export function WhatMatters({ plan, update, result, onClose }: { plan: Plan; upd
           What goes first when money runs short?
         </h3>
         <div className="dc-ask">
-          <CutOrderField plan={plan} update={update} />
+          <CutOrderField plan={plan} result={result} update={update} />
           <p className="note">The same order as on Goals. Within wants or wishes, the goal listed last is cut first.</p>
         </div>
       </section>

@@ -38,6 +38,83 @@
   gap: 12px 56px;
 }
 
+/* What the year goes on: parts that add up to the figure above them. */
+.ge-hero__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 16px 0 0;
+}
+
+.ge-hero__parts > div {
+  display: grid;
+  gap: 1px;
+}
+
+.ge-hero__parts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  color: var(--on-hero-2);
+}
+
+.ge-hero__parts dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--on-hero);
+}
+
+.ge-hero__parts .ge-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.ge-dot--need {
+  background: var(--tier-need);
+}
+
+.ge-dot--want {
+  background: var(--tier-want);
+}
+
+.ge-dot--wish {
+  background: var(--tier-wish);
+}
+
+.ge-dot--base {
+  background: var(--tier-base);
+}
+
+.ge-dot--rest {
+  background: var(--tier-tax);
+}
+
+.ge-hero__says {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+  color: var(--on-hero);
+}
+
+/* Who calls it what, on the closed row: the disagreement itself, not that there is one. */
+.ge-says {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ge-says > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .ge-hero__title {
   display: grid;
   gap: 2px;
@@ -75,13 +152,6 @@
   font-weight: 500;
   letter-spacing: var(--track-title);
   color: var(--on-hero-3);
-}
-
-.ge-hero__sub {
-  max-width: 58ch;
-  margin: 10px 0 0;
-  font-size: var(--text-base);
-  color: var(--on-hero-2);
 }
 
 .ge-empty {
@@ -338,7 +408,15 @@
 
 .ge-cut__lead {
   max-width: 62ch;
-  margin-bottom: 12px;
+  margin: 4px 0 8px;
+}
+
+.ge-cut {
+  padding-block: 8px;
+}
+
+.ge-cut .fold {
+  border-top: 0;
 }
 
 .ge-goal__chev {
@@ -601,6 +679,12 @@
 }
 
 @media (max-width: 760px) {
+  /* The tabs say it: the first goal comes sooner. */
+  .ge > .page-head p,
+  .ge-cut .fold > summary > small {
+    display: none;
+  }
+
   .ge-visions,
   .ge-visions--one {
     grid-template-columns: minmax(0, 1fr);

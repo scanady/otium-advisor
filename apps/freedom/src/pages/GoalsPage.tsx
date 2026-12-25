@@ -7,14 +7,14 @@ import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { AnnualAmount, WhenPicker } from "../components/fields";
 import { Avatar } from "@kumiren/ui/Avatar";
 import { Switch } from "@kumiren/ui/Switch";
-import { Define, DefineFigure, TierBar } from "../components/answer";
-import { CutOrderField } from "../components/CutOrderField";
-import { DEFINITIONS } from "../narrative";
+import { DefineFigure, Sentence, TierBar } from "../components/answer";
+import { CutOrderField, cutOrderWords } from "../components/CutOrderField";
+import { DEFINITIONS, onPlanSegments } from "../narrative";
 import { hasPricedGoal } from "@kumiren/engine/plan";
 import { buildFlow } from "../components/PlanFlow";
 import { FindField, matchesFind } from "@kumiren/ui/FindField";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, TIER_TITLE, votesOf, alignment, votePrompt } from "../votes";
-import { costWords } from "../goaltext";
+import { costWords, ONE_OF_A_KIND } from "../goaltext";
 import { LegacyGoal } from "../components/LegacyGoal";
 import { PageTabs } from "../components/PageTabs";
 import { AddRow } from "@kumiren/ui/AddRow";
@@ -42,7 +42,7 @@ import {
 import { addFromTemplate, removeGoal as removeGoalAndAsset } from "@kumiren/engine/assets";
 import { hrefTo } from "../routes";
 import type { PageProps, UpdatePlan } from "./types";
-import { PhoneFold } from "../components/PhoneFold";
+import { Fold } from "@kumiren/ui/Fold";
 import "./GoalsPage.css";
 
 type Mode = "together" | "each";
@@ -81,8 +81,9 @@ export type GoalsTab = (typeof GOALS_TABS)[number]["id"];
 function tierTemplates(priority: Priority, goals: Goal[]): GoalTemplate[] {
   const other = GOAL_TEMPLATES.find((t) => t.label === "Something else")!;
   const have = new Set(goals.map((g) => g.name.trim().toLowerCase()));
+  const haveKind = new Set(goals.map((g) => g.category));
   return [
-    ...GOAL_TEMPLATES.filter((t) => t !== other && t.goal.priority === priority && !have.has(t.goal.name.toLowerCase())),
+    ...GOAL_TEMPLATES.filter((t) => t !== other && t.goal.priority === priority && !have.has(t.goal.name.toLowerCase()) && !(ONE_OF_A_KIND.has(t.goal.category) && haveKind.has(t.goal.category))),
     { ...other, goal: { ...other.goal, priority } },
   ];
 }
@@ -95,7 +96,8 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
   const paired = people.length >= 2;
   const [mode, setMode] = useState<Mode>("together");
   const [onlyDiffer, setOnlyDiffer] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // With nothing priced yet, the first goal is open on its cost: that is the first thing to do.
+  const [openId, setOpenId] = useState<string | null>(() => (hasPricedGoal(plan) ? null : (plan.goals[0]?.id ?? null)));
   const [focusNew, setFocusNew] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -241,6 +243,19 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     );
   };
   const blank = !hasPricedGoal(plan);
+  /** What a year of freedom goes on, on the headline's own basis, so the parts add up to it: goals once and repeating averaged over freedom. */
+  const averageOf = (group: Priority | "base") => result.costs.filter((c) => c.group === group).reduce((n, c) => n + c.averageAnnual, 0);
+  const goesOn = (() => {
+    const parts = [
+      { key: "need", label: "Needs", amount: averageOf("need") },
+      { key: "want", label: "Wants", amount: averageOf("want") },
+      { key: "wish", label: "Wishes", amount: averageOf("wish") },
+      { key: "base", label: "Built-in costs", amount: averageOf("base") },
+    ];
+    const rest = result.averageAnnualCost - parts.reduce((n, x) => n + x.amount, 0);
+    return [...parts, { key: "rest", label: result.costs.some((c) => c.group === "tax" && c.averageAnnual > 0) && !plan.policies.length && !plan.assets.some((a) => a.loan) ? "Tax" : "Tax, loans and insurance", amount: rest }].filter((x) => x.amount >= 50);
+  })();
+  const needsShort = (result.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995;
 
   return (
     <div className="stack ge" ref={root}>
@@ -279,7 +294,12 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             <div className="ge-hero__main">
               <div className="ge-hero__figures">
                 <h2 id="ge-hero-title" className="ge-hero__title">
-                  <span className="ge-hero__lead">Freedom costs about</span>
+                  <span className="ge-hero__lead">
+                    Freedom costs about{"\u00a0"}
+                    <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
+                      {DEFINITIONS.annualCost}
+                    </DefineFigure>
+                  </span>
                   <span className="ge-hero__figure num">
                     {estimate(result.averageAnnualCost)}
                     <small> a year</small>
@@ -295,15 +315,20 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                   <span className="ge-hero__figure ge-hero__figure--second num">{estimate(result.requirement.nestEgg)}</span>
                 </div>
               </div>
-              <p className="ge-hero__sub">
-                Your goals, the built-in costs and tax, averaged over freedom in today's dollars, before any income.{"\u00a0"}
-                <DefineFigure term="What a year costs" plan={plan} metric="annualCost" today={today} onHero>
-                  {DEFINITIONS.annualCost}
-                </DefineFigure>
-              </p>
+              <dl className="ge-hero__parts">
+                {goesOn.map((x) => (
+                  <div key={x.key}>
+                    <dt>
+                      <span className={`ge-dot ge-dot--${x.key}`} aria-hidden />
+                      {x.label}
+                    </dt>
+                    <dd className="num">{estimate(x.amount)}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
             <div className="ge-hero__tiers">
-              <p className="ge-hero__lead">What your plan funds</p>
+              <Sentence onHero className="ge-hero__says" segments={onPlanSegments(plan, result)} />
               <TierBar result={result} compact />
             </div>
           </section>
@@ -348,7 +373,15 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
 
       {tab === "goals" && (
         <>
-          {paired && (
+          {!blank && (
+            <section className="sec ge-cut" aria-label="What goes first when money runs short">
+              <Fold label="What goes first when money runs short" note={cutOrderWords(plan)}>
+                <p className="note ge-cut__lead">{DEFINITIONS.cutOrder}</p>
+                <CutOrderField plan={plan} result={result} update={update} />
+              </Fold>
+            </section>
+          )}
+          {paired && !blank && (
             <div className="sec ge-align" role="group" aria-label="How you set priorities">
               <Segmented
                 label="How you set priorities"
@@ -377,7 +410,8 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
               const all = plan.goals.filter((g) => g.priority === priority);
               const shown = all.filter(visible);
               if (filtering && shown.length === 0) return null;
-              const yearly = all.reduce((s, g) => s + (impacts.get(g.id)?.annualAtFreedom ?? 0), 0);
+              // The same yearly average as the headline's parts, so the tiers add up to it.
+              const yearly = averageOf(priority);
               const share = all.reduce((s, g) => s + (costOf.get(g.id) ?? 0), 0);
               const covered = fundedLayer(priority);
               const ordered = priority !== "need" && all.length > 1;
@@ -389,13 +423,13 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       <h2 className="sec__title" id={`ge-tier-${priority}`}>
                         {TIER_TITLE[priority]}
                       </h2>
-                      <p className="ge-tierhead__hint">{PRIORITY_HINT[priority]}</p>
+                      <p className="ge-tierhead__hint">{priority === "need" && needsShort && !blank ? "Must happen. On this plan the money runs out first." : PRIORITY_HINT[priority]}</p>
                     </div>
                     {yearly > 0 || share > 0 ? (
                       <div className="ge-tierhead__sum">
                         <span className="ge-stat">
-                          <b className="num">{estimate(share)}</b>
-                          <small>over freedom{yearly > 0 && `, ${estimate(yearly)} a year`}</small>
+                          <b className="num">{estimate(yearly)}</b>
+                          <small>a year on average, {estimate(share)} over freedom</small>
                         </span>
                       </div>
                     ) : (
@@ -412,16 +446,16 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       </div>
                       {covered < 0.995 && (
                         <p className="ge-tierhead__why">
-                          {priority === "need" ? "The money runs out before every need is met." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, starting with the last one listed.`}{" "}
+                          {priority === "need" ? "To cover them, they have to cost less, or more has to come in." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, starting with the last one listed.`}{" "}
                           <a className="link" href="#/decide">
-                            See what would fund {covered <= 0.005 ? "them" : "the rest"}
+                            {needsShort ? "See what could change that" : `See what would fund ${covered <= 0.005 ? "them" : "the rest"}`}
                           </a>
                         </p>
                       )}
                     </>
                   )}
 
-                  {shown.length === 0 ? (
+                  {shown.length === 0 && blank ? null : shown.length === 0 ? (
                     <p className="note ge-empty">
                       {all.length === 0
                         ? `Nothing here yet. Add one below, or set another goal's priority to ${PRIORITY_LABEL[priority]}.`
@@ -478,32 +512,10 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
             })}
           </div>
           {!blank && (
-            <PhoneFold label="How these figures add up">
             <p className="note ge-reconcile">
-              Each group's "a year" is a typical year of the goals that repeat, without what is paid for once. "Over freedom" is each goal's cost from freedom onward, in today's dollars at the
-              freedom date, with its share of the tax paid to draw it from savings. Tax is only paid on what savings cover after income, so a goal's total moves a
-              little when you add or remove another. Year by year draws the same figures, plus loan payments and insurance premiums. The {estimate(result.averageAnnualCost)} at the top also counts the
-              built-in costs and tax, averaged over every year of freedom.{" "}
-              <a className="link" href="#/goals/built-in">
-                See the built-in costs
-              </a>
+              Each total is what a goal costs over freedom, in today's dollars, with its share of the tax paid to draw it from savings. It moves a little when another goal changes that tax.
             </p>
-            </PhoneFold>
           )}
-
-          <section className="sec ge-cut" aria-labelledby="ge-cut">
-            <div className="sec__head">
-              <h2 className="sec__title" id="ge-cut">
-                What goes first when money runs short{" "}
-                <Define term="Cut order">{DEFINITIONS.cutOrder}</Define>
-              </h2>
-            </div>
-            <p className="note ge-cut__lead">
-              Needs and wants are the life you described, and what you leave is part of it. If markets or years fall short, the plan cuts in this order. Within wants
-              and wishes, the goal listed last is cut first.
-            </p>
-            <CutOrderField plan={plan} update={update} />
-          </section>
         </>
       )}
 
@@ -512,6 +524,8 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
     </div>
   );
 }
+
+const VOTE_WORD: Record<Vote, string> = { need: "Need", want: "Want", wish: "Wish", skip: "Leave out" };
 
 function coverWords(covered: number): string {
   if (covered >= 0.995) return "Funded";
@@ -566,7 +580,17 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, paired, sh
             <small>
               {priced ? costWords(g, people) : "Not counted until it has a cost"}
               {" "}
-              {differ && !showEach && <span className="tag">You see it differently</span>}
+              {differ && !showEach && (
+                <span className="ge-says">
+                  {([a, b] as Vote[]).map((v, i) => (
+                    <span key={i}>
+                      <Avatar index={i} name={names[i]} size={24} />
+                      <span className="sr-only">{names[i]}: </span>
+                      {VOTE_WORD[v]}
+                    </span>
+                  ))}
+                </span>
+              )}
               {bothSame && <span className="tag">You both said {PRIORITY_LABEL[bothSame].toLowerCase()}</span>}
             </small>
           </span>
@@ -579,8 +603,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, paired, sh
               <>
                 <span className="num">{estimate(cost)}</span>
                 <small>
-                  over freedom, with tax
-                  {funded !== undefined && ` · ${coverWords(funded).toLowerCase()}`}
+                  {funded !== undefined ? coverWords(funded) : "over freedom"}
                 </small>
               </>
             ) : (

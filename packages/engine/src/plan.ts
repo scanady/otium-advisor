@@ -1519,6 +1519,9 @@ export function blankPlan(today: Date): Plan {
   };
 }
 
+/** A goal inside a sentence, where its commas would read as more goals: "NC retreat: tax, insurance, upkeep" is "NC retreat upkeep". */
+export const goalInSentence = (name: string): string => name.trim().replace(/:\s*tax, insurance,?(?: and)? upkeep$/i, " upkeep") || "an unnamed goal";
+
 /** What to call an income stream: your own name, or who and what it is. */
 export function incomeLabel(i: IncomeStream, people: Person[]): string {
   if (i.name.trim()) return i.name.trim();
