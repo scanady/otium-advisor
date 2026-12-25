@@ -110,6 +110,10 @@ for (const f of files) {
     if (/^overflow(-y)?$/.test(prop) && /\b(auto|scroll)\b/.test(value) && !/scroll-ok:/.test(`${rawLines[line - 2] ?? ""}${rawLines[line - 1]}`)) {
       problems.push(`${f}:${line}: a box that scrolls inside the view: let the page scroll instead, or mark it /* scroll-ok: why */\n    ${prop}: ${value}`);
     }
+    // Words and amounts start at the left (DESIGN.md, Left, always). A real table's figures may line up at the right: `/* right-ok: why */`.
+    if (((prop === "text-align" && /^(right|end)\b/.test(value)) || (prop === "justify-items" && /^(right|end|flex-end)\b/.test(value))) && !/right-ok:/.test(`${rawLines[line - 2] ?? ""}${rawLines[line - 1]}`)) {
+      problems.push(`${f}:${line}: text pushed to the right: start it at the left beside what it belongs to, or mark it /* right-ok: why */\n    ${prop}: ${value}`);
+    }
     const rest = bare(value).replace(/!important/i, "").trim();
     const flag = (why) => problems.push(`${f}:${line}: ${why}\n    ${prop}: ${value}`);
     if (SHAPE.test(prop)) {
@@ -142,4 +146,4 @@ if (problems.length) {
   console.error(`${problems.length} design value${problems.length === 1 ? "" : "s"} typed outside the :root tokens:\n\n${problems.join("\n")}`);
   process.exit(1);
 }
-console.log(`check:tokens: ${files.length} stylesheets and ${sources.length} components, every type size, line height, tracking, radius and colour is a token, and nothing scrolls inside a view`);
+console.log(`check:tokens: ${files.length} stylesheets and ${sources.length} components, every type size, line height, tracking, radius and colour is a token, nothing scrolls inside a view, and text starts at the left`);

@@ -227,7 +227,6 @@
 }
 
 .ci-bar b {
-  text-align: right;
   color: var(--ink);
 }
 
@@ -330,7 +329,6 @@
 
 .ci-life__yes {
   min-width: 1.8rem;
-  text-align: right;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--grey);
@@ -655,7 +653,7 @@
 .ci-goal__ctl {
   display: grid;
   gap: 6px;
-  justify-items: end;
+  justify-items: start;
 }
 
 .ci-vote {

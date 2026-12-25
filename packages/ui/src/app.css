@@ -602,7 +602,7 @@
 
 .table .num,
 .table .r {
-  text-align: right;
+  text-align: right; /* right-ok: a table of figures compared down a column */
 }
 
 /* ------------------------------------------------------------ outcome chips */
@@ -848,7 +848,7 @@
 
 .bchart__ages b {
   max-width: 100%;
-  text-align: right;
+  text-align: right; /* right-ok: the last age ends where the chart does */
 }
 
 .bchart__ages div {

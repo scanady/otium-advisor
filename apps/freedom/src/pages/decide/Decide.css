@@ -197,7 +197,6 @@
 
 .dc-fig__value {
   color:var(--ink);
-  text-align:right;
   font-size:var(--text-base);
   font-weight: 650;
 }
@@ -210,7 +209,6 @@
 
 .dc-fig__weight {
   color:var(--grey);
-  text-align:right;
   font-size:var(--text-note);
   font-weight:600;
 }
@@ -331,13 +329,13 @@
 
 .dc-taxyears th {
   color:var(--grey);
-  text-align:right;
+  text-align:right; /* right-ok: a table of figures compared down a column */
   padding:6px 8px;
   font-weight:600;
 }
 
 .dc-taxyears td {
-  text-align:right;
+  text-align:right; /* right-ok: a table of figures compared down a column */
   color:var(--ink);
   border-top:1px solid var(--rule);
   padding:5px 8px;

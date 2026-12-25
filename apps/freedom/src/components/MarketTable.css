@@ -13,7 +13,7 @@
 .mtable th,
 .mtable td {
   padding: 6px 8px;
-  text-align: right;
+  text-align: right; /* right-ok: a table of figures compared down a column */
 }
 
 .mtable thead th {
