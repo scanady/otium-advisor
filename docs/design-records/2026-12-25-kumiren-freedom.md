@@ -11,3 +11,5 @@ A household uses two apps with one family name, and has to know at a glance whic
 ![Phone, after](2026-12-25-kumiren-freedom/phone.webp)
 
 ## Seen first
+Shown: 2026-12-25
+They said: "Merge and update."
