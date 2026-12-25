@@ -42,3 +42,5 @@ A fresh reviewer saw only the pictures and the rules: pass with changes; calm 8,
 ![Phone, one person](2026-12-25-estate-overview/one-person-phone.webp)
 
 ## Seen first
+Shown: 2026-12-25
+They said: "Merge and update"
