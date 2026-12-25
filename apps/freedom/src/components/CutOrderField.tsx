@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Result } from "@kumiren/engine";
 import { estimate, fundedPercent } from "@kumiren/engine/format";
 import { goalInSentence, type CutLayer, type Plan } from "@kumiren/engine/plan";
@@ -13,7 +14,7 @@ const LAYER: Record<CutLayer, { name: string; swatch: string }> = {
 
 /** The order in a few words, for the closed row: "Wishes, then wants, then what you leave". */
 export const cutOrderWords = (plan: Plan) =>
-  plan.cutOrder.map((l, i) => (i === 0 ? LAYER[l].name : `then ${LAYER[l].name.toLowerCase()}`)).join(", ");
+  plan.cutOrder.filter((l) => (l === "legacy" ? plan.legacy.mode !== "spend" : plan.goals.some((g) => g.priority === l && g.amount > 0))).map((l, i) => (i === 0 ? LAYER[l].name : `then ${LAYER[l].name.toLowerCase()}`)).join(", ");
 
 /** What a layer holds, by name, and what your plan does with it. */
 function holds(plan: Plan, result: Result, layer: CutLayer): string {
@@ -38,7 +39,19 @@ function holds(plan: Plan, result: Result, layer: CutLayer): string {
 export function CutOrderField({ plan, result, update }: { plan: Plan; result: Result; update: UpdatePlan }) {
   const rows = [...plan.cutOrder].reverse();
   const short = (result.onPlan.layers.find((l) => l.layer === "needs")?.funded ?? 1) < 0.995;
-  const move = (layer: CutLayer, by: -1 | 1) =>
+  const root = useRef<HTMLDivElement>(null);
+  /** The arrow just used: at the end of the list it is disabled, and the other one takes the focus instead of the page. */
+  const moved = useRef<{ layer: CutLayer; by: -1 | 1 } | null>(null);
+  useEffect(() => {
+    const m = moved.current;
+    if (!m) return;
+    moved.current = null;
+    const buttons = [...(root.current?.querySelectorAll<HTMLButtonElement>(`[data-layer="${m.layer}"] button`) ?? [])];
+    const used = buttons[m.by > 0 ? 0 : 1];
+    (used?.disabled ? buttons.find((b) => !b.disabled) : used)?.focus();
+  }, [plan.cutOrder]);
+  const move = (layer: CutLayer, by: -1 | 1) => {
+    moved.current = { layer, by };
     update((p) => {
       const at = p.cutOrder.indexOf(layer);
       const to = at + by;
@@ -47,8 +60,9 @@ export function CutOrderField({ plan, result, update }: { plan: Plan; result: Re
       [next[at], next[to]] = [next[to], next[at]];
       return { ...p, cutOrder: next };
     }, { undo: `Cut ${LAYER[layer].name.toLowerCase()} ${by < 0 ? "sooner" : "later"}` });
+  };
   return (
-    <div className="cut-order">
+    <div className="cut-order" ref={root}>
       <p className="cut-order__end">Kept longest</p>
       <p className="cut-order__fixed">
         <span className="cut-order__swatch" style={{ background: "var(--tier-base)" }} aria-hidden />
@@ -61,7 +75,7 @@ export function CutOrderField({ plan, result, update }: { plan: Plan; result: Re
         {rows.map((layer, i) => {
           const spec = LAYER[layer];
           return (
-            <li key={layer} className="cut-order__row">
+            <li key={layer} data-layer={layer} className="cut-order__row">
               <span className="cut-order__swatch" style={{ background: spec.swatch }} aria-hidden />
               <span className="cut-order__what">
                 <b>{spec.name}</b>

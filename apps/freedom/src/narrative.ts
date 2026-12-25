@@ -2,6 +2,7 @@ import { yearOfMonth, type Funding, type MarketPick, type Month, type OnPlan, ty
 import { chancePercent, estimate, fundedPercent, monthLabelLong, percent } from "@kumiren/engine/format";
 import { define } from "./glossary";
 import { goalInSentence, type Plan } from "@kumiren/engine/plan";
+import { nameOf } from "@kumiren/engine/people";
 import { matchingPreset } from "./presets";
 
 /** A run of text; tone marks the words the eye should land on. */
@@ -108,9 +109,11 @@ function leaveClause(amount: number, other: number, aim: number): string {
 
 /** What the plan cuts, in cut order, the way a market's cuts are named: wants by name, then what you leave. */
 function cutsText(o: OnPlan, cuts: Funding[]): string {
-  const goals = cuts.filter((f) => f.kind === "goal").map(nameOfFunding);
+  // Cut order runs from what matters least: the largest loss is named first.
+  const goals = cuts.filter((f) => f.kind === "goal").map(nameOfFunding).reverse();
+  const kept = o.layers.find((l) => l.layer === "want")?.funded ?? 0;
   const leave = cuts.find((f) => f.kind === "leave");
-  const wants = goals.length ? `Wants are cut (${named(goals, 2)})` : "";
+  const wants = goals.length ? `${kept > 0.005 ? `Wants are ${fundedPercent(kept)} funded, short on` : "You'd go without"} ${named(goals, 2)}` : "";
   const left = leave ? `you'd leave ${estimate(Math.max(0, o.leaving?.amount ?? o.leave * leave.funded))}, not the planned ${estimate(o.leave)}` : "";
   return wants ? `${wants}${left ? `, and ${left}` : ""}.` : `${left.charAt(0).toUpperCase()}${left.slice(1)}.`;
 }
@@ -241,14 +244,19 @@ export function worseCuts(r: Result): { month: Month; line: string } | null {
 }
 
 /** What a worse market would do, in one line for the page that opens first; the rest is on Year by year. */
-export function marketsLine(r: Result): string {
+export function marketsLine(r: Result, plan?: Plan): string {
+  // How old you are then says more than the year alone.
+  const when = (year: number) => {
+    const p = plan?.people[0];
+    return p ? `${year}, when ${plan.people.length > 1 ? `${nameOf(p, 0)} is` : "you are"} ${year - p.birthYear}` : String(year);
+  };
   const m = r.odds.markets;
   if (!m) return "Working out what a worse market would do…";
   const short = planShortYear(r);
   if (short !== null) return `Your plan already runs short in ${short}, before markets come into it.`;
   if (m.worse.cutsFrom === null) return "In a worse market, nothing is cut.";
   const out = pathRunsOut(r, m.worse.path);
-  return out !== null ? `In a worse market, the money runs out in ${out}.` : `In a worse market, cuts start in ${yearOfMonth(m.worse.cutsFrom)}.`;
+  return out !== null ? `In a worse market, the money runs out in ${when(out)}.` : `In a worse market, needs last to the end; cuts start in ${when(yearOfMonth(m.worse.cutsFrom))}.`;
 }
 
 /**

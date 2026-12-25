@@ -33,11 +33,6 @@
   font-weight: 500;
 }
 
-.ov-hero__steady {
-  font-size: var(--text-base);
-  color: var(--on-hero-2);
-}
-
 .ov-hero__status .em--strong {
   color: var(--on-hero);
   font-weight: 650;
@@ -139,6 +134,19 @@
   margin-bottom: 0;
 }
 
+.ov-plan__body {
+  display: grid;
+  gap: 16px;
+}
+
+.ov-ways {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .ov-plan__control {
   display: grid;
   gap: 4px;
@@ -227,6 +235,12 @@
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background: var(--primary-soft);
+}
+
+/* The step's own height while it is worked out, so nothing below it moves. */
+.ov-next--wait {
+  display: block;
+  min-height: 86px;
 }
 
 .ov-next .advisor-avatar {
@@ -330,7 +344,58 @@
   }
 }
 
+/* On a phone: where you're heading, what to look at next, what it funds, then trying things. */
 @media (max-width: 860px) {
+  .ov {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ov-top {
+    display: contents;
+  }
+
+  .ov-top > .ov-plan {
+    order: 3;
+  }
+
+  .ov-stats {
+    order: 2;
+  }
+
+  .ov-steps {
+    order: 1;
+  }
+
+  .ov > .ov-steps:first-of-type:has(~ .ov-top) {
+    order: 0;
+  }
+
+  .ov-ways .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ov-plan .fold {
+    border-top: 0;
+  }
+
+  .ov-plan .fold > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ov-plan .fold > summary > small {
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .ov-next--wait {
+    min-height: 190px;
+  }
+
   .ov-next {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -345,8 +410,14 @@
     text-align: right;
   }
 
+  /* The hills keep a strip of their own; the next step follows. */
   .ov-hero {
     min-height: 0;
+    padding-bottom: 140px;
+  }
+
+  .ov-hero .scene {
+    height: 130px;
   }
 
   /* The ring follows the sentence it draws, before the longer words. */

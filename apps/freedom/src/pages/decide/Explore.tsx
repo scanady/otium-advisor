@@ -554,7 +554,7 @@ function ExploreBody({ plan, result, update, levers, advisor, today, scenario, s
                   )}
                 </div>
                 <div className="wi-hero__ringcol">
-                  <AnswerRing plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
+                  <AnswerRing core plan={outPlan} result={out} size={124} stroke={11} className="wi-ring" pctClass="wi-ring__pct" labelClass="wi-ring__label" />
                   {active && needsOut.length === 0 && <Delta value={dCore} format={points} better="up" />}
                 </div>
               </div>

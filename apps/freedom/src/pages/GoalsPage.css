@@ -42,7 +42,7 @@
 .ge-hero__parts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 28px;
+  gap: 8px 18px;
   margin: 16px 0 0;
 }
 
@@ -61,6 +61,7 @@
 
 .ge-hero__parts dd {
   margin: 0;
+  padding-left: 16px;
   font-size: var(--text-lg);
   font-weight: 600;
   color: var(--on-hero);
@@ -680,9 +681,18 @@
 
 @media (max-width: 760px) {
   /* The tabs say it: the first goal comes sooner. */
-  .ge > .page-head p,
-  .ge-cut .fold > summary > small {
+  .ge > .page-head p {
     display: none;
+  }
+
+  .ge-cut .fold > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ge-cut .fold > summary > small {
+    grid-row: 2;
+    text-align: left;
   }
 
   .ge-visions,
@@ -726,4 +736,11 @@
     font-size: var(--text-title);
     font-stretch: var(--stretch-display);
   }
+}
+
+/* A date's words are long: the field keeps to its column. */
+.ge-editor__grid .when,
+.ge-editor__grid select {
+  min-width: 0;
+  max-width: 100%;
 }

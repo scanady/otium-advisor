@@ -405,7 +405,7 @@ export function buildAgenda(input: AgendaInput): Agenda {
       question: title,
       why: mustFix
         ? fixes.length === 1
-          ? `${fixes[0].title}. Decisions that rest on it can't be trusted until it's fixed.`
+          ? fixes[0].detail
           : `${fixes.length} entries can't be right, starting with: ${fixes[0].title}. Decisions that rest on them can't be trusted until they're fixed.`
         : `${n === 1 ? "One figure moves" : `${n} figures move`} the answer and ${n === 1 ? "hasn't" : "haven't"} been checked against a statement in the last year. Each decision that rests on one is only as good as it is.`,
       advisor: "you",

@@ -396,7 +396,7 @@ export function checkFigures(plan: Plan, today: Date, material?: Map<string, num
           severity: "fix",
           kind: "savings",
           figure: `account:${a.id}`,
-          title: `${ACCOUNT_KINDS[a.kind].label} can't be joint`,
+          title: `Say whose ${ACCOUNT_KINDS[a.kind].label} this is`,
           detail: `${accountLabel(a, plan.people, s.accounts)} is entered as joint, but retirement accounts and HSAs belong to one person. Choose whose it is.`,
           where: where("assets"),
         });

@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, HandHeart, HeartPulse, Stethoscope, Trash2, Umbrella, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CostLine, GoalImpact, Result } from "@kumiren/engine";
-import { estimate, money, percent, plural, rate } from "@kumiren/engine/format";
+import { estimate, money, monthLabel, percent, plural, rate } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { AnnualAmount, WhenPicker } from "../components/fields";
@@ -376,7 +376,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
           {!blank && (
             <section className="sec ge-cut" aria-label="What goes first when money runs short">
               <Fold label="What goes first when money runs short" note={cutOrderWords(plan)}>
-                <p className="note ge-cut__lead">{DEFINITIONS.cutOrder}</p>
+                <p className="note ge-cut__lead">Within wants or wishes, the goal listed last goes first.</p>
                 <CutOrderField plan={plan} result={result} update={update} />
               </Fold>
             </section>
@@ -429,7 +429,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       <div className="ge-tierhead__sum">
                         <span className="ge-stat">
                           <b className="num">{estimate(yearly)}</b>
-                          <small>a year on average, {estimate(share)} over freedom</small>
+                          <small>a year on average, {estimate(share)} needed at freedom</small>
                         </span>
                       </div>
                     ) : (
@@ -446,7 +446,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
                       </div>
                       {covered < 0.995 && (
                         <p className="ge-tierhead__why">
-                          {priority === "need" ? "To cover them, they have to cost less, or more has to come in." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, starting with the last one listed.`}{" "}
+                          {priority === "need" ? result.earliestFreedom !== null ? `At today's saving, freedom in ${monthLabel(result.earliestFreedom)} would cover everything.` : "To cover them, they have to cost less, or more has to come in." : `When money runs short the plan cuts ${covered <= 0.005 ? "these" : "the rest of these"}, starting with the last one listed.`}{" "}
                           <a className="link" href="#/decide">
                             {needsShort ? "See what could change that" : `See what would fund ${covered <= 0.005 ? "them" : "the rest"}`}
                           </a>
@@ -513,7 +513,7 @@ export function GoalsPage({ plan, result, update, go, section, today }: PageProp
           </div>
           {!blank && (
             <p className="note ge-reconcile">
-              Each total is what a goal costs over freedom, in today's dollars, with its share of the tax paid to draw it from savings. It moves a little when another goal changes that tax.
+              "Needed at freedom" is the money to have ready then to pay for a goal from that day on, with its share of the tax, in today's dollars. It is less than the payments added up, because what waits in savings goes on earning.
             </p>
           )}
         </>
@@ -603,7 +603,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, paired, sh
               <>
                 <span className="num">{estimate(cost)}</span>
                 <small>
-                  {funded !== undefined ? coverWords(funded) : "over freedom"}
+                  {funded === undefined ? "needed at freedom" : g.frequency === "once" && funded > 0.005 && funded < 0.995 ? "Not enough to buy it" : coverWords(funded)}
                 </small>
               </>
             ) : (
@@ -664,7 +664,7 @@ function GoalRow({ goal: g, people, costGrowth, impact, funded, cost, paired, sh
               </button>
             </p>
           )}
-          <GoalEditor goal={g} people={people} kindGrowth={costGrowth[g.category] ?? 0} paired={paired && !showEach} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} />
+          <GoalEditor goal={g} people={people} kindGrowth={costGrowth[g.category] ?? 0} paired={paired && !showEach && priced} onPriority={onPriority} onVote={onVote} autoFocus={autoFocus} onPatch={onPatch} />
           {order && (
             <div className="ge-goal__actions">
               <span data-ctl="up">
@@ -727,33 +727,6 @@ function GoalEditor({ goal: g, people, kindGrowth, paired, autoFocus, onPriority
   return (
     <div ref={ref}>
       <div className="ge-editor__grid">
-        <div className="ge-editor__priority">
-          {paired &&
-            people.slice(0, 2).map((person, i) => (
-              <Group key={i} label={`${nameOf(person, i)} says`}>
-                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
-              </Group>
-            ))}
-          <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>
-            <span data-ctl="priority">
-              <Segmented size="sm" label={`Plan priority for ${g.name.trim() || "this goal"}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
-            </span>
-          </Group>
-        </div>
-
-        <Field label="Name">
-          <input className="text-input ge-editor__name" aria-label="Name" value={g.name} placeholder="Name this goal" onChange={(e) => onPatch({ name: e.target.value })} />
-        </Field>
-        <Field label="Kind of goal">
-          <select className="ge-select" aria-label="Category" value={g.category} onChange={(e) => onPatch({ category: e.target.value as GoalCategory })}>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {CATEGORY_LABEL[c]}
-              </option>
-            ))}
-          </select>
-        </Field>
-
         <Group label="Cost" hint={recurring ? "Each time it happens, in today's dollars." : "The whole cost, in today's dollars."}>
           <span data-amount>
             {(g.frequency === "recurring" && g.everyYears <= 1 && g.count === 1) ? (
@@ -786,6 +759,33 @@ function GoalEditor({ goal: g, people, kindGrowth, paired, autoFocus, onPriority
             </span>
           )}
         </Group>
+
+        <div className="ge-editor__priority">
+          {paired &&
+            people.slice(0, 2).map((person, i) => (
+              <Group key={i} label={`${nameOf(person, i)} says`}>
+                <Segmented size="sm" label={`${nameOf(person, i)}'s view of ${g.name.trim() || "this goal"}`} value={votesOf(g, people.length)[i]} options={VOTE_OPTIONS} onChange={(v) => onVote(i, v)} />
+              </Group>
+            ))}
+          <Group label={paired ? "The plan uses" : "Priority"} hint={paired ? "Change either view if it was entered wrong; the plan's priority is yours to set too." : undefined}>
+            <span data-ctl="priority">
+              <Segmented size="sm" label={`Plan priority for ${g.name.trim() || "this goal"}`} value={g.priority} options={PRIORITY_OPTIONS} onChange={onPriority} />
+            </span>
+          </Group>
+        </div>
+
+        <Field label="Name">
+          <input className="text-input ge-editor__name" aria-label="Name" value={g.name} placeholder="Name this goal" onChange={(e) => onPatch({ name: e.target.value })} />
+        </Field>
+        <Field label="Kind of goal">
+          <select className="ge-select" aria-label="Category" value={g.category} onChange={(e) => onPatch({ category: e.target.value as GoalCategory })}>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABEL[c]}
+              </option>
+            ))}
+          </select>
+        </Field>
 
         <Group
           label="Rises above inflation"
