@@ -35,7 +35,7 @@ export function readPlanFile(text: string): OpenedPlan {
 }
 
 /** The message of a save that never reached the server, so the page can say the server isn't running rather than blame the folder. */
-export const UNREACHABLE_SAVE = "Couldn't reach Kumiren to save. Is it still running?";
+export const UNREACHABLE_SAVE = "Couldn't reach Kumiren Freedom to save. Is it still running?";
 
 /** The revision of the file as this page last saw it; a save says it was based on that one. */
 let revision: string | null = null;
@@ -49,7 +49,7 @@ export async function openPlan(): Promise<OpenedPlan | null> {
   try {
     res = await fetch("/api/plan");
   } catch {
-    throw new Error(`Couldn't reach Kumiren to open your saved plan. Is it still running?`);
+    throw new Error(`Couldn't reach Kumiren Freedom to open your saved plan. Is it still running?`);
   }
   revision = res.headers.get("ETag");
   if (res.status === 404) return null;
@@ -98,7 +98,7 @@ export async function getPlanInfo(): Promise<PlanInfo> {
   try {
     res = await fetch("/api/plan/info");
   } catch {
-    throw new Error("Couldn't reach Kumiren. Is it still running?");
+    throw new Error("Couldn't reach Kumiren Freedom. Is it still running?");
   }
   if (!res.ok) throw new Error("Couldn't read the list of copies. Reload the page and try again.");
   return res.json();
@@ -117,7 +117,7 @@ export async function restoreBackup(name: string): Promise<OpenedPlan> {
       body: JSON.stringify({ name }),
     });
   } catch {
-    throw new Error("Couldn't reach Kumiren. Is it still running?");
+    throw new Error("Couldn't reach Kumiren Freedom. Is it still running?");
   }
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't restore that copy. Check the Kumiren folder can be written to.");
   revision = res.headers.get("ETag") ?? revision;

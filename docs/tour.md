@@ -1,4 +1,4 @@
-# A tour of Kumiren
+# A tour of Kumiren Freedom
 
 Every page, what it's for and what you can do there. New here? Start with [Make your first plan](quickstart-first-plan.md); come back when you want the detail.
 

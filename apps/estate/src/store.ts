@@ -17,7 +17,7 @@ export interface Opened {
   /** Ids of the people and things a freedom plan uses: they are removed there, not here. */
   planned: string[];
   files: string[];
-  /** The freedom plan, without the household's facts: read here, and only ever changed in Kumiren. */
+  /** The freedom plan, without the household's facts: read here, and only ever changed in Kumiren Freedom. */
   freedom: Raw | null;
 }
 

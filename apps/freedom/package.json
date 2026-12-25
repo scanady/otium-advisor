@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Plan a freedom period together: the Kumiren app.",
+  "description": "Plan a freedom period together: the Kumiren Freedom app.",
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

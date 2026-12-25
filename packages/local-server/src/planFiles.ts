@@ -144,7 +144,7 @@ export class PlanFiles {
     // Someone who only looked at the freedom app's made-up sample has no freedom plan to keep.
     const freedom = now.household?.synthetic === true ? null : now.freedom;
     const there = new Set([...ids(household.people), ...ids(household.assets)]);
-    if (freedom !== null && resting(freedom).some((id) => !there.has(id))) throw new InUse("Your freedom plan uses someone or something you removed. Remove it in Kumiren first.");
+    if (freedom !== null && resting(freedom).some((id) => !there.has(id))) throw new InUse("Your freedom plan uses someone or something you removed. Remove it in Kumiren Freedom first.");
     await writeAtomically(this.estate, written(estate));
     if (freedom !== null && (await readIfThere(this.plan)) !== null) return this.save(joinPlan(household, freedom));
     await writeAtomically(this.household, written(household));

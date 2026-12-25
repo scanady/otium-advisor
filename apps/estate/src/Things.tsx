@@ -257,7 +257,7 @@ export function Things({ doc, update, things, planned, today, show, open }: Page
                 {show !== "facts" && <Goes thing={t} doc={doc} update={update} things={things} />}
                 {show !== "goes" &&
                   (inPlan ? (
-                    <p className="field__hint">Your freedom plan uses this, so it is removed in Kumiren.</p>
+                    <p className="field__hint">Your freedom plan uses this, so it is removed in Kumiren Freedom.</p>
                   ) : (
                     <button
                       type="button"

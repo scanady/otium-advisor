@@ -8,7 +8,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(url, init);
   } catch {
-    throw new Error("Couldn't reach Kumiren. Is it still running?");
+    throw new Error("Couldn't reach Kumiren Freedom. Is it still running?");
   }
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Kumiren answered ${res.status}.`);
   return (await res.json()) as T;

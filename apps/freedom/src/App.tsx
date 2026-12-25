@@ -54,11 +54,11 @@ const routeFromHash = (): Route & { missing: boolean } => {
 
 /** What the tab says: the place first, then the app, so a row of tabs and the history list tell places apart. */
 const titleFor = ({ page, path, missing }: Route & { missing: boolean }): string => {
-  if (missing) return "Not found · Kumiren";
+  if (missing) return "Not found · Kumiren Freedom";
   const label = PAGES.find((p) => p.id === page)!.label;
-  if (page === "decide") return path[0] === "explore" ? "Decide · Explore freely · Kumiren" : path[0] === "questions" ? "Decide · Questions to ask · Kumiren" : "Decide · Kumiren";
-  if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Kumiren`;
-  return `${label} · Kumiren`;
+  if (page === "decide") return path[0] === "explore" ? "Decide · Explore freely · Kumiren Freedom" : path[0] === "questions" ? "Decide · Questions to ask · Kumiren Freedom" : "Decide · Kumiren Freedom";
+  if (page === "setup") return `Set up · ${SETUP_STEPS[Math.max(0, setupStepIndex(path[0]))].title} · Kumiren Freedom`;
+  return `${label} · Kumiren Freedom`;
 };
 
 /** Every `id` string in a value, at any depth: the things (goals, accounts, assets) a plan holds. */
@@ -78,7 +78,7 @@ function NotFound() {
   return (
     <section className="not-found" aria-labelledby="not-found-title">
       <h1 id="not-found-title">That page isn't here</h1>
-      <p>Nothing in Kumiren lives at this address. It may be an old link or a typing slip.</p>
+      <p>Nothing in Kumiren Freedom lives at this address. It may be an old link or a typing slip.</p>
       <a className="btn" href="#/overview">
         Go to Overview
       </a>
@@ -471,7 +471,7 @@ export function App() {
               <circle className="brand__sun" cx="6.57" cy="14.2" r="3" />
             </svg>
           </span>
-          Kumiren
+          Kumiren Freedom
         </a>
         <MainNav page={route.missing ? null : page} decideCount={decideCount} />
         {showReviewCard && review && (
@@ -637,7 +637,7 @@ export function App() {
                 <>
                   <span>
                     {saveError === UNREACHABLE_SAVE
-                      ? "Kumiren isn't running, so this change isn't saved yet. What you typed is kept in this browser. Start Kumiren again, then Try again."
+                      ? "Kumiren Freedom isn't running, so this change isn't saved yet. What you typed is kept in this browser. Start it again, then Try again."
                       : "Couldn't save your plan. Check the Kumiren folder can be written to, then Try again."}
                   </span>
                   <details className="toast__details">

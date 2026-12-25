@@ -44,10 +44,10 @@ describe("the saver", () => {
     saver.save(named("a"));
     saver.flush();
     expect(t.sent).toEqual(["a"]);
-    t.open[0].fail("Couldn't reach Kumiren to save.");
+    t.open[0].fail("Couldn't reach Kumiren Freedom to save.");
     await vi.advanceTimersByTimeAsync(0);
     expect(saver.failed).toBe(true);
-    expect(reports.at(-1)).toEqual({ state: "error", message: "Couldn't reach Kumiren to save." });
+    expect(reports.at(-1)).toEqual({ state: "error", message: "Couldn't reach Kumiren Freedom to save." });
     saver.flush();
     expect(t.sent).toEqual(["a", "a"]);
     t.open[1].ok();

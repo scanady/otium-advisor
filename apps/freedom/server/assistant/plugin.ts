@@ -32,7 +32,7 @@ export function assistant(files: PlanFiles, folder: string): Plugin {
   async function mcp(req: IncomingMessage, res: ServerResponse) {
     if (!isLocalRequest(req)) return fail(res, 403, "Local requests only.");
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    if (!(await store.accepts(bearer))) return fail(res, 401, "Assistant access is off, or the token is wrong. Turn it on in Kumiren's Settings.", { "WWW-Authenticate": 'Bearer realm="kumiren"' });
+    if (!(await store.accepts(bearer))) return fail(res, 401, "Assistant access is off, or the token is wrong. Turn it on in Kumiren Freedom's Settings.", { "WWW-Authenticate": 'Bearer realm="kumiren"' });
     // Each request stands alone: nothing to resume, so nothing is kept between calls.
     if (req.method !== "POST") return fail(res, 405, "Use POST.", { Allow: "POST" });
     const body = await readBody(req);

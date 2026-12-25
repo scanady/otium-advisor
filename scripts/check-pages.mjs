@@ -44,7 +44,7 @@ async function visits(app) {
   // The sample can't go past the first step of setting up, so the steps are opened on a household of its own.
   const steps = SETUP_STEPS.map((x) => `setup/${x.id}`);
   const today = new Date();
-  return HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, "decide/freedom-date", ...steps] : h.id === "single" ? [...main, "decide/freedom-date"] : main, dark: h.id === "sample" }));
+  return HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren Freedom", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, "decide/freedom-date", ...steps] : h.id === "single" ? [...main, "decide/freedom-date"] : main, dark: h.id === "sample" }));
 }
 
 /** Any port nobody is using. */

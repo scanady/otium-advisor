@@ -2,6 +2,8 @@
 
 Build your plan together. Refine it as life changes.
 
+Two apps share one name: **Kumiren Freedom**, for the life you want after work, and **Kumiren Estate**, for what happens to what you have. Each uses its full name where it says what it is (the menu, page titles, when one points to the other). Inside a sentence about the advice, "Kumiren" is enough. Everything here up to the Kumiren Estate section is about Kumiren Freedom.
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
