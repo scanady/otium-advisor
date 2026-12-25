@@ -213,7 +213,7 @@ What each column means (a failure names the page and the element):
 | Column | Passes when |
 |---|---|
 | `scroll` | The page does not scroll sideways: `scrollWidth ≤ clientWidth` on `<html>`. |
-| `title` | `document.title` is `<navigation label> · Kumiren`, or `<label> · <place> · Kumiren` inside Decide and Set up. |
+| `title` | `document.title` is `<navigation label> · Kumiren Freedom`, or `<label> · <place> · Kumiren Freedom` inside Decide and Set up. |
 | `h1` | There is exactly one visible `<h1>`. |
 | `text` | No `NaN`, `undefined`, `Infinity` or `[object Object]` in the page's text, no error boundary, and the page settles within 10 s. |
 | `size` | No interactive control's target is under 24px on either side, or under 44px at 390 wide (at 24px a smaller target passes with the spacing exception of WCAG 2.2 SC 2.5.8: a 24px circle on its centre touches no other control). The target is the control, the label around a visually hidden input, or the control as an absolutely placed `::before`/`::after` enlarges it. Inline links in a sentence are exempt, as the probe exempts them; the controls in `SMALL_OK` are allowed, each with its reason. |
@@ -265,8 +265,8 @@ const probe = await Bun.file(PROBE).text();
 const probeSource = probe.replace("window.uxProbe = {", "window.uxProbeParts = { all, shown, describe, accessibleName, INTERACTIVE, text };\n  window.uxProbe = {");
 if (probeSource === probe) throw new Error("page-probe.js no longer has `window.uxProbe = {`: update the replace that exposes its helpers");
 
-// A page: its name in the report, its address, and the pattern its title must match ("Goals · Kumiren", "Decide · Explore freely · Kumiren").
-const page = (name, hash, id) => ({ name, hash, title: `^${NAV.find((p) => p.id === id).label}( · [^·]+)? · Kumiren$` });
+// A page: its name in the report, its address, and the pattern its title must match ("Goals · Kumiren Freedom", "Decide · Explore freely · Kumiren Freedom").
+const page = (name, hash, id) => ({ name, hash, title: `^${NAV.find((p) => p.id === id).label}( · [^·]+)? · Kumiren Freedom$` });
 const pages = NAV.map((p) => page(p.id, p.id, p.id));
 if (!MAIN_ONLY) {
   pages.push(

@@ -94,7 +94,7 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
         </button>
       </header>
       <p className="gd-sum__stamp">
-        Kumiren · decisions made {dateText(day)}
+        Kumiren Freedom · decisions made {dateText(day)}
         {plan.people.length > 1 ? ` by ${plan.people.map((p, i) => nameOf(p, i)).join(" and ")}` : ""}
         {checkin ? ` · Check-in recorded ${dateLong(today)}` : ""}
       </p>

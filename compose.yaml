@@ -1,5 +1,6 @@
 # `docker compose up -d`, then open http://localhost:5317. See "Run it with Docker" in the README.
 services:
+  # Kumiren Freedom, on http://localhost:5317.
   kumiren:
     build: .
     init: true

@@ -36,7 +36,7 @@ async function forward(line) {
     }
     reply(JSON.parse(body));
   } catch (err) {
-    if (message.id !== undefined) reply({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `Couldn't reach Kumiren at ${url}: ${err.message}` } });
+    if (message.id !== undefined) reply({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: `Couldn't reach Kumiren Freedom at ${url}: ${err.message}` } });
   }
 }
 

@@ -2,9 +2,11 @@
 
 ### Build your plan together. Refine it as life changes.
 
-**Kumiren is a private retirement planner you run on your own computer.** You tell it the life you want after work. It tells you, in plain words, whether you're on track, how sure that is, and what to decide next.
+**Kumiren is a pair of private planners you run on your own computer.** Kumiren Freedom, described first, plans your retirement; [Kumiren Estate](#kumiren-estate) plans what happens to what you have.
 
-![Kumiren's Overview: freedom in September 2035, how much of the plan is funded on its assumptions, sliders to try a different date or saving, and what happens if things go differently](docs/images/overview.png)
+**Kumiren Freedom:** You tell it the life you want after work. It tells you, in plain words, whether you're on track, how sure that is, and what to decide next.
+
+![Kumiren Freedom's Overview: freedom in September 2035, how much of the plan is funded on its assumptions, sliders to try a different date or saving, and what happens if things go differently](docs/images/overview.png)
 
 <sub>The sample household that ships with Kumiren. Every figure is made up.</sub>
 
@@ -152,10 +154,11 @@ To keep the plan somewhere else, such as your home folder, copy `.env.example` t
 **From your other devices, over Tailscale.** If this computer is on a [Tailscale](https://tailscale.com/) tailnet, run once:
 
 ```sh
-tailscale serve --bg --https=5317 http://127.0.0.1:5317
+tailscale serve --bg --https=5317 http://127.0.0.1:5317   # Kumiren Freedom
+tailscale serve --bg --https=5321 http://127.0.0.1:5321   # Kumiren Estate
 ```
 
-Kumiren is then at `https://<this-computer>.<your-tailnet>.ts.net:5317` on every device signed into your tailnet, with Tailscale's HTTPS certificate, and the route survives restarts. Kumiren answers this machine's tailnet name with nothing to configure, and refuses requests that Tailscale Funnel brings in from the public internet. Anyone on your tailnet can read and change your plan, so share the tailnet only with people you'd hand this computer to. Remove the route with `tailscale serve --https=5317 off`.
+The apps are then at `https://<this-computer>.<your-tailnet>.ts.net:5317` and `:5321` on every device signed into your tailnet, with Tailscale's HTTPS certificate, and the route survives restarts. Kumiren answers this machine's tailnet name with nothing to configure, and refuses requests that Tailscale Funnel brings in from the public internet. Anyone on your tailnet can read and change your plans, so share the tailnet only with people you'd hand this computer to. Remove a route with `tailscale serve --https=5317 off` (or `5321`).
 
 Without Compose: `docker build -t kumiren . && docker run -d --init -p 127.0.0.1:5317:5317 -v "$PWD/data:/app/data" kumiren`.
 

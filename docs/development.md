@@ -37,7 +37,7 @@ One repository, npm workspaces. Run every command from the project folder.
 
 | Folder | What it is |
 |---|---|
-| `apps/freedom/` | Kumiren itself: pages, decisions, the plan store and assistant access |
+| `apps/freedom/` | Kumiren Freedom: pages, decisions, the plan store and assistant access |
 | `apps/estate/` | Kumiren Estate: what should happen to what they have, on the household facts the two apps share |
 | `packages/engine/` (`@kumiren/engine`) | The plan and the figures worked out from it. No React, browser or file access. The server loads it straight into Node, so its imports name the file (`./tax.ts`) and its TypeScript is only types to strip; `npm run typecheck` enforces it |
 | `packages/local-server/` (`@kumiren/local-server`) | The household's files, their backups and lock, and answering this machine only. Loaded straight into Node, like the engine |

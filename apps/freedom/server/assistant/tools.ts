@@ -24,7 +24,7 @@ export interface ToolContext {
 }
 
 const INSTRUCTIONS = [
-  "Kumiren is a private planner for a couple's freedom period (what retirement is called here). You can read their plan, try changes on its engine, and propose changes. You cannot change the plan: they approve each proposal on the Decide page.",
+  "Kumiren Freedom is a private planner for a couple's freedom period (what retirement is called here). You can read their plan, try changes on its engine, and propose changes. You cannot change the plan: they approve each proposal on the Decide page.",
   "Start with get_freedom_answer. list_decisions shows what Kumiren's advisor has open and suggests; explain_figure shows which inputs a figure depends on most. Use what_if to price an idea before proposing it, and propose only what you have priced.",
   "A suggestion may carry a layout (surface) in Kumiren's A2UI catalog, kumiren://a2ui-catalog; it is optional.",
   "Never write a figure of your own. Every number you give the household comes from a tool result; say it the way the tool does.",
@@ -103,7 +103,7 @@ export function assistantServer({ store, readPlan, origin }: ToolContext): McpSe
   const withPlan = async <T>(tool: string, said: string, run: (plan: Plan, revision: string) => T | Promise<T>) => {
     await store.log(tool, said);
     const opened = await readPlan();
-    if (!opened) return problem("There is no saved plan yet. Ask the household to set up their plan in Kumiren first.");
+    if (!opened) return problem("There is no saved plan yet. Ask the household to set up their plan in Kumiren Freedom first.");
     return run(opened.plan, opened.revision);
   };
 
