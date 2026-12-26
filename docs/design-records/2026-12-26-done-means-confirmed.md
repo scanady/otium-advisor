@@ -39,3 +39,4 @@ The list. The question is "what now?", so the next step is already open, and the
 
 ## Seen first
 Shown: 2026-12-26
+They said: "Looks good, merge it and go ahead with Freedom's steps next. One thought about the Overview - maybe it shouldn't name the people and what they get on the homepage (Overview). The focus should be more on what is done, what isn't done, the status and completeness of the plan, etc."
