@@ -1,4 +1,6 @@
-import { termOf, termsFor, placeOf } from "./estateAdvice.ts";
+import { termOf, termsFor } from "./estateAdvice.ts";
+import { cites } from "./rules/facts.ts";
+import { placeOf, ruleOf, type PaperWords } from "./rules/placing.ts";
 import type { Estate } from "./estate.ts";
 import { type Block, type Check, type Draft, type Stop } from "./estateDrafts.ts";
 import type { PlanThing, Role, Situation } from "./estatePlan.ts";
@@ -254,24 +256,13 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
   };
 
   /* ---- what to do with each thing */
-  const other = (t: PlanThing) => s.people.find((p) => !t.owners.includes(p.id));
   const joint = (t: PlanThing) => t.owners.length > 1;
   const TO = `"${two ? "The trustees" : "The trustee"} then serving of ${name}, dated ____________________, ________"`;
   const LOWER = TO.slice(1).replace(/^The/, "the");
-  const hsa = (t: PlanThing) => t.taxed === "hsa";
-  const partner = (t: PlanThing) => { const o = other(t); return o ? full(o.id) : null; };
-  const couple = `${names}, a married couple, as tenants by the entirety`;
-  const moves = s.things.filter((t) => t.value > 0 && t.sort !== "lump").map((t): { t: PlanThing; do: string; law: string[] } => {
-    const place = placeOf(t, s, estate).place;
-    if (hsa(t)) return { t, do: partner(t) && s.married ? `On its own form, name ${partner(t)} first: it stays a health savings account. Anyone else owes income tax on all of it that year, so name a person or a charity second, not the trust.` : "On its own form, name a person or a charity, not the trust: whoever gets it owes income tax on all of it that year, and a charity owes none.", law: ["26 U.S.C. §223(f)(8)"] };
-    if (t.sort === "retirement") return { t, do: `Leave it in ${full(t.owners[0])}'s name: ${t.taxed === "no" ? "moving it would end its tax-free growth, and could bring tax and a penalty" : "moving it would tax all of it at once"}. On its own form, name ${n.people.length ? `${partner(t) ? `${partner(t)} first, and the trust second` : "the trust"}: ${TO}` : `${partner(t) ? `${partner(t)} first, then ` : ""}each charity itself, not the trust`}.${s.married ? ` When one of you dies, whoever is left moves it to their own account and fills in a new form.${/401|403|457|TSP/i.test(t.label) ? " A plan at work needs your husband or wife's written consent to name anyone else first." : ""}` : ""}${!n.people.length ? "" : ` Most of it must come out within ten years, with longer for a child under 21, and what the trustee keeps instead of paying out is taxed at high rates. Ask the attorney whether to name each person's share instead.`}${n.charity && n.people.length ? " Name a charity itself on this form for its part, not through the trust." : ""}`, law: [S("733.808(1)"), "26 CFR §1.401(a)(9)-4", "29 U.S.C. §1055(c)(2)"] };
-    if (t.sort === "policy") return { t, do: `On its own form, name ${place === "out" && other(t) ? `${full(other(t)!.id)} first, and the trust second` : "the trust"}: ${TO}.`, law: [S("733.808(1)")] };
-    if (t.sort === "home") return { t, do: joint(t) && s.married ? "Leave it as it is. It passes to whoever is left, and owning it as a married couple protects it from what only one of you owes. Whoever is left then has a lawyer deed it to the trust. Do that soon: left to a will, it goes through court, and people you owe may be able to reach it." : "It takes a new deed from a lawyer, worded to keep Florida's homestead protection and tax cap. Tell the lender and the insurer first.", law: [S("689.15"), S("196.031(1)")] };
-    if (t.sort === "property") return { t, do: `It takes a new deed, from a lawyer in the state it stands in, to "${title}". Tell the lender and the insurer first.${joint(t) && s.married ? " Ask whether the deed gives up protection you have as a married couple." : ""}`, law: [S("695.01")] };
-    if (t.sort === "business") return { t, do: `Read its own agreement first: it may ask the other owners to agree. Then assign your share to "${title}".`, law: [] };
-    if (t.sort === "other") return { t, do: `Assign it in writing to "${title}", and change its title or registration if it has one.`, law: [] };
-    if (joint(t) && s.married) return { t, do: `Keep it in both your names, and have the trust paid once you have both died. Ask for exactly this: "${couple}${t.sort === "cash" ? `, with right of survivorship, payable on death to ${LOWER}` : `, TOD ${LOWER}`}. Owned that way it is protected from what only one of you owes, and Florida's courts disagree about whether that lasts once it is moved into a trust. If the firm won't do it, ask the attorney before you move the account.`, law: [...(t.sort === "cash" ? [S("655.79(1)"), S("655.82(3)")] : [S("711.502"), S("711.505")]), "In re Romagnoli, 631 B.R. 807; Fla. Bar J., “Turning Straw Into Gold”"] };
-    return { t, do: `Ask the bank or firm to change its owner to "${title}". You use it just as before, under the same Social Security number.`, law: ["26 CFR §1.671-4(b)"] };
+  const words: PaperWords = { to: TO, lower: LOWER, title, couple: `${names}, a married couple, as tenants by the entirety`, full, people: n.people.length > 0, charity: n.charity };
+  const moves = s.things.filter((t) => t.value > 0 && t.sort !== "lump").map((t) => {
+    const o = placeOf(t, s, estate);
+    return { t, do: o.paper?.(words) ?? o.why, law: cites(ruleOf(t, s).rests) };
   });
   const guide: Draft = {
     id: "fill",
@@ -292,7 +283,7 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
   const marriedJoint = s.things.filter((t) => joint(t) && s.married && (t.sort === "investments" || t.sort === "cash") && t.value > 0);
   const checks: Check[] = [
     ...(two ? [{ about: "Whoever is left can change everything", says: "Nothing is locked at the first death. They could spend it all, marry again, or leave it to someone else. If that worries either of you, choose the plan that locks a part. If they marry again, the new husband or wife can claim 30% of nearly everything, and rights in the home, whatever this trust says, unless they signed that away. A will signed before that wedding can also give them half of what goes through court.", law: [S("736.0603(1)"), S("732.2065"), S("732.301"), S("732.702")] }] : []),
-    ...(marriedJoint.length ? [{ about: "Accounts you own together", says: `We suggest leaving ${and(marriedJoint.map((t) => t.called))} in both names, with the trust to be paid when you have both died. Moving ${marriedJoint.length > 1 ? "them" : "it"} in could give up protection from what only one of you owes: Florida's courts disagree. The attorney should decide.`, law: [S("736.0505(1)(a)"), "In re Romagnoli, 631 B.R. 807", "Fla. Bar J., “Turning Straw Into Gold”"] }] : []),
+    ...(marriedJoint.length ? [{ about: "Accounts you own together", says: `We suggest leaving ${and(marriedJoint.map((t) => t.called))} in both names, with the trust to be paid when you have both died. Moving ${marriedJoint.length > 1 ? "them" : "it"} in could give up protection from what only one of you owes: Florida's courts disagree. The attorney should decide.`, law: [S("736.0505(1)(a)"), ...cites(["flCouple", "flShield", "flShieldInTrust"])] }] : []),
     ...(!s.things.some((t) => t.sort === "home") ? [] : [{ about: "The home isn't in the trust", says: s.married ? "It passes to whoever is left, who then has a lawyer deed it in. If they don't, it goes through court after them. While a child is under 18, Florida sends a home straight to the children whatever a trust says." : "It needs a deed written by a lawyer, and Florida limits who you can leave it to while you have a child under 18.", law: [S("732.4015"), S("736.1109(1)")] }]),
     ...(s.married ? [{ about: "If either of you isn't a U.S. citizen, or you ever lived together in a community property state", says: "Don't use this trust before a lawyer has looked at it: gifts between you are taxed differently, or the property is owned differently. The states are Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington and Wisconsin.", law: ["26 U.S.C. §2523(i)", S("736.0602(2)(a)")] }] : []),
     { about: "Your trust gives no protection while you live", says: "What you can take back, people you owe can reach. It saves court and lets someone step in. It doesn't hide or shield anything of yours.", law: [S("736.0505(1)(a)")] },

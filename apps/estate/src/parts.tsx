@@ -1,5 +1,6 @@
 import { heirWords, termOf } from "@kumiren/engine/estateAdvice";
-import { DESIGN, placeOf } from "@kumiren/engine/estateAdvice";
+import { DESIGN } from "@kumiren/engine/estateAdvice";
+import { placeOf } from "@kumiren/engine/rules/placing";
 import { estimate } from "@kumiren/engine/format";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { Scene } from "@kumiren/ui/Scene";

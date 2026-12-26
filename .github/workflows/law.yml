@@ -1,0 +1,34 @@
+# Compares the laws the estate advice cites with what Florida and North Carolina publish today. It opens an issue for a person
+# to read; it never changes a rule.
+name: Law check
+
+on:
+  schedule:
+    - cron: '0 13 5 * *'   # The 5th of every month: Florida's laws mostly start on July 1, North Carolina's on October 1 or December 1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  law:
+    name: Law check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: check
+        run: node scripts/check-law.mjs > report.md 2>&1 || echo "found=true" >> "$GITHUB_OUTPUT"
+      - run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.check.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head -c 60000 report.md > body.md
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'in:title "Law check: something to read"' --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "Law check: something to read" --body-file body.md; fi

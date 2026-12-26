@@ -14,12 +14,14 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 | `npm test` | Runs the test suite (engine invariants, tax, persistence, fixtures, …) |
 | `npm run typecheck` | Type-checks the project |
 | `npm run check` | Type-checks, runs every static check below, then the tests. Run it before handing a change over |
-| `npm run check:static` | Runs the five static checks: `check:format`, `check:tokens`, `check:words`, `check:links`, `check:confirm` |
+| `npm run check:static` | Runs the six static checks: `check:format`, `check:tokens`, `check:words`, `check:links`, `check:confirm`, `check:rules` |
 | `npm run check:format` | Checks that money is formatted only through `packages/engine/src/format.ts` |
 | `npm run check:tokens` | Checks that CSS and inline styles take every type size, line height, tracking, radius and colour from the `:root` tokens |
 | `npm run check:words` | Checks strings and JSX text against the `never` lists in `apps/freedom/src/glossary.ts`, and button labels (no OK/Submit/Yes/No, sentence case). Escape with `// words-ok: <reason>` |
 | `npm run check:links` | Checks that a button which only navigates is a link. Escape with `// links-ok: <reason>` |
 | `npm run check:confirm` | Checks that the browser's `confirm` dialog is not used (removing offers Undo instead) |
+| `npm run check:rules` | Checks that `docs/estate-rules.md` matches the rules. `npm run rules` prints it again |
+| `npm run law` | Compares the laws the estate rules and papers cite with what Florida and North Carolina publish today. Needs the internet, so it isn't part of `check` |
 | `npm run check:pages` | Opens every page of both apps in Chrome, out of sight, on made-up households, at desktop and phone sizes, and fails on faults that can be measured. `-- --shots <folder>` saves a picture of each |
 | `npm run check:design` | Fails when a screen changed without a finished [design record](design-records/README.md) |
 | `npm run build` | Type-checks and builds a static bundle into `dist/` |
@@ -60,6 +62,7 @@ Apps import packages; packages never import an app. A piece moves to `packages/u
 | What belongs to the household and what to the freedom plan | `packages/engine/src/household.ts` |
 | Who gets what as signed today, and what to settle | `packages/engine/src/estate.ts` |
 | The estate plan: what they chose, what Kumiren suggests, a life lived on it, what to do next | `packages/engine/src/estatePlan.ts`, `estateAdvice.ts`, `estateLife.ts`, `estateNext.ts`, from the [estate playbook](estate-playbook.md) |
+| Estate rules as records: the facts with their sources, and what goes in a trust | `packages/engine/src/rules/`, the laws quoted in `packages/engine/law/`, printed in [the estate rules](estate-rules.md) |
 | The files on disk, shared by both apps | `packages/local-server/src/planFiles.ts` |
 | Saving the plan and backups over HTTP (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
 | Assistant access: the MCP endpoint, tools, proposals store | `apps/freedom/server/assistant/`, `scripts/mcp-bridge.mjs` |

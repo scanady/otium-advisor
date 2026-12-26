@@ -1,6 +1,7 @@
 import { isSigned } from "@kumiren/engine/estateAfter";
 import { Avatar } from "@kumiren/ui/Avatar";
-import { DESIGN, heirWords, placeOf, termOf } from "@kumiren/engine/estateAdvice";
+import { DESIGN, heirWords, termOf } from "@kumiren/engine/estateAdvice";
+import { placeOf } from "@kumiren/engine/rules/placing";
 import { live, livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { estimate } from "@kumiren/engine/format";
 import { useMemo, type ReactNode } from "react";
