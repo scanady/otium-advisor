@@ -1,9 +1,8 @@
 import { receiptsOf, whoGetsWhat } from "@kumiren/engine/estate";
 import { DESIGN, heirWords } from "@kumiren/engine/estateAdvice";
-import { placeOf } from "@kumiren/engine/rules/placing";
-import { isSigned, LAST } from "@kumiren/engine/estateAfter";
-import { todosFor } from "@kumiren/engine/estateNext";
-import { estimate, plural } from "@kumiren/engine/format";
+import { LAST } from "@kumiren/engine/estateAfter";
+import { dayOf, isLate, isSigned, stepsFor } from "@kumiren/engine/estateSteps";
+import { dateShort, estimate, plural } from "@kumiren/engine/format";
 import { NextStep } from "@kumiren/ui/NextStep";
 import { Scene } from "@kumiren/ui/Scene";
 import { listed, namer } from "./model";
@@ -29,21 +28,22 @@ interface Next {
 }
 
 /** The first thing not done yet, in the order the menu has it; null once everything is. */
-function nextOf({ doc, view }: PlanProps, went: (id: PageId) => boolean): Next | null {
+function nextOf(props: PlanProps, went: (id: PageId) => boolean): Next | null {
+  const { doc, view } = props;
   const { s, plan, blocked, design, trust } = view;
   if (blocked) return { title: blocked.action, says: blocked.why, href: blocked.at, cta: "Start" };
   if (plan.design === null) return { title: "Read our advice", says: "It says what kind of plan suits you, and why. You choose.", href: "#/advice", cta: "See our advice" };
-  if (!isSigned(doc.estate, design)) {
+  if (!isSigned(s, doc.estate, design)) {
     const left = PARTS.filter((p) => !went(p.id) && (p.id !== "papers" || view.papers !== null));
     if (left.length) return { kicker: left.length === PARTS.length ? "Go through your plan" : `Go through your plan: ${left.length} ${plural(left.length, "page", "pages")} left`, title: nameOf(left[0].id, trust), says: (!trust && left[0].will) || left[0].says, href: `#/${left[0].id}`, cta: left[0].cta };
   }
-  const todos = todosFor(s, doc.household, doc.estate, design).flatMap((g) => g.todos);
-  const todo = todos.find((t) => !plan.done.includes(t.id));
-  if (!todo) return null;
-  // What stays outside the trust gets a new form: "fill the trust" would sound like moving the account.
-  const thing = s.things.find((t) => todo.id === `move-${t.key}`);
-  const title = !thing ? todo.text : trust && placeOf(thing, s, doc.estate).place === "in" ? `Move into the trust: ${todo.text}` : `Change who gets ${todo.text}`;
-  return { kicker: `Make it real: ${todos.filter((t) => plan.done.includes(t.id)).length} of ${todos.length} done`, title, says: todo.why, href: todo.at ?? "#/real/todo", cta: todo.at ? "Do it now" : "See the list" };
+  const steps = stepsFor(s, doc.household, doc.estate, design, props.today).flatMap((g) => g.steps);
+  const today = dayOf(props.today);
+  // What is late comes first, and what they can do now comes before what they are waiting to hear about.
+  const step = steps.find((x) => isLate(x, today)) ?? steps.find((x) => x.state === "open" || x.state === "check") ?? steps.find((x) => x.state === "asked");
+  if (!step) return null;
+  const title = step.state === "asked" ? `Check on it: ${step.text.charAt(0).toLowerCase()}${step.text.slice(1)}` : step.text;
+  return { kicker: `Make it real: ${steps.filter((x) => x.state === "done").length} of ${steps.length} done`, title, says: step.state === "asked" ? `Sent ${dateShort(new Date(`${step.asked}T12:00`))}. It's done when you have this: ${step.proof.charAt(0).toLowerCase()}${step.proof.slice(1)}` : `${isLate(step, today) ? `This was due ${dateShort(new Date(`${step.by}T12:00`))}. ` : ""}${step.note ?? step.why}`, href: `#/real/todo/${step.id}`, cta: "See how" };
 }
 
 /** Where they stand, the one next step, and what would happen as things are: all of it worked out on other pages. */
@@ -53,7 +53,7 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
   const { people } = doc.household;
   const name = namer(doc);
   const year = today.getFullYear();
-  const signed = plan.design !== null && isSigned(doc.estate, design);
+  const signed = plan.design !== null && isSigned(s, doc.estate, design);
   const died = people.filter((p) => plan.died[p.id]);
   const over = plan.died[LAST] !== undefined || died.length === people.length;
   const next: Next | null =
@@ -62,15 +62,17 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
       : nextOf(props, went);
 
   // A trust controls nothing until things are moved into it, so signed isn't finished until they are.
-  const filling = signed && todosFor(s, doc.household, doc.estate, design).some((g) => g.todos.some((t) => things.some((x) => t.id === `move-${x.key}`) && !plan.done.includes(t.id)));
+  const moves = signed ? stepsFor(s, doc.household, doc.estate, design).flatMap((g) => g.steps).filter((x) => things.some((t) => x.id === `move-${t.key}`)) : [];
+  const filled = moves.filter((x) => x.state === "done").length;
+  const filling = filled < moves.length;
 
   const [title, says] =
     over || died.length
       ? [over ? "Settling the estate" : `We're sorry about ${name(died[0].id)}`, "Almost nothing has to be done today, and it's fine to ask for help with any of it."]
       : plan.design === null
         ? ["You don't have a plan yet", blocked ? "Answer a few questions and we'll suggest one." : "Our advice is ready for you to read."]
-        : [!trust && !s.two ? "A will" : DESIGN[design].name, signed ? (filling ? (trust ? "Signed, but not finished: the trust is still being filled." : "Signed, but not finished: some forms still need updating.") : "Signed, and in place.") : "This new plan isn't signed yet, so none of it is in place."];
-  const to = plan.design === null || over || died.length ? null : `${s.two ? "First you look after each other. After you both, " : "After you, "}what's left goes to ${heirWords(s)}${design === "long" ? ", in trusts that go on protecting it" : design === "stage" ? ", handed over at the ages you choose" : ", with no conditions"}.`;
+        : [!trust && !s.two ? "A will" : DESIGN[design].name, signed ? (filling ? `Signed, but ${filled === 0 ? (trust ? "nothing is confirmed in the trust yet" : "no form is confirmed yet") : `only ${filled} of ${moves.length} things are confirmed in place`}.` : "Signed, and in place.") : "This new plan isn't signed yet, so none of it is in place."];
+  const to = plan.design === null || over || died.length ? null : `${filling ? "Once that's done: " : ""}${s.two ? `${filling ? "first" : "First"} you look after each other. After you both, ` : filling ? "after you, " : "After you, "}what's left goes to ${heirWords(s)}${design === "long" ? ", in trusts that go on protecting it" : design === "stage" ? ", handed over at the ages you choose" : ", with no conditions"}.`;
 
   const cases = people.length > 1 ? [...people.map((p) => ({ at: p.id, who: `If ${name(p.id)} died`, dead: [p.id] })), { at: "both", who: "If you both died", dead: people.map((p) => p.id) }] : [{ at: people[0]?.id ?? "", who: "If you died", dead: people.map((p) => p.id) }];
   const goes = (dead: string[]) => {
@@ -82,8 +84,6 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
   };
 
   const unsaid = whoGetsWhat(things, doc.estate, new Set(people.map((p) => p.id)), year).some((g) => g.to === "unsaid");
-  // Once the new plan is signed, what they entered before it no longer says what would happen.
-  const stale = signed && (unsaid || (trust && people.some((p) => doc.estate.wills[p.id]?.document !== "trust")));
 
   return (
     <div className="stack">
@@ -115,13 +115,6 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
               List what you own to see who would get it.{" "}
               <a className="link" href="#/things">
                 Add what you own
-              </a>
-            </p>
-          ) : stale ? (
-            <p>
-              The wills, trusts and forms you entered are from before you signed, so we can't say yet who would get what.{" "}
-              <a className="link" href="#/things/wills">
-                Bring them up to date
               </a>
             </p>
           ) : (

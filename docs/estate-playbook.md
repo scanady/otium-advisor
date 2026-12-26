@@ -158,6 +158,15 @@ The figures run one year at a time in today's dollars. What people get is after 
 
 In this order: fix the forms that are wrong today, sign with an attorney, move things in, tell people, then look again every year and after a birth, death, marriage, divorce, move or new account.
 
+**Done means confirmed.** A step isn't done because someone sent a form or ticked a box. Each one says who does it, by when, exactly what to ask for, and what proves it: the firm's own confirmation, a recorded deed, a statement in the trust's name.
+
+- Confirming a step puts what they saw on record, on What you own. The app counts only what is on record.
+- A step is done while the records agree with the plan. If a form or the plan changes later, it opens again and says why.
+- Sent in is its own state, waiting for an answer. It never counts as done.
+- A form that names the trust waits until the trust is signed.
+- Where a child, someone on benefits, or a charity beside a person would be named, the app doesn't guess the wording: the attorney gives it, and they enter what the form says.
+- The suggested days (a week, 60, 90 and 120 days) and who does each errand are **[thumb]**.
+
 **Documents stay with the attorney.** Kumiren writes the brief: what you want and why, what you turned down, where you differ from the suggestion, everything you own with how it passes today, and what only they can answer.
 
 **The letter is theirs alone.** Documents say what happens, not why. A letter fills that silence, and gives whoever is in charge something to stand on. **[thumb]**
@@ -173,7 +182,7 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 - **Kind first.** Someone with them, any children safe, a funeral home. Almost nothing else is due in the first days. **[thumb]**
 - **Don't move money before the attorney has been called.** Accepting something can end the chance to turn it down. **[law, 14]**
 - **Nothing that can't be undone for about a year.** **[thumb]**
-- **It goes by what is signed.** Until the new plan is ticked as signed in Make it real, the steps come from the papers there are today, and nothing from the plan (who runs it, what locks, each person's trust) is mentioned.
+- **It goes by what is signed.** Until the new plan is confirmed as signed in Make it real, the steps come from the papers there are today, and nothing from the plan (who runs it, what locks, each person's trust) is mentioned.
 - **It is there with no plan at all.** Someone whose partner has just died is never asked a question about their own first.
 
 - **Who to call and where things are is asked, not left to a blank page.** Three first: who to call, the attorney, and where the signed originals are. The rest comes from what the plan holds and who it names. **[thumb]** Never a password: ask where the instructions are kept.

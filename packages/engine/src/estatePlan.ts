@@ -1,5 +1,6 @@
 import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.ts";
 import { emptyDraftFacts, type DraftFacts, type Particulars } from "./estateDrafts.ts";
+import type { Progress } from "./estateSteps.ts";
 import { joinPlan, type Household, type Raw } from "./household.ts";
 import { ACCOUNT_KINDS, assetLabel, normalizePlan, type Plan } from "./plan.ts";
 import { NUMBERS } from "./rules/numbers.ts";
@@ -44,7 +45,9 @@ export interface EstatePlan {
   terms: Partial<Record<TermId, string>>;
   /** Pages they have been through and agreed. */
   agreed: string[];
-  /** To-dos done, by id. */
+  /** Steps to carry it out, by id: who, by when, and what they have confirmed (see estateSteps.ts). */
+  steps: Record<string, Progress>;
+  /** Steps done in the guide for after a death, by id. */
   done: string[];
   /** Who to call and where things are, by question (see startAsks): a name or a place, and a phone number. */
   start: Record<string, { what: string; phone: string }>;
@@ -60,7 +63,7 @@ export interface EstatePlan {
   reviewed: string | null;
 }
 
-export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], start: {}, papers: "", died: {}, facts: emptyDraftFacts(), letter: "", reviewed: null });
+export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], steps: {}, done: [], start: {}, papers: "", died: {}, facts: emptyDraftFacts(), letter: "", reviewed: null });
 
 /** Someone who shares it in the end. */
 export interface Heir {
@@ -242,6 +245,19 @@ export function draftFactsOf({ relatives, plan }: Estate): DraftFacts {
   return { ...plan.facts, of };
 }
 
+/** What was said about each step. A plan saved before steps were confirmed kept ticks among `done`: each is one they said was done, with no day. */
+function stepsFrom(v: unknown, ticked: string[], known: { people: Set<string> }): Record<string, Progress> {
+  const out: Record<string, Progress> = Object.fromEntries(ticked.filter((id) => !id.startsWith("after:")).map((id) => [id, { seen: "" }]));
+  for (const [id, x] of Object.entries(isObject(v) ? v : {})) {
+    if (!isObject(x)) continue;
+    const day = (d: unknown) => (typeof d === "string" && isDay(d) ? d : undefined);
+    const seen = x.seen === "" ? "" : day(x.seen);
+    const kept: Progress = { ...((x.who === "both" || known.people.has(x.who as string)) && { who: x.who as string }), ...(day(x.by) && { by: day(x.by) }), ...(day(x.asked) && { asked: day(x.asked) }), ...(seen !== undefined && { seen }), ...(typeof x.as === "string" && { as: x.as }) };
+    if (Object.keys(kept).length) out[id] = kept;
+  }
+  return out;
+}
+
 /** A saved plan made fit to use: what names a person or thing no longer there is dropped, and its suggestion stands again. */
 export function normalizeEstatePlan(input: unknown, known: { people: Set<string>; relatives: Set<string>; things: Set<string> }, rule: (v: Record<string, unknown>) => Rule): EstatePlan {
   const p = isObject(input) ? input : {};
@@ -271,7 +287,8 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
     roles: by(p.roles, (k) => ROLES.includes(k as Role), (x) => (x === COMPANY || known.relatives.has(x as string) ? (x as string) : null)),
     terms: by(splitJoin(p.terms), (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
     agreed: strings(p.agreed),
-    done: strings(p.done),
+    steps: stepsFrom(p.steps, strings(p.done), known),
+    done: strings(p.done).filter((x) => x.startsWith("after:")),
     start: by(p.start, (k) => !k.startsWith("job:") || known.relatives.has(k.slice(4)), (v) => {
       const text = (x: unknown) => (typeof x === "string" ? x : "");
       const kept = isObject(v) ? { what: text(v.what), phone: text(v.phone) } : null;

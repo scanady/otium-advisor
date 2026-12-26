@@ -4,6 +4,7 @@
 import { advise, factorsOf, otherKinds, rolesFor, termOf, termsFor } from "../packages/engine/src/estateAdvice.ts";
 import { deathsOf, guideAfter } from "../packages/engine/src/estateAfter.ts";
 import { asksFor, DESIGNS } from "../packages/engine/src/estateNext.ts";
+import { confirmed, stepsFor } from "../packages/engine/src/estateSteps.ts";
 import { emptyEstate, emptyWill } from "../packages/engine/src/estate.ts";
 import { emptyEstatePlan, situationOf } from "../packages/engine/src/estatePlan.ts";
 import { PLACING } from "../packages/engine/src/rules/placing.ts";
@@ -53,8 +54,10 @@ export function everything() {
         for (const t of termsFor(s, estate, design)) { const pick = termOf(t, estate); add("terms", design === "stage" && t.id === "purpose" ? "purpose-stage" : t.id, t.title, t.rests, { pick: pick.label, others: t.options.filter((o) => o !== pick).map((o) => o.label) }); }
         for (const q of asksFor(s, estate, design)) add("asks", q.id, q.ask, q.rests);
         for (const signed of [true, false]) {
-          const e = { ...estate, wills: Object.fromEntries(s.people.map((p) => [p.id, { ...emptyWill(), document: "trust" }])), plan: { ...plan, design, done: signed ? ["trust", "wills"] : [] } };
-          for (const after of deathsOf(s)) for (const g of guideAfter(s, e, design, after).stages) for (const x of g.steps) add("after", x.id, x.text, x.rests, { stage: g.title, words: x.due?.words });
+          let e = { ...estate, wills: Object.fromEntries(s.people.map((p) => [p.id, { ...emptyWill(), document: "trust" }])), plan: { ...plan, design } };
+          if (signed) for (const x of stepsFor(s, home, e, design).flatMap((g) => g.steps)) if (x.record) e = confirmed(e, x, "2026-12-01", s, design);
+          const now = situationOf(home, e, YEAR);
+          for (const after of deathsOf(s)) for (const g of guideAfter(now, e, design, after).stages) for (const x of g.steps) add("after", x.id, x.text, x.rests, { stage: g.title, words: x.due?.words });
         }
       }
     }

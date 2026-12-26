@@ -2303,3 +2303,49 @@ a.es-box:hover {
     color: var(--print-grey);
   }
 }
+
+/* ---- one step to carry the plan out */
+
+.es-step {
+  display: grid;
+  gap: 12px;
+}
+
+/* The offer to set days keeps off the line above it. */
+p + .es-offer {
+  margin-top: 8px;
+}
+
+.es-step__why,
+.es-step__proof {
+  max-width: 72ch;
+}
+
+.es-step__how {
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.es-step .field,
+.es-step select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.es-step__when span {
+  font-weight: 500;
+}
+
+.es-step--print {
+  display: none;
+}
+
+@media print {
+  .es-step--print {
+    display: grid;
+    padding-bottom: 10px;
+  }
+}

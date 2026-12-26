@@ -1,6 +1,6 @@
 import { DESIGN, otherKinds } from "@kumiren/engine/estateAdvice";
 import { asides, compare, DESIGNS, type Mark } from "@kumiren/engine/estateNext";
-import { isSigned } from "@kumiren/engine/estateAfter";
+import { isSigned } from "@kumiren/engine/estateSteps";
 import type { Design } from "@kumiren/engine/estatePlan";
 import { livesTo, usualLife } from "@kumiren/engine/estateLife";
 import { Check, CircleAlert, X } from "lucide-react";
@@ -20,7 +20,7 @@ export function Advice(props: PlanProps) {
   if (!advice) return <NotYet opening title="Our advice" holds="What kind of plan you need, why, and how it compares with the others." view={view} />;
   const order = [advice.design, ...DESIGNS.filter((d) => d !== advice.design)];
   const life = usualLife(s);
-  const signed = plan.design === advice.design && isSigned(doc.estate, advice.design);
+  const signed = plan.design === advice.design && isSigned(s, doc.estate, advice.design);
   /** The kind they went with, once they have. */
   const kept = plan.design !== null && plan.agreed.includes("advice") ? plan.design : null;
   const choose = (design: Design) => {

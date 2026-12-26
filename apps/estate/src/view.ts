@@ -2,6 +2,7 @@ import type { Rule } from "@kumiren/engine/estate";
 import { advise, roleOf, rolesFor, termsFor, type Advice, type RoleInfo, type Term } from "@kumiren/engine/estateAdvice";
 import { COMPANY, draftFactsOf, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
 import { draftsFor, type Packet } from "@kumiren/engine/estateDrafts";
+import type { Progress } from "@kumiren/engine/estateSteps";
 import type { Raw } from "@kumiren/engine/household";
 import { namer, type PageProps, type Update } from "./model";
 import type { Doc } from "./store";
@@ -54,6 +55,13 @@ export function viewOf(doc: Doc, today: Date, freedom: Raw | null): View {
 }
 
 export const setPlan = (update: Update, patch: Partial<EstatePlan>, undo?: string) => update((d) => ({ ...d, estate: { ...d.estate, plan: { ...d.estate.plan, ...patch } } }), undo ? { undo } : undefined);
+/** Keeps what they said about one step to carry the plan out. */
+export const setStep = (update: Update, id: string, patch: Partial<Progress>, undo?: string) =>
+  update((d) => {
+    const { plan } = d.estate;
+    const next = Object.fromEntries(Object.entries({ ...plan.steps[id], ...patch }).filter(([, v]) => v !== undefined));
+    return { ...d, estate: { ...d.estate, plan: { ...plan, steps: { ...plan.steps, [id]: next } } } };
+  }, undo ? { undo } : undefined);
 /** Marks a page as gone through, and moves on. */
 export function agree({ update, view }: PlanProps, page: string, next: string) {
   if (!view.plan.agreed.includes(page)) setPlan(update, { agreed: [...view.plan.agreed, page] });

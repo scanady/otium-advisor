@@ -1,4 +1,4 @@
-import { isSigned } from "@kumiren/engine/estateAfter";
+import { isSigned } from "@kumiren/engine/estateSteps";
 import { Avatar } from "@kumiren/ui/Avatar";
 import { DESIGN, heirWords, termOf } from "@kumiren/engine/estateAdvice";
 import { placeOf } from "@kumiren/engine/rules/placing";
@@ -134,7 +134,7 @@ export function Works(props: PlanProps & { at: string | null }) {
       says: design === "long" ? open ? "Still working, but no more protected than their own money." : "Still working, and still protected." : trust ? (y.trust > 1 ? "It lasts for as long as someone needs it." : "The trust did its job.") : s.place && s.heirs.length > 1 ? `Any one of them could have asked a court to sell ${s.place.called} by now.` : "What they have now is up to them.",
     },
   };
-  const LABEL: Record<Moment, string> = { now: isSigned(doc.estate, design) ? "Today" : "Once it's signed", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };
+  const LABEL: Record<Moment, string> = { now: isSigned(s, doc.estate, design) ? "Today" : "Once it's signed", ill: s.two ? "One of you is ill" : "You're ill", one: "One of you has died", gone: s.two ? "You've both died" : "You've died", later: `${LATER} years after that` };
   const moments = (Object.keys(LABEL) as Moment[]).filter((m) => m !== "one" || two);
   const at = moments.find((m) => m === props.at) ?? "now";
   const now = scene[at];
@@ -146,11 +146,11 @@ export function Works(props: PlanProps & { at: string | null }) {
   const WHEN: Record<Moment, string> = { now: "Today's amounts", ill: "Today's amounts", one: `If ${gone.name} died today`, gone: `If ${died} today, after income tax`, later: `${LATER} years on, if ${died} today, after income tax` };
   return (
     <div className="stack">
-      <Head title="How it works">{trust && !isSigned(doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
+      <Head title="How it works">{trust && !isSigned(s, doc.estate, design) ? "This is the plan. None of it exists until it's signed. " : ""}Move through time to see who is in charge, who benefits and what is protected.</Head>
       <nav className="page-tabs page-tabs--short" aria-label="When">
         {moments.map((m) => (
           <a key={m} className="page-tab" href={`#/plan/${m}`} aria-current={m === at ? "page" : undefined}>
-            <TabName label={LABEL[m]} short={m === "gone" && !two ? "You die" : m === "now" && isSigned(doc.estate, design) ? "Today" : SHORT[m]} />
+            <TabName label={LABEL[m]} short={m === "gone" && !two ? "You die" : m === "now" && isSigned(s, doc.estate, design) ? "Today" : SHORT[m]} />
           </a>
         ))}
       </nav>

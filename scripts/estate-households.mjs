@@ -1,4 +1,8 @@
 // Made-up households that put Kumiren Estate in the states a person can meet. Never a real plan.
+import { normalizeEstate } from "../packages/engine/src/estate.ts";
+import { situationOf } from "../packages/engine/src/estatePlan.ts";
+import { confirmed, dayOf, stepsFor } from "../packages/engine/src/estateSteps.ts";
+import { splitPlan } from "../packages/engine/src/household.ts";
 import { samplePlan } from "../packages/engine/src/plan.ts";
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -12,6 +16,18 @@ const accounts = [account("k1", "401k", 0, 780000, "Fidelity"), account("k2", "r
 const withAccounts = (list) => { const p = freedom(); return { ...p, savings: { ...p.savings, detail: "accounts", accounts: list, balance: list.reduce((a, x) => a + x.balance, 0) } }; };
 const long = "Alexandria Featherstonehaugh-Montgomery";
 
+/** Carried out as far as `ids` (every step with something to record, when absent), each confirmed as they would; `more` is what else they said. */
+const ago = (days) => dayOf(new Date(Date.now() - days * 86_400_000));
+const carriedOut = (plan, start, ids, more = {}) => {
+  const { household, freedom: rest } = splitPlan(copy(plan));
+  let e = normalizeEstate(start, household);
+  const now = new Date();
+  const day = ago(100);
+  const { design } = e.plan;
+  for (let round = 0; round < 3; round++) for (const x of stepsFor(situationOf(household, e, YEAR, rest, now), household, e, design).flatMap((g) => g.steps)) if (x.state !== "done" && x.state !== "wait" && !x.there && (ids ? ids.includes(x.id) : true)) e = confirmed(e, x, day, situationOf(household, e, YEAR, rest, now), design);
+  return { ...e, plan: { ...e.plan, steps: { ...e.plan.steps, ...more } } };
+};
+
 /** `plan` null: nothing saved at all. */
 export const HOUSEHOLDS = [
   { id: "first-run", plan: null, estate: null },
@@ -24,13 +40,13 @@ export const HOUSEHOLDS = [
     // Signed, and one of them has died: the guide with dates, on the plan's own terms.
     id: "after-a-death",
     plan: withAccounts(accounts),
-    estate: estate({ relatives: [...kids, relative("e", "Ellis", "child", 30, { benefits: true })], wills: { "person-1": { document: "trust", first: [], backup: [] }, "person-2": { document: "trust", first: [], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice"], done: ["trust", "wills", "after:person-1:someone"], died: { "person-1": new Date(Date.now() - 75 * 86_400_000).toISOString().slice(0, 10) }, start: { call: { what: "Morgan Reyes", phone: "555-0101" }, attorney: { what: "Pat Lee, Lee Law", phone: "555-0100" }, originals: { what: "Fireproof box, study", phone: "" } } }),
+    estate: carriedOut(withAccounts(accounts), estate({ relatives: [...kids, relative("e", "Ellis", "child", 30, { benefits: true })], wills: { "person-1": { document: "trust", first: [], backup: [] }, "person-2": { document: "trust", first: [], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice"], done: ["after:person-1:someone"], died: { "person-1": new Date(Date.now() - 75 * 86_400_000).toISOString().slice(0, 10) }, start: { call: { what: "Morgan Reyes", phone: "555-0101" }, attorney: { what: "Pat Lee, Lee Law", phone: "555-0100" }, originals: { what: "Fireproof box, study", phone: "" } } })),
   },
   {
     // Gone through and signed, with the wills entered: what is left is filling the trust.
     id: "signed",
     plan: withAccounts(accounts),
-    estate: estate({ relatives: kids, wills: { "person-1": { document: "trust", first: ["trust:person-1"], backup: [] }, "person-2": { document: "trust", first: ["trust:person-2"], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"], roles: { health: "d", guardian: "d" }, done: ["forms", "ask-d", "attorney", "trust", "wills", "raise", "powers"] }),
+    estate: carriedOut(withAccounts(accounts), estate({ relatives: kids, wills: { "person-1": { document: "trust", first: ["trust:person-1"], backup: [] }, "person-2": { document: "trust", first: ["trust:person-2"], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"], roles: { health: "d", guardian: "d" }}), ["ask-d", "attorney", "trust", "wills", "raise", "powers"], { "move-account:k1": { by: ago(10) }, "move-account:k3": { asked: ago(20), by: ago(5) }, "move-account:k4": { seen: "" }, "move-policy:p-alex": { by: ago(-20) } }),
   },
   {
     // Wills, everyone chosen and every fact in: a full set of papers.

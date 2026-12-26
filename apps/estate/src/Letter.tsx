@@ -1,9 +1,10 @@
 import { LETTER_ADVICE, letterTopics, type LetterTopic } from "@kumiren/engine/estateNext";
+import { dayOf } from "@kumiren/engine/estateSteps";
 import { Check, Plus } from "lucide-react";
 import { useRef } from "react";
 import { listed } from "./model";
 import { Head, NextPage, PrintIt } from "./parts";
-import { setPlan, type PlanProps } from "./view";
+import { setPlan, setStep, type PlanProps } from "./view";
 
 /** The letter, all of it in their own words, beside what to think about while writing it. */
 export function Letter(props: PlanProps) {
@@ -12,7 +13,7 @@ export function Letter(props: PlanProps) {
   const box = useRef<HTMLTextAreaElement>(null);
   const people = s.heirs.filter((h) => !h.charity).map((h) => h.name);
   const topics = letterTopics(s, doc.estate, blocked ? null : design);
-  const finished = plan.done.includes("letter");
+  const finished = plan.steps.letter?.seen !== undefined;
   const add = (t: LetterTopic) => {
     const letter = `${plan.letter.trimEnd()}${plan.letter.trim() ? "\n\n" : ""}${t.start}`;
     setPlan(update, { letter }, "Added a first line to your letter");
@@ -36,7 +37,7 @@ export function Letter(props: PlanProps) {
           <p className="es-letter__from">{listed(s.people.map((p) => p.name))}</p>
           <div className="es-foot-row no-print">
             {plan.letter.trim() !== "" && (
-              <button type="button" className={finished ? "btn btn--line" : "btn"} onClick={() => setPlan(update, { done: finished ? plan.done.filter((x) => x !== "letter") : [...plan.done, "letter"] })}>
+              <button type="button" className={finished ? "btn btn--line" : "btn"} onClick={() => setStep(update, "letter", { seen: finished ? undefined : dayOf(props.today) })}>
                 {finished ? "Keep working on it" : "It's finished for now"}
               </button>
             )}

@@ -4,7 +4,8 @@ import { advise, factorsOf, roleOf, rolesFor, termOf, termsFor, upkeepFund } fro
 import { placeOf, placesFor } from "./rules/placing.ts";
 import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
 import { AFTER, live, livesTo, usualLife, type Life, type Outcome } from "./estateLife.ts";
-import { answerOf, asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
+import { answerOf, asides, beforeYes, compare, letterTopics, questionsFor } from "./estateNext.ts";
+import { confirmed, stepsFor } from "./estateSteps.ts";
 import { COMPANY, emptyEstatePlan, situationOf, type Design, type EstatePlan, type Role } from "./estatePlan.ts";
 import { earlyDeathCheck, project } from "./engine.ts";
 import { splitPlan, type Household, type Raw } from "./household.ts";
@@ -109,7 +110,7 @@ describe("what goes in, who runs it and the terms", () => {
 
   it("tells them to ask before moving it, on the list and in the attorney's questions", () => {
     const s = situationOf(couple(), estate(), YEAR);
-    const todo = (e: Estate) => { const x = situationOf(couple(), e, YEAR); return todosFor(x, couple(), e, "long").flatMap((g) => g.todos).find((t) => t.id === "move-account:b")!.why; };
+    const todo = (e: Estate) => { const x = situationOf(couple(), e, YEAR); return stepsFor(x, couple(), e, "long").flatMap((g) => g.steps).find((t) => t.id === "move-account:b")!.why; };
     expect(todo(estate())).toMatch(/^Ask the attorney first/);
     expect(todo(estate({ places: { "account:b": "form" } }))).toMatch(/A new form, not a transfer/);
     expect(questionsFor(s, estate(), "long").join(" ")).toMatch(/protection from what only one of us owes/);
@@ -328,7 +329,9 @@ describe("beside a freedom plan", () => {
 
 describe("after a death", () => {
   const steps = (plan: Partial<EstatePlan>, d: Design, after: string, relatives = family, h = couple(), married: boolean | null = true, signed = true) => {
-    const e = estate({ design: d, ...plan, ...(signed && { done: ["trust", "wills"] }) }, relatives, married);
+    let e = estate({ design: d, ...plan }, relatives, married);
+    // Signed, and everything moved where the plan puts it: each step confirmed in turn, as they would.
+    if (signed) for (let round = 0; round < 3; round++) for (const x of stepsFor(situationOf(h, e, YEAR), h, e, d).flatMap((g2) => g2.steps)) if (x.record && x.state !== "done" && x.state !== "wait") e = confirmed(e, x, "2026-12-01", situationOf(h, e, YEAR), d);
     const g = guideAfter(situationOf(h, e, YEAR), e, d, after);
     return { ...g, all: Object.fromEntries(g.stages.flatMap((x) => x.steps).map((x) => [x.id, x])) };
   };
@@ -546,7 +549,7 @@ describe("a saved plan", () => {
   });
 
   it("comes back as it was, and forgets whoever is no longer there", () => {
-    const plan: EstatePlan = { ...emptyEstatePlan(), aim: "last", matters: { sam: ["keep"] }, worries: { sam: "The retreat" }, blended: false, heirs: { first: ["Maya", "Owen"], firstShares: [60, 40], backup: ["Dana"] }, keep: "asset:retreat", upkeep: 14_000, design: "long", places: { "asset:retreat": "out" }, roles: { first: "Dana", next: COMPANY }, terms: { pay: "3.5" }, agreed: ["in"], done: ["trust"], letter: "Dear both", reviewed: "2026-12-01" };
+    const plan: EstatePlan = { ...emptyEstatePlan(), aim: "last", matters: { sam: ["keep"] }, worries: { sam: "The retreat" }, blended: false, heirs: { first: ["Maya", "Owen"], firstShares: [60, 40], backup: ["Dana"] }, keep: "asset:retreat", upkeep: 14_000, design: "long", places: { "asset:retreat": "out" }, roles: { first: "Dana", next: COMPANY }, terms: { pay: "3.5" }, agreed: ["in"], steps: { trust: { seen: "2026-11-30" } }, done: ["after:sam:will"], letter: "Dear both", reviewed: "2026-12-01" };
     expect(normalizeEstate(JSON.parse(JSON.stringify(estate(plan))), couple()).plan).toEqual(plan);
     const gone = normalizeEstate(estate(plan, [rel("Maya", "child", 27)]), couple({ assets: [] })).plan;
     expect(gone).toMatchObject({ heirs: { first: ["Maya"], backup: [] }, roles: { next: COMPANY } });
@@ -570,7 +573,7 @@ describe("a saved plan", () => {
 
 describe("what follows from a plan", () => {
   const setup = (plan: Partial<EstatePlan>, relatives = family, h = couple()) => { const e = estate(plan, relatives); return { s: situationOf(h, e, YEAR), e, h }; };
-  const ids = ({ s, e, h }: ReturnType<typeof setup>, d: Design) => todosFor(s, h, e, d).flatMap((g) => g.todos.map((t) => t.id));
+  const ids = ({ s, e, h }: ReturnType<typeof setup>, d: Design) => stepsFor(s, h, e, d).flatMap((g) => g.steps.map((t) => t.id));
 
   it("compares the same life on each, fact by fact", () => {
     const { s, e } = setup(keep);

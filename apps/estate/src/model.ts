@@ -73,6 +73,7 @@ export function goesWords(t: Thing, doc: Doc, name: (id: string) => string): { t
   if (docs.some((w) => w.document === null)) return { text: "By will, not said yet", open: true };
   if (docs.some((w) => w.document === "none")) return { text: "No will: state law decides", open: true };
   if (docs.some((w) => w.first.length === 0)) return { text: "By will, not said yet", open: true };
+  if (docs.every((w) => w.document === "trust") && !t.route.inTrust && t.key !== "savings") return { text: "Not moved into the trust yet", open: true };
   const words = [...new Set(docs.map((w) => ruleWords(w, name)))];
   const by = docs.every((w) => w.document === "trust") ? "By trust" : "By will";
   return { text: words.length === 1 ? `${by}: ${words[0]}` : `${by}: each of you has your own`, open: false };
@@ -153,6 +154,6 @@ export function taxer(doc: Doc, today: Date): (to: string, preTax: number, hsa: 
 }
 
 /** Where each thing to settle is settled. */
-export const settleAt = (s: Settle): string => (s.kind === "form" || s.kind === "backup" ? `#/things/${s.about[0]}` : s.kind === "tax" ? "#/things" : "#/things/wills");
+export const settleAt = (s: Settle): string => (s.kind === "form" || s.kind === "backup" || s.kind === "outside" ? `#/things/${s.about[0]}` : s.kind === "tax" ? "#/things" : "#/things/wills");
 
 export const blankRoute = (by: Route["by"]): Route => ({ by, ...emptyRule() });
