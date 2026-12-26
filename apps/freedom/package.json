@@ -14,7 +14,7 @@
     "@kumiren/local-server": "*",
     "@kumiren/ui": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "lucide-react": "^1.84.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
