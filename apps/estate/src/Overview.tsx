@@ -1,5 +1,6 @@
 import { receiptsOf, whoGetsWhat } from "@kumiren/engine/estate";
-import { DESIGN, heirWords, placeOf } from "@kumiren/engine/estateAdvice";
+import { DESIGN, heirWords } from "@kumiren/engine/estateAdvice";
+import { placeOf } from "@kumiren/engine/rules/placing";
 import { isSigned, LAST } from "@kumiren/engine/estateAfter";
 import { todosFor } from "@kumiren/engine/estateNext";
 import { estimate, plural } from "@kumiren/engine/format";

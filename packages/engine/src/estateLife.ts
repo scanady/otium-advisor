@@ -1,6 +1,7 @@
 import { ageAt, monthOf, project, returnAfter, SURVIVOR_SPENDING, type Result } from "./engine.ts";
 import type { Estate } from "./estate.ts";
-import { assumedLives, costOf, placeOf, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { assumedLives, costOf, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { placeOf } from "./rules/placing.ts";
 import type { Design, PlanThing, Situation, TermId } from "./estatePlan.ts";
 import type { Goal, PersonIndex, Plan } from "./plan.ts";
 import { heirsTax } from "./taxplan.ts";

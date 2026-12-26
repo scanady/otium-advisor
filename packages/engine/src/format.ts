@@ -206,3 +206,8 @@ export function ageLabel(age: number): string {
   if (frac === 4) return String(whole + 1);
   return `${whole}${["", "¼", "½", "¾"][frac]}`;
 }
+
+/** "a", "a and b", "a, b and c". */
+export const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+const STATE: Record<string, string> = { FL: "Florida", NC: "North Carolina", other: "another state" };
+export const stateName = (code: string | null) => STATE[code ?? ""] ?? "your state";

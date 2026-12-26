@@ -1,5 +1,7 @@
 import type { Estate } from "./estate.ts";
-import { and, heirWords, placeOf, roleOf, rolesFor, stateName, termOf, termsFor } from "./estateAdvice.ts";
+import { heirWords, roleOf, rolesFor, termOf, termsFor } from "./estateAdvice.ts";
+import { placeOf } from "./rules/placing.ts";
+import { and, stateName } from "./format.ts";
 import { jobs } from "./estateNext.ts";
 import { COMPANY, needGuardian, type Design, type EstatePlan, type PlanThing, type Role, type Situation } from "./estatePlan.ts";
 

@@ -1,4 +1,5 @@
-import { AIMS, DESIGN, MATTER, placeOf, placesFor, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
+import { AIMS, DESIGN, MATTER, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
+import { placeOf, placesFor } from "@kumiren/engine/rules/placing";
 import { beforeYes, CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
 import { dateLong, estimate, money, percent } from "@kumiren/engine/format";
 import type { ReactNode } from "react";

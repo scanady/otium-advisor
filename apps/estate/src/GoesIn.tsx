@@ -1,4 +1,5 @@
-import { heirWords, placeOf, placesFor } from "@kumiren/engine/estateAdvice";
+import { heirWords } from "@kumiren/engine/estateAdvice";
+import { placeOf, placesFor } from "@kumiren/engine/rules/placing";
 import type { Place, PlanThing, Sort } from "@kumiren/engine/estatePlan";
 import { estimate, money } from "@kumiren/engine/format";
 import { goesWords, namer } from "./model";

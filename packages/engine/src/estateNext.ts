@@ -1,10 +1,11 @@
 import { DRAFT_STATES } from "./estateDrafts.ts";
 import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
-import { and, heirWords, lower, placeOf, roleOf, rolesFor, sharedShield, stateName, termOf, termsFor, type Term } from "./estateAdvice.ts";
+import { heirWords, lower, roleOf, rolesFor, termOf, termsFor, type Term } from "./estateAdvice.ts";
+import { placeOf, placingQuestions } from "./rules/placing.ts";
 import type { Household } from "./household.ts";
 import { live, livesTo, usualLife, type Outcome } from "./estateLife.ts";
 import { COMPANY, needGuardian, type Design, type Role, type Situation } from "./estatePlan.ts";
-import { estimate } from "./format.ts";
+import { and, estimate, stateName } from "./format.ts";
 
 /*
  * What follows from a plan: how it compares with the others, what has to be done for it to work, and what only an
@@ -221,17 +222,15 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
       note: trust ? "The step people most often miss. Until it's done, the trust controls nothing." : undefined,
       todos: trust
         ? put.flatMap((t) => {
-            const o = where(t.key);
-            if (o.place === "in" && !o.warn) return [{ id: `move-${t.key}`, text: t.label, why: t.sort === "property" || t.sort === "home" ? `A new deed, recorded where it stands. Tell the lender and the insurer.` : t.sort === "business" ? "Assign your share, once its own agreement allows it." : t.sort === "other" ? "A signed list that assigns it to the trust." : sharedShield(t, s) ? "Ask the attorney first: moving it may end its protection from what only one of you owes. Then ask the firm to change the owner to the trust." : "Ask the bank or firm to change the owner to the trust." }];
-            if (o.place === "form") return [{ id: `move-${t.key}`, text: t.label, why: `${o.label}. A new form, not a transfer.` }];
-            return o.place === "later" ? [{ id: `move-${t.key}`, text: t.label, why: "Nothing now. Leave a note: whoever is left moves it in." }] : [];
+            const { todo } = where(t.key);
+            return todo ? [{ id: `move-${t.key}`, text: todo.text ?? t.label, why: todo.why }] : [];
           })
         : s.things.filter((t) => t.route.by === "form").map((t) => ({ id: `move-${t.key}`, text: t.label, why: `${s.two && t.owners.length === 1 ? `Name ${s.people.find((p) => !t.owners.includes(p.id))?.name}, then ` : "Name "}${heirWords(s)}. Add a backup.` })),
     },
     {
       title: "Then",
       todos: [
-        ...(trust ? s.planned.filter((t) => placeOf(t, s, estate).place === "in").map((t) => ({ id: `move-${t.key}`, text: `When you buy ${t.called}, buy it in the trust's name`, why: "It saves a second deed. Ask the lender first, if there is one." })) : []),
+        ...(trust ? s.planned.flatMap((t) => { const { todo } = placeOf(t, s, estate); return todo ? [{ id: `move-${t.key}`, text: todo.text ?? t.label, why: todo.why }] : []; }) : []),
         { id: "tell", text: "Say who to call and where things are, then print the guide", why: "Whoever takes over needs to find them without you, and to know what to do first.", at: "#/details" },
         { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/letter" },
       ],
@@ -245,19 +244,14 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
 /** What only an attorney can answer about this plan. */
 export function questionsFor(s: Situation, estate: Estate, design: Design): string[] {
   const trust = design !== "will";
-  const home = s.things.find((t) => t.sort === "home");
-  const has = (sort: string) => s.things.some((t) => t.sort === sort);
   const keptIn = s.place !== null && trust && placeOf(s.place, s, estate).place === "in";
   return [
-    ...(home && s.state === "FL" ? [s.married ? "Our home is in Florida. When and how can it go into the trust, and does either of us have to sign away a right first?" : "My home is in Florida. How do I keep its homestead protection and tax cap?"] : home && s.married ? ["Do we lose any protection from creditors by moving our home into a trust?"] : []),
+    ...placingQuestions(s, trust),
     ...(trust && s.two && s.married && (estate.plan.terms.first ?? "income") === "income" ? ["When the first of us dies, does a marital trust fit? Which election or tax return does it need?"] : []),
     ...(trust && s.two && keptIn ? [`Can the trust be divided by value at the first death, so that ${s.place!.called} is in the locked part?`] : []),
     ...(trust && s.two && !s.married ? ["We aren't married. What does each of us lose by law, and what must be in writing?"] : []),
     ...(estate.plan.blended ? ["There are children from another relationship. How do we make sure each side is treated as we intend?"] : []),
-    ...(trust && s.things.some((t) => sharedShield(t, s)) ? [`We own ${and(s.things.filter((t) => sharedShield(t, s)).map((t) => t.called))} together as a married couple. Would moving ${s.things.filter((t) => sharedShield(t, s)).length > 1 ? "them" : "it"} into the trust lose the protection from what only one of us owes, and is there a better way?`] : []),
-    ...(trust && has("retirement") ? ["How should the trust be named on retirement accounts, when most of it must come out within 10 years?"] : []),
     ...(s.elsewhere.length ? [trust ? `Who prepares and records the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}?` : `Is there a simple way to keep ${and(s.elsewhere.map((t) => t.label))} out of a second court?`] : []),
-    ...(has("business") ? ["What does the business's own agreement say about a trust owning a share, and about my death?"] : []),
     ...(s.heirs.some((h) => h.benefits) ? [`How should the special needs trust for ${and(s.heirs.filter((h) => h.benefits).map((h) => h.name))} be written?`] : []),
     ...(design === "long" ? ["How much can each person decide about their own share (payments, investing, replacing the trustee) before it stops being protected?", "How long may it run, and which state's law should govern it?"] : []),
     ...(asides(s, estate, design).some((a) => /could become one|tax first/.test(a)) ? ["Could federal estate tax reach us if this grows for decades, and what would you change now?"] : []),

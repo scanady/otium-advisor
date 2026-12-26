@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyEstate, emptyWill, normalizeEstate, type Estate, type Relative } from "./estate.ts";
-import { advise, factorsOf, placeOf, placesFor, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { advise, factorsOf, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { placeOf, placesFor } from "./rules/placing.ts";
 import { answered, deathsOf, dueOn, guideAfter, LAST, startAsks } from "./estateAfter.ts";
 import { AFTER, live, livesTo, usualLife, type Life, type Outcome } from "./estateLife.ts";
 import { answerOf, asides, beforeYes, compare, letterTopics, questionsFor, todosFor } from "./estateNext.ts";
@@ -87,7 +88,7 @@ describe("what goes in, who runs it and the terms", () => {
   const places = (h: Household, e: Estate) => { const s = situationOf(h, e, YEAR); return Object.fromEntries(s.things.map((t) => [t.key.split(":")[1], placeOf(t, s, e).place])); };
 
   it("never suggests moving retirement money, and leaves a married couple's Florida home for later", () => {
-    expect(places(couple(), estate())).toEqual({ k: "form", ira: "form", b: "in", c: "out", house: "later", retreat: "in", life: "form" });
+    expect(places(couple(), estate())).toEqual({ k: "form", ira: "form", b: "in", c: "form", house: "later", retreat: "in", life: "form" });
     expect(places(couple(), estate({}, family, false)).house).toBe("in");
     const s = situationOf(couple(), estate(), YEAR);
     expect(placesFor(s.things.find((t) => t.key === "account:k")!, s).find((o) => o.place === "in")).toMatchObject({ warn: true });
@@ -359,8 +360,9 @@ describe("after a death", () => {
     expect(g.all.accounts.why).toMatch(/tenth year/);
     expect(g.all.trust.text).toBe("Dana takes over the trust");
     expect(g.all).not.toHaveProperty("rights");
-    // Only the everyday account, which the plan leaves out of the trust.
-    expect(g.all.court.why).toMatch(/^C isn't covered/);
+    // Everything is in the trust or paid to it, until they leave the everyday account out of both.
+    expect(g.all).not.toHaveProperty("court");
+    expect(steps({ ...keep, places: { "account:c": "out" } }, "long", LAST).all.court.why).toMatch(/^C isn't covered/);
     const wills = steps({}, "will", LAST);
     expect(wills.all).not.toHaveProperty("trust");
     expect(wills.all.court.why).toMatch(/North Carolina needs its own/);
@@ -556,7 +558,8 @@ describe("what follows from a plan", () => {
   it("lists what to do, and never tells anyone to move a retirement account", () => {
     const long = setup(keep);
     expect(ids(long, "long")).toEqual(expect.arrayContaining(["forms", "ask-Dana", "choose-health", "trust", "wills", "powers", "move-asset:retreat", "move-account:k", "move-asset:house"]));
-    expect(ids(long, "long")).not.toContain("move-account:c");
+    expect(ids(long, "long")).toContain("move-account:c");
+    expect(ids(setup({ places: { "account:c": "out" } }), "long")).not.toContain("move-account:c");
     expect(ids(setup({ places: { "account:k": "in" } }), "long")).not.toContain("move-account:k");
     expect(ids(long, "will")).not.toContain("trust");
     expect(ids(setup({}, [rel("Kid", "child", 5, { benefits: true })]), "stage")).toEqual(expect.arrayContaining(["choose-guardian", "special"]));

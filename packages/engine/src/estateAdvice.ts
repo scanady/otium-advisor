@@ -1,15 +1,14 @@
 import { estateTaxFree, isMinor, type Estate } from "./estate.ts";
-import { COMPANY, needGuardian, type Design, type Matter, type Place, type PlanThing, type Role, type Situation, type TermId } from "./estatePlan.ts";
-import { estimate } from "./format.ts";
+import { COMPANY, needGuardian, type Design, type Matter, type Role, type Situation, type TermId } from "./estatePlan.ts";
+import { and, estimate, stateName } from "./format.ts";
+import { placeOf } from "./rules/placing.ts";
 
 /*
  * What Kumiren suggests for an estate, and why, in the words the household reads. Every rule here is written down, with
- * its source or as a rule of thumb, in docs/estate-playbook.md: change the two together. Screens show this; they add no
- * advice of their own.
+ * its source or as a rule of thumb, in docs/estate-playbook.md: change the two together. Where each thing goes has moved to
+ * records of its own (rules/placing.ts), and the rest follows topic by topic. Screens show this; they add no advice of their own.
  */
 
-/** "a", "a and b", "a, b and c". */
-export const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 /** The first letter small, unless the text starts with a name. */
 export const lower = (text: string, names: string[] = []) => (names.some((n) => text.startsWith(n)) ? text : text.charAt(0).toLowerCase() + text.slice(1));
 
@@ -70,8 +69,6 @@ export interface Factor {
 
 /** Who gets it, by name when few enough. */
 export const heirWords = (s: Situation) => (s.heirs.length === 0 ? "whoever you choose" : s.heirs.length <= 3 ? and(s.heirs.map((h) => h.name)) : `the ${s.heirs.length} people you chose`);
-const STATE: Record<string, string> = { FL: "Florida", NC: "North Carolina", other: "another state" };
-export const stateName = (code: string | null) => STATE[code ?? ""] ?? "your state";
 
 /** What about this household makes a trust worth having. */
 export function factorsOf(s: Situation, estate: Estate): Factor[] {
@@ -167,88 +164,6 @@ export function otherKinds(s: Situation): { name: string; why: string }[] {
     { name: "A trust you can never change, made today", why: near ? "Ask: near the estate tax limit, giving up control now can save tax." : "Gives up control now, to save a tax you won't owe." },
   ];
 }
-
-/* ------------------------------------------------------------------ what goes in */
-
-export interface PlaceOption {
-  place: Place;
-  label: string;
-  why: string;
-  /** Said as a warning. */
-  warn?: boolean;
-}
-
-/** Where a thing could go in a plan with a trust, the suggestion first. */
-/**
- * An account a married couple in Florida owns together, which only what they both owe can reach. Courts there disagree
- * about whether that lasts once it is moved into their trust, so moving it is never suggested without saying so.
- */
-export const sharedShield = (t: PlanThing, s: Situation) => t.sort === "investments" && t.owners.length > 1 && s.married && s.state === "FL";
-
-export function placesFor(t: PlanThing, s: Situation): PlaceOption[] {
-  const joint = t.owners.length > 1;
-  if (s.planned.includes(t))
-    return [
-      { place: "in", label: "Buy it in the trust's name", why: `It isn't yours yet. Buying it in the trust's name saves a second deed later${s.elsewhere.includes(t) ? `, and a court process in ${stateName(t.state)}` : ""}. Ask the lender first, if there is one.` },
-      { place: "out", label: "Buy it in your own names", why: "Then it needs a new deed later, or it goes through court.", warn: true },
-    ];
-  const other = s.people.find((p) => !t.owners.includes(p.id));
-  const taxed = t.taxed === "no" ? "Taking it out to move it ends its tax-free growth for good." : `Taking it out to move it makes the whole ${estimate(t.value)} taxable at once.`;
-  switch (t.sort) {
-    case "retirement":
-      return [
-        { place: "form", label: other ? `${other.name} first, then the trust` : "The trust, by form", why: other ? `Stays in its owner's name.${s.married ? " Whoever is left can treat it as their own." : ""} The trust is the backup, so your rules cover it after you both.` : "Stays in your name. The form names the trust, so your rules cover it." },
-        { place: "in", label: "Move it in now", why: `Don't. ${taxed}`, warn: true },
-      ];
-    case "policy":
-      return [
-        { place: "form", label: "Pay it to the trust", why: `The form names the trust. ${s.two && !joint ? "This fills the locked part, so your retirement accounts don't have to." : "Your rules then cover it."}` },
-        { place: "out", label: other ? `Pay it to ${other.name}` : "Pay it to people directly", why: other ? `Simple. ${other.name} controls it, and the locked part is smaller.` : "Simple, but none of your rules apply to it.", warn: !other },
-      ];
-    case "home":
-      return s.married && joint && s.state === "FL"
-        ? [
-            { place: "later", label: "Later, by whoever is left", why: "It passes to the other automatically, and owning it as a married couple protects it from one person's creditors. Whoever is left then moves it in." },
-            { place: "in", label: "Put it in now", why: "Possible, but Florida limits who a married person can leave a home to. Only on your attorney's advice.", warn: true },
-          ]
-        : [
-            { place: "in", label: "Put it in now", why: `A new deed. No court process for it later.${s.married && joint ? " Ask first how to keep the protection from creditors that married owners can have." : s.state === "FL" ? " Ask how to keep Florida's homestead protection and tax cap." : ""}` },
-            { place: "out", label: "Leave it out", why: s.two && joint ? "Passes to the other, then goes through court when you've both died." : "Goes through court before anyone gets it.", warn: true },
-          ];
-    case "property":
-    case "business":
-    case "other":
-      return [
-        { place: "in", label: "Put it in now", why: t.sort === "property" ? `A new deed.${s.elsewhere.includes(t) ? ` No court process in ${stateName(t.state)}.` : " No court process for it."}${t === s.place ? " Your rules for keeping it apply." : ""}` : t.sort === "business" ? "Assign your share to the trust. Check first that the business's own agreement allows it." : "A one-page assignment covers most things you own." },
-        { place: "out", label: "Leave it out", why: t === s.place ? "Whoever inherits owns it outright and can sell it or leave it to anyone. Your rules for keeping it don't apply." : "Goes through court, and none of your rules apply to it.", warn: true },
-      ];
-    case "investments": {
-      if (sharedShield(t, s)) {
-        const risk = "Owned by a married couple in Florida, it's protected from what only one of you owes. Moving it into the trust may end that: courts disagree.";
-        const form: PlaceOption = { place: "form", label: "Both names, then the trust", why: s.locks ? "Keeps that protection, and skips court. But it all goes to whoever is left, so none of it is locked at the first death." : `${risk} Keep both names, and ask the firm to pay it to the trust once you've both died. It skips court either way.` };
-        const move: PlaceOption = { place: "in", label: s.locks ? "Ask, then put it in" : "Put it in now", why: s.locks ? `Part of it can only be locked at the first death if it's in the trust. But ask your attorney before you move it. ${risk}` : `Simpler if you both become ill. ${risk} Only on your attorney's advice.`, ...(!s.locks && { warn: true }) };
-        const leave: PlaceOption = { place: "out", label: "Leave it out", why: "Goes to whoever is left, then through court when you've both died.", warn: true };
-        return s.locks ? [move, form, leave] : [form, move, leave];
-      }
-      return [
-        { place: "in", label: "Put it in now", why: "Change the owner's name on the account. You use it exactly as you do today." },
-        { place: "out", label: "Leave it out", why: joint ? "Goes to whoever is left, then through court when you've both died." : "Goes through court, unless a form on it names someone.", warn: true },
-      ];
-    }
-    case "lump":
-      return [{ place: "out", label: "List the accounts first", why: "Your savings are one total. Each account passes in its own way, so list them to plan them.", warn: true }];
-    case "cash": {
-      const leave: PlaceOption = { place: "out", label: "Leave it out", why: joint ? "Whoever is left needs money the same day. A short will sends anything left over to the trust." : s.two ? `Name ${other?.name ?? "someone"} on it, so there is money the same day.` : "Goes through court, unless a form on it names someone.", warn: !s.two };
-      const move: PlaceOption = { place: "in", label: "Put it in now", why: s.two ? "Fine too, but it makes everyday banking fussier." : "Whoever takes over can pay bills the same day, with no court." };
-      return s.two ? [leave, move] : [move, leave];
-    }
-  }
-}
-
-export const placeOf = (t: PlanThing, s: Situation, estate: Estate): PlaceOption => {
-  const all = placesFor(t, s);
-  return all.find((o) => o.place === estate.plan.places[t.key]) ?? all[0];
-};
 
 /* ------------------------------------------------------------------ who */
 

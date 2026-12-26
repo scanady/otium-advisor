@@ -20,7 +20,10 @@
     "check:words": "node scripts/check-words.mjs",
     "check:links": "node scripts/check-links.mjs",
     "check:confirm": "node scripts/check-confirm.mjs",
-    "check:static": "npm run check:format && npm run check:tokens && npm run check:words && npm run check:links && npm run check:confirm",
+    "check:rules": "node scripts/estate-rules.mjs --check",
+    "rules": "node scripts/estate-rules.mjs",
+    "law": "node scripts/check-law.mjs",
+    "check:static": "npm run check:format && npm run check:tokens && npm run check:words && npm run check:links && npm run check:confirm && npm run check:rules",
     "check:pages": "node scripts/check-pages.mjs",
     "check:design": "node scripts/check-design.mjs",
     "check": "npm run typecheck && npm run check:static && npm test"

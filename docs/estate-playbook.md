@@ -14,7 +14,7 @@ Where Kumiren Estate's advice comes from: what it asks, what it suggests, why, a
 4. **Say what doesn't matter.** Most families don't owe estate tax. Hearing that is advice too.
 5. **People choose people.** Kumiren suggests who could handle money, with a reason. It never suggests who should raise a child or speak for someone's health.
 6. **Never guess.** Something missing is said to be missing.
-7. **The rules live in the engine, not in the screens:** `packages/engine/src/estatePlan.ts` (the choices), `estateAdvice.ts` (the suggestions) and `estateLife.ts` (the year-by-year figures). A change here is made there too, with a test.
+7. **The rules live in the engine, not in the screens:** `packages/engine/src/estatePlan.ts` (the choices), `estateAdvice.ts` (the suggestions) and `estateLife.ts` (the year-by-year figures). A change here is made there too, with a test. **What goes in a trust** has moved to records of its own ([the estate rules](estate-rules.md)); the other topics follow.
 
 Each rule below is marked **[law]**, with its source at the end, or **[thumb]**, a rule of thumb with no authority behind it.
 
@@ -82,17 +82,7 @@ The weights are **[thumb]**.
 
 ## 3. What goes in
 
-| Thing | Suggest | Why |
-|---|---|---|
-| Property that isn't your home | In now, by a new deed | No court process where it stands, and your rules apply |
-| Investments | In now | Change the owner's name. Used as before |
-| Investments a married couple in Florida own together | If part locks at the first death: in, but only once the attorney agrees. If nothing locks: keep both names, and by form to the trust once both have died | Owned that way, only what they both owe can reach it. Courts disagree about whether that lasts inside a joint trust, and it can only be locked if it is in one **[law: 27]** |
-| A business | In now | Check first that its agreement allows it |
-| Retirement accounts and HSAs | Never moved. By form: the other person, then the trust | Moving one counts as taking it all out, and it is taxed. A husband or wife can treat it as their own. Most others must empty it within 10 years **[law: 6]** |
-| Life insurance | By form, to the trust | It fills the locked part |
-| A home in Florida, owned by a married couple | Later, by whoever is left | Florida limits who a married person can leave a home to, and owning it as a married couple protects it from one person's creditors **[law: 7]** |
-| Any other home | In now | Ask how to keep the protection married owners have |
-| Everyday cash | Out for a couple, in for one person | Whoever is left needs money the same day. One person's account would go through court |
+These rules are records the app runs on, printed in **[the estate rules](estate-rules.md)** with the fact, the source, how settled it is and when it was last read. Change them in `packages/engine/src/rules`, never here.
 
 **With wills alone,** a bank or brokerage account can usually name someone on it ("payable on death"), so it needs no court.
 
@@ -252,8 +242,15 @@ Read or checked in search in December 2026.
 | 24 | [Social Security: when someone dies](https://www.ssa.gov/personal-record/when-someone-dies); [20 CFR §404.392](https://www.law.cornell.edu/cfr/text/20/404.392); [§404.350](https://www.law.cornell.edu/cfr/text/20/404.350) | Who reports it, $255, 2 years, and payments to a disabled grown child |
 | 25 | [26 U.S.C. §121(b)(4)](https://www.law.cornell.edu/uscode/text/26/121) | The home sale limit for a surviving husband or wife |
 | 26 | [FTC: debts and deceased relatives](https://consumer.ftc.gov/articles/debts-and-deceased-relatives); [Fla. Stat. §733.702](https://www.flsenate.gov/Laws/Statutes/2026/733.702); [N.C.G.S. §28A-14-1](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_28A/GS_28A-14-1.html) | Family usually don't owe the debts. About 3 months for claims after notice |
-| 27 | [Florida Bar Journal: Turning Straw Into Gold](https://www.floridabar.org/the-florida-bar-journal/turning-straw-into-gold-a-comprehensive-guide-to-tenants-by-the-entirety-in-florida) (it cites *In re Romagnoli*, 631 B.R. 807; the case itself wasn't opened); [Fla. Stat. §711.502](https://www.flsenate.gov/Laws/Statutes/2026/711.502) | Conflicting decisions on a couple's property moved into a joint trust, and that an account can keep that ownership and still name who gets it |
 | | Not opened for this review: the FTC Funeral Rule (prices by phone and in writing), Social Security's age rules for survivors, and that life insurance isn't usually taxed as income | |
+
+## Keeping it current
+
+`npm run law` compares the saved copy of every Florida and North Carolina law the rules and the draft papers cite with what each legislature publishes today. It says what changed and what rests on it. GitHub runs it on the 5th of every month and opens an issue when something changed or couldn't be read.
+
+**Nothing changes by itself.** Someone reads the change, corrects the fact, the advice and the papers, updates the day it was last read, then runs `npm run law -- --save` to keep the new text.
+
+**It can't see everything.** Court decisions, federal tax law, IRS figures and the Florida Bar's articles have no copy to compare: the check lists every fact nobody has read for a quarter, so a person looks. Laws cited only in this playbook aren't watched yet.
 
 ## For the attorney who reviews this
 
@@ -268,3 +265,4 @@ Read or checked in search in December 2026.
 9. Will banks and title companies accept the draft power of attorney, and what would you change?
 10. May the app offer these papers to the public, and with what warnings?
 11. When should a married couple in Florida move an account they own together into a joint trust, given the conflicting decisions, and is keeping both names with the trust named on it a better default?
+12. Should a married couple buy North Carolina real estate in both names and then deed it to their trust, to keep the protection in G.S. 41-65, or does buying it in the trust's name keep it too?
