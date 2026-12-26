@@ -59,7 +59,7 @@ const kept = (t: PlanThing, s: Situation) => (t === s.place ? " Your rules for k
 const noCourt = (t: PlanThing, s: Situation) => (s.elsewhere.includes(t) ? ` No court process in ${stateName(t.state)}.` : " No court process for it.");
 
 const FL_RISK = "Owned by a married couple in Florida, it's protected from what only one of you owes. Moving it into the trust may end that: courts disagree.";
-const NO_STATE = "We don't know which state it's in, and it matters: Florida and North Carolina protect what a married couple owns together, each by its own rules.";
+const NO_STATE = "No state is saved for it. Florida and North Carolina each protect what a married couple owns together in their own way.";
 const DEED = "A new deed, recorded where it stands. Tell the lender and the insurer.";
 const DEED_PAPER = "It takes a new deed, from a lawyer in the state it stands in,";
 const ONLY_AGREED = "Only once the attorney agrees.";

@@ -37,7 +37,7 @@ describe("the rules on what goes in", () => {
     expect(open.length).toBeGreaterThan(0);
     for (const x of open) {
       const move = placesFor(x.t, x.s).find((o) => o.place === "in")!;
-      expect(move.why, saying(x)).toMatch(/courts disagree|found nothing|don't know which state/);
+      expect(move.why, saying(x)).toMatch(/courts disagree|found nothing|No state is saved/);
       expect(`${move.why} ${move.todo?.why ?? ""}`, saying(x)).toMatch(/attorney/);
     }
   });
