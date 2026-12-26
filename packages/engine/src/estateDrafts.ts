@@ -111,6 +111,7 @@ export const blank = (label: string) => `[[${label}]]`;
 export const DRAFT_STATES = ["FL"] as const;
 
 /** Null where there are no clauses for the state they live in. */
-export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet | null {
-  return household.state === "FL" ? draftFlorida(household, estate, facts, today) : null;
+/** `withTrust` adds the simple living trust, for a sample: the app doesn't offer it yet. */
+export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date, withTrust = false): Packet | null {
+  return household.state === "FL" ? draftFlorida(household, estate, facts, today, withTrust) : null;
 }
