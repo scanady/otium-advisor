@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { emptyEstate, type Estate, type Relative } from "./estate.ts";
+import { draftsFor, type Block, type DraftFacts, type Draft } from "./estateDrafts.ts";
+import { emptyEstatePlan, type EstatePlan } from "./estatePlan.ts";
+import type { Household } from "./household.ts";
+
+/** Christmas 2026, so a child born on December 30, 2008 is 17 by the calendar and 18 by the year. */
+const TODAY = new Date(2026, 11, 25);
+const kid = (id: string, name: string, birthYear: number): Relative => ({ id, name, relation: "child", birthYear, parent: null, benefits: false });
+const adult = (id: string, name: string, relation: Relative["relation"]): Relative => ({ ...kid(id, name, 1970), relation });
+
+function packet({ one = false, state = "FL", relatives = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)], plan = {}, facts = {} }: { one?: boolean; state?: string; relatives?: Relative[]; plan?: Partial<EstatePlan>; facts?: Partial<DraftFacts> } = {}) {
+  const people = [{ id: "a", name: "Alex", birthYear: 1976, birthMonth: 1 }, { id: "b", name: "Jordan", birthYear: 1978, birthMonth: 1 }].slice(0, one ? 1 : 2);
+  const household: Household = {
+    version: 1, synthetic: false, state, sources: {}, people, policies: [],
+    savings: { detail: "accounts", balance: 0, groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] },
+    assets: [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
+  };
+  const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
+  return draftsFor(household, estate, { county: "Hillsborough", survivorDeed: true, single: true, of: {}, ...facts }, TODAY);
+}
+const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.is === "together" ? flat(b.blocks) : [b]));
+const words = (d: Draft | undefined) => flat(d?.blocks ?? []).map((b) => ("text" in b ? b.text : "rows" in b ? b.rows.flat().join(" ") : "lines" in b ? b.lines.join(" ") : "")).join("\n");
+const find = (p: ReturnType<typeof packet>, id: string) => p!.drafts.find((d) => d.id.startsWith(id));
+const why = (p: ReturnType<typeof packet>) => p!.stops.map((s) => s.why).join(" ");
+
+describe("Florida drafts", () => {
+  it("drafts nothing for a state whose law hasn't been read", () => expect(packet({ state: "NC" })).toBeNull());
+
+  it("drafts a couple's wills only once the deed is known to pass the home to whoever lives longer", () => {
+    expect(find(packet(), "will")).toBeDefined();
+    for (const survivorDeed of [null, false]) {
+      const p = packet({ facts: { survivorDeed } });
+      expect(find(p, "will")).toBeUndefined();
+      expect(why(p)).toMatch(/deed/);
+    }
+  });
+
+  it("asks one person whether they're married, and stops if they are", () => {
+    const one = { one: true, relatives: [kid("y", "Kit", 1995)] };
+    expect(words(find(packet(one), "will"))).toContain("I am not married.");
+    for (const single of [null, false]) expect(find(packet({ ...one, facts: { single } }), "will")).toBeUndefined();
+  });
+
+  it("goes by the birthday, not the year, for a child about to turn 18", () => {
+    const relatives = [kid("x", "Sky", 2008)];
+    const born = (day: string) => packet({ relatives, facts: { of: { x: { born: day } } } });
+    expect(find(born("2008-12-30"), "guardian")).toBeDefined();
+    expect(find(born("2008-12-25"), "guardian")).toBeUndefined();
+  });
+
+  it("leaves a blank, and says so, for someone the couple never chose", () => {
+    const p = packet({ plan: { roles: {} } });
+    expect(words(find(p, "will"))).toMatch(/appoint \[\[/);
+    expect(words(find(p, "will"))).not.toContain("appoint Robin");
+    expect(p!.missing).toContain("Who settles your estate");
+  });
+
+  it("prints unequal shares as whole parts that add up", () => {
+    const relatives = [kid("x", "Sky", 1995), kid("y", "Kit", 1996), kid("z", "Bo", 1997)];
+    const will = words(find(packet({ relatives, plan: { heirs: { first: ["x", "y", "z"], firstShares: [50, 25, 25], backup: ["d", "o"], backupShares: [80, 20] } } }), "will"));
+    expect(will).toMatch(/divided into 4 equal parts: 2 to .*Sky.*1 to .*Kit.*1 to .*Bo/);
+    expect(will).toMatch(/divided into 5 equal parts: 4 to .*Robin.*1 to .*Morgan/);
+  });
+
+  it("stops when a backup is on benefits, and when a child under 18 is left nothing", () => {
+    expect(find(packet({ relatives: [kid("x", "Sky", 1995), { ...adult("n", "Nell", "other"), benefits: true }], plan: { heirs: { first: ["x"], backup: ["n"] } } }), "will")).toBeUndefined();
+    expect(find(packet({ plan: { heirs: { first: ["d"], backup: [] } } }), "will")).toBeUndefined();
+  });
+
+  it("won't give a job to a child, or the same job twice to one person", () => {
+    const young = packet({ plan: { roles: { first: "x", next: "x" } } });
+    expect(why(young)).toMatch(/Sky is under 18 and can't do them/);
+    expect(words(find(packet({ plan: { roles: { first: "d", next: "d" } } }), "will"))).not.toMatch(/If (.*Robin.*) can't, won't.*I appoint .*Robin/);
+  });
+
+  it("stops rather than quietly leave out a child under 18, a child of unknown age, or a grandchild who may have lost a parent", () => {
+    const heirs = { first: ["y"], backup: [] };
+    const grown = kid("y", "Kit", 1995);
+    expect(why(packet({ relatives: [kid("x", "Sky", 2011), grown], plan: { heirs } }))).toMatch(/Sky is under 18 and left nothing/);
+    expect(why(packet({ relatives: [{ ...kid("x", "Sky", 0), birthYear: null }, grown], plan: { heirs } }))).toMatch(/how old Sky is/);
+    expect(why(packet({ relatives: [grown, { ...kid("g", "Bo", 2015), relation: "grandchild" }], plan: { heirs } }))).toMatch(/Bo's parent/);
+  });
+
+  it("never says a later child was left out on purpose", () => {
+    const will = words(find(packet({ relatives: [], plan: { heirs: { first: ["d"], backup: [] } } }), "will"));
+    expect(will).toContain("I haven't left that child out on purpose");
+    expect(will).not.toMatch(/nothing to any child/);
+  });
+
+  it("names a custodian for a child under 21 and none for one who is older", () => {
+    const will = words(find(packet({ facts: { of: { x: { born: "2011-05-09" }, y: { born: "2005-02-20" } } } }), "will"));
+    expect(will).toMatch(/as custodian for .*Sky/);
+    expect(will).not.toMatch(/as custodian for .*Kit/);
+  });
+
+  it("never lets an agent's special powers pass without a Yes or No", () => {
+    const power = find(packet(), "power")!;
+    expect(flat(power.blocks).filter((b) => b.is === "choice").length).toBeGreaterThanOrEqual(7);
+    expect(words(power)).toContain("or loses authority for any other reason, including under paragraph 4");
+    const mark = (text: RegExp) => flat(power.blocks).flatMap((b) => (b.is === "item" && text.test(b.text) ? [b.mark] : []))[0];
+    expect(words(power)).toContain(`being paid back under paragraph ${parseInt(mark(/paid back what they spend/))}`);
+    expect(words(power)).toContain(`written notice to the person in paragraph ${parseInt(mark(/Once a year/))}.`);
+  });
+
+  it("keeps the wording Florida law prescribes", () => {
+    const p = packet();
+    expect(words(find(p, "power"))).toContain("This durable power of attorney is not terminated by subsequent incapacity of the principal except as provided in chapter 709, Florida Statutes.");
+    expect(words(find(p, "power"))).toContain("authority to conduct banking transactions as provided in section 709.2208(1), Florida Statutes");
+    expect(words(find(p, "will"))).toContain("Subscribed by me in the presence of the testator and the subscribing witnesses, by the means specified herein, all on");
+  });
+
+  it("leaves the children in when a spouse is cut out by a divorce under way", () => expect(words(find(packet(), "will"))).toMatch(/still open when I die, this will is read as if my spouse had died before me.*doesn't change Article 6/));
+
+  it("tells them to initial the health form, which gives no power without it", () => {
+    expect(find(packet(), "health")!.signing[0].says).toMatch(/initial the first two lines/);
+  });
+});
