@@ -107,6 +107,8 @@ export interface Situation {
   /** Property they own, or plan to buy, outside their home state. */
   elsewhere: PlanThing[];
   matters: Set<Matter>;
+  /** Part of a trust locks at the first death: the suggestion until they say otherwise. */
+  locks: boolean;
 }
 
 /** What could be kept in the family: anything they own but the home they live in, the most valuable first. */
@@ -191,6 +193,7 @@ export function situationOf(household: Household, estate: Estate, year: number, 
     // Two places both "somewhere else" may be in the same state: that isn't known, so it isn't said.
     elsewhere: [...things, ...planned].filter((t) => t.sort === "property" && t.state !== "" && household.state !== null && t.state !== household.state),
     matters,
+    locks: people.length > 1 && (plan.terms.first ?? "income") !== "all",
   };
 }
 

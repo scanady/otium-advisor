@@ -86,6 +86,7 @@ The weights are **[thumb]**.
 |---|---|---|
 | Property that isn't your home | In now, by a new deed | No court process where it stands, and your rules apply |
 | Investments | In now | Change the owner's name. Used as before |
+| Investments a married couple in Florida own together | If part locks at the first death: in, but only once the attorney agrees. If nothing locks: keep both names, and by form to the trust once both have died | Owned that way, only what they both owe can reach it. Courts disagree about whether that lasts inside a joint trust, and it can only be locked if it is in one **[law: 27]** |
 | A business | In now | Check first that its agreement allows it |
 | Retirement accounts and HSAs | Never moved. By form: the other person, then the trust | Moving one counts as taking it all out, and it is taxed. A husband or wife can treat it as their own. Most others must empty it within 10 years **[law: 6]** |
 | Life insurance | By form, to the trust | It fills the locked part |
@@ -251,6 +252,7 @@ Read or checked in search in December 2026.
 | 24 | [Social Security: when someone dies](https://www.ssa.gov/personal-record/when-someone-dies); [20 CFR §404.392](https://www.law.cornell.edu/cfr/text/20/404.392); [§404.350](https://www.law.cornell.edu/cfr/text/20/404.350) | Who reports it, $255, 2 years, and payments to a disabled grown child |
 | 25 | [26 U.S.C. §121(b)(4)](https://www.law.cornell.edu/uscode/text/26/121) | The home sale limit for a surviving husband or wife |
 | 26 | [FTC: debts and deceased relatives](https://consumer.ftc.gov/articles/debts-and-deceased-relatives); [Fla. Stat. §733.702](https://www.flsenate.gov/Laws/Statutes/2026/733.702); [N.C.G.S. §28A-14-1](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_28A/GS_28A-14-1.html) | Family usually don't owe the debts. About 3 months for claims after notice |
+| 27 | [Florida Bar Journal: Turning Straw Into Gold](https://www.floridabar.org/the-florida-bar-journal/turning-straw-into-gold-a-comprehensive-guide-to-tenants-by-the-entirety-in-florida) (it cites *In re Romagnoli*, 631 B.R. 807; the case itself wasn't opened); [Fla. Stat. §711.502](https://www.flsenate.gov/Laws/Statutes/2026/711.502) | Conflicting decisions on a couple's property moved into a joint trust, and that an account can keep that ownership and still name who gets it |
 | | Not opened for this review: the FTC Funeral Rule (prices by phone and in writing), Social Security's age rules for survivors, and that life insurance isn't usually taxed as income | |
 
 ## For the attorney who reviews this
@@ -265,3 +267,4 @@ Read or checked in search in December 2026.
 8. The draft wills treat a husband or wife as gone while a divorce case is open. Florida law waits for the decree. Is that sound, and is it wanted?
 9. Will banks and title companies accept the draft power of attorney, and what would you change?
 10. May the app offer these papers to the public, and with what warnings?
+11. When should a married couple in Florida move an account they own together into a joint trust, given the conflicting decisions, and is keeping both names with the trust named on it a better default?

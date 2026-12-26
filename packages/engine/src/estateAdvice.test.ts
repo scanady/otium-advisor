@@ -93,6 +93,28 @@ describe("what goes in, who runs it and the terms", () => {
     expect(placesFor(s.things.find((t) => t.key === "account:k")!, s).find((o) => o.place === "in")).toMatchObject({ warn: true });
   });
 
+  it("warns before a married couple in Florida moves an account they own together, and suggests it only when part must lock", () => {
+    const options = (h: Household, plan: Partial<EstatePlan> = {}, married = true) => { const s = situationOf(h, estate(plan, family, married), YEAR); return placesFor(s.things.find((t) => t.key === "account:b")!, s); };
+    const locked = options(couple());
+    expect(locked[0]).toMatchObject({ place: "in" });
+    expect(locked[0].why).toMatch(/ask your attorney before you move it.*courts disagree/);
+    const free = options(couple(), { terms: { first: "all" } });
+    expect(free[0]).toMatchObject({ place: "form" });
+    expect(free.find((o) => o.place === "in")).toMatchObject({ warn: true });
+    // Nothing to lose: another state, not married, or one person's own.
+    const own = couple({ savings: { ...couple().savings, accounts: [account("b", "brokerage", "sam", 350_000)] } });
+    for (const o of [options(couple({ state: "NC" })), options(couple(), {}, false), options(own)]) expect(o[0].why).toMatch(/^Change the owner's name/);
+  });
+
+  it("tells them to ask before moving it, on the list and in the attorney's questions", () => {
+    const s = situationOf(couple(), estate(), YEAR);
+    const todo = (e: Estate) => { const x = situationOf(couple(), e, YEAR); return todosFor(x, couple(), e, "long").flatMap((g) => g.todos).find((t) => t.id === "move-account:b")!.why; };
+    expect(todo(estate())).toMatch(/^Ask the attorney first/);
+    expect(todo(estate({ places: { "account:b": "form" } }))).toMatch(/A new form, not a transfer/);
+    expect(questionsFor(s, estate(), "long").join(" ")).toMatch(/protection from what only one of us owes/);
+    expect(questionsFor(s, estate(), "will").join(" ")).not.toMatch(/only one of us owes/);
+  });
+
   it("puts one person's cash in, since nobody else could reach it", () => {
     const h = couple({ people: [couple().people[0]], savings: { ...couple().savings, accounts: [account("c", "cash", "sam", 9)] }, assets: [], policies: [] });
     expect(places(h, estate({}, family, null))).toEqual({ c: "in" });

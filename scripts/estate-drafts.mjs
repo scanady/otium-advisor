@@ -9,13 +9,15 @@ import { splitPlan } from "../packages/engine/src/household.ts";
 import { normalizePlan } from "../packages/engine/src/plan.ts";
 import { HOUSEHOLDS } from "./estate-households.mjs";
 
-const out = process.argv[2] ?? "/tmp/estate-drafts";
+// --trust: the same couple with the simple living trust.
+const withTrust = process.argv.includes("--trust");
+const out = process.argv.slice(2).find((x) => !x.startsWith("--")) ?? "/tmp/estate-drafts";
 mkdirSync(out, { recursive: true });
 const year = new Date().getFullYear();
 const couple = HOUSEHOLDS.find((h) => h.id === "couple");
 const { household } = splitPlan(JSON.parse(JSON.stringify(normalizePlan(couple.plan))));
 household.state = "FL";
-const estate = normalizeEstate({ ...couple.estate, plan: { aim: "finish", design: "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }] }, household);
+const estate = normalizeEstate({ ...couple.estate, plan: { aim: "finish", design: withTrust ? "stage" : "will", terms: withTrust ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }] }, household);
 const [alex, jordan] = household.people.map((p) => p.id);
 const at = "1200 Example Bay Drive, Tampa, FL 33600";
 const facts = {
@@ -33,7 +35,7 @@ const facts = {
     o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601", phone: "(813) 555-0101" },
   },
 };
-const packet = draftsFor(household, estate, facts, new Date());
+const packet = draftsFor(household, estate, facts, new Date(), withTrust);
 const missing = packet.asks.filter((a) => !a.has).map((a) => a.label);
 writeFileSync(join(out, "packet.json"), JSON.stringify(packet, null, 1));
 
