@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyEstate, type Estate } from "../estate.ts";
-import { questionsFor, todosFor } from "../estateNext.ts";
+import { questionsFor } from "../estateNext.ts";
 import { emptyEstatePlan, type Place, type PlanThing, type Situation, type Sort } from "../estatePlan.ts";
+import { stepsFor } from "../estateSteps.ts";
 import type { Household } from "../household.ts";
 import { FACTS } from "./facts.ts";
 import { PLACING, placesFor, placeOf, ruleOf, rulesFor, type PaperWords } from "./placing.ts";
@@ -83,7 +84,7 @@ describe("the rules on what goes in", () => {
       const e = (place?: Place): Estate => ({ ...emptyEstate(), married: true, plan: { ...emptyEstatePlan(), design: "long", places: place ? { [t.key]: place } : {} } });
       for (const o of placesFor(t, s)) {
         expect(placeOf(t, s, e(o.place)).why).toBe(o.why);
-        const listed = todosFor(s, household, e(o.place), "long").flatMap((g) => g.todos).find((x) => x.id === `move-${t.key}`);
+        const listed = stepsFor(s, household, e(o.place), "long").flatMap((g) => g.steps).find((x) => x.id === `move-${t.key}`);
         expect(listed?.why).toBe(o.todo?.why);
       }
       if (sort !== "cash") expect(questionsFor(s, e(), "long").join(" ")).toMatch(/protection/);

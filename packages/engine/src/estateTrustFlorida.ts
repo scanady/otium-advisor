@@ -277,7 +277,7 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
       { is: "heading", text: "When you buy something new" },
       { is: "text", text: "Ask the same question of it. Anything left in one name with no form on it goes through court, then to the trust." },
     ],
-    signing: [{ says: "There's nothing to sign here. Tick each thing off on Make it real as it is done.", law: [] }],
+    signing: [{ says: "There's nothing to sign here. Mark each one done on Make it real once you've seen the proof.", law: [] }],
   };
 
   const marriedJoint = s.things.filter((t) => joint(t) && s.married && (t.sort === "investments" || t.sort === "cash") && t.value > 0);

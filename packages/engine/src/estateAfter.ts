@@ -4,6 +4,7 @@ import type { FactId } from "./rules/facts.ts";
 import { placeOf } from "./rules/placing.ts";
 import { and, stateName } from "./format.ts";
 import { jobs } from "./estateNext.ts";
+import { isSigned } from "./estateSteps.ts";
 import { COMPANY, needGuardian, type Design, type EstatePlan, type PlanThing, type Role, type Situation } from "./estatePlan.ts";
 
 /*
@@ -63,11 +64,8 @@ export const deathsOf = (s: Situation): After[] => (s.two ? [...s.people.map((p)
 
 const names = (things: PlanThing[]) => (things.length > 4 ? `${things.slice(0, 3).map((t) => t.called).join(", ")} and ${things.length - 3} more` : and(things.map((t) => t.called)));
 
-/** Whether the papers for this plan are signed, as ticked off in Make it real. */
-export const isSigned = (estate: Estate, design: Design) => estate.plan.design !== null && estate.plan.done.includes(design === "will" ? "wills" : "trust");
-
 export function guideAfter(s: Situation, estate: Estate, design: Design, after: After): AfterGuide {
-  const signed = isSigned(estate, design);
+  const signed = isSigned(s, estate, design);
   const papers = s.people.filter((p) => !s.two || after === LAST || p.id === after).map((p) => estate.wills[p.id]?.document ?? null);
   const today = papers.includes("trust") ? "trust" : papers.includes("will") ? "will" : papers.includes(null) ? null : "none";
   const by = signed ? "plan" : today;
@@ -91,18 +89,19 @@ export function guideAfter(s: Situation, estate: Estate, design: Design, after: 
   const hsas = alone.filter((t) => t.taxed === "hsa");
   const property = touched.filter((t) => t.sort === "home" || t.sort === "property");
   // Something the freedom plan has yet to buy isn't there to divide or share.
-  const keep = signed && s.place && trust && things.includes(s.place) && placeOf(s.place, s, estate).place === "in" ? s.place : null;
+  const keep = signed && s.place && trust && things.includes(s.place) && s.place.route.inTrust ? s.place : null;
   const home = things.find((t) => t.sort === "home");
   const place = (t: PlanThing) => placeOf(t, s, estate).place;
+  // Whoever is left was to move in what was left for later: the step on taking over the trust says to check.
   // Not in the trust, not passed by a form, and with nobody left who already owns it.
   // As signed today, what was moved into a trust isn't known, so with one, only the attorney can say.
-  const court = !signed && trust ? [] : touched.filter((t) => t.sort !== "policy" && t.sort !== "retirement" && t.route.by !== "form" && !(left && t.owners.length > 1) && !(trust && place(t) !== "out"));
+  const court = !signed && trust ? [] : touched.filter((t) => t.sort !== "policy" && t.sort !== "retirement" && t.route.by !== "form" && !(left && t.owners.length > 1) && !(trust && (t.route.inTrust || place(t) === "later")));
   /** Both names until now, and paid to the trust from here. */
-  const collect = signed && trust && !left ? touched.filter((t) => t.sort !== "policy" && t.sort !== "retirement" && place(t) === "form") : [];
+  const collect = signed && trust && !left ? touched.filter((t) => t.sort !== "policy" && t.sort !== "retirement" && t.route.by === "form") : [];
   /** Owned by two people who weren't married: half may not be the other's. */
   const shared = left && !s.married ? touched.filter((t) => t.owners.length > 1 && (t.sort === "home" || t.sort === "property")) : [];
   /** Left out while both lived, for whoever is left to move in. */
-  const moveIn = signed && trust && left ? touched.filter((t) => place(t) === "later") : [];
+  const moveIn = signed && trust && left ? touched.filter((t) => place(t) === "later" && !t.route.inTrust) : [];
   const elsewhere = [...new Set(court.filter((t) => s.elsewhere.includes(t)).map((t) => stateName(t.state)))];
   const terms = new Map(termsFor(s, estate, design).map((t) => [t.id, termOf(t, estate).value]));
   /** Part of the trust can't be changed any more. */

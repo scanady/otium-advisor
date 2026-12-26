@@ -1,5 +1,6 @@
 import { estateTaxFree, isMinor, receiptsOf, toSettle, whoGetsWhat, type Gift, type Receipt, type Settle } from "@kumiren/engine/estate";
-import { isSigned } from "@kumiren/engine/estateAfter";
+import { isSigned, stepsFor } from "@kumiren/engine/estateSteps";
+import type { PlanProps } from "./view";
 import { estimate, percent } from "@kumiren/engine/format";
 import { Fold } from "@kumiren/ui/Fold";
 import { useState } from "react";
@@ -68,15 +69,17 @@ function settleWords(s: Settle, { doc, things, today }: PageProps, name: (id: st
       return { title: `Name a backup in ${who}'s ${willOf(doc.estate, s.about[0]).document}`, why: `If everyone it names has died, state law decides who gets ${estimate(s.amount)}.`, action: "See what's signed", pro: true };
     case "backup":
       return { title: labels.length === 1 ? `Name a backup on ${labels[0]}` : `Name a backup on ${labels.length} forms`, why: `${some}: if the person named has died, it goes by will, through the court, instead of straight to someone. You can usually add a backup online.`, action: "See the form", pro: false };
+    case "outside":
+      return { title: labels.length === 1 ? `Check whether ${labels[0]} is in the trust` : `Check whether ${labels.length} things are in the trust`, why: `${some}: ${estimate(s.amount)}. A trust controls only what has been moved into it. The rest usually goes through court first.`, action: "Say what's in it", pro: false };
     case "tax":
       return { title: `Ask about federal estate tax on what ${who} leaves`, why: `It is ${estimate(s.amount)}, more than the ${estimate(estateTaxFree(today.getFullYear()))} one person can leave free of it. The tax isn't worked out here.`, action: "See what you own", pro: true };
   }
 }
 
 /** The page the app is for: who gets what if someone dies, and what to settle first. */
-export function WhatIf(props: PageProps & { at: string | null }) {
+export function WhatIf(props: PlanProps & { at: string | null }) {
   const { doc, things, today, at } = props;
-  const signed = doc.estate.plan.design !== null && isSigned(doc.estate, doc.estate.plan.design);
+  const signed = doc.estate.plan.design !== null && isSigned(props.view.s, doc.estate, doc.estate.plan.design);
   const { people } = doc.household;
   const { relatives } = doc.estate;
   const name = namer(doc);
@@ -95,7 +98,13 @@ export function WhatIf(props: PageProps & { at: string | null }) {
   const sum = (to: string) => receipts.find((r) => r.to === to)?.total ?? 0;
   const chosen = total - sum("state") - sum("unsaid");
   const settle = toSettle(things, doc.household, doc.estate, year);
-  const [first, ...rest] = settle.map((s) => ({ s, ...settleWords(s, props, name) }));
+  // Once the plan is signed, a form or a move it asks for is settled by that step, the same one Make it real has next.
+  const steps = signed ? stepsFor(props.view.s, doc.household, doc.estate, props.view.design, today).flatMap((g) => g.steps) : [];
+  const [first, ...rest] = settle.map((s) => {
+    const step = ["form", "backup", "outside"].includes(s.kind) ? steps.find((x) => x.state !== "done" && s.about.some((k) => x.id === `move-${k}`)) : undefined;
+    const words = settleWords(s, props, name);
+    return { s, ...words, at: step ? `#/real/todo/${step.id}` : settleAt(s), ...(step && { title: s.about.length === 1 ? step.text : `Finish the ${s.kind === "outside" ? "moves" : "new forms"} for ${s.about.length} of your things`, action: "See how" }) };
+  });
   const who = now.id === "both" ? "you both" : people.length > 1 ? name(now.id) : "you";
   const people3 = receipts.filter((r) => r.to !== "state" && r.to !== "unsaid");
 
@@ -117,16 +126,7 @@ export function WhatIf(props: PageProps & { at: string | null }) {
     <div className="stack">
       <header className="page-head">
         <h1>As signed today</h1>
-        {signed ? (
-          <p>
-            You've ticked your new plan as signed. This page still goes by the wills and trusts you entered before.{" "}
-            <a className="link" href="#/things/wills">
-              Bring them up to date
-            </a>
-          </p>
-        ) : (
-          <p>What would happen now, before your plan is signed. At today's values.</p>
-        )}
+        <p>{signed ? "What would happen now, from what you've confirmed. At today's values." : "What would happen now, before your plan is signed. At today's values."}</p>
       </header>
       {cases.length > 1 && (
         <nav className="page-tabs" aria-label="Who dies">
@@ -215,14 +215,14 @@ export function WhatIf(props: PageProps & { at: string | null }) {
           </p>
         ) : (
           <ol className="es-settle">
-            {[first, ...rest].map(({ s, title, why, action, pro }, i) => (
+            {[first, ...rest].map(({ s, title, why, action, pro, at: to }, i) => (
               <li key={s.id} className={i === 0 ? "is-first" : undefined}>
                 <div>
                   <b>{title}</b>
                   <p>{why}</p>
                   {pro && <p className="es-settle__pro">An estate attorney can put this right.</p>}
                 </div>
-                <a className={i === 0 ? "btn" : "btn btn--quiet"} href={settleAt(s)}>
+                <a className={i === 0 ? "btn" : "btn btn--quiet"} href={to}>
                   {action}
                 </a>
               </li>

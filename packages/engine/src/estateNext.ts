@@ -1,12 +1,10 @@
-import { DRAFT_STATES } from "./estateDrafts.ts";
-import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
+import { estateTaxFree, type Estate } from "./estate.ts";
 import { heirWords, lower, roleOf, rolesFor, termOf, termsFor, type Term } from "./estateAdvice.ts";
 import type { FactId } from "./rules/facts.ts";
 import { NUMBERS } from "./rules/numbers.ts";
 import { placeOf, placingQuestions } from "./rules/placing.ts";
-import type { Household } from "./household.ts";
 import { live, livesTo, usualLife, type Outcome } from "./estateLife.ts";
-import { COMPANY, needGuardian, type Design, type Role, type Situation } from "./estatePlan.ts";
+import { COMPANY, type Design, type Role, type Situation } from "./estatePlan.ts";
 import { and, estimate, stateName } from "./format.ts";
 
 /*
@@ -99,20 +97,7 @@ export function compare(s: Situation, estate: Estate, advised?: Design): Compare
   return rows.filter((r): r is CompareRow => r !== false);
 }
 
-/* ------------------------------------------------------------------ to do */
-
-export interface Todo {
-  id: string;
-  text: string;
-  why: string;
-  /** Where in the app it is settled, when it is settled here. */
-  at?: string;
-}
-export interface TodoGroup {
-  title: string;
-  note?: string;
-  todos: Todo[];
-}
+/* ------------------------------------------------------------------ who does what */
 
 const NO_AGES: Term = { id: "ages", rests: [], group: "shares", title: "", question: "", suggested: "0", options: [{ value: "0", label: "", why: "", says: "" }] };
 const nameIn = (estate: Estate, id: string) => estate.relatives.find((r) => r.id === id)?.name.trim() || "someone with no name yet";
@@ -183,62 +168,6 @@ export function beforeYes(s: Situation, estate: Estate, design: Design, roles: R
     ...(runs && s.heirs.some((h) => h.benefits) ? [`${and(s.heirs.filter((h) => h.benefits).map((h) => h.name))}'s share has strict rules, because of SSI or Medicaid. You'd pay for things for them, and never give them money. Would you use a specialist for it?`] : []),
     "Could you work with the others they've named?",
   ];
-}
-
-/** Everything to do for the plan to work, in order. What has nothing to do in it is left out. */
-export function todosFor(s: Situation, household: Household, estate: Estate, design: Design): TodoGroup[] {
-  const trust = design !== "will";
-  const settle = toSettle(s.things, household, estate, s.year);
-  const forms = settle.find((x) => x.kind === "form")?.about ?? [];
-  const label = (key: string) => s.things.find((t) => t.key === key)?.label ?? "";
-  const open = rolesFor(s, estate, design).filter((r) => (r.role === "health" || r.role === "guardian") && roleOf(r, estate) === null);
-  const helpers = jobs(s, estate, design);
-  const minors = needGuardian(estate, s.year);
-  const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
-  const where = (key: string) => { const t = s.things.find((x) => x.key === key)!; return placeOf(t, s, estate); };
-  const put = trust ? s.things.filter((t) => t.sort !== "lump" && t.value > 0) : [];
-  const wills = s.two ? "Two" : "A";
-  const groups: TodoGroup[] = [
-    {
-      title: "This week",
-      todos: [
-        ...(forms.length ? [{ id: "forms", text: forms.length === 1 ? `Look up who ${label(forms[0])} names` : `Look up who ${forms.length} accounts and policies name`, why: `The form decides, whatever a will says. ${forms.length === 1 ? "" : `${and(forms.slice(0, 3).map(label))}${forms.length > 3 ? ` and ${forms.length - 3} more` : ""}.`}`.trim(), at: `#/things/${forms[0]}` }] : []),
-        ...open.map((r) => ({ id: `choose-${r.role}`, text: r.role === "guardian" ? `Choose who would raise ${and(minors.map((m) => m.name.trim() || "your child"))}` : "Choose who speaks for your health", why: r.because, at: "#/who" })),
-        ...helpers.map((h) => ({ id: `ask-${h.id}`, text: `Talk to ${h.name} before you name them`, why: "Give them their page first. They can say no." })),
-      ],
-    },
-    {
-      title: "Sign, with an attorney",
-      todos: [
-        ...(DRAFT_STATES.some((x) => x === s.state) && !estate.plan.done.includes("wills") ? [{ id: "papers", text: "Read your draft papers", why: "They're written from your answers. Fill in what's blank, and print them for the attorney to check.", at: "#/papers" }] : []),
-        { id: "attorney", text: `Meet an estate attorney ${s.state === "FL" || s.state === "NC" ? `in ${stateName(s.state)}` : "where you live"}`, why: `Bring your brief${DRAFT_STATES.some((x) => x === s.state) ? " and your draft papers" : ""}. Ask for a fixed price${s.elsewhere.length ? `, and who handles the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}` : ""}.` },
-        ...(trust ? [{ id: "trust", text: "The trust", why: design === "long" ? "A living trust that becomes long-term family trusts." : "A living trust that hands over at the ages you chose." }] : []),
-        { id: "wills", text: trust ? `${wills} short will${s.two ? "s" : ""}` : `${wills} will${s.two ? "s" : ""}`, why: `${trust ? "Anything you forgot goes to the trust." : `${s.two ? "Everything to each other, then" : "Everything"} to ${heirWords(s)}.`}${minors.length ? " This is also where you name who raises the children." : ""}` },
-        ...(minors.length && s.state === "FL" ? [{ id: "raise", text: "The paper on who raises the children, then file it", why: "It counts only once the clerk of the court in your county has it." }] : []),
-        ...(helped.length ? [{ id: "special", text: `A special needs trust for ${and(helped)}`, why: "It holds their share without ending their benefits. It can be part of the same documents." }] : []),
-        { id: "powers", text: `Powers of attorney and health papers${s.two ? ", for each of you" : ""}`, why: "For money and for health. No trust covers retirement accounts or doctors." },
-      ],
-    },
-    {
-      title: trust ? "Fill the trust" : "Bring the forms up to date",
-      note: trust ? "The step people most often miss. Until it's done, the trust controls nothing." : undefined,
-      todos: trust
-        ? put.flatMap((t) => {
-            const { todo } = where(t.key);
-            return todo ? [{ id: `move-${t.key}`, text: todo.text ?? t.label, why: todo.why }] : [];
-          })
-        : s.things.filter((t) => t.route.by === "form").map((t) => ({ id: `move-${t.key}`, text: t.label, why: `${s.two && t.owners.length === 1 ? `Name ${s.people.find((p) => !t.owners.includes(p.id))?.name}, then ` : "Name "}${heirWords(s)}. Add a backup.` })),
-    },
-    {
-      title: "Then",
-      todos: [
-        ...(trust ? s.planned.flatMap((t) => { const { todo } = placeOf(t, s, estate); return todo ? [{ id: `move-${t.key}`, text: todo.text ?? t.label, why: todo.why }] : []; }) : []),
-        { id: "tell", text: "Say who to call and where things are, then print the guide", why: "Whoever takes over needs to find them without you, and to know what to do first.", at: "#/details" },
-        { id: "letter", text: "Write to your family", why: "Why you did it this way, in your own words. It's the part they'll keep.", at: "#/letter" },
-      ],
-    },
-  ];
-  return groups.filter((g) => g.todos.length > 0);
 }
 
 /* ------------------------------------------------------------------ the attorney */

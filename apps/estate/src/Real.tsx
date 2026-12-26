@@ -1,11 +1,11 @@
 import { AIMS, DESIGN, MATTER, rolesFor, termOf } from "@kumiren/engine/estateAdvice";
 import { placeOf, placesFor } from "@kumiren/engine/rules/placing";
-import { beforeYes, CHANGES, DESIGNS, jobs, questionsFor, todosFor } from "@kumiren/engine/estateNext";
+import { beforeYes, CHANGES, DESIGNS, jobs, questionsFor } from "@kumiren/engine/estateNext";
 import { dateLong, estimate, money, percent } from "@kumiren/engine/format";
 import type { ReactNode } from "react";
 import { goesWords, listed, namer, RELATION, willOf } from "./model";
-import { Head, NextPage, NotYet, PrintIt, TabName, Warn } from "./parts";
-import { named, PAGES } from "./pages";
+import { Head, NextPage, NotYet, PrintIt, TabName } from "./parts";
+import { Steps } from "./Steps";
 import { setPlan, type PlanProps } from "./view";
 
 const TABS = [
@@ -22,59 +22,6 @@ function Paper({ title, children }: { title: string; children: ReactNode }) {
     <section className="sec es-paper" aria-label={title}>
       <h2 className="es-paper__title">{title}</h2>
       {children}
-    </section>
-  );
-}
-
-/** A link says where it goes: the page's name in the menu. */
-const opens = (at: string, trust: boolean) => {
-  const id = at.replace(/^#\//, "").split("/")[0];
-  const page = PAGES.find((p) => p.id === id);
-  return page ? named(page, trust) : "Open it";
-};
-
-function Todos(props: PlanProps) {
-  const { view, doc, update } = props;
-  const { plan, s, design } = view;
-  const groups = todosFor(s, doc.household, doc.estate, design);
-  const all = groups.flatMap((g) => g.todos);
-  const left = all.filter((t) => !plan.done.includes(t.id)).length;
-  return (
-    <section className="sec" aria-label="What to do">
-      <p>
-        <b>{left === 0 ? "All done." : left === all.length ? `${all.length} things, in this order.` : `${left} of ${all.length} still to do.`}</b> Tick each one as it happens.
-      </p>
-      {groups.map((g) => (
-        <div key={g.title} className="es-todos">
-          <h2 className="es-block__title">{g.title}</h2>
-          {g.note && (
-            <p>
-              <Warn>{g.note}</Warn>
-            </p>
-          )}
-          <ul className="es-rows">
-            {g.todos.map((t) => {
-              const done = plan.done.includes(t.id);
-              return (
-                <li key={t.id} className="es-row es-todo" data-done={done}>
-                  <label>
-                    <input type="checkbox" checked={done} onChange={() => setPlan(update, { done: done ? plan.done.filter((x) => x !== t.id) : [...plan.done, t.id] })} />
-                    <span>
-                      <b>{t.text}</b>
-                      <small>{t.why}</small>
-                    </span>
-                  </label>
-                  {t.at && !done && (
-                    <a className="link" href={t.at}>
-                      {opens(t.at, view.trust)}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
     </section>
   );
 }
@@ -353,8 +300,8 @@ export function Real(props: PlanProps & { at: string | null; sub: string | null 
       </nav>
       {tab === "todo" && (
         <>
-          <Todos {...props} />
-          <NextPage {...props} from="real" />
+          <Steps {...props} open={sub} />
+          <NextPage {...props} from="real" quiet />
         </>
       )}
       {tab === "plan" && <PlainWords {...props} />}

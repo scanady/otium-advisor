@@ -152,8 +152,8 @@ export function SoFar({ view, doc }: PlanProps) {
   const { s, design, trust, terms, who, plan } = view;
   const term = (id: string) => { const t = terms.find((x) => x.id === id); return t ? termOf(t, doc.estate) : null; };
   const inside = s.things.filter((t) => placeOf(t, s, doc.estate).place === "in").reduce((a, t) => a + t.value, 0);
-  // Filled only by what has been ticked as moved in.
-  const moved = s.things.filter((t) => placeOf(t, s, doc.estate).place === "in" && plan.done.includes(`move-${t.key}`)).reduce((a, t) => a + t.value, 0);
+  // Filled only by what is on record as moved in.
+  const moved = s.things.filter((t) => placeOf(t, s, doc.estate).place === "in" && t.route.inTrust).reduce((a, t) => a + t.value, 0);
   const helped = plan.terms.special === "same" ? [] : s.heirs.filter((h) => h.benefits).map((h) => h.name);
   const others = s.heirs.filter((h) => !helped.includes(h.name)).map((h) => h.name);
   const heirs = helped.length ? listed(others) : heirWords(s);

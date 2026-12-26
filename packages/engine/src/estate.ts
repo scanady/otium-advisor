@@ -50,6 +50,8 @@ export type Passes = "form" | "owner" | "will";
 
 export interface Route extends Rule {
   by: Passes;
+  /** It has been moved into its owner's living trust: a trust controls only what has been. */
+  inTrust?: boolean;
 }
 
 export interface Estate {
@@ -271,7 +273,7 @@ export function receiptsOf(gifts: Gift[]): Receipt[] {
 export const ESTATE_TAX_FREE: Record<number, number> = { 2026: 15_000_000, 2027: 15_480_000 };
 export const estateTaxFree = (year: number): number => ESTATE_TAX_FREE[year] ?? ESTATE_TAX_FREE[Math.max(...Object.keys(ESTATE_TAX_FREE).map(Number))];
 
-export type SettleKind = "state" | "benefits" | "minor" | "form" | "will" | "backup" | "lapsed" | "tax";
+export type SettleKind = "state" | "benefits" | "minor" | "form" | "will" | "backup" | "lapsed" | "outside" | "tax";
 
 /** Something to settle: what is wrong, whom or what it is about, and how much it touches in the worst of the usual cases. */
 export interface Settle {
@@ -287,7 +289,7 @@ export interface Settle {
 /** The cases every household is tried against: each person alone, then everyone together. */
 export const usualCases = (people: { id: string }[]): string[][] => (people.length > 1 ? [...people.map((p) => [p.id]), people.map((p) => p.id)] : people.map((p) => [p.id]));
 
-const ORDER: SettleKind[] = ["benefits", "minor", "state", "will", "form", "lapsed", "backup", "tax"];
+const ORDER: SettleKind[] = ["benefits", "minor", "state", "will", "form", "lapsed", "backup", "outside", "tax"];
 
 /** What to settle, the most pressing first, found by trying the usual cases. */
 export function toSettle(things: Thing[], household: Household, estate: Estate, year: number): Settle[] {
@@ -341,7 +343,9 @@ export function toSettle(things: Thing[], household: Household, estate: Estate, 
     // One of the two of you, named alone, may die in the same accident; a trust or a charity doesn't die.
     else if (t.route.backup.length === 0 && !t.route.first.some((id) => id.startsWith("trust:") || relative.get(id)?.relation === "charity")) add("backup", t.key, 0, "backup");
   }
-  for (const id of ["form", "backup"]) {
+  // A trust that is signed holds nothing until things are moved into it.
+  for (const t of things) if (t.route.by === "will" && !t.route.inTrust && t.key !== "savings" && t.value > 0 && t.owners.some((id) => estate.wills[id]?.document === "trust")) add("outside", t.key, 0, "outside");
+  for (const id of ["form", "backup", "outside"]) {
     const s = found.get(id);
     if (s) s.amount = things.filter((t) => s.about.includes(t.key)).reduce((a, t) => a + t.value, 0);
   }
@@ -384,7 +388,7 @@ export function normalizeEstate(input: unknown, household: Household | null): Es
   const routes: Estate["routes"] = {};
   for (const [key, r] of Object.entries(isObject(saved.routes) ? saved.routes : {})) {
     if (!keys.has(key) || !isObject(r) || (r.by !== "form" && r.by !== "owner" && r.by !== "will")) continue;
-    routes[key] = { by: r.by, ...rule(r) };
+    routes[key] = { by: r.by, ...rule(r), ...(r.by === "will" && r.inTrust === true && { inTrust: true }) };
   }
   return {
     version: 1,

@@ -149,6 +149,15 @@ function Goes({ thing, doc, update, things }: { thing: Thing } & Pick<PageProps,
           )}
         </>
       )}
+      {route.by === "will" && thing.owners.some((id) => willOf(doc.estate, id).document === "trust") && (
+        <div className="es-switch">
+          <Switch checked={route.inTrust ?? false} label={`${thing.label} has been moved into the trust`} onChange={(inTrust) => update((d) => setRoute(d, thing.key, { ...blankRoute("will"), ...(inTrust && { inTrust }) }))} />
+          <span>
+            It has been moved into the trust
+            <small>Its statement or deed shows the trust as the owner. If it doesn't, leave this off.</small>
+          </span>
+        </div>
+      )}
       {route.by === "will" && thing.key !== "savings" && (
         <p className="es-note">
           {goesWords(thing, doc, name).text}.{" "}
@@ -337,7 +346,7 @@ export function Wills({ doc, update, things }: PageProps) {
             {(will.document === "will" || will.document === "trust") && (
               <>
                 <p className="es-note">
-                  {will.document === "trust" ? "A trust covers only what has been moved into it. Count something here only if it has." : "It covers whatever has no form and isn't kept by the other owner."} Answer as it was signed.
+                  {will.document === "trust" ? "A trust covers only what has been moved into it. Say what has, thing by thing, under What you own." : "It covers whatever has no form and isn't kept by the other owner."} Answer as it was signed.
                 </p>
                 <RuleEditor rule={will} options={choices(doc, [p.id], false)} shortcuts={shortcuts(doc, [p.id])} name={name} onChange={(rule) => update((d) => ({ ...d, estate: { ...d.estate, wills: { ...d.estate.wills, [p.id]: { document: will.document, held: will.held, ...rule } } } }))} />
                 <div className="es-switch">

@@ -1,6 +1,6 @@
 import { toSettle } from "@kumiren/engine/estate";
 import { answered, startAsks } from "@kumiren/engine/estateAfter";
-import { todosFor } from "@kumiren/engine/estateNext";
+import { stepsFor } from "@kumiren/engine/estateSteps";
 import { count, estimate } from "@kumiren/engine/format";
 import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
@@ -217,9 +217,9 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const things = useMemo(() => thingsIn(doc, today), [doc, today]);
   const view = useMemo(() => viewOf(doc, today, opened.freedom), [doc, today, opened]);
   const props: PlanProps = { doc, update, today, things, planned, view };
-  const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
+  const steps = view.blocked || !view.plan.design ? [] : stepsFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.steps);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "after" ? false : id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "papers" ? view.papers !== null && finished(view.papers) && view.plan.agreed.includes(id) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "after" ? false : id === "real" ? steps.length > 0 && steps.every((t) => t.state === "done") : id === "papers" ? view.papers !== null && finished(view.papers) && view.plan.agreed.includes(id) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
