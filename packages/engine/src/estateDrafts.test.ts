@@ -9,15 +9,15 @@ const TODAY = new Date(2026, 11, 25);
 const kid = (id: string, name: string, birthYear: number): Relative => ({ id, name, relation: "child", birthYear, parent: null, benefits: false });
 const adult = (id: string, name: string, relation: Relative["relation"]): Relative => ({ ...kid(id, name, 1970), relation });
 
-function packet({ one = false, state = "FL", relatives = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)], plan = {}, facts = {} }: { one?: boolean; state?: string; relatives?: Relative[]; plan?: Partial<EstatePlan>; facts?: Partial<DraftFacts> } = {}) {
+function packet({ one = false, trust = false, assets, accounts = [], state = "FL", relatives = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)], plan = {}, facts = {} }: { one?: boolean; trust?: boolean; assets?: Household["assets"]; accounts?: Household["savings"]["accounts"]; state?: string; relatives?: Relative[]; plan?: Partial<EstatePlan>; facts?: Partial<DraftFacts> } = {}) {
   const people = [{ id: "a", name: "Alex", birthYear: 1976, birthMonth: 1 }, { id: "b", name: "Jordan", birthYear: 1978, birthMonth: 1 }].slice(0, one ? 1 : 2);
   const household: Household = {
     version: 1, synthetic: false, state, sources: {}, people, policies: [],
-    savings: { detail: "accounts", balance: 0, groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts: [] },
-    assets: [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
+    savings: { detail: "accounts", balance: 0, groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts },
+    assets: assets ?? [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
   };
   const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
-  return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY);
+  return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY, trust);
 }
 const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.is === "together" ? flat(b.blocks) : [b]));
 const words = (d: Draft | undefined) => flat(d?.blocks ?? []).map((b) => ("text" in b ? b.text : "rows" in b ? b.rows.flat().join(" ") : "lines" in b ? b.lines.join(" ") : "")).join("\n");
@@ -136,5 +136,79 @@ describe("Florida drafts", () => {
 
   it("tells them to initial the health form, which gives no power without it", () => {
     expect(find(packet(), "health")!.signing[0].says).toMatch(/initial the first two lines/);
+  });
+});
+
+describe("the simple living trust", () => {
+  const terms = { first: "all" };
+  const grown = [kid("x", "Sky", 1998), kid("y", "Kit", 1995)];
+  const charity: Relative = { ...kid("c", "The Trail Society, Inc.", 0), relation: "charity", birthYear: null };
+  /** Every shape it is written for, with whatever they own. */
+  const SHAPES: Record<string, Parameters<typeof packet>[0]> = {
+    couple: { plan: { terms } },
+    "one person": { one: true, relatives: grown, plan: {} },
+    "one person, no home": { one: true, assets: [], plan: {} },
+    "charity only": { relatives: [charity], plan: { terms, heirs: { first: ["c"], backup: [] } } },
+    "one person, charity only": { one: true, relatives: [charity], plan: { heirs: { first: ["c"], backup: ["d"] } } },
+    "unequal, with a charity": { relatives: [...grown, charity], plan: { terms, heirs: { first: ["x", "y", "c"], firstShares: [50, 25, 25], backup: ["d"] } } },
+    "a friend": { relatives: [], plan: { terms, heirs: { first: ["d"], backup: [] } } },
+    "all at 30, freely, no grandchildren": { relatives: grown, plan: { terms: { ...terms, ages: "30", purpose: "open", child: "others" } } },
+  };
+
+  it("is only written when asked for, and changes nothing else until it is", () => {
+    expect(find(packet({ plan: { terms } }), "trust")).toBeUndefined();
+    expect(words(find(packet({ plan: { terms } }), "will"))).not.toContain("Living Trust");
+  });
+
+  it.each(Object.entries(SHAPES))("points to articles that say what it claims: %s", (_, shape) => {
+    const p = packet({ trust: true, ...shape });
+    const text = words(find(p, "trust"));
+    expect(text).not.toMatch(/undefined|null|NaN|\.\.|goes divided/);
+    const titles = [...text.matchAll(/^Article (\d+)\. (.*)$/gm)].map((m) => m[2]);
+    const about = (n: string) => titles[Number(n) - 1];
+    for (const [, n] of text.matchAll(/held or handed over under Article (\d+)/g)) expect(about(n)).toMatch(/^Shares/);
+    for (const [, n] of text.matchAll(/(?:passes|take) under Article (\d+)/g)) expect(about(n)).toMatch(/^After/);
+    for (const [, n] of text.matchAll(/after what Article (\d+) takes/g)) expect(about(n)).toBe("Debts and taxes");
+    for (const [, n] of text.matchAll(/next person in (\d+)\.2/g)) expect(about(n)).toBe("Who runs it");
+    for (const [, n] of text.matchAll(/may take under (\d+)\.3/g)) expect(about(n)).toMatch(/^Shares/);
+    for (const [, a, c] of text.matchAll(/(?:as|under) (\d+)\.(\d+)/g)) expect(flat(find(p, "trust")!.blocks).some((b) => b.is === "item" && b.mark === `${a}.${c}`)).toBe(true);
+  });
+
+  it("sends what the wills hold to the trust, and nowhere if the trust stops", () => {
+    expect(words(find(packet({ trust: true, plan: { terms } }), "will"))).toMatch(/to the trustee then serving of The .* Living Trust/);
+    const p = packet({ trust: true });
+    expect(find(p, "trust")).toBeUndefined();
+    expect(p!.stops.find((x) => x.papers === "Your living trust")!.why).toMatch(/locks part of it/);
+    expect(words(find(p, "will"))).toContain("If my spouse doesn't survive me, I give my remaining estate to my children");
+  });
+
+  it("lets each spouse take only their own part, and doesn't hold the survivor to a child's limits", () => {
+    const text = words(find(packet({ trust: true, plan: { terms } }), "trust"));
+    expect(text).toContain("whatever that one asks for from that one's own part");
+    expect(text).toMatch(/health, education, maintenance and support, and may not use it.*This doesn't limit either of us/);
+  });
+
+  it("gives a home still in one name to the spouse outright before anyone else", () => {
+    const will = words(find(packet({ trust: true, plan: { terms } }), "will"));
+    expect(will).toMatch(/I give it to my spouse outright, if my spouse survives me\. If not, I give it separately to the trustee/);
+  });
+
+  it("doesn't freeze a share over student aid, and keeps a benefit from being a right to be paid", () => {
+    const text = words(find(packet({ trust: true, plan: { terms } }), "trust"));
+    expect(text).toContain("Student aid and help paying for ordinary health insurance don't count");
+    expect(text).toMatch(/If the reason is a benefit, 5\.2 doesn't apply/);
+  });
+
+  it("hands over in steps that end with everything", () => {
+    const steps = (ages?: string) => words(find(packet({ trust: true, relatives: grown, plan: { terms: { ...terms, ...(ages && { ages }) } } }), "trust")).split("\n").find((l) => /^From \d/.test(l));
+    expect(steps()).toMatch(/^From 25 they may take up to a third of the share, from 30 up to a half of the rest, and from 35 everything/);
+    expect(steps("30")).toBe("From 30 they may take all of it.");
+  });
+
+  it("asks a bank for the words the law needs on an account in both names", () => {
+    const account = { id: "k", name: "", provider: "", kind: "brokerage" as const, owner: "joint", balance: 100_000 };
+    const h = (kind: "brokerage" | "cash") => { const p = packet({ trust: true, plan: { terms }, accounts: [{ ...account, kind }] }); return words(find(p, "fill")); };
+    expect(h("brokerage")).toMatch(/tenants by the entirety, TOD the trustees then serving/);
+    expect(h("cash")).toMatch(/right of survivorship, payable on death to the trustees then serving/);
   });
 });
