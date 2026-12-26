@@ -59,6 +59,15 @@ describe("the rules on what goes in", () => {
     expect(placesFor(t, situation({ planned: [t] }))[0]).toMatchObject({ place: "later", label: "Buy it in both your names" });
   });
 
+  it("ask before putting in a Florida home that Florida decides who can get", () => {
+    const t = thing("home", { owners: ["a"] });
+    const child = { id: "k", name: "Kit", age: 9, share: 1, charity: false, benefits: false };
+    const label = (more: Partial<Situation>) => placesFor(t, situation({ things: [t], ...more }))[0].label;
+    expect(label({ married: true })).toBe("Ask, then put it in");
+    expect(label({ married: false, heirs: [child] as Situation["heirs"] })).toBe("Ask, then put it in");
+    expect(label({ married: false, heirs: [{ ...child, age: 30 }] as Situation["heirs"] })).toBe("Put it in now");
+  });
+
   it("follow the state the land is in, not the one they live in", () => {
     const at = (state: string, lives: string, planned = false) => { const t = thing("property", { state }); return ruleOf(t, situation({ state: lives, ...(planned ? { planned: [t] } : { things: [t] }) })).id; };
     expect([at("NC", "FL"), at("FL", "NC"), at("GA", "FL")]).toEqual(["land-nc", "property-fl", "property"]);

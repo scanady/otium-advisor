@@ -1,6 +1,8 @@
 import { DRAFT_STATES } from "./estateDrafts.ts";
 import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
 import { heirWords, lower, roleOf, rolesFor, termOf, termsFor, type Term } from "./estateAdvice.ts";
+import type { FactId } from "./rules/facts.ts";
+import { NUMBERS } from "./rules/numbers.ts";
 import { placeOf, placingQuestions } from "./rules/placing.ts";
 import type { Household } from "./household.ts";
 import { live, livesTo, usualLife, type Outcome } from "./estateLife.ts";
@@ -9,7 +11,7 @@ import { and, estimate, stateName } from "./format.ts";
 
 /*
  * What follows from a plan: how it compares with the others, what has to be done for it to work, and what only an
- * attorney can answer. The rules are in docs/estate-playbook.md.
+ * attorney can answer. What they rest on is in rules/facts.ts.
  */
 
 export const DESIGNS: readonly Design[] = ["long", "stage", "will"];
@@ -112,7 +114,7 @@ export interface TodoGroup {
   todos: Todo[];
 }
 
-const NO_AGES: Term = { id: "ages", group: "shares", title: "", question: "", suggested: "0", options: [{ value: "0", label: "", why: "", says: "" }] };
+const NO_AGES: Term = { id: "ages", rests: [], group: "shares", title: "", question: "", suggested: "0", options: [{ value: "0", label: "", why: "", says: "" }] };
 const nameIn = (estate: Estate, id: string) => estate.relatives.find((r) => r.id === id)?.name.trim() || "someone with no name yet";
 
 /** Everyone given a job, with the jobs, trust companies left out. */
@@ -129,7 +131,7 @@ export function jobs(s: Situation, estate: Estate, design: Design): { id: string
 export function asides(s: Situation, estate: Estate, design: Design): string[] {
   const r = live(s, estate, design, usualLife(s));
   const free = estateTaxFree(s.year);
-  const limit = free * (s.two ? 2 : 1) * 0.8;
+  const limit = free * (s.two ? 2 : 1) * NUMBERS.nearLimit.value;
   const later = r.passed + r.tax + r.fund + (r.kept ? r.place : 0);
   const insured = s.things.some((t) => t.sort === "policy" && t.value > 0) ? ", life insurance included" : "";
   const old = Math.min(...s.people.map((p) => p.age)) + r.life.y2;
@@ -241,23 +243,28 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
 
 /* ------------------------------------------------------------------ the attorney */
 
-/** What only an attorney can answer about this plan. */
-export function questionsFor(s: Situation, estate: Estate, design: Design): string[] {
+/** What only an attorney can answer about this plan, and why it has to be asked. */
+export function asksFor(s: Situation, estate: Estate, design: Design): { id: string; ask: string; rests: FactId[] }[] {
   const trust = design !== "will";
   const keptIn = s.place !== null && trust && placeOf(s.place, s, estate).place === "in";
-  return [
+  const elsewhere = [...new Set(s.elsewhere.map((t) => stateName(t.state)))];
+  const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
+  const all: ({ id: string; ask: string; rests: FactId[] } | false)[] = [
     ...placingQuestions(s, trust),
-    ...(trust && s.two && s.married && (estate.plan.terms.first ?? "income") === "income" ? ["When the first of us dies, does a marital trust fit? Which election or tax return does it need?"] : []),
-    ...(trust && s.two && keptIn ? [`Can the trust be divided by value at the first death, so that ${s.place!.called} is in the locked part?`] : []),
-    ...(trust && s.two && !s.married ? ["We aren't married. What does each of us lose by law, and what must be in writing?"] : []),
-    ...(estate.plan.blended ? ["There are children from another relationship. How do we make sure each side is treated as we intend?"] : []),
-    ...(s.elsewhere.length ? [trust ? `Who prepares and records the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}?` : `Is there a simple way to keep ${and(s.elsewhere.map((t) => t.label))} out of a second court?`] : []),
-    ...(s.heirs.some((h) => h.benefits) ? [`How should the special needs trust for ${and(s.heirs.filter((h) => h.benefits).map((h) => h.name))} be written?`] : []),
-    ...(design === "long" ? ["How much can each person decide about their own share (payments, investing, replacing the trustee) before it stops being protected?", "How long may it run, and which state's law should govern it?"] : []),
-    ...(asides(s, estate, design).some((a) => /could become one|tax first/.test(a)) ? ["Could federal estate tax reach us if this grows for decades, and what would you change now?"] : []),
-    "What have we missed?",
+    trust && s.two && s.married === true && (estate.plan.terms.first ?? "income") === "income" && { id: "marital", rests: ["maritalTrust", "secondTaxValue"], ask: "When the first of us dies, does a marital trust fit? Which election or tax return does it need, and does it change if one of us isn't a U.S. citizen?" },
+    trust && s.two && keptIn && { id: "divide", rests: ["onlyInside"], ask: `Can the trust be divided by value at the first death, so that ${s.place!.called} is in the locked part?` },
+    trust && s.two && !s.married && { id: "unmarried", rests: ["partnerNothing"], ask: "We aren't married. What does each of us lose by law, and what must be in writing?" },
+    estate.plan.blended === true && { id: "blended", rests: [], ask: "There are children from another relationship. How do we make sure each side is treated as we intend?" },
+    s.elsewhere.length > 0 && { id: "elsewhere", rests: ["courtWithout"], ask: trust ? `Who prepares and records the deed in ${and(elsewhere)}?` : `Is there a simple way to keep ${and(s.elsewhere.map((t) => t.label))} out of a second court?` },
+    helped.length > 0 && { id: "special", rests: ["benefitsLimit"], ask: `How should the special needs trust for ${and(helped)} be written?` },
+    design === "long" && { id: "control", rests: ["upToTrustee", "ownWithinLimits", "takeAnyReason"], ask: "How much can each person decide about their own share (payments, investing, replacing the trustee) before it stops being protected?" },
+    design === "long" && { id: "how-long", rests: ["longRunning"], ask: "How long may it run, and which state's law should govern it?" },
+    asides(s, estate, design).some((a) => /could become one|tax first/.test(a)) && { id: "estate-tax", rests: ["estateTaxLimit"], ask: "Could federal estate tax reach us if this grows for decades, and what would you change now?" },
+    { id: "missed", rests: [], ask: "What have we missed?" },
   ];
+  return all.filter((x) => x !== false);
 }
+export const questionsFor = (s: Situation, estate: Estate, design: Design): string[] => asksFor(s, estate, design).map((x) => x.ask);
 
 /* ------------------------------------------------------------------ the letter */
 

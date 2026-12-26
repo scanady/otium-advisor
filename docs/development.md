@@ -62,7 +62,7 @@ Apps import packages; packages never import an app. A piece moves to `packages/u
 | What belongs to the household and what to the freedom plan | `packages/engine/src/household.ts` |
 | Who gets what as signed today, and what to settle | `packages/engine/src/estate.ts` |
 | The estate plan: what they chose, what Kumiren suggests, a life lived on it, what to do next | `packages/engine/src/estatePlan.ts`, `estateAdvice.ts`, `estateLife.ts`, `estateNext.ts`, from the [estate playbook](estate-playbook.md) |
-| Estate rules as records: the facts with their sources, and what goes in a trust | `packages/engine/src/rules/`, the laws quoted in `packages/engine/law/`, printed in [the estate rules](estate-rules.md) |
+| Estate rules: the facts with their sources, the figures assumed, and what goes in a trust. The other suggestions name their facts where they are made, in `estateAdvice.ts`, `estateNext.ts` and `estateAfter.ts` | `packages/engine/src/rules/`, the laws quoted in `packages/engine/law/`, printed in [the estate rules](estate-rules.md) |
 | The files on disk, shared by both apps | `packages/local-server/src/planFiles.ts` |
 | Saving the plan and backups over HTTP (Vite plugin, in the dev server and `vite preview`) | `apps/freedom/server/planStore.ts` |
 | Assistant access: the MCP endpoint, tools, proposals store | `apps/freedom/server/assistant/`, `scripts/mcp-bridge.mjs` |

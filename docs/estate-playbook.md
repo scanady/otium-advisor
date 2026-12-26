@@ -14,7 +14,7 @@ Where Kumiren Estate's advice comes from: what it asks, what it suggests, why, a
 4. **Say what doesn't matter.** Most families don't owe estate tax. Hearing that is advice too.
 5. **People choose people.** Kumiren suggests who could handle money, with a reason. It never suggests who should raise a child or speak for someone's health.
 6. **Never guess.** Something missing is said to be missing.
-7. **The rules live in the engine, not in the screens:** `packages/engine/src/estatePlan.ts` (the choices), `estateAdvice.ts` (the suggestions) and `estateLife.ts` (the year-by-year figures). A change here is made there too, with a test. **What goes in a trust** has moved to records of its own ([the estate rules](estate-rules.md)); the other topics follow.
+7. **The rules live in the engine, not in the screens or on this page.** Each suggestion names the facts it rests on, and each fact its source, how settled it is and when it was last read. **[The estate rules](estate-rules.md)** lists them all, printed by running the advice itself. This page says why the advice was built this way. Where the two differ, that one is what the app does.
 
 Each rule below is marked **[law]**, with its source at the end, or **[thumb]**, a rule of thumb with no authority behind it.
 
@@ -148,7 +148,7 @@ The figures run one year at a time in today's dollars. What people get is after 
 **Both ways:**
 
 - **Life insurance counts only while its cover lasts**, and its fixed payment buys less each year as prices rise (3% a year **[thumb]** without a freedom plan).
-- **Heirs' income tax** is on retirement accounts and HSAs, spread over ten years on top of $100,000 a year of their own **[thumb]**, or at the rate typed in the freedom plan. A charity owes none. Money in a trust is taken to be taxed as if it had been paid out to them; kept in the trust, it can be taxed more.
+- **Heirs' income tax** is on retirement accounts, spread over ten years on top of $100,000 a year of their own **[thumb]**, and on HSAs, all in the year of the death, or at the rate typed in the freedom plan. A charity owes none. Money in a trust is taken to be taxed as if it had been paid out to them; kept in the trust, it can be taxed more.
 - **Property holds its value.** It is never sold to pay for living costs, unless the freedom plan sells it.
 - **Hard events:** whoever is left marries again (everything they control goes elsewhere, the most it could be), one of the family divorces (half of what's in their own hands goes), four years of care at $120,000 a year **[thumb]**.
 - **The same life runs on all three plans**, so what each one buys is clear.
@@ -250,7 +250,7 @@ Read or checked in search in December 2026.
 
 **Nothing changes by itself.** Someone reads the change, corrects the fact, the advice and the papers, updates the day it was last read, then runs `npm run law -- --save` to keep the new text.
 
-**It can't see everything.** Court decisions, federal tax law, IRS figures and the Florida Bar's articles have no copy to compare: the check lists every fact nobody has read for a quarter, so a person looks. Laws cited only in this playbook aren't watched yet.
+**It can't see everything.** Court decisions, federal tax law, IRS figures and the Florida Bar's articles have no copy to compare: the check lists every fact nobody has read for a quarter, so a person looks.
 
 ## For the attorney who reviews this
 

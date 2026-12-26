@@ -58,8 +58,11 @@ const them = (things: PlanThing[]) => (things.length > 1 ? "them" : "it");
 const kept = (t: PlanThing, s: Situation) => (t === s.place ? " Your rules for keeping it apply." : "");
 const noCourt = (t: PlanThing, s: Situation) => (s.elsewhere.includes(t) ? ` No court process in ${stateName(t.state)}.` : " No court process for it.");
 
-const FL_RISK = "Owned by a married couple in Florida, it's protected from what only one of you owes. Moving it into the trust may end that: courts disagree.";
+const FL_RISK = "Owned by a married couple in Florida, it's protected from most of what only one of you owes. Moving it into the trust may end that: courts disagree.";
 const NO_STATE = "No state is saved for it. Florida and North Carolina each protect what a married couple owns together in their own way.";
+const FL_LEFT = "with a husband or wife, or a child under 18, Florida decides who gets this home when you die, whatever the trust says, and a husband or wife has to sign the deed.";
+/** Whether Florida limits who a home owned this way can be left to, as far as the plan knows. */
+const limited = (s: Situation) => s.married || s.heirs.some((h) => h.age !== null && h.age < 18);
 const DEED = "A new deed, recorded where it stands. Tell the lender and the insurer.";
 const DEED_PAPER = "It takes a new deed, from a lawyer in the state it stands in,";
 const ONLY_AGREED = "Only once the attorney agrees.";
@@ -141,12 +144,14 @@ export const PLACING: PlacingRule[] = [
   },
   {
     id: "home-fl",
-    says: "A Florida home owned any other way: put it in now, with a deed worded to keep the homestead protections.",
+    says: "A Florida home owned any other way: put it in now, with a deed worded to keep the homestead protections. Married, or with a child under 18: ask first.",
     over: ["home"],
-    rests: ["flHomeTax", "flHomeLeft", "courtWithout"],
+    rests: ["flHomeTax", "homeForLife", "flHomeLeft", "courtWithout"],
     when: (t, s) => t.sort === "home" && !planned(t, s) && t.state === "FL",
     options: (t, s) => [
-      { place: "in", label: "Put it in now", why: "A new deed. No court process for it later. Ask how to keep Florida's homestead protection and tax cap.", todo: { why: DEED }, paper: () => "It takes a new deed from a lawyer, worded to keep Florida's homestead protection and tax cap. Tell the lender and the insurer first." },
+      limited(s)
+        ? { place: "in", label: "Ask, then put it in", why: `A new deed. No court process for it later. But ask first: ${FL_LEFT} Ask how to keep the homestead protection and tax cap too.`, todo: { why: `Ask the attorney first: ${FL_LEFT} ${DEED}` }, paper: () => `Ask the attorney before you sign a deed: ${FL_LEFT} If they agree, it takes a new deed, worded to keep Florida's homestead protection and tax cap. Tell the lender and the insurer first.` }
+        : { place: "in", label: "Put it in now", why: "A new deed. No court process for it later. Ask how to keep Florida's homestead protection and tax cap.", todo: { why: DEED }, paper: () => "It takes a new deed from a lawyer, worded to keep Florida's homestead protection and tax cap. Tell the lender and the insurer first." },
       s.two && joint(t) ? { ...leaveJoint, why: "Passes to the other, then goes through court when you've both died." } : { place: "out", label: "Leave it out", why: "Goes through court before anyone gets it.", warn: true },
     ],
     ask: (_, s) => `${s.two ? "Our" : "My"} home is in Florida. How do ${s.two ? "we" : "I"} keep its homestead protection and tax cap?`,
@@ -249,7 +254,7 @@ export const PLACING: PlacingRule[] = [
           paper: (w) => {
             const first = other ? w.full(other.id) : null;
             const names = w.people ? `${first ? `${first} first, and the trust second` : "the trust"}: ${w.to}` : `${first ? `${first} first, then ` : ""}each charity itself, not the trust`;
-            const after = s.married ? ` When one of you dies, whoever is left moves it to their own account and fills in a new form.${/401|403|457|TSP/i.test(t.label) ? " A plan at work needs your husband or wife's written consent to name anyone else first." : ""}` : "";
+            const after = s.married ? ` When one of you dies, whoever is left moves it to their own account and fills in a new form.${/401|403|457|TSP/i.test(t.label) ? " A private employer's plan needs your husband or wife's witnessed consent to name anyone else first. Government plans have rules of their own." : ""}` : "";
             const long = w.people ? " Most of it must come out within ten years, with longer for a child under 21, and what the trustee keeps instead of paying out is taxed at high rates. Ask the attorney whether to name each person's share instead." : "";
             return `Leave it in ${w.full(t.owners[0])}'s name: ${t.taxed === "no" ? "moving it would end its tax-free growth, and could bring tax and a penalty" : "moving it would tax all of it at once"}. On its own form, name ${names}.${after}${long}${w.charity && w.people ? " Name a charity itself on this form for its part, not through the trust." : ""}`;
           },
@@ -271,7 +276,7 @@ export const PLACING: PlacingRule[] = [
       const label = first ? `${first} first, then a person` : "A person, by form";
       return [
         {
-          place: "form", label, why: first ? `${first} can keep it as a health savings account. Anyone else owes income tax on all of it that year, and so would the trust. Name a person or a charity second.` : "Name a person or a charity, not the trust. Whoever gets it owes income tax on all of it that year. A charity owes none.", todo: { why: `${label}, not the trust. A new form, not a transfer.` },
+          place: "form", label, why: first ? `${first} can keep it as a health savings account. Anyone else owes income tax on it that year, and so would the trust. Name a person or a charity second.` : "Name a person or a charity, not the trust. Whoever gets it owes income tax on all of it that year. A charity owes none.", todo: { why: `${label}, not the trust. A new form, not a transfer.` },
           paper: (w) => (first && other ? `On its own form, name ${w.full(other.id)} first: it stays a health savings account. Anyone else owes income tax on all of it that year, so name a person or a charity second, not the trust.` : "On its own form, name a person or a charity, not the trust: whoever gets it owes income tax on all of it that year, and a charity owes none."),
         },
         { place: "in", label: "Move it in now", why: `Don't. Taking it out to move it could tax the whole ${estimate(t.value)} at once.`, warn: true, paper: () => "Don't move it: change who its form names." },
@@ -375,11 +380,11 @@ export const placeOf = (t: PlanThing, s: Situation, estate: Estate): PlaceOption
 };
 
 /** What to ask an attorney about what they own, each question once. */
-export function placingQuestions(s: Situation, trust: boolean): string[] {
+export function placingQuestions(s: Situation, trust: boolean): { id: string; ask: string; rests: FactId[] }[] {
   const all = [...s.things, ...(trust ? s.planned : [])];
   return PLACING.flatMap((r) => {
     const things = r.ask ? all.filter((t) => ruleOf(t, s) === r) : [];
     const q = things.length > 0 ? r.ask!(things, s, trust) : null;
-    return q ? [q] : [];
+    return q ? [{ id: `place-${r.id}`, ask: q, rests: r.rests }] : [];
   });
 }

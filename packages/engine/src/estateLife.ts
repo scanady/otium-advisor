@@ -1,6 +1,7 @@
 import { ageAt, monthOf, project, returnAfter, SURVIVOR_SPENDING, type Result } from "./engine.ts";
 import type { Estate } from "./estate.ts";
 import { assumedLives, costOf, roleOf, rolesFor, termOf, termsFor, upkeepFund } from "./estateAdvice.ts";
+import { NUMBERS } from "./rules/numbers.ts";
 import { placeOf } from "./rules/placing.ts";
 import type { Design, PlanThing, Situation, TermId } from "./estatePlan.ts";
 import type { Goal, PersonIndex, Plan } from "./plan.ts";
@@ -36,14 +37,13 @@ export interface Life {
   care: boolean;
 }
 
-export const CARE_A_YEAR = 120_000;
-const CARE_YEARS = 4;
-const SPLIT_AFTER = 8;
+export const CARE_A_YEAR = NUMBERS.care.value;
+const CARE_YEARS = NUMBERS.careYears.value;
+const SPLIT_AFTER = NUMBERS.splitAfter.value;
 /** How long after the last death it is followed. */
-export const AFTER = 30;
-const GROWTH = 0.03;
-/** What wears down a life policy's fixed payment without a freedom plan to say. */
-const INFLATION = 0.03;
+export const AFTER = NUMBERS.followed.value;
+const GROWTH = NUMBERS.growth.value;
+const INFLATION = NUMBERS.inflation.value;
 
 const LIQUID = new Set(["retirement", "investments", "cash", "lump"]);
 const liquid = (s: Situation) => s.things.filter((t) => LIQUID.has(t.sort)).reduce((a, t) => a + t.value, 0);
@@ -356,7 +356,7 @@ export function live(s: Situation, estate: Estate, design: Design, life: Life, t
       lock = Math.min(total, lock * (1 + g - cost));
       mine = total - lock;
     } else if (before) {
-      const spent = life.draw * (survived ? 0.8 : 1) + (life.care && y >= y2 - CARE_YEARS ? CARE_A_YEAR : 0);
+      const spent = life.draw * (survived ? NUMBERS.survivorDraw.value : 1) + (life.care && y >= y2 - CARE_YEARS ? CARE_A_YEAR : 0);
       mine = mine * (1 + g) - spent;
       lock *= 1 + g - cost;
       if (mine < 0) {
