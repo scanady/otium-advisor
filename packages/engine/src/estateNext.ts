@@ -1,6 +1,6 @@
 import { DRAFT_STATES } from "./estateDrafts.ts";
 import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
-import { and, heirWords, lower, placeOf, roleOf, rolesFor, stateName, termOf, termsFor, type Term } from "./estateAdvice.ts";
+import { and, heirWords, lower, placeOf, roleOf, rolesFor, sharedShield, stateName, termOf, termsFor, type Term } from "./estateAdvice.ts";
 import type { Household } from "./household.ts";
 import { live, livesTo, usualLife, type Outcome } from "./estateLife.ts";
 import { COMPANY, needGuardian, type Design, type Role, type Situation } from "./estatePlan.ts";
@@ -222,7 +222,7 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
       todos: trust
         ? put.flatMap((t) => {
             const o = where(t.key);
-            if (o.place === "in" && !o.warn) return [{ id: `move-${t.key}`, text: t.label, why: t.sort === "property" || t.sort === "home" ? `A new deed, recorded where it stands. Tell the lender and the insurer.` : t.sort === "business" ? "Assign your share, once its own agreement allows it." : t.sort === "other" ? "A signed list that assigns it to the trust." : "Ask the bank or firm to change the owner to the trust." }];
+            if (o.place === "in" && !o.warn) return [{ id: `move-${t.key}`, text: t.label, why: t.sort === "property" || t.sort === "home" ? `A new deed, recorded where it stands. Tell the lender and the insurer.` : t.sort === "business" ? "Assign your share, once its own agreement allows it." : t.sort === "other" ? "A signed list that assigns it to the trust." : sharedShield(t, s) ? "Ask the attorney first: moving it may end its protection from what only one of you owes. Then ask the firm to change the owner to the trust." : "Ask the bank or firm to change the owner to the trust." }];
             if (o.place === "form") return [{ id: `move-${t.key}`, text: t.label, why: `${o.label}. A new form, not a transfer.` }];
             return o.place === "later" ? [{ id: `move-${t.key}`, text: t.label, why: "Nothing now. Leave a note: whoever is left moves it in." }] : [];
           })
@@ -254,6 +254,7 @@ export function questionsFor(s: Situation, estate: Estate, design: Design): stri
     ...(trust && s.two && keptIn ? [`Can the trust be divided by value at the first death, so that ${s.place!.called} is in the locked part?`] : []),
     ...(trust && s.two && !s.married ? ["We aren't married. What does each of us lose by law, and what must be in writing?"] : []),
     ...(estate.plan.blended ? ["There are children from another relationship. How do we make sure each side is treated as we intend?"] : []),
+    ...(trust && s.things.some((t) => sharedShield(t, s)) ? [`We own ${and(s.things.filter((t) => sharedShield(t, s)).map((t) => t.called))} together as a married couple. Would moving ${s.things.filter((t) => sharedShield(t, s)).length > 1 ? "them" : "it"} into the trust lose the protection from what only one of us owes, and is there a better way?`] : []),
     ...(trust && has("retirement") ? ["How should the trust be named on retirement accounts, when most of it must come out within 10 years?"] : []),
     ...(s.elsewhere.length ? [trust ? `Who prepares and records the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}?` : `Is there a simple way to keep ${and(s.elsewhere.map((t) => t.label))} out of a second court?`] : []),
     ...(has("business") ? ["What does the business's own agreement say about a trust owning a share, and about my death?"] : []),

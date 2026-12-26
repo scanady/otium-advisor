@@ -179,6 +179,12 @@ export interface PlaceOption {
 }
 
 /** Where a thing could go in a plan with a trust, the suggestion first. */
+/**
+ * An account a married couple in Florida owns together, which only what they both owe can reach. Courts there disagree
+ * about whether that lasts once it is moved into their trust, so moving it is never suggested without saying so.
+ */
+export const sharedShield = (t: PlanThing, s: Situation) => t.sort === "investments" && t.owners.length > 1 && s.married && s.state === "FL";
+
 export function placesFor(t: PlanThing, s: Situation): PlaceOption[] {
   const joint = t.owners.length > 1;
   if (s.planned.includes(t))
@@ -216,11 +222,19 @@ export function placesFor(t: PlanThing, s: Situation): PlaceOption[] {
         { place: "in", label: "Put it in now", why: t.sort === "property" ? `A new deed.${s.elsewhere.includes(t) ? ` No court process in ${stateName(t.state)}.` : " No court process for it."}${t === s.place ? " Your rules for keeping it apply." : ""}` : t.sort === "business" ? "Assign your share to the trust. Check first that the business's own agreement allows it." : "A one-page assignment covers most things you own." },
         { place: "out", label: "Leave it out", why: t === s.place ? "Whoever inherits owns it outright and can sell it or leave it to anyone. Your rules for keeping it don't apply." : "Goes through court, and none of your rules apply to it.", warn: true },
       ];
-    case "investments":
+    case "investments": {
+      if (sharedShield(t, s)) {
+        const risk = "Owned by a married couple in Florida, it's protected from what only one of you owes. Moving it into the trust may end that: courts disagree.";
+        const form: PlaceOption = { place: "form", label: "Both names, then the trust", why: s.locks ? "Keeps that protection, and skips court. But it all goes to whoever is left, so none of it is locked at the first death." : `${risk} Keep both names, and ask the firm to pay it to the trust once you've both died. It skips court either way.` };
+        const move: PlaceOption = { place: "in", label: s.locks ? "Ask, then put it in" : "Put it in now", why: s.locks ? `Part of it can only be locked at the first death if it's in the trust. But ask your attorney before you move it. ${risk}` : `Simpler if you both become ill. ${risk} Only on your attorney's advice.`, ...(!s.locks && { warn: true }) };
+        const leave: PlaceOption = { place: "out", label: "Leave it out", why: "Goes to whoever is left, then through court when you've both died.", warn: true };
+        return s.locks ? [move, form, leave] : [form, move, leave];
+      }
       return [
         { place: "in", label: "Put it in now", why: "Change the owner's name on the account. You use it exactly as you do today." },
         { place: "out", label: "Leave it out", why: joint ? "Goes to whoever is left, then through court when you've both died." : "Goes through court, unless a form on it names someone.", warn: true },
       ];
+    }
     case "lump":
       return [{ place: "out", label: "List the accounts first", why: "Your savings are one total. Each account passes in its own way, so list them to plan them.", warn: true }];
     case "cash": {
