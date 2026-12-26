@@ -16,14 +16,26 @@ export const LAW = join(root, "packages/engine/law");
 const QUARTER = 92;
 const DRAFTS = ["estateDraftsFlorida.ts", "estateTrustFlorida.ts"];
 
+/** What a page says, read one tag at a time: styles and scripts skipped, a new line after each paragraph. */
+function wordsOf(html) {
+  let out = "", inside = null;
+  html.split("<").forEach((part, i) => {
+    if (i === 0) { out += part; return; }
+    const end = part.indexOf(">");
+    const tag = part.slice(0, end < 0 ? undefined : end).trim().toLowerCase().split(/\s/)[0];
+    if (inside) { if (tag !== `/${inside}`) return; inside = null; out += " "; }
+    else if (tag === "style" || tag === "script") { inside = tag; return; }
+    if (tag === "/p" || tag === "/div") out += "\n";
+    if (end >= 0) out += part.slice(end + 1);
+  });
+  return out;
+}
+
 /** Only the law itself: no menus, dates or styles. */
 export function textOf(html, copy) {
   const body = copy.startsWith("fl-") ? html.match(/<div class="Section">([\s\S]*?)<div id="footer|<div class="Section">([\s\S]*)/i)?.[0] : html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1];
   if (!body) return null;
-  const text = body
-    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<\/(p|div)>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
+  const text = wordsOf(body)
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&nbsp;/g, " ").replace(/&sect;/g, "§").replace(/&quot;/g, '"').replace(/&(ldquo|rdquo);/g, '"').replace(/&(lsquo|rsquo);/g, "'").replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")

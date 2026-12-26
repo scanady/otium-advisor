@@ -7,7 +7,7 @@ import { PLACING } from "../packages/engine/src/rules/placing.ts";
 const FILE = join(import.meta.dirname, "../docs/estate-rules.md");
 const STATE = { FL: "Florida", NC: "North Carolina" };
 const STANDING = { settled: "Settled", disputed: "**Courts disagree**", silent: "**The law doesn't clearly say**", ours: "Practice or our own view" };
-const cell = (x) => x.replace(/\|/g, "\\|");
+const cell = (x) => x.replace(/[\\|]/g, "\\$&");
 const n = Object.fromEntries(Object.keys(FACTS).map((id, i) => [id, i + 1]));
 const reviewed = Object.values(FACTS).filter((f) => f.reviewed).length;
 
