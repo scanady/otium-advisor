@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyEstate, type Estate, type Relative } from "./estate.ts";
-import { draftsFor, type Block, type DraftFacts, type Draft } from "./estateDrafts.ts";
+import { draftsFor, emptyDraftFacts, stateIn, type Block, type DraftFacts, type Draft } from "./estateDrafts.ts";
 import { emptyEstatePlan, type EstatePlan } from "./estatePlan.ts";
 import type { Household } from "./household.ts";
 
@@ -17,7 +17,7 @@ function packet({ one = false, state = "FL", relatives = [kid("x", "Sky", 2011),
     assets: [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
   };
   const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
-  return draftsFor(household, estate, { county: "Hillsborough", survivorDeed: true, single: true, of: {}, ...facts }, TODAY);
+  return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY);
 }
 const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.is === "together" ? flat(b.blocks) : [b]));
 const words = (d: Draft | undefined) => flat(d?.blocks ?? []).map((b) => ("text" in b ? b.text : "rows" in b ? b.rows.flat().join(" ") : "lines" in b ? b.lines.join(" ") : "")).join("\n");
@@ -34,6 +34,28 @@ describe("Florida drafts", () => {
       expect(find(p, "will")).toBeUndefined();
       expect(why(p)).toMatch(/deed/);
     }
+  });
+
+  it("asks for what the wills need while only the deed stands in the way", () => {
+    const p = packet({ facts: { survivorDeed: null } })!;
+    expect(p.asks).toContainEqual({ fact: "deed", label: "How you own your home", has: false });
+    expect(p.asks.some((a) => a.fact === "fullName" && a.about === "x")).toBe(true);
+  });
+
+  it("asks here whether either has children from before, and writes the papers once they've said no", () => {
+    const p = packet({ plan: { blended: null } })!;
+    expect(p.stops.map((x) => x.at)).toEqual(["papers/blended", "papers/blended"]);
+    expect(p.asks).toContainEqual(expect.objectContaining({ fact: "blended", has: false }));
+    expect(packet()!.stops).toEqual([]);
+  });
+
+  it("reads the state someone lives in from their address", () => {
+    expect(stateIn("88 Sample Lane, Orlando, FL 32800")).toBe("FL");
+    expect(stateIn("5 Elm St, Asheville, NC 28801-1234 ")).toBe("NC");
+    expect(stateIn("somewhere in Orlando")).toBeNull();
+    const about = (address: string) => packet({ facts: { of: { d: { address } } } })!.checks.find((c) => c.about.endsWith("to settle your estates") && c.about.startsWith("Robin"))!.says;
+    expect(about("88 Sample Lane, Orlando, FL 32800")).toMatch(/while living in Florida/);
+    expect(about("5 Elm St, Asheville, NC 28801")).toMatch(/another state/);
   });
 
   it("asks one person whether they're married, and stops if they are", () => {
@@ -53,7 +75,7 @@ describe("Florida drafts", () => {
     const p = packet({ plan: { roles: {} } });
     expect(words(find(p, "will"))).toMatch(/appoint \[\[/);
     expect(words(find(p, "will"))).not.toContain("appoint Robin");
-    expect(p!.missing).toContain("Who settles your estate");
+    expect(p!.asks).toContainEqual({ fact: "job", role: "first", label: "Who settles your estate", has: false });
   });
 
   it("prints unequal shares as whole parts that add up", () => {

@@ -30,7 +30,29 @@ export const HOUSEHOLDS = [
     // Gone through and signed, with the wills entered: what is left is filling the trust.
     id: "signed",
     plan: withAccounts(accounts),
-    estate: estate({ relatives: kids, wills: { "person-1": { document: "trust", first: ["trust:person-1"], backup: [] }, "person-2": { document: "trust", first: ["trust:person-2"], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"], roles: { health: "d", guardian: "d" }, done: ["forms", "ask-d", "attorney", "trust", "wills", "powers"] }),
+    estate: estate({ relatives: kids, wills: { "person-1": { document: "trust", first: ["trust:person-1"], backup: [] }, "person-2": { document: "trust", first: ["trust:person-2"], backup: [] } } }, { aim: "last", design: "long", agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"], roles: { health: "d", guardian: "d" }, done: ["forms", "ask-d", "attorney", "trust", "wills", "raise", "powers"] }),
+  },
+  {
+    // Wills, everyone chosen and every fact in: a full set of papers.
+    id: "papers-ready",
+    plan: withAccounts(accounts),
+    estate: estate(
+      { relatives: [...kids, relative("o", "Morgan", "other", 51)] },
+      {
+        aim: "finish", design: "will", blended: false, agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"],
+        roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" },
+        start: { "job:d": { what: "", phone: "(407) 555-0102" }, "job:o": { what: "", phone: "(813) 555-0101" } },
+        facts: {
+          county: "Hillsborough", survivorDeed: true,
+          of: {
+            "person-1": { fullName: "Alex Rowan Example", born: "1976-03-14", address: "1200 Example Bay Drive, Tampa, FL 33600", phone: "(813) 555-0110" },
+            "person-2": { fullName: "Jordan Lee Example", born: "1978-08-02", address: "1200 Example Bay Drive, Tampa, FL 33600", phone: "(813) 555-0111" },
+            x: { fullName: "Sky Marie Example", born: `${YEAR - 15}-05-09` }, y: { fullName: "Kit Rowan Example", born: `${YEAR - 21}-02-20` },
+            d: { fullName: "Robin Dale Example", address: "88 Sample Lane, Orlando, FL 32800" }, o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601" },
+          },
+        },
+      },
+    ),
   },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
@@ -45,5 +67,5 @@ export const HOUSEHOLDS = [
   },
 ];
 
-export const PAGES = ["overview", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
+export const PAGES = ["overview", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
 export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];

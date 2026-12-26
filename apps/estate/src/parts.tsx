@@ -3,11 +3,45 @@ import { DESIGN, placeOf } from "@kumiren/engine/estateAdvice";
 import { estimate } from "@kumiren/engine/format";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
 import { Scene } from "@kumiren/ui/Scene";
-import { CircleAlert, Printer } from "lucide-react";
+import { ChevronDown, CircleAlert, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { listed } from "./model";
 import { after, nameOf, type PageId } from "./pages";
 import { agree, cap, type PlanProps } from "./view";
+
+/** One line of a sheet: what is asked, what was said, and the fields it opens on. Every line keeps its place. */
+export function Entry({ id, label, said, has, first, open, title, next, quiet, onOpen, onClose, children }: { id: string; label: string; said: ReactNode; has: boolean; /** Matters most, so it asks for attention while it's empty. */ first: boolean; open: boolean; title: string; /** What comes after it; the button closes it when there is nothing. */ next?: { short: string; go: () => void }; /** Something inside is the better thing to press. */ quiet?: boolean; onOpen: () => void; onClose: () => void; children: ReactNode }) {
+  return (
+    <li className="es-entry" data-ask={id} data-empty={!has} data-first={first} data-open={open}>
+      <button type="button" className="es-entry__head" aria-expanded={open} onClick={open ? onClose : onOpen}>
+        <span className="es-entry__label">{label}</span>
+        <span className="es-entry__said">
+          {said}
+          {!has && first && !open && <span className="es-entry__need no-print">Needed first</span>}
+        </span>
+        <span className="es-entry__do no-print">{has || open ? <ChevronDown size={18} aria-hidden /> : "Add"}</span>
+      </button>
+      {open && (
+        <form
+          className="es-entry__body no-print"
+          aria-label={title}
+          onSubmit={(e) => {
+            e.preventDefault();
+            (next?.go ?? onClose)();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onClose();
+          }}
+        >
+          {children}
+          <button type="submit" className={quiet ? "btn btn--line btn--sm" : "btn btn--sm"}>
+            {next ? `Next: ${next.short}` : "Close"}
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
 
 /** Something to be careful of: the mark is amber, the words are not. */
 export const Warn = ({ children }: { children: ReactNode }) => (
@@ -44,9 +78,9 @@ export const TabName = ({ label, short }: { label: string; short: string }) => (
   </>
 );
 
-export const PrintIt = () => (
+export const PrintIt = ({ label = "Print" }: { label?: string }) => (
   <button type="button" className="btn btn--line no-print" onClick={() => print()}>
-    <Printer size={16} strokeWidth={2} aria-hidden /> Print
+    <Printer size={16} strokeWidth={2} aria-hidden /> {label}
   </button>
 );
 

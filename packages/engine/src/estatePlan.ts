@@ -1,4 +1,5 @@
 import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.ts";
+import { emptyDraftFacts, type DraftFacts, type Particulars } from "./estateDrafts.ts";
 import { joinPlan, type Household, type Raw } from "./household.ts";
 import { ACCOUNT_KINDS, assetLabel, normalizePlan, type Plan } from "./plan.ts";
 
@@ -50,13 +51,15 @@ export interface EstatePlan {
   papers: string;
   /** When someone died (YYYY-MM-DD), by person, or "last" once nobody is left: only for the dates in the guide. */
   died: Record<string, string>;
+  /** What the papers need that nothing else asks: full names, birthdays, addresses. A named person's phone is in `start`. */
+  facts: DraftFacts;
   /** To the family, in their own words. */
   letter: string;
   /** The day they last looked it over, as YYYY-MM-DD. */
   reviewed: string | null;
 }
 
-export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], start: {}, papers: "", died: {}, letter: "", reviewed: null });
+export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], done: [], start: {}, papers: "", died: {}, facts: emptyDraftFacts(), letter: "", reviewed: null });
 
 /** Someone who shares it in the end. */
 export interface Heir {
@@ -215,6 +218,26 @@ function splitJoin(v: unknown): unknown {
   };
 }
 
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+function factsFrom(v: unknown, known: { people: Set<string>; relatives: Set<string> }): DraftFacts {
+  const f = isObject(v) ? v : {};
+  const text = (x: unknown) => (typeof x === "string" ? x : "");
+  const said = (x: unknown) => (typeof x === "boolean" ? x : null);
+  const each = Object.entries(isObject(f.of) ? f.of : {}).flatMap(([id, x]): [string, Partial<Particulars>][] => {
+    if (!isObject(x) || !(known.people.has(id) || known.relatives.has(id))) return [];
+    const kept = Object.fromEntries(Object.entries({ fullName: text(x.fullName), born: isDay(x.born) ? x.born : "", address: text(x.address), phone: text(x.phone) }).filter(([, y]) => y));
+    return Object.keys(kept).length ? [[id, kept]] : [];
+  });
+  return { county: text(f.county), survivorDeed: said(f.survivorDeed), single: said(f.single), company: text(f.company), watch: known.relatives.has(f.watch as string) ? (f.watch as string) : null, of: Object.fromEntries(each) };
+}
+
+/** What the papers are filled in from. A named person's phone has one home, on Important details. */
+export function draftFactsOf({ relatives, plan }: Estate): DraftFacts {
+  const of = { ...plan.facts.of };
+  for (const r of relatives) { const phone = plan.start[`job:${r.id}`]?.phone; if (phone) of[r.id] = { ...of[r.id], phone }; }
+  return { ...plan.facts, of };
+}
+
 /** A saved plan made fit to use: what names a person or thing no longer there is dropped, and its suggestion stands again. */
 export function normalizeEstatePlan(input: unknown, known: { people: Set<string>; relatives: Set<string>; things: Set<string> }, rule: (v: Record<string, unknown>) => Rule): EstatePlan {
   const p = isObject(input) ? input : {};
@@ -251,7 +274,8 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
       return kept && (kept.what || kept.phone) ? kept : null;
     }),
     papers: typeof p.papers === "string" ? p.papers : "",
-    died: by(p.died, (k) => k === "last" || known.people.has(k), (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null)),
+    died: by(p.died, (k) => k === "last" || known.people.has(k), (v) => (isDay(v) ? v : null)),
+    facts: factsFrom(p.facts, known),
     letter: typeof p.letter === "string" ? p.letter : "",
     reviewed: typeof p.reviewed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.reviewed) ? p.reviewed : null,
   };

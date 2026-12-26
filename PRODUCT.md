@@ -78,7 +78,8 @@ A companion app (`apps/estate`) for the same people, and for anyone who wants on
 - **What is signed today stays apart from what they want.** There, no will is "state law decides" and no answer is "you haven't said yet".
 - **The advice is rules, written down with sources** in the [estate playbook](docs/estate-playbook.md). No model writes it. No attorney has reviewed it yet.
 - It shares the household's facts with the freedom app, reads the rest of the plan, and changes none of it. What it knows about people and wishes stays in its own file, outside assistant access.
-- It is planning help. It doesn't draft documents or work out what state law would do.
+- **It drafts the papers most households need, in Florida so far:** a will, a list of belongings, a power of attorney for money, a health care surrogate, a living will, a release of health records, and who raises the children. The clauses are fixed and filled in from their answers, so the same answers always give the same words, and each clause that rests on a law names it. It names only people the household chose, leaves a blank for what it hasn't been told, and doesn't write a paper it can't write well: it says why, and where to get help without paying much. **No attorney has reviewed the clauses, so every page is marked as a draft and not ready to sign.** It doesn't draft a trust yet.
+- It is planning help, not legal advice.
 
 ## Evidence on Hand
 

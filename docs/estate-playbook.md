@@ -213,6 +213,12 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 
 **Someone on SSI or Medicaid** has a term of their own in every trust: a special needs trust, with no regular payments. The other terms about paying leave them out.
 
+## Draft papers
+
+**Florida only.** The clauses are in `packages/engine/src/estateDraftsFlorida.ts`. Each one that rests on a law names the section, and the app lists them under **Your papers**, **Notes on these papers**. They were read against the 2026 Florida Statutes in December 2026. Where Florida gives a form (the health surrogate, the living will, a will's affidavit, a notary's certificate), its words are used and what we added is ours. `node scripts/estate-drafts.mjs [folder]` prints a full set for a made-up couple.
+
+**Not written, on purpose:** wills for two people who aren't married, for someone whose husband or wife isn't in the plan, with children from another relationship, for an heir on benefits, with a home that may not pass to whoever lives longer, or that leave out a child under 18. The app says why.
+
 ## Sources
 
 Read or checked in search in December 2026.
@@ -255,3 +261,7 @@ Read or checked in search in December 2026.
 4. How should the trust be named on retirement accounts, given the 10-year rule?
 5. Do the three answers on extra money give the protection we describe, in Florida and North Carolina? Does being able to replace the trustee with someone independent weaken it?
 6. Is the order in section 8 right for a couple with a joint trust in Florida, and what would you add in the first two weeks?
+7. In a draft will, can a custodian under Florida's Transfers to Minors Act hold a child's share of the home until 25?
+8. The draft wills treat a husband or wife as gone while a divorce case is open. Florida law waits for the decree. Is that sound, and is it wanted?
+9. Will banks and title companies accept the draft power of attorney, and what would you change?
+10. May the app offer these papers to the public, and with what warnings?

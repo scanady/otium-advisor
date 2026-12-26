@@ -1,5 +1,5 @@
 import { estateTaxFree, type Estate, type Relative, type Rule } from "./estate.ts";
-import { blank, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars, type Stop } from "./estateDrafts.ts";
+import { blank, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars, type Stop } from "./estateDrafts.ts";
 import { COMPANY, situationOf, type PlanThing, type Role } from "./estatePlan.ts";
 import { estimate } from "./format.ts";
 import type { Household } from "./household.ts";
@@ -25,20 +25,23 @@ const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : words.le
 export function draftFlorida(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet {
   const year = today.getFullYear();
   const s = situationOf(household, estate, year);
-  const missing: string[] = [];
-  const need = (label: string, value: string | undefined): string => {
-    if (value?.trim()) return value.trim();
-    if (!missing.includes(label)) missing.push(label);
-    return blank(label);
+  const asks: Ask[] = [];
+  const ask = (a: Omit<Ask, "has">, has: boolean) => { if (!asks.some((x) => x.label === a.label)) asks.push({ ...a, has }); };
+  const need = (label: string, value: string | undefined, a: Omit<Ask, "label" | "has">): string => {
+    const said = value?.trim();
+    ask({ ...a, label }, Boolean(said));
+    return said || blank(label);
   };
+  /** A job nobody has been given. */
+  const nobody = (label: string, role: Role) => need(label, undefined, { fact: "job", role });
   const called = (id: string) => s.people.find((p) => p.id === id)?.name ?? estate.relatives.find((r) => r.id === id)?.name.trim() ?? "Someone";
   const their = (id: string) => `${called(id)}'s`;
   const of = (id: string): Partial<Particulars> => facts.of[id] ?? {};
-  const full = (id: string) => (id === COMPANY ? need("Name of the bank or trust company", undefined) : need(`${their(id)} full legal name`, of(id).fullName));
-  const address = (id: string) => need(`${their(id)} address`, of(id).address);
-  const phone = (id: string) => need(`${their(id)} phone`, of(id).phone);
-  const born = (id: string) => need(`${their(id)} date of birth`, of(id).born && longDate(of(id).born!));
-  const county = () => need("The county you live in", facts.county);
+  const full = (id: string) => (id === COMPANY ? need("Name of the bank or trust company", facts.company, { fact: "company" }) : need(`${their(id)} full legal name`, of(id).fullName, { fact: "fullName", about: id }));
+  const address = (id: string) => need(`${their(id)} address`, of(id).address, { fact: "address", about: id });
+  const phone = (id: string) => need(`${their(id)} phone`, of(id).phone, { fact: "phone", about: id });
+  const born = (id: string) => need(`${their(id)} date of birth`, of(id).born && longDate(of(id).born!), { fact: "born", about: id });
+  const county = () => need("The county you live in", facts.county, { fact: "county" });
   /** Only someone they picked themselves: the app's own suggestion never goes into a paper. */
   const relative = (id: string): Relative | undefined => estate.relatives.find((r) => r.id === id);
 
@@ -67,32 +70,32 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
 
   /* ---- what these clauses can't do well */
   const stops: Stop[] = [];
-  const noWill = (why: string, instead: string) => stops.push({ papers: s.two ? "Your wills" : "Your will", why, instead });
+  const noWill = (why: string, instead: string, at?: string) => stops.push({ papers: s.two ? "Your wills" : "Your will", why, instead, ...(at && { at }) });
   const LAWYER = "This part needs a lawyer. If you can't afford one, your local legal aid office or a law school clinic may help for free.";
-  if (!s.two && facts.single === null) noWill("You haven't said whether you're married to anyone. Being separated still counts as married, and a husband or wife has rights no will can take away.", "Say so with your details.");
+  if (!s.two && facts.single === null) noWill("You haven't said whether you're married to anyone. Being separated still counts as married, and a husband or wife has rights no will can take away.", "Say so with your details.", "papers/single");
   if (!s.two && facts.single === false) noWill("You're married to someone who isn't in this plan. Florida gives them rights in your home and in what you leave.", LAWYER);
-  if (heirs.length === 0) noWill("You haven't said who it should go to.", "Say who on What matters.");
-  if (s.two && estate.married === null) noWill("You haven't said whether you're married to each other. Florida gives a husband or wife rights no will can take away.", "Say so on People.");
+  if (heirs.length === 0) noWill("You haven't said who it should go to.", "Say who on What matters.", "matters");
+  if (s.two && estate.married === null) noWill("You haven't said whether you're married to each other. Florida gives a husband or wife rights no will can take away.", "Say so on People.", "people");
   if (s.two && estate.married === false) noWill("These wills are written for a married couple, or for one person. For two people who aren't married, some of the words and rights are different.", LAWYER);
-  if (children.length > 0 && s.two && estate.plan.blended === null) noWill("You haven't said whether either of you has children from another relationship.", "Answer that on What matters.");
+  if (children.length > 0 && s.two && estate.plan.blended === null) noWill("You haven't said whether either of you has children from another relationship.", "Say so with your details.", "papers/blended");
   if (estate.plan.blended) noWill("One of you has children from another relationship. A will that leaves everything to each other lets whoever lives longer leave those children out.", LAWYER);
   const helped = estate.relatives.filter((r) => r.benefits && (heirs.some((h) => h.id === r.id) || backup.includes(r.id)));
   if (helped.length) noWill(`${and(helped.map((r) => called(r.id)))} ${helped.length > 1 ? "get" : "gets"} benefits that money left directly to them could end.`, `${LAWYER} Ask for a special needs trust.`);
-  if (homeShared && s.married && facts.survivorDeed === null) noWill("We need to know how you own your home. If you were married when you both went on the deed, or it says \"right of survivorship\" or \"tenants by the entirety\", it goes to whoever lives longer. If not, half of it may be stuck.", "Look at the deed, then tell us with your details.");
+  if (homeShared && s.married && facts.survivorDeed === null) noWill("We need to know how you own your home. If you were married when you both went on the deed, or it says \"right of survivorship\" or \"tenants by the entirety\", it goes to whoever lives longer. If not, half of it may be stuck.", "Look at the deed, then tell us with your details.", "papers/deed");
   if (homeShared && s.married && facts.survivorDeed === false) noWill("Your deed may not pass the home to whoever lives longer. Then a will can't always leave one half to the other.", `${LAWYER} A new deed may fix it.`);
   const leftOut = minors.filter((m) => !heirs.some((h) => h.id === m.id));
   if (heirs.length && leftOut.length) noWill(`${and(leftOut.map((m) => called(m.id)))} ${leftOut.length > 1 ? "are" : "is"} under 18 and left nothing.`, LAWYER);
   const ageless = children.filter((c) => ageOf(c) === null && !heirs.some((h) => h.id === c.id));
-  if (ageless.length && home) noWill(`We don't know how old ${and(ageless.map((c) => called(c.id)))} ${ageless.length > 1 ? "are" : "is"}, so we can't tell whether a will can leave your home.`, "Add their birth years on People.");
+  if (ageless.length && home) noWill(`We don't know how old ${and(ageless.map((c) => called(c.id)))} ${ageless.length > 1 ? "are" : "is"}, so we can't tell whether a will can leave your home.`, "Add their birth years on People.", "people");
   const adrift = estate.relatives.filter((g) => g.relation === "grandchild" && (g.parent === null || !relative(g.parent)) && !heirs.some((h) => h.id === g.id));
-  if (adrift.length && heirs.length) noWill(`We don't know who ${and(adrift.map((g) => their(g.id)))} parent is. If that parent has died, this may leave ${adrift.length > 1 ? "them" : called(adrift[0].id)} nothing.`, "Add the parent on People, or name the grandchild.");
-  for (const id of new Set(Object.values(estate.plan.roles))) if (id && tooYoung(id)) stops.push({ papers: `The jobs you gave ${called(id)}`, why: `${called(id)} is under 18 and can't do them.`, instead: "Choose someone else on Who does what." });
+  if (adrift.length && heirs.length) noWill(`We don't know who ${and(adrift.map((g) => their(g.id)))} parent is. If that parent has died, this may leave ${adrift.length > 1 ? "them" : called(adrift[0].id)} nothing.`, "Add the parent on People, or name the grandchild.", "people");
+  for (const id of new Set(Object.values(estate.plan.roles))) if (id && tooYoung(id)) stops.push({ papers: `The jobs you gave ${called(id)}`, why: `${called(id)} is under 18 and can't do them.`, instead: "Choose someone else on Who runs it.", at: "who" });
   if (home && !homeShared && minors.length) noWill(`Florida doesn't let a will leave the home you live in while you have a child under 18, and yours isn't owned by you both.`, LAWYER);
   if (home && !homeShared && s.married) noWill("Only one of you owns the home. Florida limits who it can be left to when you're married.", LAWYER);
   if (minors.length && home && !childrenEqually) noWill("If you both die while a child is under 18, Florida decides who gets the home, and it may not match who you've chosen.", LAWYER);
   if (s.total > estateTaxFree(year)) noWill("You have more than one person can leave free of federal estate tax.", LAWYER);
   const youngUnknown = heirs.filter((h) => !h.charity && h.age === null);
-  if (youngUnknown.length) noWill(`We don't know how old ${and(youngUnknown.map((h) => h.name))} ${youngUnknown.length > 1 ? "are" : "is"}, so we can't tell whether someone has to look after the money.`, "Add their birth years on People.");
+  if (youngUnknown.length) noWill(`We don't know how old ${and(youngUnknown.map((h) => h.name))} ${youngUnknown.length > 1 ? "are" : "is"}, so we can't tell whether someone has to look after the money.`, "Add their birth years on People.", "people");
 
   const drafts: Draft[] = [];
   const checks: Check[] = [];
@@ -177,7 +180,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
 
     if (people.length) {
       article("Money for young people");
-      const kept = need("Who looks after money for a child", keepers.length ? full(keepers[0]) : undefined);
+      const kept = (keepers.length ? full(keepers[0]) : nobody("Who looks after money for a child", "first"));
       say(`Except for personal items under 2.2, if something from my estate is due to a person who is under ${CUSTODY_UNDER} on the day it is handed over, my personal representative must hand it to a custodian for that person under the Florida Uniform Transfers to Minors Act, and not to the person or to a parent as such. It belongs to that person from the start, and is used for their benefit. The custodianship ends when they reach ${HANDED_OVER}, or at their death if sooner, when it goes to their estate. The transfer papers must say it lasts until ${HANDED_OVER}.`, S("710.106"), S("710.123(1)(a)"), S("710.102(12)"));
       for (const h of people.filter((x) => x.age !== null && x.age < CUSTODY_UNDER)) say(`For ${full(h.id)}, I name ${kept} as custodian for ${full(h.id)} under the Florida Uniform Transfers to Minors Act.${keepers.length > 1 ? ` If ${kept} can't, won't or isn't eligible to serve for any property, I name ${full(keepers[1])} for that property, as custodian for ${full(h.id)} under the Florida Uniform Transfers to Minors Act.` : ""}`, S("710.104"), S("710.111(1)(g)"));
       say(`For anyone else under ${CUSTODY_UNDER}, I name ${kept}${keepers.length > 1 ? `, or for any property ${kept} can't hold, ${full(keepers[1])}` : ""}, as custodian for that person under the Florida Uniform Transfers to Minors Act. If none can serve, my personal representative chooses another eligible adult.`, S("710.104"), S("710.106(3)"), S("710.111(1)(g)"));
@@ -187,12 +190,12 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
       article("Who raises my children");
       const g = chosen("guardian");
       const g2 = chosen("guardianNext");
-      say(`If a child of mine is under 18 and has no living parent able to care for them, I ask the court to appoint ${g ? full(g) : need("Who raises your children", undefined)} as guardian of the person of each of them${g2 ? `, or ${full(g2)} if the first can't or won't serve` : ""}. If a child needs a guardian of property, I ask for ${keepers.length ? full(keepers[0]) : need("Who looks after money for a child", undefined)}${keepers.length > 1 ? `, or ${full(keepers[1])} as alternate` : ""}.${s.two ? " I have also signed, or mean to sign, a separate declaration that says the same." : ""}`, S("744.312(3)(c)"), S("744.3046"));
+      say(`If a child of mine is under 18 and has no living parent able to care for them, I ask the court to appoint ${g ? full(g) : nobody("Who raises your children", "guardian")} as guardian of the person of each of them${g2 ? `, or ${full(g2)} if the first can't or won't serve` : ""}. If a child needs a guardian of property, I ask for ${keepers.length ? full(keepers[0]) : nobody("Who looks after money for a child", "first")}${keepers.length > 1 ? `, or ${full(keepers[1])} as alternate` : ""}.${s.two ? " I have also signed, or mean to sign, a separate declaration that says the same." : ""}`, S("744.312(3)(c)"), S("744.3046"));
     }
 
     article("Who carries this out");
-    say(`I appoint ${pr.length ? full(pr[0]) : need("Who settles your estate", undefined)} as my personal representative.${pr.slice(1).map((x, i) => ` If ${full(pr[i])} can't, won't or isn't qualified to serve, I appoint ${full(x)}.`).join("")}`, S("733.302"), S("733.303"), S("733.304"));
-    if (!chosen("first")) need("Who settles your estate", undefined);
+    say(`I appoint ${pr.length ? full(pr[0]) : nobody("Who settles your estate", "first")} as my personal representative.${pr.slice(1).map((x, i) => ` If ${full(pr[i])} can't, won't or isn't qualified to serve, I appoint ${full(x)}.`).join("")}`, S("733.302"), S("733.303"), S("733.304"));
+    if (!chosen("first")) nobody("Who settles your estate", "first");
     say("No personal representative has to post a bond.", S("733.402(1)"));
     say("My personal representative has every power Florida law gives, and these as well, without asking a court:", S("733.612"));
     item("a", "to sell, mortgage or lease any property I own, including land and buildings, publicly or privately, for cash or on credit;", S("733.613(2)"));
@@ -229,7 +232,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     );
     return {
       id: `will-${id}`,
-      name: `Will of ${called(id)}`,
+      name: `${called(id)}'s will`,
       whose: [id],
       blocks: [{ is: "heading", text: `Last Will of ${full(id)}` }, ...b],
       signing: [
@@ -265,14 +268,15 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     const ill = chosen("ill");
     const agents = [...(partner ? [partner] : []), ...(ill && ill !== COMPANY ? [ill] : [])];
     /** Who takes over the checking once the successor is the one being checked. */
-    const other = (["first", "next", "health", "guardian", "guardianNext"] as const).map(chosen).find((x) => x !== null && x !== COMPANY && !agents.includes(x)) ?? null;
+    const other = [facts.watch, ...(["first", "next", "health", "guardian", "guardianNext"] as const).map(chosen)].find((x) => x !== null && x !== COMPANY && !agents.includes(x) && !tooYoung(x)) ?? null;
     const b: Block[] = [];
     let n = 0;
     const say = (text: string, ...law: string[]) => { n++; b.push({ is: "item", mark: `${n}.`, text, law }); };
-    const lead = agents.length ? full(agents[0]) : need("Who looks after your money if you can't", undefined);
-    const successor = partner ? (agents[1] ? full(agents[1]) : need("Who looks after your money if your first choice can't", undefined)) : null;
-    const watch = successor ?? (other ? full(other) : need("Someone who can check on whoever handles your money", undefined));
-    const watchNext = successor ? (other ? full(other) : need("Someone who can check on whoever handles your money", undefined)) : null;
+    const lead = agents.length ? full(agents[0]) : nobody("Who looks after your money if you can't", "ill");
+    const checker = other ? full(other) : need("Who checks on whoever handles your money", undefined, { fact: "watch" });
+    const successor = partner ? (agents[1] ? full(agents[1]) : nobody("Who looks after your money if your first choice can't", "ill")) : null;
+    const watch = successor ?? checker;
+    const watchNext = successor ? checker : null;
     b.push(
       { is: "recording", prepared: `${full(id)}, ${address(id)}` },
       { is: "heading", text: `Durable Power of Attorney of ${full(id)}` },
@@ -281,7 +285,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
       { is: "heading", text: "Who acts for me" },
     );
     say(`I, ${full(id)}, of ${address(id)}, appoint ${lead}${agents.length ? `, of ${address(agents[0])},` : ""} as my agent.`, S("709.2105(1)"));
-    if (successor) say(`If ${lead} dies, resigns, becomes incapacitated, isn't qualified, declines to serve, is removed by a court, or loses authority for any other reason${spouse ? ", including under paragraph 4" : ""}, I appoint ${successor}, of ${agents[1] ? address(agents[1]) : blank("Address")}, as successor agent, with the same authority. Anyone may rely on the sworn statement of ${successor} that this has happened, unless they have notice it isn't true.`, S("709.2111(2)"), S("709.2109(1)(g)"), S("709.2119(2)"));
+    if (successor) say(`If ${lead} dies, resigns, becomes incapacitated, isn't qualified, declines to serve, is removed by a court, or loses authority for any other reason${spouse ? ", including under paragraph 4" : ""}, I appoint ${successor}, of ${agents[1] ? address(agents[1]) : blank("Their address")}, as successor agent, with the same authority. Anyone may rely on the sworn statement of ${successor} that this has happened, unless they have notice it isn't true.`, S("709.2111(2)"), S("709.2109(1)(g)"), S("709.2119(2)"));
     say("This durable power of attorney is not terminated by subsequent incapacity of the principal except as provided in chapter 709, Florida Statutes.", S("709.2104"));
     if (spouse) say("If either of us files for divorce, annulment or legal separation, my spouse's authority ends that day.", S("709.2109(2)(b)"));
     const RECEIVES = "Naming or changing who receives them at my death needs my initials beside Yes below. In a rollover or replacement, my agent must keep the same people, as far as the new account or policy allows.";
@@ -357,10 +361,10 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
 
   /* ---- health */
   const speakers = (id: string) => { const partner = s.two ? s.people.find((p) => p.id !== id)!.id : null; const h = chosen("health"); return [...(partner ? [partner] : []), ...(h ? [h] : [])]; };
-  const person = (id: string | undefined, missingName: string): [string, string][] => [
-    ["Name", id ? full(id) : need(missingName, undefined)],
-    ["Address", id ? address(id) : blank("Address")],
-    ["Phone", id ? phone(id) : blank("Phone")],
+  const person = (id: string | undefined, missingName: string, role: Role): [string, string][] => [
+    ["Name", id ? full(id) : nobody(missingName, role)],
+    ["Address", id ? address(id) : blank("Their address")],
+    ["Phone", id ? phone(id) : blank("Their phone")],
   ];
   const DIVORCE = "If either of us files for divorce, annulment or legal separation,";
   /** A filing ends one spouse's part in all of these on the same day. */
@@ -376,14 +380,14 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     const [first, second] = speakers(id);
     return {
       id: `health-${id}`,
-      name: `${called(id)}'s health care surrogate`,
+      name: `${called(id)}'s health care surrogate form`,
       whose: [id],
       blocks: [
         { is: "heading", text: "Designation of Health Care Surrogate" },
         { is: "text", text: `I, ${full(id)}, designate as my health care surrogate under s. 765.202, Florida Statutes:`, law: [S("765.203")] },
-        { is: "fields", rows: person(first, "Who speaks for your health") },
+        { is: "fields", rows: person(first, "Who speaks for your health", "health") },
         { is: "text", text: "If my health care surrogate is not willing, able, or reasonably available to perform his or her duties, I designate as my alternate health care surrogate:", law: [S("765.202(3)")] },
-        { is: "fields", rows: person(second, first ? "Who speaks for your health next" : "Who speaks for your health") },
+        { is: "fields", rows: person(second, first ? "Who speaks for your health if your first choice can't" : "Who speaks for your health", "health") },
         ...(s.married && first ? [{ is: "text", text: `If ${full(first)} or I file for divorce, annulment or legal separation, ${full(first)} stops being my surrogate that day and my alternate serves. This counts whether or not I initial any line below.`, law: [S("765.104(2)"), S("765.202(3)")] } satisfies Block] : []),
         { is: "heading", text: "Instructions for health care" },
         { is: "text", text: "I authorize my health care surrogate to:" },
@@ -431,7 +435,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
         { is: "text", text: "and if my primary physician and another consulting physician have determined that there is no reasonable medical probability of my recovery from such condition, I direct that life-prolonging procedures be withheld or withdrawn when the application of such procedures would serve only to prolong artificially the process of dying, and that I be permitted to die naturally with only the administration of medication or the performance of any medical procedure deemed necessary to provide me with comfort care or to alleviate pain." },
         { is: "text", text: "It is my intention that this declaration be honored by my family and physician as the final expression of my legal right to refuse medical or surgical treatment and to accept the consequences for such refusal." },
         { is: "text", text: "In the event that I have been determined to be unable to provide express and informed consent regarding the withholding, withdrawal, or continuation of life-prolonging procedures, I wish to designate, as my surrogate to carry out the provisions of this declaration:" },
-        { is: "fields", rows: person(first, "Who speaks for your health") },
+        { is: "fields", rows: person(first, "Who speaks for your health", "health") },
         { is: "text", text: "I understand the full import of this declaration, and I am emotionally and mentally competent to make this declaration." },
         { is: "text", text: `Additional Instructions (optional): ${second ? `If ${full(first)} is not willing, able, or reasonably available${s.married ? ", or if either of us files for divorce, annulment or legal separation" : ""}, I name ${full(second)}, ${address(second)}, ${phone(second)}, instead. ` : ""}This adds to my designation of health care surrogate and doesn't replace it.\n________________________________________________________________________________`, law: [S("765.104(1)(d)")] },
         { is: "together", blocks: [
@@ -452,7 +456,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
       { is: "heading", text: "Permission to share my health information" },
       { is: "fields", rows: [["Name", full(id)], ["Date of birth", born(id)]] },
       { is: "text", text: "Who may share it: every doctor, hospital, clinic, nursing home, pharmacy, laboratory, health plan, insurer and other health care provider that has my information.", law: [HIPAA] },
-      { is: "text", text: `Who may receive it: ${speakers(id).length ? and(speakers(id).map(full)) : need("Who speaks for your health", undefined)}. Each may act alone.` },
+      { is: "text", text: `Who may receive it: ${speakers(id).length ? and(speakers(id).map(full)) : nobody("Who speaks for your health", "health")}. Each may act alone.` },
       { is: "text", text: "What may be shared: all of my health information, past, present and future, spoken or written, including diagnoses, test results, treatment, medicines, bills and payment. The kinds listed below are shared only if my initials are beside Yes and not beside No." },
       { is: "choice", text: "Mental health records, including records of a mental health facility.", law: [S("394.4615(1)")] },
       { is: "choice", text: "Alcohol or drug (substance use disorder) treatment records.", law: [S("397.501(7)"), "42 CFR §2.31"] },
@@ -485,10 +489,10 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
         { is: "text", text: `${parents.length > 1 ? `We, ${and(parents.map(full))}, the parents` : `I, ${full(parents[0])}, the last living parent`} of the children named below, make this declaration under section 744.3046, Florida Statutes.`, law: [S("744.3046(1)")] },
         ...minors.map((m): Block => ({ is: "fields", rows: [["Child's full name, as on the birth certificate", full(m.id)], ["Date of birth", born(m.id)], ["Social Security number (write it on the original before you sign, or \"none\")", "______ - ____ - ________"]] })),
         { is: "text", text: `If the last of ${parents.length > 1 ? "us" : "the parents"} living dies or becomes incapacitated while a child named here is a minor, ${parents.length > 1 ? "we name" : "I name"} as preneed guardian of the person of each child:` },
-        { is: "fields", rows: person(g ?? undefined, "Who raises your children") },
+        { is: "fields", rows: person(g ?? undefined, "Who raises your children", "guardian") },
         { is: "text", text: "If that person refuses to serve, renounces the appointment, dies or becomes incapacitated, the alternate is:" },
-        { is: "fields", rows: person(g2 ?? undefined, "Who raises your children if the first can't") },
-        { is: "text", text: `This covers who cares for the children. Money left to them goes to any custodian named in a will. ${parents.length > 1 ? "We name" : "I name"} ${chosen("first") ? full(chosen("first")!) : need("Who looks after money for a child", undefined)} as preneed guardian of the property of each child${chosen("next") ? `, and ${full(chosen("next")!)} as alternate` : ""}.`, law: [S("744.3046(1)")] },
+        { is: "fields", rows: person(g2 ?? undefined, "Who raises your children if the first can't", "guardianNext") },
+        { is: "text", text: `This covers who cares for the children. Money left to them goes to any custodian named in a will. ${parents.length > 1 ? "We name" : "I name"} ${chosen("first") ? full(chosen("first")!) : nobody("Who looks after money for a child", "first")} as preneed guardian of the property of each child${chosen("next") ? `, and ${full(chosen("next")!)} as alternate` : ""}.`, law: [S("744.3046(1)")] },
         { is: "together", blocks: [
           ...parents.map((p): Block => ({ is: "sign", lines: signLine(p) })),
           { is: "text", text: `We were both present at the same time, and saw ${and(parents.map(full))} sign this Declaration of Preneed Guardian.`, law: [S("744.3046(2)")] },
@@ -506,6 +510,11 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
 
   /* ---- put together */
   const wills = !stops.length;
+  if (homeShared && s.married) ask({ fact: "deed", label: "How you own your home" }, facts.survivorDeed !== null);
+  if (s.two && children.length) ask({ fact: "blended", label: "Whether either of you has children from another relationship" }, estate.plan.blended !== null);
+  if (!s.two) ask({ fact: "single", label: "Whether you're married" }, facts.single !== null);
+  // Only an answer away from being written: what the wills need is asked for at the same time.
+  if (!wills && stops.every((x) => x.at?.startsWith("papers/"))) for (const { id } of s.people) willFor(id);
   for (const { id } of s.people) {
     if (wills) drafts.push(willFor(id), listFor(id));
     drafts.push(powerFor(id), surrogateFor(id), livingWillFor(id), releaseFor(id));
@@ -513,17 +522,22 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
   const parentsAre = s.two && estate.married === true && estate.plan.blended === false;
   if (minors.length) {
     if (parentsAre) drafts.push(guardianDraft());
+    else if (s.two && (estate.married === null || estate.plan.blended === null)) stops.push({ papers: "Who raises your children", why: "Both parents have to sign it, and you haven't said whether either of you has children from another relationship.", instead: "Say so with your details.", at: estate.married === null ? "people" : "papers/blended" });
     else stops.push({ papers: "Who raises your children", why: "Both parents have to sign it, and we can't tell from here who they are.", instead: LAWYER });
   }
 
   /* ---- what to look at */
-  const elsewhere = (id: string) => { const lives = of(id).state; if (!lives) { const label = `The state ${called(id)} lives in`; if (!missing.includes(label)) missing.push(label); } return lives !== "FL"; };
+  /** Outside Florida, or not known to be in it. */
+  const elsewhere = (id: string) => { address(id); return stateIn(of(id).address) !== "FL"; };
   const settles = [...new Set([chosen("first"), chosen("next")])].filter((x): x is string => x !== null && x !== COMPANY);
+  // Said once for everyone it is the same for, and after what a will can't reach.
+  const settling = new Map<string, string[]>();
   for (const id of wills ? settles : []) {
     const kin = relative(id)?.relation;
-    const one = s.two && (kin === "sibling" || kin === "other") ? ` ${called(id)} may count as a relative of one of you and not the other, so could serve for one will and not the other.` : "";
     if (kin === "child" || kin === "grandchild" || kin === "parent") continue;
-    checks.push({ about: `${called(id)}, to settle ${s.two ? "your estates" : "your estate"}`, says: `${elsewhere(id) ? "Florida lets someone who lives in another state do this only if they are family" : `${called(id)} can do this while living in Florida. After moving away, only if they are family`}: a parent, child, brother, sister, uncle, aunt, niece or nephew, someone in direct line from one of those or from your husband or wife, or the husband or wife of any of them.${one}`, law: [S("733.302"), S("733.304")] });
+    const one = s.two && (kin === "sibling" || kin === "other") ? " Someone who is a relative of one of you and not the other could serve for one will and not the other." : "";
+    const says = `${elsewhere(id) ? "Florida lets someone who lives in another state do this only if they are family" : "They can do this while living in Florida. After moving away, only if they are family"}: a parent, child, brother, sister, uncle, aunt, niece or nephew, someone in direct line from one of those or from your husband or wife, or the husband or wife of any of them.${one}`;
+    settling.set(says, [...(settling.get(says) ?? []), called(id)]);
   }
   for (const id of minors.length ? [...new Set([chosen("guardian"), chosen("guardianNext")])].filter((x): x is string => x !== null) : []) if (relative(id)?.relation === "other" && elsewhere(id)) checks.push({ about: `${called(id)}, to raise your children`, says: "Someone who lives outside Florida can be a guardian here only if they are the child's family.", law: [S("744.309(2)")] });
   const keptBy = heirs.some((h) => h.age !== null && h.age < CUSTODY_UNDER) && chosen("first") !== COMPANY ? chosen("first") : null;
@@ -545,13 +559,14 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     if (!childrenEqually) checks.push({ about: "A child born later", says: "They would get the share Florida law gives them, which cuts into what you've left to others. Sign new wills if you have or adopt a child.", law: [S("732.302")] });
     const byForm = s.things.filter((t) => t.route.by === "form" && t.value > 0);
     if (byForm.length) checks.push({ about: "Accounts and policies with their own forms", says: `${estimate(byItself)} in all, which the will doesn't touch: ${and(byForm.map((t: PlanThing) => t.called))}. Each goes to whoever its form names. Never write a child under 18 on a form without a custodian: "[adult], as custodian for [child] under the Florida Uniform Transfers to Minors Act". That custodian may have to hand over at 18.`, law: [S("710.104"), S("710.123(1)(b)")] });
+    for (const [says, names] of settling) checks.push({ about: `${and(names)}, to settle ${s.two ? "your estates" : "your estate"}`, says, law: [S("733.302"), S("733.304")] });
     if (s.elsewhere.length) checks.push({ about: "Property in another state", says: `${and(s.elsewhere.map((t) => t.called))}: the will covers it, but that state usually needs its own court case, and its own signing rules decide whether the power of attorney can be used to sell it.`, law: [S("709.2201(5)")] });
     if (s.things.some((t) => t.sort === "business")) checks.push({ about: "Your business", says: "The will passes on what you own of it. An operating or shareholder agreement may say something different, and that usually wins.", law: [] });
   }
   checks.push({ about: "Which special powers to give your agent", says: "Marked No, your agent can't make gifts, name new beneficiaries or create a trust. They can still spend, sell and withdraw, and that can leave less, or nothing, for the people you've chosen. Only choose someone you trust completely. If you may need Medicaid for nursing care one day, ask legal aid before marking these No.", law: [S("709.2202")] });
   if (estate.plan.design !== null && estate.plan.design !== "will") checks.push({ about: "Your trust", says: "Your plan is a living trust. These wills don't mention one: they leave things to people directly. Once the trust is drafted, wills that send everything to it replace these.", law: [] });
 
-  return { state: "FL", checked: FLORIDA_CHECKED, drafts, stops, missing, checks };
+  return { state: "FL", checked: FLORIDA_CHECKED, drafts, stops, asks, checks };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

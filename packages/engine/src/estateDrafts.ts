@@ -1,6 +1,7 @@
 import type { Estate } from "./estate.ts";
 import type { Household } from "./household.ts";
 import { draftFlorida } from "./estateDraftsFlorida.ts";
+import type { Role } from "./estatePlan.ts";
 
 /*
  * Drafts of the papers a household signs. The clauses are written once, by state, and filled in from what the household
@@ -17,9 +18,9 @@ export interface Particulars {
   born: string;
   address: string;
   phone: string;
-  /** Two letters; where someone named for a job lives can decide whether they may do it. */
-  state: string;
 }
+/** The state at the end of an address: "Tampa, FL 33600". Where someone lives can decide whether they may do a job. */
+export const stateIn = (address: string | undefined): string | null => /\b([A-Z]{2})\.?,?\s+\d{5}(-\d{4})?\s*$/.exec(address?.trim() ?? "")?.[1] ?? null;
 export interface DraftFacts {
   /** The county the household lives in. */
   county: string;
@@ -30,7 +31,22 @@ export interface DraftFacts {
   survivorDeed: boolean | null;
   /** One person alone: that they aren't married to anyone, separated included. Null: not said yet. */
   single: boolean | null;
+  /** The bank or trust company, where they chose one over a person. */
+  company: string;
+  /** Who else sees what whoever handles their money does with it: a relative's id. */
+  watch: string | null;
   of: Record<string, Partial<Particulars>>;
+}
+export const emptyDraftFacts = (): DraftFacts => ({ county: "", survivorDeed: null, single: null, company: "", watch: null, of: {} });
+
+/** Something the papers need from them. `about` is who, for a fact about someone; `role` for a job nobody has been given. */
+export interface Ask {
+  fact: keyof Particulars | "county" | "deed" | "single" | "blended" | "company" | "watch" | "job";
+  about?: string;
+  role?: Role;
+  label: string;
+  /** Whether it has been answered. */
+  has: boolean;
 }
 
 export type Block =
@@ -65,6 +81,8 @@ export interface Stop {
   papers: string;
   why: string;
   instead: string;
+  /** Where in the app it can be put right; absent when it takes a lawyer. */
+  at?: string;
 }
 
 /** Something a reviewer, or the household, should look at. */
@@ -80,8 +98,8 @@ export interface Packet {
   checked: string;
   drafts: Draft[];
   stops: Stop[];
-  /** What is still blank, in words. */
-  missing: string[];
+  /** Everything the papers asked for, answered or not. */
+  asks: Ask[];
   checks: Check[];
 }
 
