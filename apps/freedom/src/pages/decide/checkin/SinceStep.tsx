@@ -1,33 +1,22 @@
 import { useMemo } from "react";
-import { advisorView, setActionDone, standingActions } from "../../../decisions";
+import { advisorView, isNow, stepsOf } from "../../../decisions";
 import { isBlankPlan } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
 import { dateLong } from "@kumiren/engine/format";
+import { StepLinks } from "../StepsPage";
 import { LawNote } from "../../../components/LawNote";
 import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
 
 /** Open to-dos from recorded decisions, and decisions worth another look. */
-export function DecisionsSince({ plan, update, today }: Pick<Ctx, "plan" | "update" | "today">) {
+export function DecisionsSince({ plan, today }: Pick<Ctx, "plan" | "today">) {
   const revisit = useMemo(() => advisorView(plan, null, null, today).items.filter((i) => i.status.record && i.status.revisit.length), [plan, today]);
-  const open = standingActions(plan).filter((t) => !t.action.done);
+  const open = stepsOf(plan, today).filter(isNow);
   if (!open.length && !revisit.length) return null;
   return (
     <section className="ci-group" aria-label="Your decisions">
       <h3 className="ci-group__title">From your decisions</h3>
       {open.length > 0 && (
-        <ul className="ci-todos">
-          {open.map(({ action: a }) => (
-            <li key={a.id}>
-              <label>
-                <input type="checkbox" checked={false} onChange={() => update((p) => setActionDone(p, a.id, true, today))} />
-                <span>
-                  {a.text}
-                  {a.due && <small> · by {dateLong(new Date(`${a.due}T12:00:00`))}</small>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <StepLinks steps={open} plan={plan} today={today} />
       )}
       {revisit.length > 0 && (
         <>
@@ -48,7 +37,7 @@ export function DecisionsSince({ plan, update, today }: Pick<Ctx, "plan" | "upda
   );
 }
 
-export function SinceStep({ plan, result, last, today, update }: Ctx) {
+export function SinceStep({ plan, result, last, today }: Ctx) {
   const now = figsOf(result);
   const names = plan.people.map((p, i) => nameOf(p, i));
   const blank = isBlankPlan(plan);
@@ -85,7 +74,7 @@ export function SinceStep({ plan, result, last, today, update }: Ctx) {
 
       <LawNote plan={plan} today={today} quiet />
 
-      <DecisionsSince plan={plan} update={update} today={today} />
+      <DecisionsSince plan={plan} today={today} />
 
       <section aria-label="Then and now">
         <h3 className="ci-sub">{last ? "Then and now" : "Where you stand"}</h3>

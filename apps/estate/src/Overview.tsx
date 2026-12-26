@@ -1,8 +1,8 @@
-import { receiptsOf, whoGetsWhat } from "@kumiren/engine/estate";
-import { DESIGN, heirWords } from "@kumiren/engine/estateAdvice";
+import { toSettle } from "@kumiren/engine/estate";
+import { DESIGN } from "@kumiren/engine/estateAdvice";
 import { LAST } from "@kumiren/engine/estateAfter";
 import { dayOf, isLate, isSigned, stepsFor } from "@kumiren/engine/estateSteps";
-import { dateShort, estimate, plural } from "@kumiren/engine/format";
+import { dateShort, plural } from "@kumiren/engine/format";
 import { NextStep } from "@kumiren/ui/NextStep";
 import { Scene } from "@kumiren/ui/Scene";
 import { listed, namer } from "./model";
@@ -43,7 +43,7 @@ function nextOf(props: PlanProps, went: (id: PageId) => boolean): Next | null {
   const step = steps.find((x) => isLate(x, today)) ?? steps.find((x) => x.state === "open" || x.state === "check") ?? steps.find((x) => x.state === "asked");
   if (!step) return null;
   const title = step.state === "asked" ? `Check on it: ${step.text.charAt(0).toLowerCase()}${step.text.slice(1)}` : step.text;
-  return { kicker: `Make it real: ${steps.filter((x) => x.state === "done").length} of ${steps.length} done`, title, says: step.state === "asked" ? `Sent ${dateShort(new Date(`${step.asked}T12:00`))}. It's done when you have this: ${step.proof.charAt(0).toLowerCase()}${step.proof.slice(1)}` : `${isLate(step, today) ? `This was due ${dateShort(new Date(`${step.by}T12:00`))}. ` : ""}${step.note ?? step.why}`, href: `#/real/todo/${step.id}`, cta: "See how" };
+  return { kicker: "Make it real", title, says: step.state === "asked" ? `Sent ${dateShort(new Date(`${step.asked}T12:00`))}. It's done when you have this: ${step.proof.charAt(0).toLowerCase()}${step.proof.slice(1)}` : `${isLate(step, today) ? `This was due ${dateShort(new Date(`${step.by}T12:00`))}. ` : ""}${step.note ?? step.why}`, href: `#/real/todo/${step.id}`, cta: "See how" };
 }
 
 /** Where they stand, the one next step, and what would happen as things are: all of it worked out on other pages. */
@@ -71,19 +71,32 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
       ? [over ? "Settling the estate" : `We're sorry about ${name(died[0].id)}`, "Almost nothing has to be done today, and it's fine to ask for help with any of it."]
       : plan.design === null
         ? ["You don't have a plan yet", blocked ? "Answer a few questions and we'll suggest one." : "Our advice is ready for you to read."]
-        : [!trust && !s.two ? "A will" : DESIGN[design].name, signed ? (filling ? `Signed, but ${filled === 0 ? (trust ? "nothing is confirmed in the trust yet" : "no form is confirmed yet") : `only ${filled} of ${moves.length} things are confirmed in place`}.` : "Signed, and in place.") : "This new plan isn't signed yet, so none of it is in place."];
-  const to = plan.design === null || over || died.length ? null : `${filling ? "Once that's done: " : ""}${s.two ? `${filling ? "first" : "First"} you look after each other. After you both, ` : filling ? "after you, " : "After you, "}what's left goes to ${heirWords(s)}${design === "long" ? ", in trusts that go on protecting it" : design === "stage" ? ", handed over at the ages you choose" : ", with no conditions"}.`;
+        : !signed
+          ? ["Not signed yet", "None of it is in place until you sign it."]
+          : filling
+            ? ["Signed, not in place yet", filled === 0 ? (trust ? "Nothing is confirmed in the trust yet." : "No form is confirmed yet.") : `Only ${filled} of ${moves.length} things are confirmed in place.`]
+            : ["Signed, and in place", "Look again after anything big changes."];
+  const kind = plan.design === null ? "Your estate plan" : !trust && !s.two ? "A will" : DESIGN[design].name;
 
-  const cases = people.length > 1 ? [...people.map((p) => ({ at: p.id, who: `If ${name(p.id)} died`, dead: [p.id] })), { at: "both", who: "If you both died", dead: people.map((p) => p.id) }] : [{ at: people[0]?.id ?? "", who: "If you died", dead: people.map((p) => p.id) }];
-  const goes = (dead: string[]) => {
-    const all = receiptsOf(whoGetsWhat(things, doc.estate, new Set(dead), year));
-    const sum = (id: string) => all.find((r) => r.to === id)?.total ?? 0;
-    const chosen = all.filter((r) => r.to !== "state" && r.to !== "unsaid");
-    const parts = [...chosen.slice(0, 2).map((r) => `${estimate(r.total)} to ${name(r.to)}`), ...(chosen.length > 2 ? [`${estimate(chosen.slice(2).reduce((a, r) => a + r.total, 0))} to ${chosen.length - 2} ${plural(chosen.length - 2, "other", "others")}`] : [])];
-    return [parts.length ? `${listed(parts)}.` : "", sum("state") > 0 ? `State law decides ${estimate(sum("state"))}.` : "", sum("unsaid") > 0 ? `We don't know yet who gets ${estimate(sum("unsaid"))}.` : ""].filter(Boolean).join(" ") || "Nothing would change hands.";
-  };
-
-  const unsaid = whoGetsWhat(things, doc.estate, new Set(people.map((p) => p.id)), year).some((g) => g.to === "unsaid");
+  const groups = plan.design === null || blocked ? [] : stepsFor(s, doc.household, doc.estate, design, today);
+  const all = groups.flatMap((g) => g.steps);
+  const day = dayOf(today);
+  const parts = PARTS.filter((p) => p.id !== "papers" || view.papers !== null);
+  const pages: PageId[] = ["matters", "advice", ...parts.map((p) => p.id)];
+  const toRead = signed ? [] : pages.filter((id) => !went(id));
+  /** Each stage of the plan, how far along it is, and what is left in it. */
+  const stages = plan.design === null ? [] : [
+    { title: "Decide", done: pages.length - toRead.length, of: pages.length, left: toRead.map((id) => nameOf(id, trust)), href: `#/${toRead[0] ?? "plan"}` },
+    ...groups.map((g) => { const left = g.steps.filter((x) => x.state !== "done"); return { title: g.title, done: g.steps.length - left.length, of: g.steps.length, left: left.map((x) => x.text), href: `#/real/todo${left[0] ? `/${left[0].id}` : ""}` }; }),
+  ];
+  const sum = (of: (g: (typeof stages)[number]) => number) => stages.reduce((n, g) => n + of(g), 0);
+  const settle = plan.design === null ? 0 : toSettle(things, doc.household, doc.estate, year).length;
+  /** What can't wait for its turn, each by name. */
+  const watch = [
+    ...all.filter((x) => isLate(x, day) && x.state === "open").map((x) => ({ x, tag: "Late" })),
+    ...all.filter((x) => x.state === "check").map((x) => ({ x, tag: "Look again" })),
+    ...all.filter((x) => isLate(x, day) && x.state === "asked").map((x) => ({ x, tag: "No answer yet" })),
+  ];
 
   return (
     <div className="stack">
@@ -91,12 +104,16 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
       <div className="es-home">
         <section className="sky es-home__plan" aria-labelledby="es-home-plan">
           <Scene />
-          {!over && died.length === 0 && <p className="sky__kind">Your estate plan{s.two ? `, ${listed(s.people.map((p) => p.name))}` : ""}</p>}
+          {!over && died.length === 0 && <p className="sky__kind">{kind}{s.two ? `, for ${listed(s.people.map((p) => p.name))}` : ""}</p>}
           <h2 className="sky__title" id="es-home-plan">
             {title}
           </h2>
           <p className="es-home__says">{says}</p>
-          {to && <p>{to}</p>}
+          {stages.length > 0 && !over && died.length === 0 && (
+            <p>
+              {sum((g) => g.done)} of {sum((g) => g.of)} done, from deciding to finishing up.
+            </p>
+          )}
         </section>
         <section className="sec es-home__next" aria-labelledby="es-home-next">
           <h2 className="sec__title" id="es-home-next">
@@ -105,36 +122,45 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
           {next ? <NextStep {...next} /> : <p>Nothing needs you now. Look again after a birth, a death, a marriage, a divorce, a move or a new account.</p>}
         </section>
       </div>
-      {!over && died.length === 0 && (
-        <section className="sec" aria-labelledby="es-home-today">
-          <h2 className="sec__title" id="es-home-today">
-            As things are today
+      {stages.length > 0 && !over && died.length === 0 && (
+        <section className="sec" aria-labelledby="es-home-stands">
+          <h2 className="sec__title" id="es-home-stands">
+            Where your plan stands
           </h2>
-          {things.length === 0 ? (
-            <p>
-              List what you own to see who would get it.{" "}
-              <a className="link" href="#/things">
-                Add what you own
-              </a>
-            </p>
-          ) : (
-            <>
-              <dl className="es-home__cases">
-                {cases.map((c) => (
-                  <div key={c.at}>
-                    <dt>{c.who}</dt>
-                    <dd>{goes(c.dead)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p>
-                {unsaid && "You haven't told us everything that's signed today. "}
-                <a className="link" href="#/what-if">
-                  See the details
-                </a>
-              </p>
-            </>
+          {watch.length > 0 && (
+            <ul className="es-watch">
+              {watch.map(({ x, tag }) => (
+                <li key={x.id}>
+                  <span className="tag tag--now">{tag}</span>{" "}
+                  <a className="link" href={`#/real/todo/${x.id}`}>
+                    {x.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
+          <ul className="es-stages">
+            {stages.map((g) => (
+              <li key={g.title}>
+                <a href={g.href}>
+                  <b>{g.title}</b>
+                  <span className="es-stages__bar" aria-hidden>
+                    <i style={{ width: `${(g.done / Math.max(1, g.of)) * 100}%` }} />
+                  </span>
+                  <span className="es-stages__count">
+                    {g.done === g.of ? "Done" : `${g.done} of ${g.of} done`}
+                    {g.left.length > 0 && <small>Next: <span className="link">{g.left[0]}</span>{g.left.length > 1 ? `, and ${g.left.length - 1} more` : ""}</small>}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="es-note">
+            {settle > 0 ? `If something happened today, ${settle} ${plural(settle, "thing", "things")} would still need settling.` : "If something happened today, everything has someone to go to."}{" "}
+            <a className="link" href="#/what-if">
+              See As signed today
+            </a>
+          </p>
         </section>
       )}
     </div>

@@ -3,9 +3,9 @@ import { inSentence } from "../../decide/inSentence";
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { firstSentence, type AgendaItem } from "../../decide/agenda";
 import { asksOf, describeChanges, othersStop } from "../../changes";
-import { blindSpots, confidenceOf, coreFunded, isUndoable, listNames, meetsBars, metricsOf, needsCell, recordDecision, setActionDone, undoDecision, type Cell, type Option, type Recorded } from "../../decisions";
+import { StepLinks } from "./StepsPage";
+import { blindSpots, confidenceOf, coreFunded, isUndoable, listNames, meetsBars, metricsOf, needsCell, recordDecision, stepsOf, undoDecision, type Cell, type Option, type Recorded } from "../../decisions";
 import { leaveClause } from "../../decisions/answer";
-import { isoDay } from "../../figures";
 import { ADVISORS } from "../../guidance";
 import { VERDICT_LABEL } from "../../decide/review";
 import { chancePercent, duration, estimate, fundedPercent, money, monthLabel, percent, plural, savingNeeded } from "@kumiren/engine/format";
@@ -421,7 +421,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const unanswered = asksSaving !== null && !!pickedOption && pickedOption.id === asked?.id ? `First say if you can save ${estimate(asksSaving)} a month.` : null;
   const { groups, hidden } = layoutOptions({ pool: showAll ? evaluated : evaluated.filter((e) => visible.includes(e)), advice, objective: plan.objective, picked, expanded: showMore, beside });
 
-  const todos = record ? record.actions : [];
+  const todos = record ? stepsOf(plan, today).filter((x) => x.record.id === record.id) : [];
   const didApply = record ? (record as Recorded).applied : undefined;
   const undoRecord = () => {
     if (!record) return;
@@ -439,7 +439,6 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const dateOf = (option: Plan) => (dated ? { plan, option } : undefined);
   const unasked = forPro ? item.questions.filter((_, i) => !checked[`${item.id}:${i}`]).length : 0;
   const pro = ADVISORS[item.asked ?? d.advisor].title.toLowerCase();
-  const day = isoDay(today);
   const waiting = status.waitingOn.length + status.checks.length > 0;
   const tryable = pickedOption?.apply && !pickedOption.current ? pickedOption.apply : null;
   const who = d.advisor === "you" ? `For ${youAll(plan.people)}` : `${ADVISORS[d.advisor].title}'s view`;
@@ -540,20 +539,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
               ))}
             </ul>
           )}
-          {todos.length > 0 && (
-            <ul className="dc-todos">
-              {todos.map((a) => (
-                <li key={a.id} className={a.done ? "is-done" : a.due && a.due < day ? "is-late" : undefined}>
-                  <input type="checkbox" checked={!!a.done} aria-label={a.text} onChange={(e) => update((p) => setActionDone(p, a.id, e.target.checked, today))} />
-                  <AdvisorChip who={a.who} />
-                  <span className="dc-todos__text">
-                    <b>{a.text}</b>
-                    <small>{a.done ? `Done ${dateText(a.done)}` : a.due ? `By ${dateText(a.due)}` : "No deadline"}</small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {todos.length > 0 && <StepLinks steps={todos} plan={plan} today={today} />}
           {!open && (
             <>
               <span className="gd-record__acts">

@@ -259,54 +259,6 @@
   font-weight: 600;
 }
 
-/* To-dos from what was decided: ticked off in place, each opens its decision. */
-.ov-todos {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ov-todos li {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.ov-todos input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--green);
-}
-
-.ov-todos__text {
-  display: grid;
-  gap: 1px;
-  min-height: 44px;
-  align-content: center;
-  color: var(--ink);
-  text-decoration: none;
-  line-height: var(--lh-snug);
-}
-
-.ov-todos__text b {
-  font-size: var(--text-base);
-  font-weight: 600;
-}
-
-.ov-todos__text small {
-  color: var(--grey);
-  font-size: var(--text-note);
-}
-
-.ov-todos li.is-late small {
-  color: var(--ink);
-}
-
 /* ---- Next steps */
 /* The whole row opens the item: one large target, text left-aligned like any list. */
 @media (max-width: 1180px) {

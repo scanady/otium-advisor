@@ -675,8 +675,12 @@ export interface ActionItem {
   who: Advisor;
   /** ISO date it should be done by; null when there's no deadline. */
   due: string | null;
-  /** ISO date it was done; null while open. */
+  /** ISO date it was done; null while open. For one that comes round every year, the last time. */
   done: string | null;
+  /** ISO date it was sent in or asked for, while it waits on someone else. */
+  asked?: string | null;
+  /** Which of them does it; absent while it is only suggested. */
+  by?: PersonIndex | "both";
 }
 
 export interface DecisionRecord {
@@ -1292,7 +1296,7 @@ function cleanDecision(r: Raw): DecisionRecord {
     basis: text(r.basis),
     actions: uniqueIds(
       rawList(r.actions, `${w}: actions`).map(
-        (a): ActionItem => ({ ...a, id: text(a.id), text: text(a.text), who: pick(w, a, "who", ["you", "planner", "tax", "estate", "insurance"], "you"), due: typeof a.due === "string" ? a.due : null, done: typeof a.done === "string" ? a.done : null }),
+        ({ by, asked, ...a }): ActionItem => ({ ...a, ...((by === 0 || by === 1 || by === "both") && { by }), ...(typeof asked === "string" && { asked }), id: text(a.id), text: text(a.text), who: pick(w, a, "who", ["you", "planner", "tax", "estate", "insurance"], "you"), due: typeof a.due === "string" ? a.due : null, done: typeof a.done === "string" ? a.done : null }),
       ),
       (a) => `${w}: action "${a.text}"`,
     ),

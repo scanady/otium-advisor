@@ -2,7 +2,7 @@ import { confirmed, dated, dayOf, isLate, stepsFor, type Step } from "@kumiren/e
 import { dateShort } from "@kumiren/engine/format";
 import { Field } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
-import { ChevronDown } from "lucide-react";
+import { StepHow, StepRow } from "@kumiren/ui/Step";
 import { useEffect, useRef, useState } from "react";
 import { named, PAGES } from "./pages";
 import { Warn } from "./parts";
@@ -25,20 +25,6 @@ function Standing({ step, today }: { step: Step; today: string }) {
   return null;
 }
 
-/** What to do, in order, and what shows it is done. */
-const How = ({ step }: { step: Step }) => (
-  <>
-    <ol className="es-step__how">
-      {step.how.map((x) => (
-        <li key={x}>{x}</li>
-      ))}
-    </ol>
-    <p className="es-step__proof">
-      <b>Done when:</b> {step.proof}
-    </p>
-  </>
-);
-
 function Body({ step, props, today, next }: { step: Step; props: PlanProps; today: string; next: () => void }) {
   const { view, doc, update } = props;
   const { s, design, trust } = view;
@@ -48,16 +34,16 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
   /** It has to be sent before anything can come back: that is the button to press now. */
   const first = step.sent !== undefined && step.state === "open";
   return (
-    <div className="item__body es-step">
+    <>
       {step.note && step.state === "check" && (
         <p>
           <Warn>{step.note}</Warn>
         </p>
       )}
-      <p className="es-step__why">{step.why}</p>
-      <How step={step} />
+      <p className="step__proof">{step.why}</p>
+      <StepHow {...step} />
       {step.state !== "done" && (
-        <div className="es-facts">
+        <div className="step__fields">
           {people.length > 1 && (
             <Field label="Who does it">
               <select value={step.who} onChange={(e) => setStep(update, step.id, { who: e.target.value })}>
@@ -79,7 +65,7 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
         <p className="es-note">{step.note}, you can finish this one.</p>
       ) : step.state === "done" ? (
         step.seen !== null && !step.record ? (
-          <div className="es-foot-row">
+          <div className="step__acts">
             <button type="button" className="btn btn--quiet btn--sm" onClick={() => setStep(update, step.id, { seen: undefined })}>
               Open it again
             </button>
@@ -94,7 +80,7 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
           )
         )
       ) : (
-        <div className="es-foot-row">
+        <div className="step__acts">
           {step.there || unread ? (
             <a className="btn" href={unread ? step.facts : step.at}>
               {unread ? "Say what the form names" : opens(step.at!, trust)}
@@ -130,7 +116,7 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -165,27 +151,10 @@ export function Steps(props: PlanProps & { open: string | null }) {
               const isOpen = at === x.id;
               const when = x.state === "done" ? (x.seen ? day(x.seen) : "") : x.state === "wait" ? x.note! : x.state === "asked" ? `Sent ${day(x.asked!)}` : x.by ? `By ${day(x.by)}` : `Suggested: by ${day(x.suggested)}`;
               return (
-                <div key={x.id} data-step={x.id}>
-                  <button type="button" className="item__head" aria-expanded={isOpen} onClick={() => setAt(isOpen ? null : x.id)}>
-                    <span className="item__name">
-                      <b>
-                        {x.text} <Standing step={x} today={today} />
-                      </b>
-                    </span>
-                    <span className="item__value es-step__when">
-                      {x.state !== "done" && who(x) && <span>{who(x)}</span>}
-                      {when && <small>{when}</small>}
-                    </span>
-                    <ChevronDown size={18} aria-hidden />
-                  </button>
-                  {isOpen && <Body step={x} props={props} today={today} next={() => goOn(x.id)} />}
-                  {!isOpen && x.state !== "done" && (
-                    <div className="es-step es-step--print">
-                      <How step={x} />
-                    </div>
-                  )}
-                </div>
-              );
+      <StepRow key={x.id} id={x.id} text={x.text} tag={<Standing step={x} today={today} />} who={x.state === "done" ? undefined : who(x)} when={when} open={isOpen} onToggle={() => setAt(isOpen ? null : x.id)} paper={x.state !== "done" && <StepHow {...x} />}>
+        <Body step={x} props={props} today={today} next={() => goOn(x.id)} />
+      </StepRow>
+    );
   };
   return (
     <section className="sec" aria-label="What to do" ref={list}>

@@ -1,10 +1,9 @@
 import { Fragment, useMemo } from "react";
 import { Scene } from "@kumiren/ui/Scene";
 import { firstSentence } from "../decide/agenda";
-import { setActionDone, standingActions } from "../decisions";
+import { isNow, stepsOf } from "../decisions";
+import { StepLinks } from "./decide/StepsPage";
 import { realityLine } from "../decisions/helpers";
-import { isoDay } from "../figures";
-import { dateText } from "./decide/shared";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
 import { Fold } from "@kumiren/ui/Fold";
 import { usePhone } from "../components/PhoneFold";
@@ -13,7 +12,7 @@ import { NextStep, NextStepWait } from "@kumiren/ui/NextStep";
 import { AssetWarnings } from "../components/AssetsEditor";
 import { Slider } from "../components/fields";
 import { ageAt, firstRetiree, monthAtAge, retireMonth, type Result } from "@kumiren/engine";
-import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded } from "@kumiren/engine/format";
+import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabel, monthLabelLong, savingNeeded, plural } from "@kumiren/engine/format";
 import { initial, nameOf, youAll } from "@kumiren/engine/people";
 import { assumptionsName, changeSegments, DEFINITIONS, marketsLine, onPlanSegments, planHasRoomToSpare } from "../narrative";
 import { confirmedSaving, confirmSaving, hasPricedGoal, isBlankPlan, unconfirmedSaving, type Plan } from "@kumiren/engine/plan";
@@ -301,8 +300,9 @@ function Steps({
   const steps = agenda.checkin;
   const done = steps.filter((i) => i.state === "done").length;
   const lead = agenda.first;
-  const day = isoDay(today);
-  const todos = standingActions(plan).filter((t) => !t.action.done);
+  const carrying = stepsOf(plan, today);
+  const todos = carrying.filter(isNow);
+  const counting = carrying.filter((t) => t.counted).length;
   const inCheckin = !!lead?.checkin;
   /** Goals against pay: the plainest reason the date doesn't work yet, so it is the one given. */
   const reality = lead?.id === "freedom-date" ? realityLine(plan) : null;
@@ -338,7 +338,7 @@ function Steps({
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}
-      {ready && unconfirmedSaving(plan) >= 1 && (
+      {ready && unconfirmedSaving(plan) >= 1 && !todos.some((t) => /saving to /.test(t.text)) && (
         <p className="note ov-saving" role="status">
           The plan assumes {money(plan.savings.monthlyContribution)} a month saved; {money(confirmedSaving(plan))} is what you've confirmed. Check the next statement, then confirm it or say what you save now on Money.{" "}
           <button type="button" className="btn btn--line btn--sm" onClick={() => update(confirmSaving, { undo: "Saving confirmed" })}>
@@ -350,21 +350,13 @@ function Steps({
       {todos.length > 0 && (
         <>
           <h3 className="ov-steps__h">To do</h3>
-          <ul className="ov-todos">
-            {todos.map(({ action: a, record }) => (
-              <li key={a.id} className={a.due && a.due < day ? "is-late" : undefined}>
-                <input type="checkbox" checked={false} aria-label={`Done: ${a.text}`} onChange={() => update((p) => setActionDone(p, a.id, true, today), { undo: `Done: ${a.text}` })} />
-                <AdvisorAvatar who={a.who} size={30} />
-                <a className="ov-todos__text" href={hrefTo("decide", decideAt.item(record.key))}>
-                  <b>{a.text}</b>
-                  <small>{a.due ? `${a.due < day ? "Was due" : "By"} ${dateText(a.due)}` : "No deadline"}</small>
-                </a>
-              </li>
-            ))}
-          </ul>
+          {counting > 0 && <p className="note">Your plan already counts on {counting} {plural(counting, "step that isn't", "steps that aren't")} done.</p>}
+          <StepLinks steps={todos.slice(0, 2)} plan={plan} today={today} />
+          <a className="link" href={hrefTo("decide", decideAt.todo)}>
+            See all {carrying.filter((t) => t.state !== "done").length} left
+          </a>
         </>
       )}
-
     </section>
   );
 }

@@ -221,7 +221,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
 
   const groups: { title: string; note?: string; days: number; steps: Draft[] }[] = [
     {
-      title: "This week", days: 7,
+      title: "Before you sign", days: 7,
       steps: [
         // Once the plan is signed, each of them gets a new form instead.
         ...(forms.length && !signed ? [{ id: "forms", there: true as const, at: `#/things/${forms[0]}`, text: forms.length === 1 ? `Look up who ${label(forms[0])} names` : `Look up who ${forms.length} accounts and policies name`, why: `The form decides, whatever a will says. ${forms.length === 1 ? "" : `${and(forms.slice(0, 3).map(label))}${forms.length > 3 ? ` and ${forms.length - 3} more` : ""}.`}`.trim(), how: ["Sign in to each one, or call, and ask who is named: first, and second.", "Enter each on What you own just as it reads, even if it's wrong. This is done when all of them are in."], proof: "Each is entered from its own page or letter, not from memory.", did: "" }] : []),
@@ -243,7 +243,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
     },
     { title: trust ? "Fill the trust" : "Bring the forms up to date", note: trust ? "The step people most often miss. Until it's done, the trust controls nothing." : undefined, days: 90, steps: moving(trust ? s.things.filter((t) => t.sort !== "lump" && t.value > 0) : s.things.filter((t) => t.route.by === "form")) },
     {
-      title: "Then", days: 120,
+      title: "Finish up", days: 120,
       steps: [
         ...(trust ? s.planned.flatMap((t): Draft[] => { const { todo } = placeOf(t, s, estate); const id = `move-${t.key}`; return todo ? [{ id, done: said(id), text: todo.text ?? t.label, why: todo.why, how: ["Ask the attorney, and the lender if there is one, before you make an offer.", "Write down whose names go on the deed."], proof: "You have their answer, and the contract uses those names.", did: s.two ? "We've asked, and we know" : "I've asked, and I know" }] : []; }) : []),
         { id: "tell", done: STARTING.every((k) => (estate.plan.start[k]?.what ?? "").trim() !== ""), there: true, at: "#/details", text: "Say who to call and where things are", why: "Whoever takes over needs to find them without you.", how: ["Fill in the first three on Important details, then print it with the guide.", "Tell the person you'd call first where it's kept."], proof: "Who to call, the attorney and the originals are all filled in.", did: "" },

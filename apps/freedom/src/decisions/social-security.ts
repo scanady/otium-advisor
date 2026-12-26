@@ -52,7 +52,8 @@ function decide(ctx: DecisionContext): Decision[] {
           (ss.some((s) => monthAtAge(plan.people[s.person], c[s.id]) < t.freedom) ? ". Claimed before freedom, so the plan counts it from freedom: while you work, the earnings test holds most of it back." : ""),
         apply: (p) => ({ ...p, income: p.income.map((i) => (i.kind === "social-security" && c[i.id] !== undefined ? { ...i, claimAge: c[i.id] } : i)) }),
         current: id === currentId,
-        actions: id === currentId ? [] : [{ text: `Note the claiming plan: ${label}. Claim about three months before each date at ssa.gov`, who: "you", dueDays: null }],
+        // A step each: they fall due years apart.
+        actions: id === currentId ? [] : ss.filter((s) => !settled(s)).map((s) => ({ text: `Claim Social Security for ${nameOf(plan.people[s.person], s.person)} at ${ageLabel(c[s.id])}, applying about three months before at ssa.gov`, who: "you" as const, dueDays: null })),
       });
     }
     out.push({

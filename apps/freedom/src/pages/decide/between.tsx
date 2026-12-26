@@ -102,7 +102,7 @@ function socialSecurity(plan: Plan, today: Date): Between | null {
         </div>
       )),
     label: describe,
-    actions: (d) => [{ text: `Note the claiming plan: ${describe(d)}. Claim about three months before each date at ssa.gov`, who: "you", dueDays: null }],
+    actions: (d) => streams.map((s) => ({ text: `Claim Social Security for ${nameFor(s.person)} at ${ageLabel(d[s.id])}, applying about three months before at ssa.gov`, who: "you", dueDays: null })),
   };
 }
 

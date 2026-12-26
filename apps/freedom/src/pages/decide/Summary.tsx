@@ -2,7 +2,7 @@ import { ArrowRight, ChevronLeft, Printer, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { resolveItem, type Agenda } from "../../decide/agenda";
 import { buildSummary, isQuiet, nowIsEmpty } from "../../decide/summary";
-import { setActionDone, undoDecision } from "../../decisions";
+import { undoDecision } from "../../decisions";
 import { project, type Result } from "@kumiren/engine";
 import { OutcomeBar } from "../../components/answer";
 import { isoDay } from "../../figures";
@@ -14,6 +14,7 @@ import { nameOf } from "@kumiren/engine/people";
 import type { Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../types";
 import { AdvisorChip, dateText } from "./shared";
+import { StepLinks } from "./StepsPage";
 import { dropStoredDrafts } from "./itemDraft";
 
 interface Props {
@@ -181,18 +182,7 @@ export function Summary({ plan, result, agenda, parking, progress, update, today
           <h3 id="gd-sum-todo" className="gd-h">
             To do next
           </h3>
-          <ul className="dc-todos">
-            {todos.map(({ action: a }) => (
-              <li key={a.id} className={a.done ? "is-done" : a.due && a.due < day ? "is-late" : undefined}>
-                <input type="checkbox" checked={!!a.done} aria-label={a.text} onChange={(e) => update((p) => setActionDone(p, a.id, e.target.checked, today))} />
-                <AdvisorChip who={a.who} />
-                <span className="dc-todos__text">
-                  <b>{a.text}</b>
-                  <small>{a.done ? `Done ${dateText(a.done)}` : a.due ? `By ${dateText(a.due)}${a.due < day ? ", overdue" : ""}` : "No date"}</small>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <StepLinks steps={todos} plan={plan} today={today} />
         </section>
       )}
 
