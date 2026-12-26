@@ -52,3 +52,5 @@ Two fresh reviewers saw only pictures and the rules. Both said reject. The secon
 ![Long names](2026-12-26-your-papers/long-names.webp)
 
 ## Seen first
+Shown: 2026-12-26
+They said: "Looks good. Merge it and update my copy."
