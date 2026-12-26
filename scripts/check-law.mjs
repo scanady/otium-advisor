@@ -7,8 +7,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FACTS } from "../packages/engine/src/rules/facts.ts";
-import { PLACING } from "../packages/engine/src/rules/placing.ts";
 import { florida } from "../packages/engine/src/rules/sources.ts";
+import { everything, TOPICS } from "./estate-advice.mjs";
 
 const root = join(import.meta.dirname, "..");
 export const LAW = join(root, "packages/engine/law");
@@ -57,7 +57,7 @@ export function watched() {
   return out;
 }
 /** The advice that rests on a fact. */
-const adviceOn = (says) => PLACING.filter((r) => r.rests.some((id) => FACTS[id].says === says)).map((r) => r.says);
+const adviceOn = (says) => Object.entries(everything()).flatMap(([topic, all]) => all.filter((r) => r.rests.some((id) => FACTS[id].says === says)).map((r) => `${TOPICS[topic]}: ${r.says}`));
 
 async function main() {
   const save = process.argv.includes("--save");
@@ -83,7 +83,7 @@ async function main() {
 
   const say = (line = "") => console.log(line);
   const today = Date.now();
-  const due = Object.values(FACTS).filter((f) => today - Date.parse(f.checked) > QUARTER * 86_400_000);
+  const due = Object.values(FACTS).filter((f) => f.checked === null || today - Date.parse(f.checked) > QUARTER * 86_400_000);
   say(`# Law check, ${new Date().toISOString().slice(0, 10)}\n`);
   for (const c of changed) {
     const was = new Set(c.kept.split("\n")), is = new Set(c.text.split("\n"));
@@ -96,7 +96,7 @@ async function main() {
   }
   if (fresh.length) say(`## ${save ? "Saved for the first time" : "No copy saved yet"}\n${fresh.map((l) => `- ${l.cite}`).join("\n")}\n`);
   if (unreached.length) say(`## Couldn't be read, so not checked\n${unreached.map((l) => `- ${l.cite} ${l.url}`).join("\n")}\n`);
-  if (due.length) say(`## Due to be read again by a person\n${due.map((f) => `- ${f.says} (last ${f.checked})`).join("\n")}\n`);
+  if (due.length) say(`## Due to be read again by a person\n${due.map((f) => `- ${f.says} (${f.checked ? `last ${f.checked}` : "never opened"})`).join("\n")}\n`);
   const total = watched().size;
   say(`${total} laws: ${total - changed.length - unreached.length - fresh.length} the same, ${changed.length} changed, ${fresh.length} new, ${unreached.length} not reached. ${Object.keys(FACTS).length} facts, ${due.length} due.`);
   if (!save && (changed.length || fresh.length || unreached.length || due.length)) process.exitCode = 1;

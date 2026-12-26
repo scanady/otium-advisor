@@ -154,7 +154,7 @@ export function Relatives({ doc, update, today, open }: PageProps & { open?: str
               <div className="es-switch">
                 <Switch checked={r.benefits} label={`${name(r.id)} gets SSI or Medicaid`} onChange={(benefits) => set(r.id, { benefits })} />
                 <span>
-                  Gets SSI or Medicaid{r.benefits && <small>Money left straight to them could end it. A special needs trust can hold it instead.</small>}
+                  Gets SSI or Medicaid{r.benefits && <small>Money left straight to them could end it. A special needs trust can hold it instead. Leave this off for Medicaid based only on income: it has no limit on what they own.</small>}
                 </span>
               </div>
             )}

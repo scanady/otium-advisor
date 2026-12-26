@@ -369,6 +369,42 @@ describe("after a death", () => {
     expect(steps({}, "will", LAST, [...family, rel("Kit", "child", 9)]).all).toHaveProperty("children");
   });
 
+  it("ends a health savings account for anyone but a husband or wife, and never offers ten years for it", () => {
+    const h = couple({ savings: { ...couple().savings, accounts: [account("h", "hsa" as "401k", "sam", 40_000)] } });
+    expect(steps(keep, "long", "sam", family, h).all.hsa).toMatchObject({ text: "Move Sam's health savings account to your name" });
+    for (const g of [steps(keep, "long", LAST, family, h), steps(keep, "long", "sam", family, h, false)]) {
+      expect(g.all.hsa.why).toMatch(/income tax on it that year/);
+      expect(g.all).not.toHaveProperty("accounts");
+    }
+  });
+
+  it("finishes filling the trust: whoever is left moves the home in, then what both owned is collected", () => {
+    expect(steps(keep, "long", "sam").all["move-in"].text).toMatch(/House|house/);
+    expect(steps(keep, "long", "sam").all).not.toHaveProperty("collect");
+    expect(steps(keep, "long", LAST).all.collect.text).toBe("Ask for c to be paid to the trust");
+    expect(steps(keep, "long", LAST).all).not.toHaveProperty("move-in");
+    // Wills have no trust to fill, and what isn't signed is never mentioned.
+    for (const g of [steps({}, "will", "sam"), steps(keep, "long", "sam", family, couple(), true, false)]) for (const id of ["collect", "move-in"]) expect(g.all).not.toHaveProperty(id);
+  });
+
+  it("says what is lost by moving first, by filing nothing, and by not having been married", () => {
+    const order = steps(keep, "long", "sam").stages.flatMap((x) => x.steps).map((x) => x.id);
+    for (const id of ["insurance", "accounts"]) expect(order.indexOf("refuse")).toBeLessThan(order.indexOf(id));
+    // Part of the trust locks: the return matters even when no tax is due. Nothing locks: Florida still wants its notice.
+    expect(steps(keep, "long", "sam").all["estate-tax"].why).toMatch(/no new tax value/);
+    const open = steps({ ...keep, terms: { first: "all" } }, "long", "sam").all;
+    expect(open["estate-tax"].why).not.toMatch(/locked/);
+    expect(open).toHaveProperty("court-notice");
+    expect(open).not.toHaveProperty("notice");
+    expect(steps(keep, "long", "sam").all).not.toHaveProperty("court-notice");
+    // Half of a home two unmarried people own may belong to someone else.
+    expect(steps(keep, "long", "sam", family, couple(), false).all.shared.why).toMatch(/Sam's half is yours only if/);
+    expect(steps(keep, "long", "sam").all).not.toHaveProperty("shared");
+    // A husband's or wife's medical bills, in North Carolina only.
+    expect(steps(keep, "long", "sam", family, couple({ state: "NC" })).all.fraud.why).toMatch(/medical bills/);
+    expect(steps(keep, "long", "sam").all.fraud.why).not.toMatch(/medical bills/);
+  });
+
   it("gives a husband's or wife's rights only to one, and each state's own rules", () => {
     const g = steps(keep, "long", "sam", family, couple(), false);
     expect(g.all).not.toHaveProperty("rights");

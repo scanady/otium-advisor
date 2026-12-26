@@ -1,12 +1,14 @@
 import { estateTaxFree, isMinor, type Estate } from "./estate.ts";
 import { COMPANY, needGuardian, type Design, type Matter, type Role, type Situation, type TermId } from "./estatePlan.ts";
 import { and, estimate, stateName } from "./format.ts";
+import type { FactId } from "./rules/facts.ts";
+import { NUMBERS } from "./rules/numbers.ts";
 import { placeOf } from "./rules/placing.ts";
 
 /*
- * What Kumiren suggests for an estate, and why, in the words the household reads. Every rule here is written down, with
- * its source or as a rule of thumb, in docs/estate-playbook.md: change the two together. Where each thing goes has moved to
- * records of its own (rules/placing.ts), and the rest follows topic by topic. Screens show this; they add no advice of their own.
+ * What Kumiren suggests for an estate, and why, in the words the household reads. Each suggestion names
+ * the facts it rests on (rules/facts.ts); one that names none is our own view. docs/estate-rules.md is printed by running this, and
+ * docs/estate-playbook.md says how it was thought through. Screens show it; they add no advice of their own.
  */
 
 /** The first letter small, unless the text starts with a name. */
@@ -33,34 +35,27 @@ export const DESIGN: Record<Design, { name: string; type: string }> = {
   long: { name: "A living trust that carries on", type: "Revocable living trust, becoming long-term family trusts" },
 };
 
-/** The oldest age by which stages have handed everything over, when nobody has said otherwise. */
-const LAST_AGE = 35;
-/** Under this for each person, yearly costs eat a trust that carries on. A rule of thumb. */
-export const WORTH_CARRYING_ON = 250_000;
-
-/** Ages at which each death is assumed, when nobody has said otherwise. */
-export const FIRST_DEATH = 82;
-export const SECOND_DEATH = 90;
-export const ONLY_DEATH = 88;
+const LAST_AGE = NUMBERS.lastAge.value;
 
 /** Years from now to each death, as assumed: the freedom plan's plan-through ages, or the older of two first. */
 export function assumedLives({ people, money }: Situation): { first: string; y1: number; y2: number } {
   if (money?.own) {
     // The plan runs through that age, to the birthday after it.
-    const ends = people.map((p) => ({ id: p.id, y: Math.max(1, (money.plan.people.find((x) => x.id === p.id)?.lifeExpectancy ?? ONLY_DEATH) + 1 - p.age) })).sort((a, b) => a.y - b.y);
+    const ends = people.map((p) => ({ id: p.id, y: Math.max(1, (money.plan.people.find((x) => x.id === p.id)?.lifeExpectancy ?? NUMBERS.onlyDeath.value) + 1 - p.age) })).sort((a, b) => a.y - b.y);
     return { first: ends[0].id, y1: ends[0].y, y2: ends.at(-1)!.y };
   }
   if (people.length < 2) {
-    const y = Math.max(2, ONLY_DEATH - people[0].age);
+    const y = Math.max(2, NUMBERS.onlyDeath.value - people[0].age);
     return { first: people[0].id, y1: y, y2: y };
   }
   const [older, other] = people[0].age >= people[1].age ? people : [people[1], people[0]];
-  const y1 = Math.max(2, FIRST_DEATH - older.age);
-  return { first: older.id, y1, y2: Math.max(y1 + 1, SECOND_DEATH - other.age) };
+  const y1 = Math.max(2, NUMBERS.firstDeath.value - older.age);
+  return { first: older.id, y1, y2: Math.max(y1 + 1, NUMBERS.secondDeath.value - other.age) };
 }
 
 export interface Factor {
   id: "minor" | "benefits" | "blended" | "keep" | "protect" | "elsewhere" | "court";
+  rests: FactId[];
   /** Enough on its own to need a trust. */
   alone: boolean;
   title: string;
@@ -76,18 +71,19 @@ export function factorsOf(s: Situation, estate: Estate): Factor[] {
   const people = s.heirs.filter((h) => !h.charity);
   const young = people.filter((h) => h.age !== null && h.age < 18);
   const helped = people.filter((h) => h.benefits);
-  if (young.length) out.push({ id: "minor", alone: true, title: `${and(young.map((h) => h.name))} ${young.length > 1 ? "are" : "is"} under 18`, why: "Left money directly, a child usually needs a court to appoint someone to look after it, and it's all theirs at 18 or soon after." });
-  if (helped.length) out.push({ id: "benefits", alone: true, title: `${and(helped.map((h) => h.name))} ${helped.length > 1 ? "get" : "gets"} SSI or Medicaid`, why: "Money left directly could end that. A special needs trust can hold it instead." });
-  if (estate.plan.blended && s.two) out.push({ id: "blended", alone: true, title: "There are children from another relationship", why: "If everything goes to whoever is left, nothing makes sure the other's children get anything." });
-  if (s.place) out.push({ id: "keep", alone: true, title: `You want ${s.place.called} kept`, why: people.length > 1 ? "Left to several people, any one of them can ask a court to divide or sell it." : "Left outright, it can be sold, or lost in a divorce or a lawsuit." });
-  if (s.matters.has("protect")) out.push({ id: "protect", alone: true, title: "You want what they get protected", why: "Once it's in their own hands, a divorce or a lawsuit can reach it. In a trust it is much harder to reach." });
-  if (s.elsewhere.length) out.push({ id: "elsewhere", alone: false, title: `You own${s.planned.length ? ", or plan to buy," : ""} property in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}`, why: "Left in your own names, it could need a second court process there. Held in a trust, it doesn't." });
-  if (s.matters.has("court")) out.push({ id: "court", alone: false, title: "You want to stay out of court", why: "A will goes through court. What a trust holds doesn't." });
+  if (young.length) out.push({ id: "minor", rests: ["childMoney"], alone: true, title: `${and(young.map((h) => h.name))} ${young.length > 1 ? "are" : "is"} under 18`, why: "Left money directly, a child usually needs a court to appoint someone to look after it, and it's all theirs at 18 or soon after." });
+  if (helped.length) out.push({ id: "benefits", rests: ["benefitsLimit"], alone: true, title: `${and(helped.map((h) => h.name))} ${helped.length > 1 ? "get" : "gets"} SSI or Medicaid`, why: "Money left directly could end that, unless it is Medicaid based only on income. A special needs trust can hold it instead." });
+  if (estate.plan.blended && s.two) out.push({ id: "blended", rests: ["onlyInside"], alone: true, title: "There are children from another relationship", why: "If everything goes to whoever is left, nothing makes sure the other's children get anything." });
+  if (s.place) out.push({ id: "keep", rests: ["anyoneCanDivide"], alone: true, title: `You want ${s.place.called} kept`, why: people.length > 1 ? "Left to several people, any one of them can ask a court to divide or sell it." : "Left outright, it can be sold, or lost in a divorce or a lawsuit." });
+  if (s.matters.has("protect")) out.push({ id: "protect", rests: ["cantBeTaken", "upToTrustee"], alone: true, title: "You want what they get protected", why: "Once it's in their own hands, a divorce or a lawsuit can reach it. In a trust it is much harder to reach." });
+  if (s.elsewhere.length) out.push({ id: "elsewhere", rests: ["courtWithout"], alone: false, title: `You own${s.planned.length ? ", or plan to buy," : ""} property in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}`, why: "Left in your own names, it could need a second court process there. Held in a trust, it doesn't." });
+  if (s.matters.has("court")) out.push({ id: "court", rests: ["courtWithout"], alone: false, title: "You want to stay out of court", why: "A will goes through court. What a trust holds doesn't." });
   return out;
 }
 
 export interface Advice {
   design: Design;
+  rests: FactId[];
   /** `close`: another answer is nearly as good, and `turn` says what would tip it. */
   sure: "clear" | "close";
   headline: string;
@@ -112,7 +108,7 @@ export function advise(s: Situation, estate: Estate): Advice | null {
     design = "will";
     why.push("Everything goes to charity. Forms and wills do that on their own, and a charity owes no income tax on what it gets.");
   } else if (aim === "last") {
-    design = each < WORTH_CARRYING_ON ? "stage" : "long";
+    design = each < NUMBERS.worthCarryingOn.value ? "stage" : "long";
     why.push(design === "long" ? "You want it to support the family for decades. A will hands everything over and stops. Only a trust can carry on." : `You want it to last for decades, but it comes to about ${estimate(each)} each today. Yearly costs would eat much of that, so hand it over when they're ready instead.`);
   } else if (aim === "start" && !grown) {
     design = "stage";
@@ -135,6 +131,7 @@ export function advise(s: Situation, estate: Estate): Advice | null {
   const helpedToo = helped.length ? ` ${and(helped)}'s share goes in a special needs trust, so it doesn't end their benefits.` : "";
   return {
     design,
+    rests: [...new Set<FactId>([...({ long: ["longRunning", "cantBeTaken", "agesPass"], stage: aim === "last" ? ["trustWorthCost"] : ["onlyInside"], will: people.length === 0 ? ["charityNoTax"] : [] } satisfies Record<Design, FactId[]>)[design], ...(design === "will" ? [] : (["yoursWhileLiving"] as const)), ...(s.two && estate.married === false ? (["partnerNothing"] as const) : []), ...factors.flatMap((f) => f.rests)])],
     sure: (simple && design !== "will") || (design === "will" && factors.length > 0) || (aim === "last" && design === "stage") ? "close" : "clear",
     headline: { long: "Set up a living trust that becomes a long-term trust for your family", stage: "Set up a living trust that hands over when they're ready", will: s.two ? "You don't need a trust. Two good wills will do" : "You don't need a trust. A good will is enough" }[design],
     summary: {
@@ -152,16 +149,16 @@ export function advise(s: Situation, estate: Estate): Advice | null {
 }
 
 /** The other kinds of trust, and why each is or isn't for them. */
-export function otherKinds(s: Situation): { name: string; why: string }[] {
-  const near = s.total > estateTaxFree(s.year) * (s.two ? 2 : 1) * 0.8;
+export function otherKinds(s: Situation): { name: string; why: string; rests: FactId[] }[] {
+  const near = s.total > estateTaxFree(s.year) * (s.two ? 2 : 1) * NUMBERS.nearLimit.value;
   const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
   return [
-    { name: "Life insurance trust", why: near ? "Worth asking about: it keeps a policy out of estate tax, and you're near the limit." : "Keeps a policy out of federal estate tax. You're well below the limit, so it adds cost for nothing." },
-    ...(s.two ? [{ name: "Bypass trust", why: near ? "Worth asking about: you're near the federal estate tax limit." : "The older way to lock a share at the first death. A marital trust usually does better for tax: what it holds gets a new tax value at the second death too." }] : []),
-    { name: "Special needs trust", why: helped.length ? `Yes, for ${and(helped)}, whichever plan you choose. It holds their share without ending their benefits.` : "Only if someone you leave money to gets SSI or Medicaid. You've said nobody does. If that changes, look at this first." },
-    { name: "Asset protection trust", why: "Meant to shield you from your own creditors. Most states, Florida and North Carolina among them, let creditors reach a trust you made for yourself." },
-    { name: "Charitable trust", why: s.matters.has("giving") ? "Ask, since giving matters to you. The simplest start is naming the charity on a retirement account: it owes no income tax on it." : "Worth a look only if giving becomes one of your main aims." },
-    { name: "A trust you can never change, made today", why: near ? "Ask: near the estate tax limit, giving up control now can save tax." : "Gives up control now, to save a tax you won't owe." },
+    { name: "Life insurance trust", rests: ["estateTaxLimit"], why: near ? "Worth asking about: it keeps a policy out of estate tax, and you're near the limit." : "Keeps a policy out of federal estate tax. You're well below the limit, so it adds cost for nothing." },
+    ...(s.two ? [{ name: "Bypass trust", rests: ["estateTaxLimit", "maritalTrust", "secondTaxValue"] as FactId[], why: near ? "Worth asking about: you're near the federal estate tax limit." : "The older way to lock a share at the first death. A marital trust usually does better for tax: with a choice made on an estate tax return, what it holds gets a new tax value at the second death too." }] : []),
+    { name: "Special needs trust", rests: ["benefitsLimit"], why: helped.length ? `Yes, for ${and(helped)}, whichever plan you choose. It holds their share without ending their benefits.` : "Only if someone you leave money to gets SSI or Medicaid. You've said nobody does. If that changes, look at this first." },
+    { name: "Asset protection trust", rests: ["selfMadeTrust"], why: "Meant to shield you from your own creditors. Most states, Florida and North Carolina among them, let creditors reach a trust you made for yourself." },
+    { name: "Charitable trust", rests: ["charityNoTax"], why: s.matters.has("giving") ? "Ask, since giving matters to you. The simplest start is naming the charity on a retirement account: it owes no income tax on it." : "Worth a look only if giving becomes one of your main aims." },
+    { name: "A trust you can never change, made today", rests: ["estateTaxLimit"], why: near ? "Ask: near the estate tax limit, giving up control now can save tax." : "Gives up control now, to save a tax you won't owe." },
   ];
 }
 
@@ -169,6 +166,7 @@ export function otherKinds(s: Situation): { name: string; why: string }[] {
 
 export interface RoleInfo {
   role: Role;
+  rests: FactId[];
   title: string;
   why: string;
   /** Who could, `company` included where it can. */
@@ -197,14 +195,14 @@ export function rolesFor(s: Situation, estate: Estate, design: Design): RoleInfo
   const you = s.two ? "neither of you" : "you";
   const minors = needGuardian(estate, s.year);
   return [
-    { role: "first", title: s.two ? "When you've both died" : "When you've died", why: trust ? "Runs the trust: pays the bills, invests, and pays people what the terms allow." : "Settles what you leave: pays the bills and hands everything over. Usually a year or so.", who: [...ids, COMPANY], suggested: best ?? COMPANY, because: reason(best ?? COMPANY) },
-    { role: "next", title: "If they can't, or can't go on", why: design === "long" ? "This trust could run for longer than anyone you know will live." : "Everyone needs a backup.", who: [...ids, COMPANY].filter((id) => id !== first), suggested: next === first ? null : next, because: next === first ? "Nobody else you've listed could. Add someone, so there's a second name." : reason(next) },
-    { role: "ill", title: `Money, if ${s.two ? "neither of you can manage" : "you can't manage"}`, why: `Pays the bills and looks after what you own while ${you} can${s.two ? "" : "'t"}. Without papers, the family may have to ask a court.`, who: ids, suggested: best, because: reason(best) },
-    { role: "health", title: `Health, if ${s.two ? "the other can't speak for you" : "you can't speak for yourself"}`, why: "Speaks to the doctors and says what you'd want.", who: ids, suggested: null, because: "Yours to choose: someone who can speak up, on a bad day." },
+    { role: "first", rests: ["neutralPerson"], title: s.two ? "When you've both died" : "When you've died", why: trust ? "Runs the trust: pays the bills, invests, and pays people what the terms allow." : "Settles what you leave: pays the bills and hands everything over. Usually a year or so.", who: [...ids, COMPANY], suggested: best ?? COMPANY, because: reason(best ?? COMPANY) },
+    { role: "next", rests: ["companyLasts", "neutralPerson"], title: "If they can't, or can't go on", why: design === "long" ? "This trust could run for longer than anyone you know will live." : "Everyone needs a backup.", who: [...ids, COMPANY].filter((id) => id !== first), suggested: next === first ? null : next, because: next === first ? "Nobody else you've listed could. Add someone, so there's a second name." : reason(next) },
+    { role: "ill", rests: ["powersOutsideTrust"], title: `Money, if ${s.two ? "neither of you can manage" : "you can't manage"}`, why: `Pays the bills and looks after what you own while ${you} can${s.two ? "" : "'t"}. Without papers, the family may have to ask a court.`, who: ids, suggested: best, because: reason(best) },
+    { role: "health", rests: ["powersOutsideTrust"], title: `Health, if ${s.two ? "the other can't speak for you" : "you can't speak for yourself"}`, why: "Speaks to the doctors and says what you'd want.", who: ids, suggested: null, because: "Yours to choose: someone who can speak up, on a bad day." },
     ...(minors.length
       ? [
-          { role: "guardian" as const, title: `Who raises ${and(minors.map((r) => r.name.trim() || "your child"))}`, why: "If neither parent can. A court has the last word, and gives your choice great weight.", who: ids, suggested: null, because: "Yours alone to choose. It doesn't have to be the person who looks after the money." },
-          { role: "guardianNext" as const, title: "And if they can't", why: "Name someone, not a couple: couples can part.", who: ids.filter((id) => id !== estate.plan.roles.guardian), suggested: null, because: "Yours alone to choose." },
+          { role: "guardian" as const, rests: ["choiceForChild"] as FactId[], title: `Who raises ${and(minors.map((r) => r.name.trim() || "your child"))}`, why: "If neither parent can. A court has the last word, and gives your choice great weight.", who: ids, suggested: null, because: "Yours alone to choose. It doesn't have to be the person who looks after the money." },
+          { role: "guardianNext" as const, rests: ["choiceForChild"] as FactId[], title: "And if they can't", why: "Name someone, not a couple: couples can part.", who: ids.filter((id) => id !== estate.plan.roles.guardian), suggested: null, because: "Yours alone to choose." },
         ]
       : []),
   ];
@@ -216,7 +214,7 @@ export const roleOf = (info: RoleInfo, estate: Estate): string | null => {
 };
 
 /** What running it costs a year, as a share: a rule of thumb. */
-export const costOf = (id: string | null) => (id === COMPANY ? 0.01 : 0.005);
+export const costOf = (id: string | null) => (id === COMPANY ? NUMBERS.companyCost.value : NUMBERS.personCost.value);
 
 /* ------------------------------------------------------------------ the terms */
 
@@ -232,6 +230,7 @@ export interface TermOption {
 export type TermGroup = "first" | "shares" | "place" | "later";
 export interface Term {
   id: TermId;
+  rests: FactId[];
   group: TermGroup;
   title: string;
   question: string;
@@ -267,7 +266,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
   const all: (Term | null)[] = [
     s.two
       ? {
-          id: "first", group: "first", title: "What whoever is left gets", question: "What does whoever is left get from the locked part?", suggested: "income",
+          id: "first", rests: ["maritalTrust", "secondTaxValue", "onlyInside"], group: "first", title: "What whoever is left gets", question: "What does whoever is left get from the locked part?", suggested: "income",
           options: [
             { value: "income", label: "All the income, and more if they need it", why: `All the income from the locked part, and more for health and living costs. What's left must go to ${names}.${s.married ? " Usually called a marital trust, or QTIP." : ""}`, says: "Hold the share of the first of us to die for whoever is left. Pay them all its income, and more for health and living costs." },
             { value: "all", label: "Everything, with no strings", why: "Then nothing is locked. A new husband or wife, or a new will, could change where it goes.", warn: true, says: "Give whoever is left everything, free of the trust." },
@@ -276,7 +275,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     s.two
       ? {
-          id: "gift", group: "first", title: "Something for the family at the first death", question: `${s.heirs.length > 1 ? "Do" : "Does"} ${names} get anything while one of you is still living?`, suggested: "0",
+          id: "gift", rests: [], group: "first", title: "Something for the family at the first death", question: `${s.heirs.length > 1 ? "Do" : "Does"} ${names} get anything while one of you is still living?`, suggested: "0",
           options: own(
             [
               { value: "0", label: s.two ? "Nothing until you've both died" : "Nothing", why: "The most security for whoever is left.", says: "Give nothing to anyone else until we have both died." },
@@ -290,7 +289,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     helped.length
       ? {
-          id: "special", group: "shares", title: `How ${and(helped)}'s share is held`, question: `${and(helped)} ${helped.length > 1 ? "get" : "gets"} SSI or Medicaid. Money paid to them can end it. How should their share be held?`, suggested: "special",
+          id: "special", rests: ["benefitsLimit"], group: "shares", title: `How ${and(helped)}'s share is held`, question: `${and(helped)} ${helped.length > 1 ? "get" : "gets"} SSI or Medicaid. Money paid to them can end it. How should their share be held?`, suggested: "special",
           options: [
             { value: "special", label: "In a special needs trust", why: "An independent trustee pays for things that make life better, without ending their benefits. No regular payments.", says: `Hold ${and(helped)}'s share in a special needs trust. Pay for things for them, never money to them.` },
             { value: "same", label: "The same as everyone else", why: "Regular payments, or a share handed over, can end their benefits.", warn: true, says: `Treat ${and(helped)}'s share like everyone else's.` },
@@ -299,7 +298,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     long
       ? {
-          id: "pay", group: "shares", title: apart ? `What ${and(others.map((h) => h.name))} ${others.length > 1 ? "are" : "is"} paid every year` : many ? "What each person is paid every year" : `What ${names} is paid every year`, question: "A regular payment from their trust, theirs to spend on anything. How much?", suggested: "4",
+          id: "pay", rests: ["paidEachYear", "trustTaxRate"], group: "shares", title: apart ? `What ${and(others.map((h) => h.name))} ${others.length > 1 ? "are" : "is"} paid every year` : many ? "What each person is paid every year" : `What ${names} is paid every year`, question: "A regular payment from their trust, theirs to spend on anything. How much?", suggested: "4",
           options: own(
             [
               { value: "4", label: "About 4% of it", why: "A real help each year, and still there for decades.", says: `Pay ${each} about 4% of their share every year.` },
@@ -312,7 +311,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
           ),
         }
       : {
-          id: "ages", group: "shares", title: "When they own it outright", question: "At what ages is it handed over?", suggested: "25,30,35",
+          id: "ages", rests: ["agesPass"], group: "shares", title: "When they own it outright", question: "At what ages is it handed over?", suggested: "25,30,35",
           options: [
             { value: "25,30,35", label: "A third at 25, 30 and 35", why: "A mistake costs a part, not all of it.", says: "Hand over a third at 25, half of the rest at 30, and what is left at 35." },
             { value: "30,35,40", label: "A third at 30, 35 and 40", why: "More time, and more years of cost.", says: "Hand over a third at 30, half of the rest at 35, and what is left at 40." },
@@ -321,17 +320,17 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
         },
     long
       ? {
-          id: "extra", group: "shares", title: "When they want more than that", question: "A car, a business, a hard year. Who says yes to money beyond the regular payment?", suggested: "ask",
+          id: "extra", rests: ["upToTrustee", "ownWithinLimits", "takeAnyReason", "cantBeTaken"], group: "shares", title: "When they want more than that", question: "A car, a business, a hard year. Who says yes to money beyond the regular payment?", suggested: "ask",
           options: [
-            { value: "ask", label: "They ask, and someone independent agrees", why: "They don't have to justify it, and you can say the answer should usually be yes. The strongest protection, because nobody can force a payment.", says: "Pay more when they ask and an independent trustee agrees. We'd like the answer to be yes unless it would harm them." },
-            { value: "own", label: "They decide, for health, school, a home and living costs", why: "Nobody to ask. The law protects it only while they keep to those four, so anything else needs someone independent.", says: `Let ${each} pay themselves more for health, education, a home and support. Anything else needs an independent trustee.` },
+            { value: "ask", label: "They ask, and someone independent agrees", why: "They don't have to justify it, and you can say the answer should usually be yes. The strongest protection: hardly anyone can force a payment. Support for a child, and in some states a former husband or wife, can still reach what is paid.", says: "Pay more when they ask and an independent trustee agrees. We'd like the answer to be yes unless it would harm them." },
+            { value: "own", label: "They decide, for health, school, a home and living costs", why: "Nobody to ask. The law protects it only while they keep to those. An ordinary home counts, but more than they need may not, so anything else needs someone independent.", says: `Let ${each} pay themselves more for health, education, a home and support. Anything else needs an independent trustee.` },
             { value: "alone", label: "They decide, for any reason", why: "Then it is theirs in all but name, and a divorce or a lawsuit can probably reach it. If this is what you want, the trust that finishes does it with less cost.", warn: true, says: `Let ${each} take as much as they want, at any time.` },
           ],
         }
       : null,
     !long || extra === "ask"
       ? {
-          id: "purpose", group: "shares", title: "Whether you say what it's for", question: long ? "Do you want to say what extra money may be used for?" : "Until they own it, do you want to say what it may be used for?", suggested: long ? "open" : "hems",
+          id: "purpose", rests: ["upToTrustee"], group: "shares", title: "Whether you say what it's for", question: long ? "Do you want to say what extra money may be used for?" : "Until they own it, do you want to say what it may be used for?", suggested: long ? "open" : "hems",
           options: [
             { value: "open", label: "No. It's their money", why: long ? "They don't have to give a reason. It's just as protected, because someone independent still agrees each payment." : "Whoever runs it decides, with nothing from you to go on.", says: "Nobody has to say what the money is for." },
             { value: "hems", label: "Health, school, a home and living costs", why: long ? "Gives whoever agrees it something to go on, but it can also be a reason to say no." : "Gives whoever runs it something to go on while they're young.", says: "Use it for health, education, a home and support." },
@@ -341,7 +340,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     long
       ? {
-          id: "invest", group: "shares", title: "Who decides how it's invested", question: "This is only about investing. It doesn't change what they're paid, or how protected it is.", suggested: "them",
+          id: "invest", rests: ["protectorAllowed"], group: "shares", title: "Who decides how it's invested", question: "This is only about investing. It doesn't change what they're paid, or how protected it is.", suggested: "them",
           options: [
             { value: "them", label: "They do, from 30", why: "It's their future, and they can hire help. Whoever runs the trust does it until then.", says: `From 30, let ${each} decide how their own share is invested.` },
             { value: "adviser", label: "A professional adviser they can change", why: "No skill needed. Usually costs up to 1% a year more, which isn't in our figures.", says: "Have a professional adviser invest each share. Each person can change who that is." },
@@ -351,17 +350,17 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     long
       ? {
-          id: "replace", group: "shares", title: "Who can replace whoever runs it", question: "If the person or company in charge is slow, costly or unfair, who can change them?", suggested: "them",
+          id: "replace", rests: ["courtReplaces"], group: "shares", title: "Who can replace whoever runs it", question: "If the person or company in charge is slow, costly or unfair, who can change them?", suggested: "them",
           options: [
             { value: "them", label: "They can, for someone else independent", why: "They're never stuck with someone. The new one can't be family or someone who works for them, which is what keeps it protected.", says: "Let each person replace whoever runs their share, with someone who isn't related to them and doesn't work for them." },
             { value: "protector", label: "Only the person you name to fix it", why: "Someone else judges whether the complaint is fair. See “Who can fix it later”.", says: "Only our protector can replace whoever runs a share." },
-            { value: "court", label: "Only a court", why: "Slow and costly, and it needs a reason.", warn: true, says: "Only a court can replace whoever runs a share." },
+            { value: "court", label: "Only a court", why: "Slow and costly, and it needs a reason, unless they agree to go.", warn: true, says: "Only a court can replace whoever runs a share." },
           ],
         }
       : null,
     kept
       ? {
-          id: "keepFor", group: "place", title: `Money to keep ${kept.called} going`, question: `It costs about ${cost} a year. How long should the money set aside last?`, suggested: "30",
+          id: "keepFor", rests: ["placeQuarrels"], group: "place", title: `Money to keep ${kept.called} going`, question: `It costs about ${cost} a year. How long should the money set aside last?`, suggested: "30",
           options: own(
             [
               { value: "30", label: "About 30 years", why: "Long enough for one generation to settle into it.", says: `Set aside enough to run ${kept.called} for about 30 years.` },
@@ -375,7 +374,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     kept
       ? {
-          id: "sell", group: "place", title: `When ${kept.called} can be sold`, question: "What would end it?", suggested: "unused",
+          id: "sell", rests: ["placeQuarrels", "anyoneCanDivide"], group: "place", title: `When ${kept.called} can be sold`, question: "What would end it?", suggested: "unused",
           options: [
             { value: "unused", label: many ? "If all agree, or nobody uses it for three years" : "If they choose, or nobody uses it for three years", why: "It's kept for as long as it's loved, and not a day longer.", says: `Sell ${kept.called} if ${many ? "all of them agree" : "they choose to"}, or if nobody has used it for three years.` },
             { value: "all", label: many ? "Only if all agree" : "Only if they choose", why: many ? "One person can block it for good." : "Nothing prompts the question if it's going to ruin.", warn: true, says: `Sell ${kept.called} only if ${many ? "all of them agree" : "they choose to"}.` },
@@ -385,7 +384,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
       : null,
     kept
       ? {
-          id: "proceeds", group: "place", title: "Where that money goes", question: `If ${kept.called} is sold, who gets the money?`, suggested: "family",
+          id: "proceeds", rests: [], group: "place", title: "Where that money goes", question: `If ${kept.called} is sold, who gets the money?`, suggested: "family",
           options: [
             { value: "family", label: "The family, in the same shares", why: "It follows the rest.", says: "If it is sold, share the money the same way as the rest." },
             { value: "charity", label: "A cause you choose", why: "It ends as a gift in your name, and nobody gains by selling.", says: "If it is sold, give the money to the charity we name." },
@@ -394,7 +393,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
         }
       : null,
     {
-      id: "child", group: "later", title: "If one of them has died", question: "Who gets the share of someone who died before you?", suggested: "branch",
+      id: "child", rests: [], group: "later", title: "If one of them has died", question: "Who gets the share of someone who died before you?", suggested: "branch",
       options: [
         { value: "branch", label: "Their own children", why: "A grandchild is never left out by accident. With no children, it goes to the others.", says: "If someone has died, give their share to their children, or to the others if they had none." },
         { value: "others", label: "The others", why: "Their children get nothing.", warn: true, says: "If someone has died, share their part among the others, even if they had children." },
@@ -402,7 +401,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
     },
     long
       ? {
-          id: "end", group: "later", title: "How it ends", question: "What happens when one of them dies?", suggested: "on",
+          id: "end", rests: ["longRunning", "smallTrustCloses"], group: "later", title: "How it ends", question: "What happens when one of them dies?", suggested: "on",
           options: [
             { value: "on", label: "It carries on for their children", why: "It can close once it's too small to be worth running.", says: "When someone dies, carry on for their children. Close any trust too small to be worth running." },
             { value: "choose", label: "They choose, in their own will", why: "They can leave it to family or a charity, in whatever shares they think right by then. The most say you can give them without losing the protection.", says: "Let each person say in their will which of our family, or which charity, gets what is left. If they don't, carry on for their children." },
@@ -411,7 +410,7 @@ export function termsFor(s: Situation, estate: Estate, design: Design): Term[] {
         }
       : null,
     {
-      id: "fix", group: "later", title: "Who can fix it later", question: "Laws and families change. Who may adjust it when you can't?", suggested: "protector",
+      id: "fix", rests: ["protectorAllowed"], group: "later", title: "Who can fix it later", question: "Laws and families change. Who may adjust it when you can't?", suggested: "protector",
       options: [
         { value: "protector", label: "Someone you name, within limits", why: "Often called a trust protector. They can replace the trustee and update the wording, but never change who benefits.", says: "Name a protector who can replace the trustee and update the wording, but not change who benefits." },
         { value: "court", label: "Only a court", why: "Slow and costly, and it may be 40 years from now.", warn: true, says: "Only a court can change it." },

@@ -2,6 +2,7 @@ import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.
 import { emptyDraftFacts, type DraftFacts, type Particulars } from "./estateDrafts.ts";
 import { joinPlan, type Household, type Raw } from "./household.ts";
 import { ACCOUNT_KINDS, assetLabel, normalizePlan, type Plan } from "./plan.ts";
+import { NUMBERS } from "./rules/numbers.ts";
 
 /*
  * What a household wants to happen, as against what is signed today (see estate.ts). Only what they chose is kept: where
@@ -189,7 +190,7 @@ export function situationOf(household: Household, estate: Estate, year: number, 
     money,
     total: things.reduce((a, t) => a + t.value, 0),
     place,
-    upkeep: plan.upkeep ?? (money?.own && place ? upkeepIn(money.plan, place.key) : null) ?? Math.round(((place?.value ?? 0) * 0.03) / 100) * 100,
+    upkeep: plan.upkeep ?? (money?.own && place ? upkeepIn(money.plan, place.key) : null) ?? Math.round(((place?.value ?? 0) * NUMBERS.upkeep.value) / 100) * 100,
     // Two places both "somewhere else" may be in the same state: that isn't known, so it isn't said.
     elsewhere: [...things, ...planned].filter((t) => t.sort === "property" && t.state !== "" && household.state !== null && t.state !== household.state),
     matters,
