@@ -1,10 +1,9 @@
 import { answered, startAsks, type StartAsk } from "@kumiren/engine/estateAfter";
 import { dateLong } from "@kumiren/engine/format";
 import { Field } from "@kumiren/ui/fields";
-import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { listed } from "./model";
-import { PrintIt } from "./parts";
+import { Entry, PrintIt } from "./parts";
 import { cap, setPlan, type PlanProps } from "./view";
 
 type Props = Pick<PlanProps, "view" | "doc">;
@@ -76,49 +75,39 @@ export function Details(props: PlanProps & { at: string | null }) {
                 const said = saidOf(props, a);
                 const next = isOpen ? after(a) : undefined;
                 return (
-                  <li key={a.id} className="es-entry" data-ask={a.id} data-empty={!has(a)} data-first={a.first} data-open={isOpen}>
-                    <button type="button" className="es-entry__head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : a.id)}>
-                      <span className="es-entry__label">{a.short}</span>
-                      <span className="es-entry__said">
+                  <Entry
+                    key={a.id}
+                    id={a.id}
+                    label={a.short}
+                    title={a.label}
+                    has={has(a)}
+                    first={a.first}
+                    open={isOpen}
+                    next={next && { short: next.short, go: () => setOpen(next.id) }}
+                    onOpen={() => setOpen(a.id)}
+                    onClose={() => close(a.id)}
+                    said={
+                      <>
                         {said.what && <b>{said.what}</b>}
                         {said.phone && <span>{said.phone}</span>}
                         {a.kind === "phone" && said.phone && <span className="es-print-only">{a.why}</span>}
-                        {!has(a) && a.first && !isOpen && <span className="es-entry__need no-print">Needed first</span>}
-                      </span>
-                      <span className="es-entry__do no-print">{has(a) || isOpen ? <ChevronDown size={18} aria-hidden /> : "Add"}</span>
-                    </button>
-                    {isOpen && (
-                      <form
-                        className="es-entry__body no-print"
-                        aria-label={a.label}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (next) setOpen(next.id);
-                          else close(a.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") close(a.id);
-                        }}
-                      >
-                        <p className="es-note">{a.why}</p>
-                        <div className="es-entry__fields">
-                          {a.id === NOTE.id ? (
-                            <Field label="What they should know">
-                              <textarea className="text-input es-papers" rows={3} value={plan.papers} onChange={(e) => setPlan(update, { papers: e.target.value })} />
-                            </Field>
-                          ) : (
-                            <>
-                              {a.kind !== "phone" && <Field label={a.kind === "place" ? "Where" : "Name"}>{input(a, "what")}</Field>}
-                              {a.kind !== "place" && <Field label="Phone">{input(a, "phone")}</Field>}
-                            </>
-                          )}
-                        </div>
-                        <button type="submit" className="btn btn--sm">
-                          {next ? `Next: ${next.short}` : "Close"}
-                        </button>
-                      </form>
-                    )}
-                  </li>
+                      </>
+                    }
+                  >
+                    <p className="es-note">{a.why}</p>
+                    <div className="es-entry__fields">
+                      {a.id === NOTE.id ? (
+                        <Field label="What they should know">
+                          <textarea className="text-input es-papers" rows={3} value={plan.papers} onChange={(e) => setPlan(update, { papers: e.target.value })} />
+                        </Field>
+                      ) : (
+                        <>
+                          {a.kind !== "phone" && <Field label={a.kind === "place" ? "Where" : "Name"}>{input(a, "what")}</Field>}
+                          {a.kind !== "place" && <Field label="Phone">{input(a, "phone")}</Field>}
+                        </>
+                      )}
+                    </div>
+                  </Entry>
                 );
               })}
             </ul>

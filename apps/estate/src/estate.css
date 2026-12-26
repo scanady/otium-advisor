@@ -1969,3 +1969,337 @@ a.es-box:hover {
     font-weight: 600;
   }
 }
+
+/* ---- your papers: a paper on screen reads as it prints */
+
+.es-about {
+  display: grid;
+  gap: 12px;
+}
+
+.es-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.es-row--paper {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.es-row--paper b {
+  color: var(--ink);
+}
+
+.es-row--paper > :first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.es-row--paper .chips {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.es-row--paper .chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.es-row--paper .es-note + .es-note {
+  margin-top: 4px;
+}
+
+.es-row--paper .es-mark {
+  margin-top: 6px;
+  font-size: var(--text-note);
+}
+
+.es-stopped {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  font-size: var(--text-note);
+}
+
+.es-stopped .link {
+  text-align: left;
+}
+
+.es-said {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.es-said > span {
+  font-size: var(--text-note);
+}
+
+.es-note + .es-group {
+  margin-top: 18px;
+}
+
+.es-entry__fields--facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+}
+
+.es-entry__head:has(.es-said) {
+  align-items: start;
+}
+
+.es-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.es-steps li::marker {
+  color: var(--grey);
+  font-weight: 600;
+}
+
+.es-deed {
+  display: grid;
+  gap: 10px;
+  max-width: 48rem;
+  padding: clamp(20px, 5vw, 56px);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: var(--text-lg);
+  line-height: var(--lh-body);
+}
+
+.es-deed h3 {
+  margin-top: 14px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: var(--text-title);
+  break-after: avoid;
+}
+
+.es-deed > h3:first-child,
+.es-deed__clerk + h3 {
+  margin-top: 0;
+  font-size: var(--text-display-s);
+}
+
+.es-deed__item[data-under="true"] {
+  margin-left: calc(2.2em + 8px);
+}
+
+/* The spaces in a form are where someone writes. */
+.es-deed p {
+  white-space: pre-wrap;
+  max-width: none;
+  margin: 0;
+  color: inherit;
+}
+
+.es-deed__item {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr);
+  gap: 8px;
+}
+
+.es-deed__mark {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 16px;
+  padding: 6px 0;
+  break-inside: avoid;
+}
+
+.es-deed__mark--two {
+  grid-template-columns: 3.2rem 3.2rem minmax(0, 1fr);
+}
+
+/* A line to write on, with what goes on it underneath. */
+.es-deed__line {
+  align-self: start;
+  margin-top: 1.4em;
+  padding-top: 3px;
+  border-top: 1px solid var(--ink);
+  color: var(--grey);
+  font-family: var(--sans);
+  font-size: var(--text-xs);
+}
+
+.es-deed__sign {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.es-deed__fields {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.es-deed__fields div {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.es-deed__fields dt {
+  color: var(--grey);
+}
+
+.es-deed__fields dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.es-deed__together {
+  display: grid;
+  gap: 10px;
+  break-inside: avoid;
+}
+
+.es-deed__clerk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3in);
+  gap: 16px;
+  font-size: var(--text-note);
+}
+
+.es-deed__clerk span {
+  min-height: 3in;
+  padding: 6px 8px;
+  border: 1px dashed var(--line-strong);
+  color: var(--grey);
+}
+
+.es-deed__break {
+  margin: 14px 0;
+  border-top: 1px dashed var(--line);
+  break-after: page;
+}
+
+.es-blank {
+  padding: 0 6px;
+  border-bottom: 1px solid var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-family: var(--sans);
+  font-size: var(--text-caption);
+}
+
+.es-notes__head {
+  margin-top: 8px;
+  font-size: var(--text-lg);
+}
+
+.es-paper.es-notes h3 {
+  margin: 8px 0 6px;
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.es-notes small {
+  color: var(--grey);
+  font-size: var(--text-caption);
+}
+
+.es-paper .es-law {
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.es-law li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 5px 0;
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-note);
+  break-inside: avoid;
+}
+
+@media (max-width: 560px) {
+  .es-deed__fields div,
+  .es-deed__clerk,
+  .es-law li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .es-deed__clerk span {
+    min-height: 0;
+  }
+
+  .es-deed__sign {
+    grid-auto-flow: row;
+  }
+
+  .es-row--paper {
+    flex-wrap: wrap;
+  }
+}
+
+/* The notes; each paper has a page of its own name, which says whose it is (Feet in Papers.tsx). */
+@page papers {
+  margin: 1.1in 1in 0.9in;
+
+  @top-left {
+    content: "Draft for an attorney to check. Not ready to sign.";
+  }
+
+  @bottom-left {
+    content: "Page " counter(page) " of " counter(pages);
+  }
+}
+
+@media print {
+  .es-notes {
+    page: papers;
+  }
+
+  .es-deed,
+  .es-notes {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    color: var(--print-ink);
+    font-size: var(--text-base);
+    break-after: page;
+  }
+
+  .es-notes {
+    font-size: var(--text-caption);
+  }
+
+  .es-deed__break {
+    margin: 0;
+    border: 0;
+  }
+
+  .es-deed__clerk {
+    grid-template-columns: minmax(0, 1fr) 3in;
+  }
+
+  .es-deed__sign {
+    grid-auto-flow: column;
+  }
+
+  .es-blank {
+    border-bottom-color: var(--print-ink);
+    background: none;
+    color: var(--print-grey);
+  }
+}

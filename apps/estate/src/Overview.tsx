@@ -16,6 +16,7 @@ const PARTS: { id: PageId; says: string; cta: string; will?: string }[] = [
   { id: "who", says: "Choose who takes over if you can't, and after you.", cta: "Choose who" },
   { id: "terms", says: "Check the rules the trust would follow.", will: "See what a will can and can't do.", cta: "Read them" },
   { id: "try", says: "See whether the plan holds up in a harder life.", cta: "Try it" },
+  { id: "papers", says: "Read the drafts written from your answers, and fill in what's blank.", cta: "See your papers" },
 ];
 
 interface Next {
@@ -32,7 +33,7 @@ function nextOf({ doc, view }: PlanProps, went: (id: PageId) => boolean): Next |
   if (blocked) return { title: blocked.action, says: blocked.why, href: blocked.at, cta: "Start" };
   if (plan.design === null) return { title: "Read our advice", says: "It says what kind of plan suits you, and why. You choose.", href: "#/advice", cta: "See our advice" };
   if (!isSigned(doc.estate, design)) {
-    const left = PARTS.filter((p) => !went(p.id));
+    const left = PARTS.filter((p) => !went(p.id) && (p.id !== "papers" || view.papers !== null));
     if (left.length) return { kicker: left.length === PARTS.length ? "Go through your plan" : `Go through your plan: ${left.length} ${plural(left.length, "page", "pages")} left`, title: nameOf(left[0].id, trust), says: (!trust && left[0].will) || left[0].says, href: `#/${left[0].id}`, cta: left[0].cta };
   }
   const todos = todosFor(s, doc.household, doc.estate, design).flatMap((g) => g.todos);

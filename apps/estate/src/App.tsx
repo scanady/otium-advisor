@@ -18,6 +18,7 @@ import { listed, things as thingsIn, type PageProps, type Update } from "./model
 import { GROUPS, named, PAGES, type PageId } from "./pages";
 import { Relatives, You } from "./People";
 import { Overview } from "./Overview";
+import { finished, Papers } from "./Papers";
 import { Real } from "./Real";
 import { Runs } from "./Runs";
 import { changedElsewhere, keepDraft, missing, open, put, saveOver, type Doc, type Opened } from "./store";
@@ -218,7 +219,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : todosFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.todos);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "after" ? false : id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "after" ? false : id === "real" ? steps.length > 0 && steps.every((t) => view.plan.done.includes(t.id)) : id === "papers" ? view.papers !== null && finished(view.papers) && view.plan.agreed.includes(id) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
@@ -320,6 +321,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           {page === "letter" && !unready && <Letter {...props} />}
           {page === "details" && !unready && <Details {...props} at={at.at} />}
           {page === "after" && !unready && <After {...props} at={at.at} />}
+          {page === "papers" && !unready && <Papers {...props} at={at.at} />}
           {page === "real" && !unready && <Real {...props} at={at.at} sub={at.sub} />}
           {page === "setup" && (
             <Setup

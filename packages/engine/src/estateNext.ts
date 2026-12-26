@@ -1,3 +1,4 @@
+import { DRAFT_STATES } from "./estateDrafts.ts";
 import { estateTaxFree, toSettle, type Estate } from "./estate.ts";
 import { and, heirWords, lower, placeOf, roleOf, rolesFor, stateName, termOf, termsFor, type Term } from "./estateAdvice.ts";
 import type { Household } from "./household.ts";
@@ -206,9 +207,11 @@ export function todosFor(s: Situation, household: Household, estate: Estate, des
     {
       title: "Sign, with an attorney",
       todos: [
-        { id: "attorney", text: `Meet an estate attorney ${s.state === "FL" || s.state === "NC" ? `in ${stateName(s.state)}` : "where you live"}`, why: `Bring your brief. Ask for a fixed price${s.elsewhere.length ? `, and who handles the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}` : ""}.` },
+        ...(DRAFT_STATES.some((x) => x === s.state) && !estate.plan.done.includes("wills") ? [{ id: "papers", text: "Read your draft papers", why: "They're written from your answers. Fill in what's blank, and print them for the attorney to check.", at: "#/papers" }] : []),
+        { id: "attorney", text: `Meet an estate attorney ${s.state === "FL" || s.state === "NC" ? `in ${stateName(s.state)}` : "where you live"}`, why: `Bring your brief${DRAFT_STATES.some((x) => x === s.state) ? " and your draft papers" : ""}. Ask for a fixed price${s.elsewhere.length ? `, and who handles the deed in ${and([...new Set(s.elsewhere.map((t) => stateName(t.state)))])}` : ""}.` },
         ...(trust ? [{ id: "trust", text: "The trust", why: design === "long" ? "A living trust that becomes long-term family trusts." : "A living trust that hands over at the ages you chose." }] : []),
         { id: "wills", text: trust ? `${wills} short will${s.two ? "s" : ""}` : `${wills} will${s.two ? "s" : ""}`, why: `${trust ? "Anything you forgot goes to the trust." : `${s.two ? "Everything to each other, then" : "Everything"} to ${heirWords(s)}.`}${minors.length ? " This is also where you name who raises the children." : ""}` },
+        ...(minors.length && s.state === "FL" ? [{ id: "raise", text: "The paper on who raises the children, then file it", why: "It counts only once the clerk of the court in your county has it." }] : []),
         ...(helped.length ? [{ id: "special", text: `A special needs trust for ${and(helped)}`, why: "It holds their share without ending their benefits. It can be part of the same documents." }] : []),
         { id: "powers", text: `Powers of attorney and health papers${s.two ? ", for each of you" : ""}`, why: "For money and for health. No trust covers retirement accounts or doctors." },
       ],

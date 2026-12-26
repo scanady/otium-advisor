@@ -1,6 +1,6 @@
-import { Compass, FileCheck, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { Compass, FileCheck, Files, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 
-export type PageId = "overview" | "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
+export type PageId = "overview" | "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "papers" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
 export interface Page {
   id: PageId;
   label: string;
@@ -31,6 +31,7 @@ export const GROUPS: { /** Empty for the page the app opens on, which stands alo
     label: "Get it ready", short: "Ready", icon: FileSignature,
     pages: [
       { id: "try", label: "What if", icon: SlidersHorizontal },
+      { id: "papers", label: "Your papers", icon: Files },
       { id: "real", label: "Make it real", icon: ListTodo },
       { id: "letter", label: "Family letter", icon: PenLine },
       { id: "after", label: "After a death", icon: LifeBuoy },
@@ -48,7 +49,7 @@ export const GROUPS: { /** Empty for the page the app opens on, which stands alo
 ];
 export const PAGES = GROUPS.flatMap((g) => g.pages);
 /** The pages gone through in turn, each ending with the name of the next. */
-const ORDER: PageId[] = ["matters", "advice", "plan", "in", "who", "terms", "try", "real", "letter", "after"];
+const ORDER: PageId[] = ["matters", "advice", "plan", "in", "who", "terms", "try", "papers", "real", "letter", "after"];
 
 export const named = (p: Page, trust: boolean) => (!trust && p.will ? p.will : p.label);
 export const nameOf = (id: PageId, trust: boolean) => named(PAGES.find((p) => p.id === id)!, trust);

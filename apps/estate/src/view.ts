@@ -1,6 +1,7 @@
 import type { Rule } from "@kumiren/engine/estate";
 import { advise, roleOf, rolesFor, termsFor, type Advice, type RoleInfo, type Term } from "@kumiren/engine/estateAdvice";
-import { COMPANY, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
+import { COMPANY, draftFactsOf, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
+import { draftsFor, type Packet } from "@kumiren/engine/estateDrafts";
 import type { Raw } from "@kumiren/engine/household";
 import { namer, type PageProps, type Update } from "./model";
 import type { Doc } from "./store";
@@ -18,6 +19,8 @@ export interface View {
   name: (id: string) => string;
   /** Who has a job: a name, "a trust company", or null. */
   who: (role: RoleInfo["role"]) => string | null;
+  /** The papers written from what they've said; null where there are no clauses for their state. */
+  papers: Packet | null;
   /** What is still missing before there is anything to advise on, and where to say it. */
   blocked: { why: string; at: string; action: string } | null;
 }
@@ -38,6 +41,7 @@ export function viewOf(doc: Doc, today: Date, freedom: Raw | null): View {
   return {
     s, plan, advice, design, trust: design !== "will", roles, terms: termsFor(s, doc.estate, design), name,
     who: (role) => { const info = roles.find((r) => r.role === role); const id = info ? roleOf(info, doc.estate) : null; return id === null ? null : name(id); },
+    papers: draftsFor(doc.household, doc.estate, draftFactsOf(doc.estate), today),
     blocked:
       s.heirs.length === 0
         ? others

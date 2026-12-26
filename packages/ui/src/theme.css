@@ -147,7 +147,7 @@
   --print-rule: #bbbbbb;
 
   --sans: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --serif: "Newsreader Variable", ui-serif, Georgia, serif; /* only for what the two of you wrote */
+  --serif: "Newsreader Variable", ui-serif, Georgia, serif; /* only for what the two of you wrote, and the papers you sign */
   --stretch-display: 112%; /* Mona's wider cut for headings and big figures; reading text stays at 100% */
 
   /* Scale with the reader's browser settings. Phones use a roomier reading scale below. */
