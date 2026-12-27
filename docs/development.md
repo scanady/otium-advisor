@@ -10,7 +10,7 @@ For changing Kumiren itself. To use it, the [README quick start](../README.md#qu
 |---|---|
 | `npm start` | Runs the app on http://127.0.0.1:5317 with your plan (in `data/`) |
 | `npm run sample` | Runs it on http://127.0.0.1:5318 with a made-up household saved in `.sample/`. Use this for development, never your plan |
-| `npm run estate` | Runs Kumiren Estate on http://127.0.0.1:5321, on the same `data/` folder. `PLAN_FILE=.sample/plan.json npm run estate` uses the made-up one |
+| `npm run estate` | Runs Kumiren Estate on http://127.0.0.1:5321, on the same `data/` folder. `PLAN_FILE=.sample/plan.json npm run estate` uses the made-up one. On another port, tell the other app where it is with `KUMIREN_ESTATE_PORT` or `KUMIREN_FREEDOM_PORT`, so To do links the two |
 | `npm test` | Runs the test suite (engine invariants, tax, persistence, fixtures, …) |
 | `npm run typecheck` | Type-checks the project |
 | `npm run check` | Type-checks, runs every static check below, then the tests. Run it before handing a change over |

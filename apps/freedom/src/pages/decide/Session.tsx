@@ -6,7 +6,8 @@ import { plural } from "@kumiren/engine/format";
 import { stepsOf } from "../../decisions";
 import { ADVISORS } from "../../guidance";
 import { isBlankPlan, type Plan } from "@kumiren/engine/plan";
-import { checkedInToday, lastReview, reviewState } from "../../review";
+import { checkedInToday } from "../../review";
+import { lastReview, reviewState } from "@kumiren/engine/reviews";
 import { decideAt } from "../../routes";
 import { shelved } from "../../decide/parking";
 import { nowIsEmpty, SUMMARY_ID } from "../../decide/summary";
@@ -161,7 +162,7 @@ export function Session(props: ExploreProps) {
     }
   }, [summing, lead, recorded]);
 
-  const steps = useMemo(() => stepsOf(plan, props.today), [plan, props.today]);
+  const steps = useMemo(() => stepsOf(plan, props.today, props.todos.estate), [plan, props.today, props.todos]);
   const left = steps.filter((x) => x.state !== "done").length;
   const checkinLeft = agenda.checkin.filter((i) => i.state !== "done");
   // A check-in is on the agenda when one is due; otherwise one can be started early from here.
@@ -245,7 +246,7 @@ export function Session(props: ExploreProps) {
           </a>
           {steps.length > 0 && (
             <a className="btn btn--line btn--sm" href={`#/decide/${decideAt.todo}`}>
-              What to do{left > 0 ? ` (${left} left)` : ""}
+              Your steps{left > 0 ? ` (${left} left)` : ""}
             </a>
           )}
           {props.suggestions.pending.length > 0 && (

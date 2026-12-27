@@ -3,6 +3,7 @@ import { advisorView, isNow, stepsOf } from "../../../decisions";
 import { isBlankPlan } from "@kumiren/engine/plan";
 import { nameOf } from "@kumiren/engine/people";
 import { dateLong } from "@kumiren/engine/format";
+import { useEstateSide } from "../../../useTodos";
 import { StepLinks } from "../StepsPage";
 import { LawNote } from "../../../components/LawNote";
 import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
@@ -10,7 +11,7 @@ import { type Ctx, NoFigures, Stats, ago, figsOf } from "./shared";
 /** Open to-dos from recorded decisions, and decisions worth another look. */
 export function DecisionsSince({ plan, today }: Pick<Ctx, "plan" | "today">) {
   const revisit = useMemo(() => advisorView(plan, null, null, today).items.filter((i) => i.status.record && i.status.revisit.length), [plan, today]);
-  const open = stepsOf(plan, today).filter(isNow);
+  const open = stepsOf(plan, today, useEstateSide()).filter(isNow);
   if (!open.length && !revisit.length) return null;
   return (
     <section className="ci-group" aria-label="Your decisions">

@@ -1,7 +1,8 @@
+import { isoDay } from "@kumiren/engine/days";
 import { toSettle } from "@kumiren/engine/estate";
 import { DESIGN } from "@kumiren/engine/estateAdvice";
 import { LAST } from "@kumiren/engine/estateAfter";
-import { dayOf, isLate, isSigned, stepsFor } from "@kumiren/engine/estateSteps";
+import { isLate, isSigned, stepsFor } from "@kumiren/engine/estateSteps";
 import { dateShort, plural } from "@kumiren/engine/format";
 import { NextStep } from "@kumiren/ui/NextStep";
 import { Scene } from "@kumiren/ui/Scene";
@@ -38,7 +39,7 @@ function nextOf(props: PlanProps, went: (id: PageId) => boolean): Next | null {
     if (left.length) return { kicker: left.length === PARTS.length ? "Go through your plan" : `Go through your plan: ${left.length} ${plural(left.length, "page", "pages")} left`, title: nameOf(left[0].id, trust), says: (!trust && left[0].will) || left[0].says, href: `#/${left[0].id}`, cta: left[0].cta };
   }
   const steps = stepsFor(s, doc.household, doc.estate, design, props.today).flatMap((g) => g.steps);
-  const today = dayOf(props.today);
+  const today = isoDay(props.today);
   // What is late comes first, and what they can do now comes before what they are waiting to hear about.
   const step = steps.find((x) => isLate(x, today)) ?? steps.find((x) => x.state === "open" || x.state === "check") ?? steps.find((x) => x.state === "asked");
   if (!step) return null;
@@ -47,8 +48,8 @@ function nextOf(props: PlanProps, went: (id: PageId) => boolean): Next | null {
 }
 
 /** Where they stand, the one next step, and what would happen as things are: all of it worked out on other pages. */
-export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
-  const { doc, view, things, today, went } = props;
+export function Overview(props: PlanProps & { went: (id: PageId) => boolean; /** How much there is to do, in both plans. */ left: number }) {
+  const { doc, view, things, today, went, left } = props;
   const { s, plan, design, trust, blocked } = view;
   const { people } = doc.household;
   const name = namer(doc);
@@ -80,7 +81,7 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
 
   const groups = plan.design === null || blocked ? [] : stepsFor(s, doc.household, doc.estate, design, today);
   const all = groups.flatMap((g) => g.steps);
-  const day = dayOf(today);
+  const day = isoDay(today);
   const parts = PARTS.filter((p) => p.id !== "papers" || view.papers !== null);
   const pages: PageId[] = ["matters", "advice", ...parts.map((p) => p.id)];
   const toRead = signed ? [] : pages.filter((id) => !went(id));
@@ -95,7 +96,7 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
   const watch = [
     ...all.filter((x) => isLate(x, day) && x.state === "open").map((x) => ({ x, tag: "Late" })),
     ...all.filter((x) => x.state === "check").map((x) => ({ x, tag: "Look again" })),
-    ...all.filter((x) => isLate(x, day) && x.state === "asked").map((x) => ({ x, tag: "No answer yet" })),
+    ...all.filter((x) => isLate(x, day) && x.state === "asked").map((x) => ({ x, tag: "Late, no answer" })),
   ];
 
   return (
@@ -120,6 +121,13 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean }) {
             Next up
           </h2>
           {next ? <NextStep {...next} /> : <p>Nothing needs you now. Look again after a birth, a death, a marriage, a divorce, a move or a new account.</p>}
+          {left > 0 && (
+            <p className="es-home__all">
+              <a className="link" href="#/todo">
+                See everything to do ({left})
+              </a>
+            </p>
+          )}
         </section>
       </div>
       {stages.length > 0 && !over && died.length === 0 && (

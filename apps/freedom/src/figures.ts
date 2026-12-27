@@ -1,3 +1,4 @@
+import { isoDay } from "@kumiren/engine/days";
 import { accountLabel, syncTotals } from "@kumiren/engine/accounts";
 import { ageAt, freedomMonth, monthOf, project, resolveWhen, retireMonth, yearOfMonth } from "@kumiren/engine";
 import { ageLabel, estimate, money, percent, rate } from "@kumiren/engine/format";
@@ -69,7 +70,6 @@ const SS_SHARE_OF_PAY = 0.6;
 /** A figure moving ±10% that shifts funding by at least this many points matters. */
 export const MATERIAL_POINTS = 1;
 
-export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const parseDay = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);

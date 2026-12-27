@@ -1,6 +1,6 @@
 import { setSavings, switchDetail } from "@kumiren/engine/accounts";
 import { removeAsset } from "@kumiren/engine/assets";
-import { isoDay } from "./figures";
+import { isoDay } from "@kumiren/engine/days";
 import { csvNumber, csvRate } from "@kumiren/engine/format";
 import {
   ACCOUNT_KINDS,

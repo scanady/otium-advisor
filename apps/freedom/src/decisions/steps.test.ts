@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePlan, samplePlan, unconfirmedSaving, type Account, type ActionItem, type DecisionRecord, type Plan } from "@kumiren/engine/plan";
 import { HOUSEHOLDS } from "../fixtures/households";
 import { decisionsFor, recordDecision, stepsOf, undoDecision } from ".";
-import { confirmStep, isLate, kindOf, setStep, type Step } from "./steps";
+import { confirmStep, isLate, kindOf, setStep, type Step } from "@kumiren/engine/decisionSteps";
 
 const TODAY = new Date(2026, 11, 26, 12);
 const DAY = "2026-12-26";

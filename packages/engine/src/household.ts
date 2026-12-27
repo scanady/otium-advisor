@@ -37,6 +37,8 @@ export interface Household {
   policies: { id: string; name: string; insured: string; kind: "term" | "permanent"; benefit: number; premium: number; ends?: { type: "year"; year: number } | null }[];
   /** Where the figures above came from, by the keys the plan uses. */
   sources: Record<string, FigureSource>;
+  /** The day each yearly job was last done, by its id (see rounds.ts). */
+  rounds?: Record<string, string>;
 }
 
 export type Raw = Record<string, unknown>;
@@ -63,7 +65,7 @@ const ownedToday = (asset: Raw) => asset.purchaseGoal == null && asset.replaces 
 
 /** A plan as saved, in two: the household's facts, and the freedom plan that rests on them. */
 export function splitPlan(plan: Raw): { household: Raw; freedom: Raw } {
-  const { synthetic, people, savings, assets, policies, tax, sources, ...freedom } = plan;
+  const { synthetic, people, savings, assets, policies, tax, sources, rounds, ...freedom } = plan;
   const ids = list(people).map((p) => p.id);
   const idOf = (i: unknown) => (typeof i === "number" && ids[i] !== undefined ? ids[i] : i);
   const both = (items: Raw[], keys: readonly string[], who?: string): [Raw[], Raw[]] => {
@@ -110,6 +112,7 @@ export function splitPlan(plan: Raw): { household: Raw; freedom: Raw } {
       assets: assetFacts,
       policies: policyFacts,
       sources: facts,
+      ...(rounds === undefined ? {} : { rounds }),
     },
     freedom: {
       ...freedom,
@@ -168,5 +171,6 @@ export function joinPlan(household: Raw, freedom: Raw | null): Raw {
     policies: join(pointed(list(household.policies), "insured"), policies),
     ...(tax === undefined ? {} : { tax }),
     sources: { ...obj(household.sources), ...obj(plan.sources) },
+    ...(household.rounds === undefined ? {} : { rounds: household.rounds }),
   };
 }

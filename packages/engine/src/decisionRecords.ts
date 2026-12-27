@@ -1,5 +1,5 @@
-import { isoDay } from "../figures";
-import type { ActionItem, DecisionRecord, Plan } from "@kumiren/engine/plan";
+import { isoDay } from "./days.ts";
+import type { ActionItem, DecisionRecord, Plan } from "./plan.ts";
 
 /** The decision recorded last for this key. */
 export function latestRecord(plan: Plan, key: string): DecisionRecord | null {

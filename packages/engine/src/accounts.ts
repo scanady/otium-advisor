@@ -119,3 +119,10 @@ const GENERIC_KIND: Partial<Record<AccountKind, string>> = {
   cash: "savings",
   "retirement-other": "retirement account",
 };
+
+/** Accounts with a beneficiary form, which overrides a will: retirement accounts (Roth too) and HSAs; brokerage and cash have none unless titled transfer-on-death. */
+export const hasBeneficiaryForm = (a: Pick<Account, "kind">) => ACCOUNT_KINDS[a.kind].bucket !== "taxable" && ACCOUNT_KINDS[a.kind].bucket !== "cash";
+
+/** Accounts holding money whose beneficiary the household hasn't said is named and current. None when savings aren't kept as accounts: there is nothing to ask about. */
+export const beneficiariesToConfirm = (plan: Plan): Account[] =>
+  plan.savings.detail === "accounts" ? plan.savings.accounts.filter((a) => hasBeneficiaryForm(a) && a.balance > 0 && a.beneficiary !== "yes") : [];

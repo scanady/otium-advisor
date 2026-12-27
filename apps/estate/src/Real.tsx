@@ -9,7 +9,7 @@ import { Steps } from "./Steps";
 import { setPlan, type PlanProps } from "./view";
 
 const TABS = [
-  { id: "todo", label: "What to do", short: "To do" },
+  { id: "todo", label: "Steps", short: "Steps" },
   { id: "plan", label: "In plain words", short: "Plan" },
   { id: "brief", label: "For your attorney", short: "Attorney" },
   { id: "people", label: "For the people you name", short: "People" },

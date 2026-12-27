@@ -13,7 +13,7 @@ import { decideAt, hrefTo, parseHash, type Route } from "./routes";
 import { RepairNotice } from "./components/RepairNotice";
 import { hasPricedGoal, isBlankPlan, samplePlan, type Plan, type Repair } from "@kumiren/engine/plan";
 import { createSaver } from "@kumiren/ui/saver";
-import { fileRevision, openPlan, putPlan, restoreBackup, UNREACHABLE_SAVE } from "./persist";
+import { fileRevision, openPlan, planChangedElsewhere, putPlan, restoreBackup, UNREACHABLE_SAVE } from "./persist";
 import { ASSUMPTION_TABS, AssumptionsPage } from "./pages/AssumptionsPage";
 import { GOALS_TABS, GoalsPage } from "./pages/GoalsPage";
 import { MONEY_TABS, MoneyPage } from "./pages/MoneyPage";
@@ -21,11 +21,15 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { PAGES, type PageId, type PageProps, type UpdatePlan } from "./pages/types";
 import { YEARS_TABS, YearsPage } from "./pages/YearsPage";
 import { useLevers } from "./useLevers";
-import { checkedInToday, reviewState } from "./review";
+import { checkedInToday } from "./review";
+import { reviewState } from "@kumiren/engine/reviews";
 import { applyDerived } from "./derive";
 import { SetupPage } from "./pages/SetupPage";
 import { DecidePage } from "./pages/DecidePage";
 import { AdvicePage } from "./pages/AdvicePage";
+import { countOf } from "@kumiren/engine/todo";
+import { ToDoPage } from "./pages/ToDoPage";
+import { EstateSide, useTodos } from "./useTodos";
 import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { useAdvisor } from "./useAdvisor";
@@ -223,6 +227,18 @@ export function App() {
     if (plan && dirty.current) saver.save(plan);
   }, [plan, saver]);
 
+  // Kumiren Estate may have changed the household's facts while this window was behind it: with nothing of its own to save, the page picks them up.
+  useEffect(() => {
+    const onFocus = async () => {
+      // Until the plan is open there is nothing to compare with.
+      if (!based.current) return;
+      await saver.flush();
+      if (!saver.failed && (await planChangedElsewhere())) location.reload();
+    };
+    addEventListener("focus", onFocus);
+    return () => removeEventListener("focus", onFocus);
+  }, [saver]);
+
   // While saving fails, the latest plan is also kept in this browser, so closing the tab or reloading doesn't lose what was typed.
   useEffect(() => {
     if (!plan || !dirty.current) return;
@@ -381,6 +397,7 @@ export function App() {
   const reviewNow = useMemo(() => (plan ? reviewState(plan, today) : null), [plan?.reviews, plan?.setupDone, today]);
   // Everything on the table, in the order to take it: decisions, figures to confirm, reminders and a check-in when one is due.
   const suggestions = useSuggestions();
+  const todos = useTodos(plan, today);
   const { agenda, parking, progress } = useAgenda({ plan, today, advisor, reminders, levers, ready: rankingsReady });
 
   // Explore keeps its headline row in view: its height (and its offset) is added to the scroll padding, like the outcome strip's.
@@ -427,11 +444,11 @@ export function App() {
   }
 
   // Until the plan and its first figures are in, the frame is already there (navigation, status, settings) with placeholders in the page.
-  const live = plan && result && agenda ? { plan, result, agenda } : null;
+  const live = plan && result && agenda && todos ? { plan, result, agenda, todos } : null;
   const props: PageProps | null = live ? { ...live, update, levers, recs, advisor, go, openWhatIf, section, path, agendaReady: rankingsReady, parking, progress, today, save, suggestions } : null;
   // A blank plan's own page says what it needs and offers the way to start: once is enough.
   const blankPage = plan !== null && isBlankPlan(plan) && (page === "advice" || page === "years" || page === "decide");
-  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && page !== "goals" && !(page === "decide" && section === "explore") && !blankPage;
+  const showBar = live !== null && !route.missing && page !== "overview" && page !== "setup" && page !== "goals" && page !== "todo" && !(page === "decide" && section === "explore") && !blankPage;
   const review = reviewNow;
   // A check-in with some steps done is resumed, not started: the sidebar card says so and how far it is.
   const checkinSteps = agenda?.checkin ?? [];
@@ -473,7 +490,7 @@ export function App() {
           </span>
           Kumiren Freedom
         </a>
-        <MainNav page={route.missing ? null : page} decideCount={decideCount} />
+        <MainNav page={route.missing ? null : page} decideCount={decideCount} late={todos ? countOf(todos.list, today).late : 0} />
         {showReviewCard && review && (
           <div className={`review-card review-card--${review.state}`}>
             {review.state === "setup" ? (
@@ -606,6 +623,7 @@ export function App() {
 
       <main className="main" id="main" tabIndex={-1}>
         <TodayProvider today={today}>
+          <EstateSide value={todos?.estate ?? null}>
           {route.missing && <NotFound />}
           {!route.missing && !props && (stalled ? <StalledPage onRetry={retryFailedWork} /> : <LoadingPage />)}
           {!route.missing && props && page === "overview" && <OverviewPage {...props} />}
@@ -615,7 +633,9 @@ export function App() {
           {!route.missing && props && page === "assumptions" && <AssumptionsPage {...props} />}
           {!route.missing && props && page === "years" && <YearsPage {...props} />}
           {!route.missing && props && page === "decide" && <DecidePage {...props} scenario={scenario} scenarioBase={draft?.base ?? null} setScenario={setScenario} />}
+          {!route.missing && props && page === "todo" && <ToDoPage {...props} />}
           {!route.missing && props && page === "setup" && <SetupPage {...props} />}
+          </EstateSide>
         </TodayProvider>
       </main>
 

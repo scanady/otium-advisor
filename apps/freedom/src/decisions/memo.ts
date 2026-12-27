@@ -1,5 +1,5 @@
 import { earlyDeathCheck, project, type EarlyDeath, type EarlyDeathCheck, type Result } from "@kumiren/engine";
-import { isoDay } from "../figures";
+import { isoDay } from "@kumiren/engine/days";
 import type { Plan } from "@kumiren/engine/plan";
 
 /*

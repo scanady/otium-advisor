@@ -12,6 +12,7 @@ function isPlan(value: unknown): boolean {
 }
 
 /**
+ * Serves /api/plan/estate too: the estate plan, to read and never to save, and the port Kumiren Estate is on.
  * Serves /api/plan from the plan's files (see PlanFiles), always as one whole plan: GET and PUT the plan, GET /info
  * (where its files are and its backups) and POST /restore (put a backup back as the plan).
  * Runs in the dev server and in `vite preview` (what the Docker image serves); they never leave the machine.
@@ -42,6 +43,11 @@ export function planStore(files: PlanFiles, folder: string): Plugin {
         if (route === "/info") {
           if (req.method !== "GET") return allow("GET");
           return send(res, 200, JSON.stringify({ files: (await files.names()).map(named), backups: await listBackups(files.plan) }));
+        }
+        if (route === "/estate") {
+          if (req.method !== "GET") return allow("GET");
+          const text = await files.queued(() => files.readEstate());
+          return send(res, 200, JSON.stringify({ estate: text === null ? null : JSON.parse(text), port: Number(process.env.KUMIREN_ESTATE_PORT ?? 5321) }));
         }
         if (route === "/restore") {
           if (req.method !== "POST") return allow("POST");

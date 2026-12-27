@@ -48,7 +48,7 @@ export function estateStore(files: PlanFiles, folder: string): Plugin {
       try {
         if (req.method === "GET") {
           const now = await files.queued(read);
-          return send(res, 200, JSON.stringify({ ...now, files: named }), { ETag: revision(now) });
+          return send(res, 200, JSON.stringify({ ...now, files: named, port: Number(process.env.KUMIREN_FREEDOM_PORT ?? 5317) }), { ETag: revision(now) });
         }
         if (req.method !== "PUT") return fail(res, 405, "Method not allowed.", { Allow: "GET, PUT" });
         if (!req.headers["content-type"]?.startsWith("application/json")) return fail(res, 415, "Expected JSON.");

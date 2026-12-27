@@ -1,10 +1,11 @@
 import { describeChanges } from "../changes";
-import { blocking, isoDay, type Check } from "../figures";
+import { blocking, type Check } from "../figures";
+import { isoDay } from "@kumiren/engine/days";
 import { dateMonthLong, duration } from "@kumiren/engine/format";
 import { confirmedSaving, newId, type ActionItem, type DecisionMetrics, type DecisionRecord, type Objective, type Plan } from "@kumiren/engine/plan";
 import { buildContext } from "./context";
 import { meetsBars } from "./answer";
-import { latestRecord } from "./records";
+import { latestRecord } from "@kumiren/engine/decisionRecords";
 import { diffPlan, type Applied, type Recorded } from "./undo";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, Status } from "./types";
 

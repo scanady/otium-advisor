@@ -59,8 +59,13 @@
 
 /* A step named somewhere else: the same row, going to it. */
 .step__link {
-  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
   text-decoration: none;
+}
+
+/* Ruled like any list of rows. */
+.step__links > * + .step__link {
+  border-top: 1px solid var(--rule);
 }
 
 /* In a narrow column who and when read on, under the name. */

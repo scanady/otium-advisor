@@ -19,6 +19,8 @@ export interface Opened {
   files: string[];
   /** The freedom plan, without the household's facts: read here, and only ever changed in Kumiren Freedom. */
   freedom: Raw | null;
+  /** The port Kumiren Freedom is on. */
+  port: number;
 }
 
 export const emptyHousehold = (): Household => ({
@@ -74,12 +76,12 @@ export async function open(): Promise<Opened> {
     throw new Error(UNREACHABLE);
   });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't open your estate. Reload the page.");
-  const body = (await res.json()) as { household: Household | null; estate: unknown; planned: string[]; files: string[]; freedom: Raw | null };
+  const body = (await res.json()) as { household: Household | null; estate: unknown; planned: string[]; files: string[]; freedom: Raw | null; port: number };
   revision = res.headers.get("ETag");
   planRead = JSON.stringify(body.freedom);
   const household = body.household ?? emptyHousehold();
   const kept = draft();
-  return { unsaved: kept !== null, doc: kept ?? { household, estate: body.estate === null ? emptyEstate() : normalizeEstate(body.estate, household) }, found: body.household !== null, planned: body.planned, files: body.files, freedom: body.freedom };
+  return { unsaved: kept !== null, doc: kept ?? { household, estate: body.estate === null ? emptyEstate() : normalizeEstate(body.estate, household) }, found: body.household !== null, planned: body.planned, files: body.files, freedom: body.freedom, port: body.port };
 }
 
 /** Whether the files have changed since this page last saw them. */

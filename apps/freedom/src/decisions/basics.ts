@@ -1,10 +1,10 @@
-import { accountLabel, bucketTotals } from "@kumiren/engine/accounts";
+import { accountLabel, beneficiariesToConfirm, bucketTotals } from "@kumiren/engine/accounts";
 import { ageAt, retireMonth, SURVIVOR_SPENDING } from "@kumiren/engine";
 import { heirsStanding } from "@kumiren/engine/taxplan";
 import { earlyDeath } from "./memo";
 import { hasRoomToSpare } from "../narrative";
 import { ageLabel, count, estimate, fundedPercent, money, plural, roundUpShown } from "@kumiren/engine/format";
-import { ACCOUNT_KINDS, newId, type Account, type PersonIndex, type Plan } from "@kumiren/engine/plan";
+import { newId, type PersonIndex, type Plan } from "@kumiren/engine/plan";
 import { nameOf, oneOfYou } from "@kumiren/engine/people";
 import { r2, setBaseline } from "./helpers";
 import { meetsBars } from "./answer";
@@ -16,13 +16,6 @@ const cushionOf = (plan: Plan) => {
   const living = plan.goals.filter((g) => g.category === "living" && g.frequency === "recurring").reduce((a, g) => a + (g.amount * g.count) / Math.max(1, g.everyYears), 0);
   return Math.round(living / 2 / 1_000) * 1_000;
 };
-
-/** Accounts with a beneficiary form, which overrides a will: retirement accounts (Roth too) and HSAs; brokerage and cash have none unless titled transfer-on-death. */
-export const hasBeneficiaryForm = (a: Account) => ACCOUNT_KINDS[a.kind].bucket !== "taxable" && ACCOUNT_KINDS[a.kind].bucket !== "cash";
-
-/** Accounts holding money whose beneficiary the household hasn't said is named and current. None when savings aren't kept as accounts: there is nothing to ask about. */
-export const beneficiariesToConfirm = (plan: Plan): Account[] =>
-  plan.savings.detail === "accounts" ? plan.savings.accounts.filter((a) => hasBeneficiaryForm(a) && a.balance > 0 && a.beneficiary !== "yes") : [];
 
 function decide(ctx: DecisionContext): Decision[] {
   const { plan, today, nowMonth: nowM, couple, working, latest } = ctx;

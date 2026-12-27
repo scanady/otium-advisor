@@ -1,7 +1,8 @@
 // Made-up households that put Kumiren Estate in the states a person can meet. Never a real plan.
+import { isoDay } from "../packages/engine/src/days.ts";
 import { normalizeEstate } from "../packages/engine/src/estate.ts";
 import { situationOf } from "../packages/engine/src/estatePlan.ts";
-import { confirmed, dayOf, stepsFor } from "../packages/engine/src/estateSteps.ts";
+import { confirmed, stepsFor } from "../packages/engine/src/estateSteps.ts";
 import { splitPlan } from "../packages/engine/src/household.ts";
 import { samplePlan } from "../packages/engine/src/plan.ts";
 
@@ -17,7 +18,7 @@ const withAccounts = (list) => { const p = freedom(); return { ...p, savings: { 
 const long = "Alexandria Featherstonehaugh-Montgomery";
 
 /** Carried out as far as `ids` (every step with something to record, when absent), each confirmed as they would; `more` is what else they said. */
-const ago = (days) => dayOf(new Date(Date.now() - days * 86_400_000));
+const ago = (days) => isoDay(new Date(Date.now() - days * 86_400_000));
 const carriedOut = (plan, start, ids, more = {}) => {
   const { household, freedom: rest } = splitPlan(copy(plan));
   let e = normalizeEstate(start, household);
@@ -83,5 +84,12 @@ export const HOUSEHOLDS = [
   },
 ];
 
-export const PAGES = ["overview", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
+/** A household with both plans part way: these decisions, on the accounts the signed estate plan is about. */
+export const bothPlans = (freedomPlan) => {
+  const signed = HOUSEHOLDS.find((h) => h.id === "signed");
+  const { monthlyContribution, confirmedContribution } = freedomPlan.savings;
+  return { plan: { ...freedomPlan, synthetic: false, savings: { ...signed.plan.savings, monthlyContribution, confirmedContribution, accounts: signed.plan.savings.accounts.map((a, i) => (i === 0 ? { ...a, monthlyContribution } : a)) } }, estate: signed.estate };
+};
+
+export const PAGES = ["overview", "todo", "todo/calendar", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
 export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];

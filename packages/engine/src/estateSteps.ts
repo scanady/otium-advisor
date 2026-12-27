@@ -3,6 +3,7 @@ import { emptyRule, toSettle, trustOf, type Estate, type Route, type Rule, type 
 import { heirWords, roleOf, rolesFor, termOf, termsFor } from "./estateAdvice.ts";
 import { jobs } from "./estateNext.ts";
 import { heirsRule, needGuardian, type Design, type PlanThing, type Situation } from "./estatePlan.ts";
+import { isoDay } from "./days.ts";
 import { and, percent, stateName } from "./format.ts";
 import type { Household } from "./household.ts";
 import { placeOf } from "./rules/placing.ts";
@@ -93,7 +94,7 @@ function willsFor(s: Situation, estate: Estate, design: Design): Record<string, 
   }));
 }
 
-const signing = (design: Design) => (design === "will" ? "wills" : "trust");
+export const signing = (design: Design) => (design === "will" ? "wills" : "trust");
 /** Whether the plan as it stands is signed: they said so, the records say so, and it hasn't changed since. */
 export function isSigned(s: Situation, estate: Estate, design: Design): boolean {
   const p = estate.plan.steps[signing(design)];
@@ -268,7 +269,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
       const state: StepState = done ? "done" : after ? "wait" : p.seen !== undefined && !d.there ? "check" : p.asked ? "asked" : "open";
       const changed = d.id === signing(design) && p.as !== undefined && p.as !== planned(s, estate, design);
       const note = state === "wait" ? after : state === "check" ? (changed ? "Your plan has changed since you signed. Ask the attorney whether to sign again." : `You marked this done, but ${onRecord(d.id)}. If you have the proof, mark it done again. If not, it still has to be done.`) : undefined;
-      return { ...d, state, ...(note && { note }), who: p.who === "both" || s.people.some((x) => x.id === p.who) ? p.who! : who !== undefined && who !== "both" ? who : errand(d.id), by: p.by ?? null, suggested: dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + g.days)), asked: p.asked ?? null, seen: p.seen ?? null };
+      return { ...d, state, ...(note && { note }), who: p.who === "both" || s.people.some((x) => x.id === p.who) ? p.who! : who !== undefined && who !== "both" ? who : errand(d.id), by: p.by ?? null, suggested: isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + g.days)), asked: p.asked ?? null, seen: p.seen ?? null };
     }),
   }));
 }
@@ -289,4 +290,3 @@ export function dated(estate: Estate, groups: StepGroup[]): Estate {
   for (const g of groups) for (const x of g.steps) if (x.by === null && x.state !== "done") steps[x.id] = { ...steps[x.id], by: x.suggested };
   return { ...estate, plan: { ...estate.plan, steps } };
 }
-export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

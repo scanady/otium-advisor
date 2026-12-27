@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { newAccount, setSavings, switchDetail } from "@kumiren/engine/accounts";
 import { samplePlan, type Account, type Plan } from "@kumiren/engine/plan";
 import { buildContext } from "./context";
-import { basics, beneficiariesToConfirm } from "./basics";
+import { beneficiariesToConfirm } from "@kumiren/engine/accounts";
+import { basics } from "./basics";
 import { stampBasis, statusOf } from "./status";
 
 const today = new Date(2026, 10, 30);

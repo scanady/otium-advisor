@@ -490,6 +490,8 @@ export interface Plan {
   reviews: Reviews;
   /** Where each figure came from and when it was last checked; see figures.ts for the keys. */
   sources: Record<string, FigureSource>;
+  /** The day each yearly job was last done, by its id (see rounds.ts). */
+  rounds?: Record<string, string>;
   /** What "best" means when the advisor compares options. */
   objective: Objective;
   /**
@@ -1369,6 +1371,7 @@ function buildPlan(input: unknown): Plan {
     setupDone: saved.setupDone === true,
     reviews: cleanReviews(saved.reviews),
     sources: cleanSources(saved.sources),
+    ...(isRaw(saved.rounds) ? { rounds: Object.fromEntries(Object.entries(saved.rounds).filter((x): x is [string, string] => typeof x[1] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x[1]))) } : {}),
     objective: cleanObjective(saved.objective),
     cutOrder: cleanCutOrder(saved.cutOrder),
     decisions: uniqueIds(rawList(saved.decisions, "Decisions").map(cleanDecision), (d) => `Decision "${d.question}"`),
