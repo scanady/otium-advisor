@@ -166,7 +166,7 @@ export function LegacyGoal({ plan, result, update, named, estateUrl }: { plan: P
               <span className="as-figure">
                 <i>
                   Nest egg needed at freedom
-                  {l.mode === "target" && plan.legacy.target > 0 && ` to leave ${estimate(plan.legacy.target)}${needed.target - needed.spend < 1 ? ". What you own besides savings already covers it" : ""}`}
+                  {l.mode === "target" && plan.legacy.target > 0 && ` to leave ${estimate(plan.legacy.target)}${needed.target - needed.spend < 1 ? ". With every goal met, what you own besides savings leaves that much, so this takes no more than spending it all" : ""}`}
                 </i>
                 {l.mode === "target" && plan.legacy.target <= 0 ? <span>Choose an amount to see this</span> : <b className="num">{estimate(needed[l.mode])}</b>}
               </span>
