@@ -16,8 +16,8 @@ function packet({ one = false, trust = false, assets, accounts = [], state = "FL
     savings: { detail: "accounts", balance: 0, groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts },
     assets: assets ?? [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
   };
-  const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
-  return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY, trust);
+  const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: trust ? "stage" : "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
+  return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY);
 }
 const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.is === "together" ? flat(b.blocks) : [b]));
 const words = (d: Draft | undefined) => flat(d?.blocks ?? []).map((b) => ("text" in b ? b.text : "rows" in b ? b.rows.flat().join(" ") : "lines" in b ? b.lines.join(" ") : "")).join("\n");
@@ -155,9 +155,29 @@ describe("the simple living trust", () => {
     "all at 30, freely, no grandchildren": { relatives: grown, plan: { terms: { ...terms, ages: "30", purpose: "open", child: "others" } } },
   };
 
-  it("is only written when asked for, and changes nothing else until it is", () => {
-    expect(find(packet({ plan: { terms } }), "trust")).toBeUndefined();
-    expect(words(find(packet({ plan: { terms } }), "will"))).not.toContain("Living Trust");
+  it("is written only when it is their plan, and the wills don't mention one until then", () => {
+    for (const design of [null, "will", "long"] as const) {
+      const p = packet({ plan: { terms, design } });
+      expect(find(p, "trust")).toBeUndefined();
+      expect(words(find(p, "will"))).not.toContain("Living Trust");
+    }
+    expect(packet({ plan: { terms, design: "long" } })!.stops).toEqual([expect.objectContaining({ papers: "Your living trust", why: expect.stringMatching(/carries on/) })]);
+    expect(packet({ plan: { terms, design: "will" } })!.stops).toEqual([]);
+    expect(find(packet({ trust: true, plan: { terms } }), "trust")).toBeDefined();
+  });
+
+  it("treats a term it can't hold as theirs to keep: it says where the choice is, and holds nothing else up", () => {
+    const stop = packet({ trust: true })!.stops[0];
+    expect(stop.chose?.at).toBe("terms/first");
+    expect(stop.at).toBeUndefined();
+  });
+
+  it("waits for what the wills wait for", () => {
+    const p = packet({ trust: true, plan: { terms }, facts: { survivorDeed: null } })!;
+    expect(find(p, "trust")).toBeUndefined();
+    expect(p.stops.map((x) => x.at)).toEqual(["papers/deed"]);
+    // What it can't hold is said at once, not after they have answered everything else.
+    for (const plan of [{ design: "long" as const }, { design: "stage" as const }]) expect(packet({ plan, facts: { survivorDeed: null } })!.stops.some((x) => x.papers === "Your living trust")).toBe(true);
   });
 
   it.each(Object.entries(SHAPES))("points to articles that say what it claims: %s", (_, shape) => {
@@ -203,6 +223,32 @@ describe("the simple living trust", () => {
     const steps = (ages?: string) => words(find(packet({ trust: true, relatives: grown, plan: { terms: { ...terms, ...(ages && { ages }) } } }), "trust")).split("\n").find((l) => /^From \d/.test(l));
     expect(steps()).toMatch(/^From 25 they may take up to a third of the share, from 30 up to a half of the rest, and from 35 everything/);
     expect(steps("30")).toBe("From 30 they may take all of it.");
+  });
+
+  it("says what they decided, and points at the clause that says it", () => {
+    for (const shape of Object.values(SHAPES)) {
+      const d = find(packet({ trust: true, ...shape }), "trust")!;
+      const clause = (mark: string) => flat(d.blocks).find((b) => b.is === "item" && b.mark === mark) as { text: string } | undefined;
+      expect(d.says!.length).toBeGreaterThan(2);
+      for (const x of d.says!) {
+        const text = clause(x.mark)?.text ?? "";
+        if (/Theirs to take/.test(x.text)) expect(text).toMatch(/^From \d+ they may take/);
+        else if (/^Before that/.test(x.text)) expect(text).toMatch(/^Until then/);
+        else if (/ runs it when/.test(x.text)) expect(text).toMatch(/is the trustee/);
+        else if (/shown the accounts/.test(x.text)) expect(text).toMatch(/an account every year/);
+        else if (/^After/.test(x.text)) expect(text).toMatch(/divided at once|gives what is left/);
+        else expect(text).toMatch(/may use, change or cancel|The trust is mine/);
+      }
+    }
+  });
+
+  it("starts the guide to filling it with what happens to how much, and each thing with the act", () => {
+    const account = (id: string, kind: "brokerage" | "cash" | "401k", owner: string) => ({ id, name: id, provider: "", kind, owner, balance: 100_000 });
+    const d = find(packet({ trust: true, plan: { terms }, accounts: [account("j", "brokerage", "joint"), account("k", "401k", "a"), account("m", "401k", "b"), account("s", "brokerage", "a")] }), "fill")!;
+    const blocks = flat(d.blocks);
+    expect(blocks[1]).toMatchObject({ text: expect.stringMatching(/^One thing moves in now\. Three things need a new form, or a word with the bank\. One thing stays as it is\./) });
+    blocks.forEach((b, i) => { if (b.is === "act") expect(blocks[i - 1].is).toBe("heading"); });
+    expect(blocks.filter((b) => b.is === "act")).toHaveLength(5);
   });
 
   it("asks a bank for the words the law needs on an account in both names", () => {

@@ -8,7 +8,7 @@ import { Appearance } from "@kumiren/ui/Appearance";
 import { createSaver, type SaveReport } from "@kumiren/ui/saver";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { Wizard, type WizardStep } from "@kumiren/ui/Wizard";
-import { Lock, Settings as Gear } from "lucide-react";
+import { ChevronDown, Lock, Settings as Gear } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Advice } from "./Advice";
 import { After } from "./After";
@@ -18,7 +18,7 @@ import { Handbook } from "./Handbook";
 import { Matters, MattersFields } from "./Matters";
 import { Letter } from "./Letter";
 import { listed, things as thingsIn, type PageProps, type Update } from "./model";
-import { GROUPS, named, PAGES, type PageId } from "./pages";
+import { GROUPS, named, PAGES, type Page, type PageId } from "./pages";
 import { Relatives, You } from "./People";
 import { Overview } from "./Overview";
 import { finished, Papers } from "./Papers";
@@ -268,36 +268,64 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           Kumiren Estate
         </a>
         {!fresh && (
+          <a className="es-top-todo" href="#/todo" aria-current={page === "todo" ? "page" : undefined} aria-label={due.late ? `To do, ${due.late} late` : "To do"}>
+            To do
+            {due.late > 0 && (
+              <span className="nav__count" aria-hidden>
+                {due.late}
+              </span>
+            )}
+          </a>
+        )}
+        {!fresh && (
           <nav aria-label="Sections" className="nav-groups">
-            {GROUPS.map((g) => (
-              <div className="nav-group nav-group--main" key={g.short} data-current={g === group}>
-                {g.label && <p className="nav-group__label">{g.label}</p>}
-                <ul className="nav">
-                  {g.pages.map((p, i) => {
-                    const Icon = p.icon;
-                    const count = p.id === "what-if" ? open : p.id === "todo" ? due.late : 0;
-                    return (
-                      <li key={p.id} data-lead={i === 0}>
-                        <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p, trust)}, ${count} ${p.id === "todo" ? "late" : "to settle"}` : undefined}>
-                          <span className="nav__icon">
-                            <Icon className="es-icon" size={19} strokeWidth={1.9} aria-hidden />
-                            <g.icon className="es-icon--group" size={20} strokeWidth={1.9} aria-hidden />
-                            {count > 0 && (
-                              <span className="nav__count" aria-hidden>
-                                {count}
-                              </span>
-                            )}
-                            {gone(p.id) && <span className="es-agreed">Done</span>}
+            <ul className="nav es-nav">
+              {GROUPS.map((g) => {
+                const here = g === group;
+                // Once nothing in a group is left, it says so once, on its own line. A guide for later is never done.
+                const allDone = g.label !== "" && g.pages.every((p) => p.id === "after" || gone(p.id));
+                const countOf = (id: PageId) => (id === "what-if" ? open : id === "todo" ? due.late : 0);
+                const link = (p: Page) => {
+                  const count = countOf(p.id);
+                  return (
+                    <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p, trust)}, ${count} ${p.id === "todo" ? "late" : "to settle"}` : undefined}>
+                      <span className="nav__icon">
+                        {p.icon && <p.icon size={19} strokeWidth={1.9} aria-hidden />}
+                        {count > 0 && (
+                          <span className="nav__count" aria-hidden>
+                            {count}
                           </span>
-                          <span className="nav__label">{named(p, trust)}</span>
-                          <span className="es-short">{g.short}</span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+                        )}
+                        {gone(p.id) && !allDone && <span className="es-agreed">Done</span>}
+                      </span>
+                      <span className="nav__label">{named(p, trust)}</span>
+                    </a>
+                  );
+                };
+                if (!g.label) return g.pages.map((p, i) => <li key={p.id} data-lead={i === 0} data-current={here}>{link(p)}</li>);
+                // Closed, a group says how much waits inside it.
+                const count = here ? 0 : g.pages.reduce((n, p) => n + countOf(p.id), 0);
+                return (
+                  <li key={g.short} data-lead data-current={here}>
+                    <a className="es-nav__group" href={`#/${g.pages[0].id}`} aria-expanded={here} aria-label={count ? `${g.label}, ${count} to settle` : g.label}>
+                      <span className="nav__icon">
+                        <g.icon size={19} strokeWidth={1.9} aria-hidden />
+                        {count > 0 && (
+                          <span className="nav__count" aria-hidden>
+                            {count}
+                          </span>
+                        )}
+                        {allDone && <span className="es-agreed">Done</span>}
+                      </span>
+                      <span className="nav__label">{g.label}</span>
+                      <ChevronDown className="es-nav__fold" size={16} strokeWidth={1.9} aria-hidden />
+                      <span className="es-short">{g.short}</span>
+                    </a>
+                    {here && <ul className="es-nav__pages">{g.pages.map((p) => <li key={p.id}>{link(p)}</li>)}</ul>}
+                  </li>
+                );
+              })}
+            </ul>
           </nav>
         )}
         <div className="sidebar__foot es-foot">

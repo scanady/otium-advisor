@@ -179,6 +179,13 @@ async function visit(v) {
         await settled(page, v.app === "freedom");
         cases++;
         const found = await page.evaluate(measure, { phone: width < 600, title: v.title });
+        // The menu fits, whole, without a scrollbar of its own, on this window and on a short one.
+        if (width > 600) for (const height of [900, 600]) {
+          await page.setViewport({ width: height === 600 ? 1280 : width, height });
+          const over = await page.evaluate(() => { const m = document.querySelector(".sidebar"); return m ? Math.max(...[m, ...m.querySelectorAll("*")].map((el) => (el.checkVisibility() && /auto|scroll/.test(getComputedStyle(el).overflowY) ? 999 : 0)), m.scrollHeight - m.clientHeight) : 0; });
+          if (over > 1) found.push({ check: "menu", what: `the menu doesn't fit a window ${height}px high`, eg: over === 999 ? "it scrolls" : `${over}px too tall` });
+          if (height === 600) await page.setViewport({ width, height: 900 });
+        }
         for (const e of errors.splice(0)) found.push({ check: "error", what: e, eg: "" });
         for (const f of found) {
           const key = `${v.app} ${f.check} @${width} ${f.what}`;

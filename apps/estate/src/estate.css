@@ -9,30 +9,51 @@
   margin-top: auto;
 }
 
-/* Fifteen pages in the menu: closer together, so Settings stays in sight; on a shorter window the menu scrolls with the page. */
-@media (min-width: 861px) {
-  .es-app .sidebar {
-    gap: 16px;
-  }
-
-  .es-app .nav-groups {
-    gap: 10px;
-  }
-
-  .es-app .nav-group__label {
-    padding-bottom: 2px;
-  }
-
-  .es-app .nav a {
-    padding-block: 5px;
-  }
+/* The menu names every group, and opens the one they are in: its pages hang from its line. */
+.es-nav__pages {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 6px 21px;
+  padding: 0 0 0 9px;
+  border-left: 1px solid var(--nav-rule);
+  list-style: none;
 }
 
-@media (min-width: 861px) and (max-height: 860px) {
-  .es-app .sidebar {
-    position: static;
-    height: auto;
-    min-height: 100vh;
+.es-app .es-nav__pages a {
+  padding-block: 6px;
+}
+
+.es-app .es-nav__fold {
+  order: 2;
+  flex: none;
+  color: var(--nav-grey);
+}
+
+.es-app .es-nav__group .nav__label {
+  margin-right: auto;
+}
+
+.es-app .es-nav__group .nav__count,
+.es-app .es-nav__group .es-agreed {
+  margin-left: 0;
+}
+
+.es-app .es-nav__group[aria-expanded="true"] .es-nav__fold {
+  transform: rotate(180deg);
+}
+
+.es-app .es-top-todo {
+  display: none;
+}
+
+.es-app .es-nav__group[aria-expanded="true"] {
+  color: var(--nav-ink);
+  font-weight: 600;
+}
+
+@media (min-width: 861px) and (max-height: 760px) {
+  .es-app .es-nav__pages a {
+    padding-block: 3px;
   }
 }
 
@@ -367,10 +388,6 @@ p + .es-note,
 }
 
 @media (max-width: 860px) {
-  .es-app .nav-group--main .nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .es-get__things li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 12px;
@@ -388,7 +405,6 @@ p + .es-note,
 
 /* ---- the plan: shared pieces */
 
-.es-app .es-icon--group,
 .es-app .es-short,
 .es-app .es-phone-tabs {
   display: none;
@@ -1631,32 +1647,72 @@ a.es-box:hover {
 
   /* One tab for each group; its pages sit above the page. */
   .es-app .nav-groups {
-    gap: 0;
-  }
-
-  .es-app .nav-group--main {
-    flex: 1 1 0;
-  }
-
-  .es-app .nav-group--main .nav {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .es-app .nav li[data-lead="false"],
-  .es-app .es-icon,
-  .es-app .nav__label,
-  .es-app .es-agreed {
-    display: none;
-  }
-
-  .es-app .es-icon--group,
-  .es-app .es-short {
     display: block;
   }
 
-  .es-app .nav-group[data-current="true"] .nav a {
-    background: var(--primary-soft);
+  .es-app .es-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .es-app .es-nav > li[data-lead="false"],
+  .es-app .es-nav__pages,
+  .es-app .es-nav__group .nav__label,
+  .es-app .es-nav__fold,
+  .es-app .es-nav .es-agreed {
+    display: none;
+  }
+
+  /* Everything to do is one tap away on every page, as it is in Freedom. */
+  .es-app .es-top-todo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    color: var(--nav-text);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .es-app .es-top-todo[aria-current="page"] {
+    background: var(--nav-active);
+    color: var(--on-accent);
+  }
+
+  .es-app .es-nav .es-short {
+    display: block;
+  }
+
+  .es-app .es-nav > li > a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    padding: 4px 2px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: var(--lh-tight);
+    text-align: center;
+    box-shadow: none;
+  }
+
+  .es-app .es-nav > li > a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .es-app .es-nav > li[data-current="true"] > a,
+  .es-app .es-nav > li[data-current="true"] > a svg {
     color: var(--primary-ink);
+  }
+
+  .es-app .es-nav > li[data-current="true"] > a {
+    background: var(--primary-soft);
   }
 
   .es-app .es-phone-tabs {
@@ -2102,6 +2158,58 @@ a.es-box:hover {
 .es-deed__clerk + h3 {
   margin-top: 0;
   font-size: var(--text-display-s);
+}
+
+/* Ours, not theirs: our instructions never look like a paper of theirs. */
+.es-deed[data-ours="true"],
+.es-deed[data-ours="true"] h3 {
+  font-family: inherit;
+}
+
+.es-deed[data-ours="true"] {
+  font-size: var(--text-base);
+}
+
+.es-deed .es-deed__act {
+  font-weight: 600;
+}
+
+.es-deed .es-deed__words {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+  break-inside: avoid;
+}
+
+.es-deed .es-deed__words small {
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+.es-deed p {
+  orphans: 2;
+  widows: 2;
+}
+
+.es-decided {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.es-decided li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.es-decided button {
+  min-width: 44px;
 }
 
 .es-deed__item[data-under="true"] {

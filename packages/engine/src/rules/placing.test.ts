@@ -11,7 +11,7 @@ const PEOPLE = [{ id: "a", name: "Alex", age: 50 }, { id: "b", name: "Jordan", a
 const SORTS: Sort[] = ["retirement", "policy", "home", "property", "business", "other", "investments", "cash", "lump"];
 const thing = (sort: Sort, more: Partial<PlanThing> = {}): PlanThing => ({ key: `k:${sort}`, label: `The ${sort}`, called: `the ${sort}`, what: "asset", value: 100_000, owners: ["a", "b"], taxed: "no", ways: ["owner"], route: { by: "owner", first: [], backup: [] }, said: false, until: null, sort, state: "FL", ...more });
 const situation = (more: Partial<Situation> = {}): Situation => ({ year: 2026, people: PEOPLE, two: true, married: true, state: "FL", heirs: [], things: [], planned: [], money: null, total: 0, place: null, upkeep: 0, elsewhere: [], matters: new Set(), locks: true, ...more });
-const WORDS: PaperWords = { to: '"The trustees of T"', lower: 'the trustees of T"', title: "A and B, trustees", couple: "A and B, a married couple", full: (id) => `Full ${id}`, people: true, charity: false };
+const WORDS: PaperWords = { to: "The trustees of T", lower: "the trustees of T", title: "A and B, trustees", couple: "A and B, a married couple", full: (id) => `Full ${id}`, people: true, charity: false };
 
 /** Every kind of thing, owned, taxed, placed and planned every way, for every kind of household. */
 const EVERY = [true, false].flatMap((two) => (two ? [true, false] : [false]).flatMap((married) => ["FL", "NC", "other", null].flatMap((state) => [true, false].flatMap((locks) => SORTS.flatMap((sort) => (two ? [["a"], ["b"], ["a", "b"]] : [["a"]]).flatMap((owners) => ["FL", "NC", "GA", ""].flatMap((at) => (sort === "retirement" ? ["no", "pre-tax", "hsa"] as const : ["no"] as const).flatMap((taxed) => (sort === "home" || sort === "property" || sort === "business" ? [false, true] : [false]).map((later) => {
@@ -44,13 +44,13 @@ describe("the rules on what goes in", () => {
   });
 
   it("say nothing half-finished, in the app or on paper", () => {
-    for (const x of EVERY) for (const o of placesFor(x.t, x.s)) expect([o.label, o.why, o.todo?.text, o.todo?.why, o.paper?.(WORDS)].filter(Boolean).join(" "), saying(x)).not.toMatch(/undefined|null|\.\.|  |\$\{/);
+    for (const x of EVERY) for (const o of placesFor(x.t, x.s)) expect([o.label, o.why, o.todo?.text, o.todo?.why, ...Object.values(o.paper?.(WORDS) ?? {})].filter(Boolean).join(" "), saying(x)).not.toMatch(/undefined|null|\.\.|  |\$\{/);
   });
 
   it("never suggest the trust for a health savings account, or moving any retirement account", () => {
     const hsa = placesFor(thing("retirement", { taxed: "hsa", owners: ["a"] }), situation())[0];
     expect(hsa).toMatchObject({ place: "form", label: "Jordan first, then a person" });
-    expect(hsa.paper!(WORDS)).toMatch(/not the trust/);
+    expect(hsa.paper!(WORDS).do).toMatch(/not the trust/);
     for (const { t, s } of EVERY.filter((x) => x.t.sort === "retirement")) expect(placesFor(t, s)[0].place).toBe("form");
   });
 

@@ -2,11 +2,11 @@ import { estateTaxFree, type Estate, type Relative, type Rule } from "./estate.t
 import { blank, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars, type Stop } from "./estateDrafts.ts";
 import { COMPANY, situationOf, type PlanThing, type Role } from "./estatePlan.ts";
 import { estimate } from "./format.ts";
-import { trustPapers, trustStops, type TrustPapers } from "./estateTrustFlorida.ts";
+import { TRUST, trustPapers, trustStops, type TrustPapers } from "./estateTrustFlorida.ts";
 import type { Household } from "./household.ts";
 
 /*
- * The papers most Florida households need, short of a trust: a will with its affidavit, a power of attorney, the choice
+ * The papers most Florida households need: the simple living trust when that is their plan (estateTrustFlorida.ts), a will with its affidavit, a power of attorney, the choice
  * of someone to speak for your health, a living will, a release of health records, and the choice of who raises the
  * children. Read against the 2026 Florida Statutes on the date below. No attorney has reviewed them yet.
  *
@@ -23,7 +23,7 @@ const HANDED_OVER = 25;
 const CUSTODY_UNDER = 21;
 const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : words.length === 2 ? words.join(" and ") : `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}`);
 
-export function draftFlorida(household: Household, estate: Estate, facts: DraftFacts, today: Date, withTrust = false): Packet {
+export function draftFlorida(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet {
   const year = today.getFullYear();
   const s = situationOf(household, estate, year);
   const asks: Ask[] = [];
@@ -72,7 +72,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
   /* ---- what these clauses can't do well */
   const stops: Stop[] = [];
   const noWill = (why: string, instead: string, at?: string) => stops.push({ papers: s.two ? "Your wills" : "Your will", why, instead, ...(at && { at }) });
-  const LAWYER = "This part needs a lawyer. If you can't afford one, your local legal aid office or a law school clinic may help for free.";
+  const LAWYER = "This part needs an attorney. If you can't afford one, your local legal aid office or a law school clinic may help for free.";
   if (!s.two && facts.single === null) noWill("You haven't said whether you're married to anyone. Being separated still counts as married, and a husband or wife has rights no will can take away.", "Say so with your details.", "papers/single");
   if (!s.two && facts.single === false) noWill("You're married to someone who isn't in this plan. Florida gives them rights in your home and in what you leave.", LAWYER);
   if (heirs.length === 0) noWill("You haven't said who it should go to.", "Say who on What matters.", "matters");
@@ -531,9 +531,10 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
   // Only an answer away from being written: what the wills need is asked for at the same time.
   if (!wills && stops.every((x) => x.at?.startsWith("papers/"))) for (const { id } of s.people) willFor(id);
   const first3 = estate.plan.heirs;
-  if (withTrust && wills) {
-    const against = trustStops({ s, estate, LAWYER });
-    stops.push(...against);
+  // Said at once, whatever the wills still wait for: answering the rest won't get it written.
+  const against = estate.plan.design === "long" ? [{ papers: TRUST, why: "Your plan is a trust that carries on for decades. We can't write that one yet.", instead: "An attorney can write it from your brief." }] : estate.plan.design === "stage" ? trustStops({ s, estate, LAWYER }) : [];
+  stops.push(...against);
+  if (wills && estate.plan.design === "stage") {
     if (!against.length) {
       trust = trustPapers({
         s, estate, full, address, county, born, called, chosen, nobody, childrenEqually, LAWYER, WITNESSES, signLine, notarized,
@@ -597,7 +598,7 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     if (s.things.some((t) => t.sort === "business")) checks.push({ about: "Your business", says: "The will passes on what you own of it. An operating or shareholder agreement may say something different, and that usually wins.", law: [] });
   }
   checks.push({ about: "Which special powers to give your agent", says: "Marked No, your agent can't make gifts, name new beneficiaries or create a trust. They can still spend, sell and withdraw, and that can leave less, or nothing, for the people you've chosen. Only choose someone you trust completely. If you may need Medicaid for nursing care one day, ask legal aid before marking these No.", law: [S("709.2202")] });
-  if (!trust && estate.plan.design !== null && estate.plan.design !== "will") checks.push({ about: "Your trust", says: "Your plan is a living trust. These wills don't mention one: they leave things to people directly. Once the trust is drafted, wills that send everything to it replace these.", law: [] });
+  if (!trust && estate.plan.design !== null && estate.plan.design !== "will") checks.push({ about: "Your trust", says: "Your plan is a living trust. These wills don't mention one, because we haven't written it: they leave things to people directly. Once you have a trust, wills that send everything to it replace these.", law: [] });
 
   return { state: "FL", checked: FLORIDA_CHECKED, drafts, stops, asks, checks };
 }

@@ -17,7 +17,7 @@ const year = new Date().getFullYear();
 const couple = HOUSEHOLDS.find((h) => h.id === "couple");
 const { household } = splitPlan(JSON.parse(JSON.stringify(normalizePlan(couple.plan))));
 household.state = "FL";
-const estate = normalizeEstate({ ...couple.estate, plan: { aim: "finish", design: withTrust ? "stage" : "will", terms: withTrust ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }] }, household);
+const estate = normalizeEstate({ ...couple.estate, plan: { aim: withTrust ? "start" : "finish", design: withTrust ? "stage" : "will", terms: withTrust ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }] }, household);
 const [alex, jordan] = household.people.map((p) => p.id);
 const at = "1200 Example Bay Drive, Tampa, FL 33600";
 const facts = {
@@ -35,7 +35,7 @@ const facts = {
     o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601", phone: "(813) 555-0101" },
   },
 };
-const packet = draftsFor(household, estate, facts, new Date(), withTrust);
+const packet = draftsFor(household, estate, facts, new Date());
 const missing = packet.asks.filter((a) => !a.has).map((a) => a.label);
 writeFileSync(join(out, "packet.json"), JSON.stringify(packet, null, 1));
 
@@ -45,6 +45,8 @@ let notes = [];
 const block = (b, cite) => {
   const c = cite ? law(b.law) : "";
   if (b.is === "heading") return `<h2>${esc(b.text)}</h2>`;
+  if (b.is === "act") return `<p><b>${esc(b.text)}</b></p>`;
+  if (b.is === "words") return `<p class="words"><small>${esc(b.as)}</small><br>${esc(b.text)}</p>`;
   if (b.is === "text") return `<p>${esc(b.text)}${c}</p>`;
   if (b.is === "item") return `<div class="item"><span>${b.mark}</span><p>${esc(b.text)}${c}</p></div>`;
   if (b.is === "initial") return `<div class="initial"><span></span><p>${esc(b.text)}${c}</p></div>`;
@@ -70,6 +72,6 @@ const pdf = async (file, body, foot) => {
   await p.close();
 };
 await pdf("0-review-notes.pdf", memo(), "Review notes");
-for (const [i, d] of packet.drafts.filter((d) => d.whose.includes(alex)).entries()) await pdf(`${i + 1}-${d.id.replace(/-?person-1/, "")}.pdf`, `<section>${d.blocks.map((b) => block(b)).join("")}</section>`, esc(d.name));
+for (const [i, d] of packet.drafts.filter((d) => d.whose.includes(alex)).entries()) await pdf(`${i + 1}-${d.id.replace(/-?person-1/, "")}.pdf`, `<section>${d.blocks.map((b) => block(b)).join("")}</section>`, esc(d.foot ?? d.name));
 await browser.close();
 console.log(`${packet.drafts.length} drafts, ${packet.stops.length} not drafted, ${missing.length} blanks, in ${out}`);

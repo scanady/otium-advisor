@@ -1868,7 +1868,55 @@ details > summary::-webkit-details-marker {
 @media (min-width: 861px) {
   .sidebar {
     z-index: 8; /* above the page, so the settings panel (fixed beside it) is too */
-    overflow-y: auto; /* scroll-ok: the fixed navigation on a short window; it is chrome, not a view */
+  }
+}
+
+/* With nothing between them and the menu, where the plan is kept and Settings stay at the foot. */
+.nav-groups + .sidebar__foot {
+  margin-top: auto;
+}
+
+/* The menu never scrolls. On a shorter window it closes up, and what isn't a way to go somewhere gives its room away. */
+@media (min-width: 861px) and (max-height: 760px) {
+  .sidebar {
+    gap: 12px;
+    padding-block: 14px 12px;
+  }
+
+  .nav-groups {
+    gap: 8px;
+  }
+
+  .nav a,
+  .settings__button {
+    padding-block: 5px;
+  }
+
+  .settings {
+    margin-top: -6px;
+  }
+
+  .sidebar__foot {
+    padding: 0 12px;
+    background: none;
+  }
+
+  .sidebar__foot b,
+  .review-card span {
+    display: none;
+  }
+
+  .review-card {
+    padding: 10px 12px;
+  }
+}
+
+/* Shorter than any menu: it goes with the page. */
+@media (min-width: 861px) and (max-height: 595px) {
+  .sidebar {
+    position: static;
+    height: auto;
+    min-height: 100vh;
   }
 }
 

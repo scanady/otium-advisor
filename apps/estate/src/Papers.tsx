@@ -12,6 +12,9 @@ import { agree, cap, setPlan, type PlanProps } from "./view";
 
 /** Each kind of paper, by the first word of a draft's id. */
 const KINDS: Record<string, { name: string; for: string }> = {
+  trust: { name: "Living trust", for: "The main paper in your plan. It holds what you move into it: for you while you live, then for the people you chose." },
+  certificate: { name: "Certification of trust", for: "Shows a bank the trust is real, without showing who gets what." },
+  fill: { name: "How to fill the trust", for: "What to do with each thing you own, once it's signed. It isn't signed itself; some of the forms it asks for are." },
   will: { name: "Will", for: "Who gets what, and who sees to it." },
   list: { name: "List of belongings", for: "Who gets particular things. You fill it in by hand." },
   power: { name: "Power of attorney for money", for: "Who handles your money if you can't." },
@@ -22,6 +25,9 @@ const KINDS: Record<string, { name: string; for: string }> = {
 };
 const NOTES = "Notes on these papers";
 const GUARDIAN = KINDS.guardian.name;
+const TRUST = "Your living trust";
+/** Which row says why a paper isn't written. */
+const rowOf = (papers: string) => (papers === GUARDIAN ? "guardian" : papers === TRUST ? "trust" : "will");
 const kindOf = (d: Draft) => d.id.split("-")[0];
 
 /* ------------------------------------------------------------------ on paper */
@@ -38,8 +44,10 @@ function Words({ text }: { text: string }) {
 
 function Piece({ b }: { b: Block }) {
   if (b.is === "heading") return <h3><Words text={b.text} /></h3>;
+  if (b.is === "act") return <p className="es-deed__act">{b.text}</p>;
+  if (b.is === "words") return <div className="es-deed__words"><small>{b.as}</small><p><Words text={b.text} /></p></div>;
   if (b.is === "text") return <p><Words text={b.text} /></p>;
-  if (b.is === "item") return <div className="es-deed__item" data-under={b.mark.startsWith("(")}><span>{b.mark}</span><p><Words text={b.text} /></p></div>;
+  if (b.is === "item") return <div className="es-deed__item" data-mark={b.mark} data-under={b.mark.startsWith("(")}><span>{b.mark}</span><p><Words text={b.text} /></p></div>;
   if (b.is === "initial") return <div className="es-deed__mark"><span className="es-deed__line">Initials</span><p><Words text={b.text} /></p></div>;
   if (b.is === "choice") return <div className="es-deed__mark es-deed__mark--two"><span className="es-deed__line">Yes</span><span className="es-deed__line">No</span><p><Words text={b.text} /></p></div>;
   if (b.is === "fields") return <dl className="es-deed__fields">{b.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><Words text={v} /></dd></div>)}</dl>;
@@ -51,12 +59,12 @@ function Piece({ b }: { b: Block }) {
 
 /** Whose paper it is, at the foot of every page of it: two matching wills are easy to mix up. */
 const Feet = ({ drafts, today }: { drafts: Draft[]; today: Date }) => (
-  <style>{drafts.map((d) => `@page ${d.id} { margin: 1.1in 1in 0.9in; @top-left { content: "Draft of ${dateLong(today)}, for an attorney to check. Not ready to sign." } @bottom-left { content: ${JSON.stringify(`${d.name}. Page `)} counter(page) " of " counter(pages) } }`).join("\n")}</style>
+  <style>{drafts.map((d) => `@page ${d.id} { margin: 1.1in 1in 0.9in; @top-left { content: "Draft of ${dateLong(today)}, for an attorney to check. Not ready to sign." } @bottom-left { content: ${JSON.stringify(`${d.foot ?? d.name}. Page `)} counter(page) " of " counter(pages) } }`).join("\n")}</style>
 );
 
 /** One paper as it would be printed. */
 const Deed = ({ draft }: { draft: Draft }) => (
-  <article className="sec es-deed" aria-label={draft.name} style={{ page: draft.id } as CSSProperties}>
+  <article className="sec es-deed" data-ours={draft.id === "fill"} aria-label={draft.name} style={{ page: draft.id } as CSSProperties}>
     {draft.blocks.map((b, i) => <Piece key={i} b={b} />)}
   </article>
 );
@@ -221,7 +229,7 @@ function linesOf({ doc, view, update, today }: PlanProps, packet: Packet): { tit
     id: "jobs",
     short: "Who does each job",
     act: "Say who does each job",
-    said: [...(s.two && Object.keys(plan.roles).length > 0 ? ["Each other first"] : []), ...[...new Set(Object.values(plan.roles))].map((id) => `${cap(view.name(id))}: ${(Object.keys(JOB) as Role[]).filter((r) => plan.roles[r] === id).map((r) => JOB[r]).join(", ")}`)],
+    said: [...(s.two && Object.keys(plan.roles).length > 0 ? ["Each other first"] : []), ...[...new Set(Object.values(plan.roles))].map((id) => `${cap(view.name(id))}: ${(Object.keys(JOB) as Role[]).filter((r) => plan.roles[r] === id).map((r) => JOB[r]).join(", ")}${id === plan.roles.next && packet.drafts.some((d) => d.id === "trust") ? ", sees the trust's accounts" : ""}`)],
     quiet: offered.length > 0,
     has: open.length === 0,
     body: (
@@ -252,7 +260,9 @@ function linesOf({ doc, view, update, today }: PlanProps, packet: Packet): { tit
     ),
   };
 
-  const others = [...new Set(asks.flatMap((a) => (a.about && !own.has(a.about) ? [a.about] : [])))];
+  // In the order People has them, whatever order the papers asked in.
+  const place = (id: string) => doc.estate.relatives.findIndex((r) => r.id === id);
+  const others = [...new Set(asks.flatMap((a) => (a.about && !own.has(a.about) ? [a.about] : [])))].sort((a, b) => place(a) - place(b));
   const questions: (Line | false)[] = [
     (ask("county") !== undefined || facts.county !== "") && { id: "county", short: "Your county", act: "Add your county", said: [facts.county.trim()].filter(Boolean), has: Boolean(facts.county.trim()), body: <div className="es-entry__fields"><Field label="The county you live in"><input type="text" className="text-input" autoComplete="off" placeholder="Hillsborough" value={facts.county} onChange={(e) => set((f) => ({ ...f, county: e.target.value.replace(/ county$/i, "") }))} /></Field></div> },
     ask("blended") !== undefined && {
@@ -342,7 +352,7 @@ function Reading({ props, draft, packet }: { props: PlanProps; draft: Draft | nu
             </div>
           }
         >
-          {draft ? "A draft for an attorney to check. It isn't ready to sign." : "Print this with the papers. It says what to check first, and why each clause is there."}
+          {draft?.id === "fill" ? "For after the trust is signed. Go through it with the attorney before you move anything." : draft ? "A draft for an attorney to check. It isn't ready to sign." : "Print this with the papers. It says what to check first, and why each clause is there."}
         </Head>
       </div>
       {draft ? (
@@ -352,6 +362,21 @@ function Reading({ props, draft, packet }: { props: PlanProps; draft: Draft | nu
             <section className="sec es-about" aria-label="About this paper">
               <h2 className="sec__title">What it's for</h2>
               <p>{KINDS[kindOf(draft)].for}</p>
+              {draft.says && (
+                <>
+                  <h3 className="es-sub">What you decided, and where it says so</h3>
+                  <ul className="es-decided">
+                    {draft.says.map((x) => (
+                      <li key={x.text}>
+                        <span>{x.text}</span>
+                        <button type="button" className="link" aria-label={`Go to ${x.mark}: ${x.text}`} onClick={() => document.querySelector(`.es-deed [data-mark="${x.mark}"]`)?.scrollIntoView({ block: "center" })}>
+                          {x.mark}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {blanks.length > 0 && (
                 <>
                   <h3 className="es-sub">Still blank</h3>
@@ -360,9 +385,19 @@ function Reading({ props, draft, packet }: { props: PlanProps; draft: Draft | nu
                   </ul>
                 </>
               )}
-              <Fold label="When it's time to sign" note={`${draft.signing.length} ${plural(draft.signing.length, "step", "steps")}`}>
-                <Signing draft={draft} />
-              </Fold>
+              {draft.id === "fill" ? (
+                <p>
+                  Mark each one done on{" "}
+                  <a className="link" href="#/real/todo">
+                    Make it real
+                  </a>
+                  , once you've seen the proof.
+                </p>
+              ) : (
+                <Fold label="When it's time to sign" note={`${draft.signing.length} ${plural(draft.signing.length, "step", "steps")}`}>
+                  <Signing draft={draft} />
+                </Fold>
+              )}
             </section>
           </div>
         </div>
@@ -410,7 +445,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
   if (!packet)
     return (
       <div className="stack">
-        <Head title="Your papers">Wills, powers of attorney and health papers.</Head>
+        <Head title="Your papers">A trust or wills, powers of attorney and health papers.</Head>
         <section className="sec sec--start" aria-labelledby="es-no-papers">
           <h2 className="sec__title" id="es-no-papers">
             {view.s.state === null ? "Which state do you live in?" : "We can only write these for Florida so far"}
@@ -425,7 +460,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
   if (Object.keys(view.plan.died).length > 0)
     return (
       <div className="stack">
-        <Head title="Your papers">Wills, powers of attorney and health papers.</Head>
+        <Head title="Your papers">A trust or wills, powers of attorney and health papers.</Head>
         <section className="sec sec--start" aria-labelledby="es-papers-later">
           <h2 className="sec__title" id="es-papers-later">
             These can wait
@@ -450,8 +485,12 @@ export function Papers(props: PlanProps & { at: string | null }) {
   const ask = left.find((l) => packet.stops.some((x) => x.at === `papers/${l.id}`)) ?? left.find((l) => l.id !== open) ?? left[0];
   const unread = finished(packet) && !view.plan.agreed.includes("papers");
   // Every paper keeps its place, written or not.
-  const rows = Object.keys(KINDS).filter((k) => k === "will" || k === "list" || packet.drafts.some((d) => kindOf(d) === k) || (k === "guardian" && packet.stops.some((x) => x.papers === GUARDIAN)));
-  const trust = packet.checks.find((c) => c.about === "Your trust");
+  const rows = Object.keys(KINDS).filter((k) => (k === "trust" && view.plan.design !== null && view.trust) || ((k === "certificate" || k === "fill") && view.plan.design !== null && view.trust) || k === "will" || k === "list" || packet.drafts.some((d) => kindOf(d) === k) || (k === "guardian" && packet.stops.some((x) => x.papers === GUARDIAN)));
+  const hasTrust = packet.drafts.some((d) => d.id === "trust");
+  /** The kind they chose isn't one we can write. */
+  const refused = packet.stops.some((x) => x.papers === TRUST);
+  /** Their plan is a trust and we haven't written it, so the wills stand on their own. */
+  const direct = view.plan.design !== null && view.trust && !hasTrust;
   return (
     <div className="stack">
       <div className="no-print">
@@ -459,13 +498,17 @@ export function Papers(props: PlanProps & { at: string | null }) {
           title="Your papers"
           action={
             <div className="es-head__do">
-              {elsewhere ? (
+              {refused && left.length === 0 ? (
+                <a className={open === null ? "btn" : "btn btn--line"} href="#/real/brief">
+                  Open your brief for the attorney
+                </a>
+              ) : elsewhere ? (
                 <a className={open === null ? "btn" : "btn btn--line"} href={`#/${elsewhere.at}`}>
                   {AT[elsewhere.at!] ?? "Finish your answers"}
                 </a>
               ) : unread ? (
                 <a className={open === null ? "btn" : "btn btn--line"} href="#/papers/notes">
-                  Read the notes
+                  Read the {packet.checks.length} things to check
                 </a>
               ) : (
                 ask && (
@@ -478,6 +521,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
             </div>
           }
         >
+          {refused && <b>Your living trust needs an attorney: we can't write the kind you chose. The papers that don't depend on it are here. </b>}
           Written from your answers, for an attorney to check. No attorney has reviewed them yet, so please don't sign them.
         </Head>
       </div>
@@ -485,33 +529,21 @@ export function Papers(props: PlanProps & { at: string | null }) {
         <section className="sec" aria-label="The papers">
           <h2 className="sec__title">The papers</h2>
           <ul className="es-rows">
-            {trust && (
-              <li className="es-row es-row--paper">
-                <div>
-                  <b>Living trust</b>
-                  <p className="es-note">The main paper in your plan. We can't write it yet, so an attorney would, from your brief.</p>
-                </div>
-                <div className="chips">
-                  <a className="chip" href="#/real/brief">
-                    Your brief
-                  </a>
-                </div>
-              </li>
-            )}
             {rows.map((k) => {
               const of = packet.drafts.filter((d) => kindOf(d) === k);
-              // What takes a lawyer comes first: answering the rest won't get the paper written.
-              const why = packet.stops.filter((x) => (k === "guardian") === (x.papers === GUARDIAN)).sort((a, b) => Number(a.at !== undefined) - Number(b.at !== undefined));
+              // What takes an attorney comes first: answering the rest won't get the paper written.
+              const why = packet.stops.filter((x) => rowOf(x.papers) === k).sort((a, b) => Number(a.at !== undefined) - Number(b.at !== undefined));
               return (
                 <li key={k} className="es-row es-row--paper">
                   <div>
                     <b>{KINDS[k].name}</b>
-                    <p className="es-note">{KINDS[k].for}</p>
-                    {k === "will" && of.length > 0 && trust && <p className="es-note">For now, until the trust is signed. These leave things to people directly.</p>}
-                    {k === "list" && of.length === 0 && <p className="es-note">Comes with the will.</p>}
-                    {k !== "list" && of.length === 0 && (
+                    <p className="es-note">{k === "will" && hasTrust ? "Sends whatever was left out to the trust." : KINDS[k].for}</p>
+                    {k === "will" && of.length > 0 && direct && <p className="es-note">For now, until the trust is signed. These leave things to people directly.</p>}
+                    {of.length === 0 && (k === "list" || (k === "trust" && why.length === 0)) && <p className="es-note">Comes with the {view.s.two ? "wills" : "will"}.</p>}
+                    {of.length === 0 && (k === "certificate" || k === "fill") && <p className="es-note">Comes with the trust.</p>}
+                    {k !== "list" && of.length === 0 && why.length > 0 && (
                       <div className="es-stopped">
-                        <Warn>{why.some((x) => x.at === undefined) ? "Needs a lawyer" : "Not written yet"}</Warn>
+                        <Warn>{why.some((x) => x.at === undefined) ? "Needs an attorney" : "Not written yet"}</Warn>
                         {why.map((x) => {
                           const line = x.at?.startsWith("papers/") ? lines.find((l) => l.id === x.at!.slice(7)) : undefined;
                           return line ? (
@@ -521,6 +553,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
                           ) : (
                             <p key={x.why}>
                               {x.why} {x.at ? <a className="link" href={`#/${x.at}`}>{x.instead.replace(/\.$/, "")}</a> : x.instead}
+                              {x.chose && <> <a className="link" href={`#/${x.chose.at}`}>{x.chose.label}</a></>}
                             </p>
                           );
                         })}
@@ -528,8 +561,13 @@ export function Papers(props: PlanProps & { at: string | null }) {
                     )}
                   </div>
                   <div className="chips">
+                    {k === "trust" && of.length === 0 && why.length > 0 && (
+                      <a className="btn btn--line btn--sm" href="#/real/brief">
+                        Your brief
+                      </a>
+                    )}
                     {of.map((d) => (
-                      <a key={d.id} className="chip" href={`#/papers/${d.id}`} aria-label={`Read ${d.name}`}>
+                      <a key={d.id} className="btn btn--line btn--sm" href={`#/papers/${d.id}`} aria-label={`Read ${d.name}`}>
                         {of.length > 1 ? `${firstName(view.s.people.find((p) => p.id === d.whose[0])!.name)}'s` : "Read"}
                       </a>
                     ))}
@@ -545,7 +583,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
                 </p>
               </div>
               <div className="chips">
-                <a className="chip" href="#/papers/notes" aria-label="Read the notes on these papers">
+                <a className="btn btn--line btn--sm" href="#/papers/notes" aria-label="Read the notes on these papers">
                   Read
                 </a>
               </div>
@@ -554,7 +592,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
         </section>
         <section className="sec" aria-label="What goes in them">
           <h2 className="sec__title">What goes in them</h2>
-          <p className="es-note">{left.length ? `${left.length} ${plural(left.length, "line", "lines")} still to fill in. ${left.some((l) => packet.stops.some((x) => x.at === `papers/${l.id}`)) ? "The wills wait on the top of the list. Anything else can be left blank and written on the paper." : "You can leave any blank and write on the paper."}` : "Everything these papers need is here."}</p>
+          <p className="es-note">{left.length ? `${left.length} ${plural(left.length, "line", "lines")} still to fill in. ${left.some((l) => packet.stops.some((x) => x.at === `papers/${l.id}`)) ? "The wills wait on the top of the list. Anything else can be left blank and written on the paper." : "You can leave any blank and write on the paper."}` : refused ? "Everything the papers we can write need is here." : "Everything these papers need is here."}</p>
           {groups.map((g) => (
             <div key={g.title} className="es-group">
               <h3 className="es-sub">{g.title}</h3>
@@ -572,7 +610,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
           ))}
         </section>
       </div>
-      <NextPage {...props} from="papers" quiet={left.length > 0 || open !== null || elsewhere !== undefined || unread} open={left.length ? "You can fill in the rest later." : unread ? "Read the notes first: they say what to be careful of." : undefined} />
+      <NextPage {...props} from="papers" quiet={left.length > 0 || open !== null || elsewhere !== undefined || unread} open={left.length ? "You can fill in the rest later." : unread ? "Read the things to check first." : undefined} />
       <div className="es-print-only">
         <Feet drafts={packet.drafts} today={today} />
         <Notes packet={packet} today={today} paper />
