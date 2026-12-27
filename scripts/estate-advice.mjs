@@ -3,6 +3,7 @@
 // drift from what the app says.
 import { advise, factorsOf, otherKinds, rolesFor, termOf, termsFor } from "../packages/engine/src/estateAdvice.ts";
 import { deathsOf, guideAfter } from "../packages/engine/src/estateAfter.ts";
+import { guideIll, guideYearly, trialsFor } from "../packages/engine/src/estateHandbook.ts";
 import { asksFor, DESIGNS } from "../packages/engine/src/estateNext.ts";
 import { confirmed, stepsFor } from "../packages/engine/src/estateSteps.ts";
 import { emptyEstate, emptyWill } from "../packages/engine/src/estate.ts";
@@ -56,7 +57,10 @@ export function everything() {
         for (const signed of [true, false]) {
           let e = { ...estate, wills: Object.fromEntries(s.people.map((p) => [p.id, { ...emptyWill(), document: "trust" }])), plan: { ...plan, design } };
           if (signed) for (const x of stepsFor(s, home, e, design).flatMap((g) => g.steps)) if (x.record) e = confirmed(e, x, "2026-12-01", s, design);
+          if (signed) e = { ...e, plan: { ...e.plan, steps: { ...e.plan.steps, powers: { seen: "2026-12-01" } } } };
           const now = situationOf(home, e, YEAR);
+          for (const [topic, g] of [["ill", guideIll(now, e, design, "one")], ["ill", guideIll(now, e, design, "all")], ["yearly", guideYearly(now, e, design)]]) for (const stage of g?.stages ?? []) for (const x of stage.steps) add(topic, `${stage.id}:${x.id}`, x.text, x.rests, { stage: stage.title });
+          for (const x of trialsFor(now, e, design, new Date(YEAR, 11, 1))) add("trials", x.id, x.text, x.rests, { stage: x.kind === "run" ? "Practice run" : "Outside check", every: x.every });
           for (const after of deathsOf(s)) for (const g of guideAfter(now, e, design, after).stages) for (const x of g.steps) add("after", x.id, x.text, x.rests, { stage: g.title, words: x.due?.words });
         }
       }
@@ -64,4 +68,4 @@ export function everything() {
   return Object.fromEntries(Object.entries(out).map(([topic, all]) => [topic, [...all.values()].map((x) => ({ ...x, rests: [...x.rests], due: [...x.due] }))]));
 }
 
-export const TOPICS = { plan: "Will or trust, and which kind", factors: "What makes a trust worth having", kinds: "Other kinds of trust", placing: "What goes in a trust", roles: "Who runs it", terms: "The terms", after: "After a death", asks: "What only an attorney can answer" };
+export const TOPICS = { plan: "Will or trust, and which kind", factors: "What makes a trust worth having", kinds: "Other kinds of trust", placing: "What goes in a trust", roles: "Who runs it", terms: "The terms", after: "After a death", ill: "If someone can't manage", yearly: "Running the trust each year", trials: "Practice runs and outside checks", asks: "What only an attorney can answer" };

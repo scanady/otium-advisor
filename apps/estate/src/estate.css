@@ -1264,6 +1264,44 @@ a.es-box:hover {
   color: var(--amber);
 }
 
+.es-guide__for {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.es-guide .es-stage__head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.es-guide .es-callout {
+  margin: 14px 0 6px;
+}
+
+.es-guide .es-after__by {
+  margin-top: 0;
+}
+
+.es-asks {
+  display: grid;
+  gap: 16px;
+}
+
+.es-asks h3 {
+  margin-bottom: 8px;
+  font-size: var(--text-body);
+}
+
+.es-try {
+  display: grid;
+  gap: 8px;
+}
+
+.es-todos .es-note + .items {
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
 .es-after .es-after__by {
   max-width: none;
   padding-top: 14px;

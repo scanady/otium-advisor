@@ -2,6 +2,7 @@ import { isLate as stepLate, stepsOf } from "./decisionSteps.ts";
 import { dayDate, isoDay } from "./days.ts";
 import type { Estate } from "./estate.ts";
 import { isLate as estateLate, isSigned, signing, stepsFor } from "./estateSteps.ts";
+import { nextTrial, trialsFor } from "./estateHandbook.ts";
 import { situationOf } from "./estatePlan.ts";
 import type { Household, Raw } from "./household.ts";
 import { nameOf } from "./people.ts";
@@ -97,6 +98,13 @@ export function todosOf({ household, freedom, plan, estate, today }: { household
       for (const x of stepsFor(s, household, estate, design!, today).flatMap((g) => g.steps)) {
         const over = x.state === "done";
         (over ? done : list).push({ id: `estate-${x.id}`, app: "estate", title: x.text, who: x.who === "both" ? everyone : [x.who], due: x.by, state: x.state === "done" ? "open" : x.state, ...(over && { done: x.seen ?? "" }), late: estateLate(x, day), yearly: false, ...(x.state === "wait" && x.note && { note: x.note }), at: `#/real/todo/${x.id}` });
+      }
+      // Practice runs join once it is signed: what went wrong, what is due again, and one that hasn't been tried.
+      if (isSigned(s, estate, design!)) {
+        const trials = trialsFor(s, estate, design!, today);
+        const fresh = trials.find((x) => x.state === "new");
+        for (const x of trials) if (x.state === "fix" || (x.due !== null && x.state !== "wait") || (x === fresh && nextTrial(trials) === x))
+          list.push({ id: `estate-try-${x.id}`, app: "estate", title: x.text, who: everyone, due: x.due, state: x.state === "fix" ? "check" : "open", late: x.due !== null && x.due < day, yearly: false, ...(x.state === "fix" && { note: x.fix ? `Last time: ${x.fix}` : "Something went wrong last time" }), at: `#/handbook/try/${x.id}` });
       }
       // The yearly look back starts once there is something signed to keep up to date.
       const since = estate.plan.reviewed ?? (isSigned(s, estate, design!) ? estate.plan.steps[signing(design!)]?.seen || null : null);

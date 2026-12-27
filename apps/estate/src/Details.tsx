@@ -3,7 +3,7 @@ import { dateLong } from "@kumiren/engine/format";
 import { Field } from "@kumiren/ui/fields";
 import { useEffect, useRef, useState } from "react";
 import { listed } from "./model";
-import { Entry, PrintIt } from "./parts";
+import { Entry, PrintIt, Warn } from "./parts";
 import { cap, setPlan, type PlanProps } from "./view";
 
 type Props = Pick<PlanProps, "view" | "doc">;
@@ -119,17 +119,24 @@ export function Details(props: PlanProps & { at: string | null }) {
 }
 
 /** The same answers beside the guide: what matters most on screen, and all of them on paper. */
-export function DetailsCard(props: Props) {
+export function DetailsCard({ also = [], ...props }: Props & { /** Others this guide sends them for, shown on screen too. */ also?: string[] }) {
   const { view, doc } = props;
   const { plan, s, design } = view;
   const all = startAsks(s, doc.estate, design).flatMap((g) => g.asks);
   const text = (a: StartAsk) => Object.values(saidOf(props, a)).filter(Boolean).join(", ");
+  const shown = all.filter((a) => a.first || also.includes(a.id));
+  const blank = shown.filter((a) => !answered(a, plan.start));
   return (
     <>
+      {blank.length > 0 && (
+        <p className="no-print">
+          <Warn>{blank.length === 1 ? "One of these is blank." : `${blank.length} of these are blank.`}</Warn>
+        </p>
+      )}
       <dl className="es-start-list">
-        {[...all.filter((a) => a.first), ...all.filter((a) => !a.first && answered(a, plan.start)), ...(plan.papers.trim() ? [NOTE] : [])].map((a) => (
+        {[...shown, ...all.filter((a) => !shown.includes(a) && answered(a, plan.start)), ...(plan.papers.trim() ? [NOTE] : [])].map((a) => (
           // Paper leaves a line to write on for what matters most, and nothing for what wasn't answered.
-          <div key={a.id} className={a.first ? undefined : "es-print-only"}>
+          <div key={a.id} className={shown.includes(a) ? undefined : "es-print-only"}>
             <dt>
               {a.short}
               {a.kind === "phone" && `. ${cap(a.why.replace(/\.$/, ""))}`}
@@ -138,8 +145,8 @@ export function DetailsCard(props: Props) {
           </div>
         ))}
       </dl>
-      <a className="link no-print" href="#/details">
-        {all.every((a) => !a.first || answered(a, plan.start)) ? "See or change them" : "Add them"}
+      <a className="link no-print" href={blank[0] ? `#/details/${blank[0].id}` : "#/details"}>
+        {blank[0] ? `Add ${blank[0].kind === "phone" ? `${blank[0].short}'s number` : blank[0].short.charAt(0).toLowerCase() + blank[0].short.slice(1)}` : "See or change them"}
       </a>
     </>
   );

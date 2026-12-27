@@ -80,7 +80,7 @@ export const HOUSEHOLDS = [
   {
     id: "long-names",
     plan: (() => { const p = withAccounts([...accounts.map((a) => ({ ...a, name: `${long}'s account at the first bank they joined`, provider: "Consolidated Mutual of the Carolinas" })), ...Array.from({ length: 8 }, (_, i) => account(`m${i}`, "brokerage", "joint", 1234567, "Consolidated Mutual"))]); p.people[0].name = long; return p; })(),
-    estate: estate({ relatives: [...kids, relative("l", `${long} the Younger`, "child", 9), relative("c", "The Society for the Preservation of Mountain Trails", "charity", null), relative("b", "Ellis", "child", 30, { benefits: true })] }, { aim: "last", design: "long", start: { call: { what: `${long}, who lives next door`, phone: "+1 (813) 555-0101 ext. 204" } } }),
+    estate: estate({ relatives: [...kids, relative("l", `${long} the Younger`, "child", 9), relative("c", "The Society for the Preservation of Mountain Trails", "charity", null), relative("b", "Ellis", "child", 30, { benefits: true }), relative("g", `${long} the Elder`, "sibling", 52)] }, { aim: "last", design: "long", roles: { first: "g", ill: "g", health: "g" }, start: { call: { what: `${long}, who lives next door`, phone: "+1 (813) 555-0101 ext. 204" } } }),
   },
 ];
 
@@ -91,5 +91,5 @@ export const bothPlans = (freedomPlan) => {
   return { plan: { ...freedomPlan, synthetic: false, savings: { ...signed.plan.savings, monthlyContribution, confirmedContribution, accounts: signed.plan.savings.accounts.map((a, i) => (i === 0 ? { ...a, monthlyContribution } : a)) } }, estate: signed.estate };
 };
 
-export const PAGES = ["overview", "todo", "todo/calendar", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "what-if", "people", "details", "details/attorney", "things"];
+export const PAGES = ["overview", "todo", "todo/calendar", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "handbook", "handbook/all", "handbook/year", "handbook/try", "handbook/try/find", "what-if", "people", "details", "details/attorney", "things"];
 export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];

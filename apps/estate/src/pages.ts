@@ -1,6 +1,6 @@
-import { Compass, FileCheck, Files, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListChecks, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { BookOpen, Compass, FileCheck, Files, FileSignature, HousePlus, Landmark, LifeBuoy, Lightbulb, ListChecks, ListTodo, Milestone, Network, PenLine, Phone, ScrollText, SlidersHorizontal, Target, UserCheck, UsersRound, type LucideIcon } from "lucide-react";
 
-export type PageId = "overview" | "todo" | "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "papers" | "real" | "letter" | "after" | "details" | "what-if" | "people" | "things";
+export type PageId = "overview" | "todo" | "matters" | "advice" | "plan" | "in" | "who" | "terms" | "try" | "papers" | "real" | "letter" | "after" | "handbook" | "details" | "what-if" | "people" | "things";
 export interface Page {
   id: PageId;
   label: string;
@@ -35,6 +35,7 @@ export const GROUPS: { /** Empty for the two at the top: where they stand, and e
       { id: "real", label: "Make it real", icon: ListTodo },
       { id: "letter", label: "Family letter", icon: PenLine },
       { id: "after", label: "After a death", icon: LifeBuoy },
+      { id: "handbook", label: "Handbook", icon: BookOpen },
     ],
   },
   {
@@ -49,7 +50,7 @@ export const GROUPS: { /** Empty for the two at the top: where they stand, and e
 ];
 export const PAGES = GROUPS.flatMap((g) => g.pages);
 /** The pages gone through in turn, each ending with the name of the next. */
-const ORDER: PageId[] = ["matters", "advice", "plan", "in", "who", "terms", "try", "papers", "real", "letter", "after"];
+const ORDER: PageId[] = ["matters", "advice", "plan", "in", "who", "terms", "try", "papers", "real", "letter", "after", "handbook"];
 
 export const named = (p: Page, trust: boolean) => (!trust && p.will ? p.will : p.label);
 export const nameOf = (id: PageId, trust: boolean) => named(PAGES.find((p) => p.id === id)!, trust);

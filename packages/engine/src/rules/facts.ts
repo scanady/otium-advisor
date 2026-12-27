@@ -352,6 +352,86 @@ const ALL = {
     sources: [{ source: other("16 CFR §453.2(b)", "https://www.law.cornell.edu/cfr/text/16/453.2") }],
   }),
   waitAYear: fact({ says: "Someone grieving shouldn't make a choice they can't undo for about a year.", kind: "judgment", standing: "ours", sources: [] }),
+
+  /* ---- when someone can't manage, and running a trust */
+  healthSpeaks: fact({
+    says: "The person named to speak for someone's health starts when a doctor finds they can't decide for themselves, or in Florida sooner if the paper says so. Until then their own word counts.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("765.204"), at: "(1), (3)", words: "While a principal has decisionmaking capacity, the principal's wishes are controlling" }, { source: northCarolina("32A-20"), at: "(a)", words: "determine in writing that the principal lacks sufficient understanding or capacity" }],
+  }),
+  healthNoPapers: fact({
+    says: "With no health papers signed, doctors turn to a husband or wife, then to other close family. A friend, or a partner who isn't married to them, comes later or not at all.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("765.401"), at: "(1)", words: "health care decisions may be made for the patient by any of the following individuals, in the following order of priority" }, { source: northCarolina("90-21.13"), at: "(c)", words: "The following persons, in the order indicated, are authorized to consent to medical treatment on behalf of a patient" }],
+  }),
+  courtChooses: fact({
+    says: "With no power of attorney, someone who can act on what is only in another adult's name has to be appointed by a court.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("744.102"), at: "(9)", words: "means a person who has been appointed by the court to act on behalf of a ward's person or property" }, { source: northCarolina("35A-1203"), at: "(a)", words: "have original jurisdiction for the appointment of guardians" }],
+  }),
+  bankDays: fact({
+    says: "A bank or brokerage has a reasonable time to accept or turn down a power of attorney. In Florida that is usually 4 business days, with the reason for a no in writing. In North Carolina it is 7 business days to accept, refuse or ask for more, for one signed before a notary.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("709.2120"), at: "(1), (3)", words: "Four days, excluding Saturdays, Sundays, and legal holidays, are presumed to be a reasonable time" }, { source: northCarolina("32C-1-120"), at: "(b)", words: "No later than seven business days after presentation of an acknowledged power of attorney" }],
+  }),
+  payee: fact({
+    says: "A power of attorney doesn't let anyone manage someone's Social Security payments. Social Security has to appoint them as payee.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: other("20 CFR §404.2001", "https://www.law.cornell.edu/cfr/text/20/404.2001") }, { source: other("Social Security: questions from payees", "https://www.ssa.gov/payee/faqrep.htm") }],
+  }),
+  agentRecords: fact({
+    says: "Someone using a power of attorney acts only for the person who signed it, keeps a record of everything in and out, and tries to protect that person's plan for who gets what.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("709.2114"), at: "(1)", words: "Must keep a record of all receipts, disbursements, and transactions made on behalf of the principal" }, { source: florida("709.2114"), at: "(1)(a)4", words: "Must attempt to preserve the principal's estate plan" }, { source: northCarolina("32C-1-114"), at: "(b)", words: "Keep a record of all receipts, disbursements, and transactions made on behalf of the principal" }],
+  }),
+  agentEnds: fact({
+    says: "A power of attorney ends when the person who signed it dies.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("709.2109"), at: "(1)(a)", words: "The principal dies" }, { source: northCarolina("32C-1-110"), at: "(a)(1)", words: "The principal dies" }],
+  }),
+  trustApart: fact({
+    says: "Whoever runs a trust keeps its property apart from their own, in the trust's name, with records of everything.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("736.0810"), at: "(1)–(3)", words: "A trustee shall keep trust property separate from the trustee's own property" }, { source: northCarolina("36C-8-810"), at: "(a)–(c)", words: "A trustee shall keep trust property separate from the trustee's own property" }],
+  }),
+  noDealing: fact({
+    says: "If whoever runs a trust deals with it for themselves, those it is for can usually have that undone. A deal with their close family or business is presumed to be the same.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("736.0802"), at: "(2)–(3)", words: "is voidable by a beneficiary affected by the transaction" }, { source: northCarolina("36C-8-802"), at: "(b)–(c)", words: "without regard to whether the transaction is fair to the beneficiary" }],
+  }),
+  yearlyAccount: fact({
+    says: "Once a trust can't be changed, Florida asks whoever runs it for an account to those it is for at least once a year. North Carolina asks for information at reasonable intervals, and a full report every year is enough.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("736.0813"), at: "(1)(d)", words: "to each qualified beneficiary at least annually" }, { source: northCarolina("36C-8-813"), at: "(a)(1), (b)(2)", words: "by a report sent at least annually" }],
+  }),
+  investWithCare: fact({
+    says: "Whoever runs a trust has to invest it as a careful investor would, looking at the whole of it and at what it is for, unless the trust says otherwise.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("518.11"), at: "(1)(a)", words: "as a prudent investor would considering the purposes, terms, distribution requirements, and other circumstances of the trust" }, { source: northCarolina("36C-9-901"), words: "to comply with the prudent investor rule" }],
+  }),
+  fairPay: fact({
+    says: "Whoever runs a trust can be paid for it. If the trust doesn't say how much, state law does: in Florida, what is reasonable.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("736.0708"), at: "(1)", words: "a trustee is entitled to compensation that is reasonable under the circumstances" }, { source: northCarolina("36C-7-708"), at: "(a)", words: "If the terms of a trust do not specify the trustee's compensation" }],
+  }),
+  canResign: fact({
+    says: "Whoever runs a trust can stop, with at least 30 days' notice to those it is for.",
+    kind: "law", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: florida("736.0705"), at: "(1)(a)", words: "Upon at least 30 days' notice to the qualified beneficiaries" }, { source: northCarolina("36C-7-705"), at: "(a)(1)", words: "Upon at least 30 days' notice in writing to the qualified beneficiaries" }],
+  }),
+  trustReturn: fact({
+    says: "A trust that goes by the calendar year files its return, and sends each person their Schedule K-1, by April 15.",
+    kind: "tax", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: other("IRS: Form 1041 instructions", "https://www.irs.gov/instructions/i1041") }],
+  }),
+  firstDays: fact({
+    says: "What a trust pays out in the first 65 days of a year can be counted as paid the year before, if whoever runs it chooses that on the return.",
+    kind: "tax", standing: "settled", checked: "2026-12-27",
+    sources: [{ source: unitedStates(26, "663(b)") }],
+  }),
+  secondLook: fact({ says: "Accounts kept by one person should be seen by another.", kind: "judgment", standing: "ours", sources: [] }),
+  tryItFirst: fact({ says: "Something nobody has tried usually has a gap in it.", kind: "judgment", standing: "ours", sources: [] }),
+  readAgain: fact({ says: "Papers should be read again by an attorney about every three years, and after a move or a big change.", kind: "practice", standing: "ours", sources: [] }),
 } satisfies Record<string, Fact>;
 
 export type FactId = keyof typeof ALL;

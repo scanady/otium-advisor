@@ -168,6 +168,68 @@ What the figures assume. All of it is our view, and none of it comes from a law.
 | The first three months | Ask whether this year's withdrawal was taken | By December 31 | 56 |
 | The first three months | Check who owns Home and the cabin now | – | 68 |
 
+## If someone can't manage
+
+| When | Step | Rests on |
+|---|---|---|
+| The first few days | Take the health papers to the hospital, and speak for them | 74, 75 |
+| The first few days | Find the power of attorney for money | 76 |
+| The first few days | Don't move or sell anything yet | Our view |
+| The first month | Show the power of attorney to each bank and firm | 35, 77 |
+| The first month | Go on running the trust | 19 |
+| The first month | List every bill, and keep the insurance paid | Our view |
+| The first month | Ask Social Security to pay someone for them | 78 |
+| The first month | Call their work, if they were working | Our view |
+| The first month | Look for cover that pays for care | Our view |
+| For as long as it lasts | Write down everything that comes in and goes out | 79 |
+| For as long as it lasts | Keep their money apart from yours | 79 |
+| For as long as it lasts | Leave who gets what alone | 79 |
+| For as long as it lasts | Show someone else the accounts once a year | 89 |
+| For as long as it lasts | Get help for yourself | Our view |
+| When it ends | If they recover, hand it back | Our view |
+| When it ends | If they die, stop using any power of attorney that day | 80 |
+
+## Running the trust each year
+
+| When | Step | Rests on |
+|---|---|---|
+| Before you pay anyone | Read the trust twice, and the family letter once | Our view |
+| Before you pay anyone | Give it accounts of its own | 81 |
+| Before you pay anyone | Write one page on how it's invested | 84 |
+| Before you pay anyone | Never buy from it, sell to it or borrow from it yourself | 82 |
+| January to April | Ask the tax preparer whether to pay more out for last year | 47, 88 |
+| January to April | File the trust's own tax return | 61, 87 |
+| Once a year, in a month you choose | Send the year's account to Sky, Kit and Ellis | 83 |
+| Once a year, in a month you choose | Work out the regular payment for Sky and Kit | 48 |
+| Once a year, in a month you choose | Go over what Ellis needs | 29 |
+| Once a year, in a month you choose | Check the investments against your page | 84 |
+| Once a year, in a month you choose | Settle the year for the cabin | 49 |
+| Once a year, in a month you choose | Pay yourself, and write down what for | 85 |
+| Once a year, in a month you choose | Have someone else go through the accounts | 89 |
+| Before December 31 | Take what has to come out of any inherited retirement account | 12, 13 |
+| Before December 31 | Ask the tax preparer what to do before the year ends | Our view |
+| When someone asks for money | Get it in writing: how much, and by when | Our view |
+| When someone asks for money | Read what the trust says about it | 40 |
+| When someone asks for money | If it's for Ellis, never pay Ellis directly | 29 |
+| When someone asks for money | Answer within two weeks, and keep a note of why | Our view |
+| When to get help, or stop | Call the attorney before you act, if there's a quarrel | Our view |
+| When to get help, or stop | Hand over to the trust company when it's too much | 86 |
+| Once a year, in a month you choose | Check whether a share is due to be handed over | 34 |
+
+## Practice runs and outside checks
+
+| Kind | What | Again after | Rests on |
+|---|---|---|---|
+| Practice run | Ask Robin to find everything without you | 12 months | 90 |
+| Practice run | Swap who pays the bills for a month | 24 months | 90 |
+| Practice run | Read After a death aloud with each other | 24 months | 90 |
+| Practice run | Try a hard request on Robin | 36 months | 40, 90 |
+| Outside check | Ask your main bank to accept the power of attorney | 36 months | 77, 90 |
+| Outside check | See the trust's name on every statement and deed | 12 months | 19, 81 |
+| Outside check | Have an attorney read your papers again | 36 months | 91 |
+| Outside check | Ask a tax preparer what this plan would cost in tax | 36 months | 60, 67 |
+| Outside check | Ask your insurer whose names are on the policy | 12 months | 20 |
+
 ## What only an attorney can answer
 
 | Question | Rests on |
@@ -268,3 +330,21 @@ What the figures assume. All of it is our view, and none of it comes from a law.
 | 71 | Social Security isn't owed for the month someone dies. | Settled | [20 CFR §404.311(b)](https://www.law.cornell.edu/cfr/text/20/404.311) | 2026-12-26 |
 | 72 | Funeral homes must give prices by phone, and a printed list in person. | Settled | [16 CFR §453.2(b)](https://www.law.cornell.edu/cfr/text/16/453.2) | 2026-12-26 |
 | 73 | Someone grieving shouldn't make a choice they can't undo for about a year. | Practice or our own view | – | – |
+| 74 | The person named to speak for someone's health starts when a doctor finds they can't decide for themselves, or in Florida sooner if the paper says so. Until then their own word counts. | Settled | [Fla. Stat. §765.204(1), (3)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0765/Sections/0765.204.html); [N.C.G.S. §32A-20(a)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_32A/GS_32A-20.html) | 2026-12-27 |
+| 75 | With no health papers signed, doctors turn to a husband or wife, then to other close family. A friend, or a partner who isn't married to them, comes later or not at all. | Settled | [Fla. Stat. §765.401(1)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0765/Sections/0765.401.html); [N.C.G.S. §90-21.13(c)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_90/GS_90-21.13.html) | 2026-12-27 |
+| 76 | With no power of attorney, someone who can act on what is only in another adult's name has to be appointed by a court. | Settled | [Fla. Stat. §744.102(9)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0744/Sections/0744.102.html); [N.C.G.S. §35A-1203(a)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_35A/GS_35A-1203.html) | 2026-12-27 |
+| 77 | A bank or brokerage has a reasonable time to accept or turn down a power of attorney. In Florida that is usually 4 business days, with the reason for a no in writing. In North Carolina it is 7 business days to accept, refuse or ask for more, for one signed before a notary. | Settled | [Fla. Stat. §709.2120(1), (3)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0709/Sections/0709.2120.html); [N.C.G.S. §32C-1-120(b)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_32C/GS_32C-1-120.html) | 2026-12-27 |
+| 78 | A power of attorney doesn't let anyone manage someone's Social Security payments. Social Security has to appoint them as payee. | Settled | [20 CFR §404.2001](https://www.law.cornell.edu/cfr/text/20/404.2001); [Social Security: questions from payees](https://www.ssa.gov/payee/faqrep.htm) | 2026-12-27 |
+| 79 | Someone using a power of attorney acts only for the person who signed it, keeps a record of everything in and out, and tries to protect that person's plan for who gets what. | Settled | [Fla. Stat. §709.2114(1)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0709/Sections/0709.2114.html); [Fla. Stat. §709.2114(1)(a)4](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0709/Sections/0709.2114.html); [N.C.G.S. §32C-1-114(b)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_32C/GS_32C-1-114.html) | 2026-12-27 |
+| 80 | A power of attorney ends when the person who signed it dies. | Settled | [Fla. Stat. §709.2109(1)(a)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0709/Sections/0709.2109.html); [N.C.G.S. §32C-1-110(a)(1)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_32C/GS_32C-1-110.html) | 2026-12-27 |
+| 81 | Whoever runs a trust keeps its property apart from their own, in the trust's name, with records of everything. | Settled | [Fla. Stat. §736.0810(1)–(3)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0736/Sections/0736.0810.html); [N.C.G.S. §36C-8-810(a)–(c)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-8-810.html) | 2026-12-27 |
+| 82 | If whoever runs a trust deals with it for themselves, those it is for can usually have that undone. A deal with their close family or business is presumed to be the same. | Settled | [Fla. Stat. §736.0802(2)–(3)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0736/Sections/0736.0802.html); [N.C.G.S. §36C-8-802(b)–(c)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-8-802.html) | 2026-12-27 |
+| 83 | Once a trust can't be changed, Florida asks whoever runs it for an account to those it is for at least once a year. North Carolina asks for information at reasonable intervals, and a full report every year is enough. | Settled | [Fla. Stat. §736.0813(1)(d)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0736/Sections/0736.0813.html); [N.C.G.S. §36C-8-813(a)(1), (b)(2)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-8-813.html) | 2026-12-27 |
+| 84 | Whoever runs a trust has to invest it as a careful investor would, looking at the whole of it and at what it is for, unless the trust says otherwise. | Settled | [Fla. Stat. §518.11(1)(a)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0500-0599/0518/Sections/0518.11.html); [N.C.G.S. §36C-9-901](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-9-901.html) | 2026-12-27 |
+| 85 | Whoever runs a trust can be paid for it. If the trust doesn't say how much, state law does: in Florida, what is reasonable. | Settled | [Fla. Stat. §736.0708(1)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0736/Sections/0736.0708.html); [N.C.G.S. §36C-7-708(a)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-7-708.html) | 2026-12-27 |
+| 86 | Whoever runs a trust can stop, with at least 30 days' notice to those it is for. | Settled | [Fla. Stat. §736.0705(1)(a)](https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0700-0799/0736/Sections/0736.0705.html); [N.C.G.S. §36C-7-705(a)(1)](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_36C/GS_36C-7-705.html) | 2026-12-27 |
+| 87 | A trust that goes by the calendar year files its return, and sends each person their Schedule K-1, by April 15. | Settled | [IRS: Form 1041 instructions](https://www.irs.gov/instructions/i1041) | 2026-12-27 |
+| 88 | What a trust pays out in the first 65 days of a year can be counted as paid the year before, if whoever runs it chooses that on the return. | Settled | [26 U.S.C. §663(b)](https://www.law.cornell.edu/uscode/text/26/663) | 2026-12-27 |
+| 89 | Accounts kept by one person should be seen by another. | Practice or our own view | – | – |
+| 90 | Something nobody has tried usually has a gap in it. | Practice or our own view | – | – |
+| 91 | Papers should be read again by an attorney about every three years, and after a move or a big change. | Practice or our own view | – | – |

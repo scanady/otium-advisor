@@ -67,6 +67,18 @@ ${table(["What", "Assumed"], Object.values(NUMBERS).map((x) => [x.says, shown[x.
 
 ${table(["When", "Step", "By", "Rests on"], all.after.map((r) => [r.stage, r.says, r.due.join("; ") || "–", on(r)]))}
 
+## ${TOPICS.ill}
+
+${table(["When", "Step", "Rests on"], all.ill.map((r) => [r.stage, r.says, on(r)]))}
+
+## ${TOPICS.yearly}
+
+${table(["When", "Step", "Rests on"], all.yearly.map((r) => [r.stage, r.says, on(r)]))}
+
+## ${TOPICS.trials}
+
+${table(["Kind", "What", "Again after", "Rests on"], all.trials.map((r) => [r.stage, r.says, `${r.every} months`, on(r)]))}
+
 ## ${TOPICS.asks}
 
 ${table(["Question", "Rests on"], all.asks.map((r) => [r.says, on(r)]))}

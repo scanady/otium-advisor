@@ -1,6 +1,7 @@
 import { toSettle } from "@kumiren/engine/estate";
 import { countOf } from "@kumiren/engine/todo";
 import { answered, startAsks } from "@kumiren/engine/estateAfter";
+import { trialsFor } from "@kumiren/engine/estateHandbook";
 import { stepsFor } from "@kumiren/engine/estateSteps";
 import { count, estimate } from "@kumiren/engine/format";
 import { Appearance } from "@kumiren/ui/Appearance";
@@ -13,6 +14,7 @@ import { Advice } from "./Advice";
 import { After } from "./After";
 import { Details } from "./Details";
 import { GoesIn } from "./GoesIn";
+import { Handbook } from "./Handbook";
 import { Matters, MattersFields } from "./Matters";
 import { Letter } from "./Letter";
 import { listed, things as thingsIn, type PageProps, type Update } from "./model";
@@ -223,7 +225,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : stepsFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.steps);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
-  const gone = (id: PageId) => (id === "after" ? false : id === "real" ? steps.length > 0 && steps.every((t) => t.state === "done") : id === "papers" ? view.papers !== null && finished(view.papers) && view.plan.agreed.includes(id) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
+  const gone = (id: PageId) => (id === "after" ? false : id === "handbook" ? steps.length > 0 && trialsFor(view.s, doc.estate, view.design, today).every((x) => x.state === "done") : id === "real" ? steps.length > 0 && steps.every((t) => t.state === "done") : id === "papers" ? view.papers !== null && finished(view.papers) && view.plan.agreed.includes(id) : id === "letter" ? view.plan.done.includes("letter") : id === "details" ? startAsks(view.s, doc.estate, view.design).every((g) => g.asks.every((a) => !a.first || answered(a, view.plan.start))) : view.plan.agreed.includes(id));
   const was = useRef(page);
   useEffect(() => {
     const left = was.current;
@@ -232,10 +234,16 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
   }, [page, update]);
   // On a phone the tabs are one row that slides: the current one is brought into it.
   useEffect(() => {
-    for (const tab of document.querySelectorAll<HTMLElement>(".page-tabs [aria-current=page]")) {
-      const row = tab.parentElement!;
-      row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
-    }
+    const bring = () => {
+      for (const tab of document.querySelectorAll<HTMLElement>(".page-tabs [aria-current=page]")) {
+        const row = tab.parentElement!;
+        row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+      }
+    };
+    bring();
+    // Turning the phone moves the row.
+    addEventListener("resize", bring);
+    return () => removeEventListener("resize", bring);
   }, [page, at.at, fresh]);
   // Until there is advice nothing says it will be wills alone.
   const trust = view.trust || (view.blocked !== null && view.plan.design === null);
@@ -326,6 +334,7 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
           {page === "letter" && !unready && <Letter {...props} />}
           {page === "details" && !unready && <Details {...props} at={at.at} />}
           {page === "after" && !unready && <After {...props} at={at.at} />}
+          {page === "handbook" && !unready && <Handbook {...props} at={at.at} sub={at.sub} />}
           {page === "papers" && !unready && <Papers {...props} at={at.at} />}
           {page === "real" && !unready && <Real {...props} at={at.at} sub={at.sub} />}
           {page === "setup" && (
