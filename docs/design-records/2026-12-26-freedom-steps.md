@@ -46,3 +46,4 @@ The one list, and a line for each stage. A tick box in four places let the plan 
 
 ## Seen first
 Shown: 2026-12-26
+They said: "Looks good, merge it and go ahead with the one list and calendar next."
