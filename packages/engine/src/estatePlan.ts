@@ -204,6 +204,9 @@ export function situationOf(household: Household, estate: Estate, year: number, 
   };
 }
 
+/** What goes by one person's will as things stand: not what they own together, nor what has a form. */
+export const byWill = (s: Situation, id: string) => s.things.filter((t) => t.route.by === "will" && t.owners.includes(id)).reduce((a, t) => a + t.value / t.owners.length, 0);
+
 /** Children of theirs who still need someone to raise them. */
 export const needGuardian = (estate: Estate, year: number) => estate.relatives.filter((r) => r.relation === "child" && isMinor(r, year));
 
@@ -228,6 +231,9 @@ function splitJoin(v: unknown): unknown {
   };
 }
 
+/** What part of an estate can go to children from before while the other of them is living, in percent. */
+export const EARLY: readonly number[] = [0, 25, 50];
+
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 function factsFrom(v: unknown, known: { people: Set<string>; relatives: Set<string> }): DraftFacts {
   const f = isObject(v) ? v : {};
@@ -238,7 +244,7 @@ function factsFrom(v: unknown, known: { people: Set<string>; relatives: Set<stri
     const kept = Object.fromEntries(Object.entries({ fullName: text(x.fullName), born: isDay(x.born) ? x.born : "", address: text(x.address), phone: text(x.phone) }).filter(([, y]) => y));
     return Object.keys(kept).length ? [[id, kept]] : [];
   });
-  return { county: text(f.county), survivorDeed: said(f.survivorDeed), single: said(f.single), company: text(f.company), watch: known.relatives.has(f.watch as string) ? (f.watch as string) : null, fixer: known.relatives.has(f.fixer as string) ? (f.fixer as string) : null, of: Object.fromEntries(each) };
+  return { county: text(f.county), survivorDeed: said(f.survivorDeed), single: said(f.single), early: typeof f.early === "number" && EARLY.includes(f.early) ? f.early : null, company: text(f.company), watch: known.relatives.has(f.watch as string) ? (f.watch as string) : null, fixer: known.relatives.has(f.fixer as string) ? (f.fixer as string) : null, of: Object.fromEntries(each) };
 }
 
 /** What the papers are filled in from. A named person's phone has one home, on Important details. */

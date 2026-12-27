@@ -221,11 +221,11 @@ export interface StateLaw {
     guardianBond: string;
     bond: string;
     /** The article on the home, where the state limits who a home can go to. */
-    home?: (w: { article: (title: string) => void; say: (text: string, ...law: string[]) => void; trust: TrustPapers | null; spouse: boolean; people: number; two: boolean }) => void;
+    home?: (w: { article: (title: string) => void; say: (text: string, ...law: string[]) => void; trust: TrustPapers | null; spouse: boolean; /** They have a child under 18. */ minor: boolean; people: number; two: boolean }) => void;
     /** Land and buildings due to someone young, where they don't pass through whoever settles the estate. */
     land?: string;
     /** After who should raise the children: a paper of its own that says the same, where there is one. */
-    raising: (two: boolean) => string;
+    raising: (together: boolean) => string;
     /** From where they sign to the last witness and whatever proves it to the court. */
     signs: (id: string, c: Case) => Block[];
     signing: (c: Case) => Signing[];
@@ -256,6 +256,8 @@ export interface StateLaw {
     /** What becomes of a home in the part that locks. */
     lockedHome: string;
     proofSection: string;
+    /** The law that lets a trustee close a small trust, by name, so a paper can rule it out: "section …, Florida Statutes". */
+    small: string;
     /** What the locked part pays whoever is left. */
     lockedPays: string;
     /** More the page a bank asks for has to say. */

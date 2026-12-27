@@ -22,6 +22,8 @@ export interface Relative {
   birthYear: number | null;
   /** A grandchild's parent, when that is someone on the list. */
   parent: string | null;
+  /** Whose child, where the two of them have children from before: "both", or a person's id. Absent until they've said. */
+  childOf?: string;
   /** Gets benefits that money left to them could end (SSI, Medicaid). */
   benefits: boolean;
 }
@@ -364,10 +366,10 @@ const RELATIONS: Relation[] = ["partner", "child", "grandchild", "parent", "sibl
  */
 export function normalizeEstate(input: unknown, household: Household | null): Estate {
   const saved = isObject(input) ? input : {};
+  const people = new Set(household?.people.map((p) => p.id));
   const relatives = list(saved.relatives)
     .filter((r): r is Relative => isObject(r) && typeof r.id === "string")
-    .map((r) => ({ id: r.id, name: String(r.name ?? ""), relation: RELATIONS.includes(r.relation) ? r.relation : "other", birthYear: Number.isInteger(r.birthYear) ? r.birthYear : null, parent: typeof r.parent === "string" ? r.parent : null, benefits: r.benefits === true }) satisfies Relative);
-  const people = new Set(household?.people.map((p) => p.id));
+    .map((r) => ({ id: r.id, name: String(r.name ?? ""), relation: RELATIONS.includes(r.relation) ? r.relation : "other", birthYear: Number.isInteger(r.birthYear) ? r.birthYear : null, parent: typeof r.parent === "string" ? r.parent : null, benefits: r.benefits === true, ...(r.relation === "child" && (r.childOf === "both" || people.has(r.childOf as string)) && { childOf: r.childOf }) }) satisfies Relative);
   const known = new Set([...people, ...[...people].map(trustOf), ...relatives.map((r) => r.id)]);
   const rule = (v: Record<string, unknown>): Rule => {
     const side = (who: "first" | "backup"): Partial<Rule> => {

@@ -51,15 +51,33 @@ export function openCase(household: Household, estate: Estate, facts: DraftFacts
     const id = estate.plan.roles[role] ?? null;
     return id === null || tooYoung(id) || (FIRST[role] && estate.plan.roles[FIRST[role]!] === id) ? null : id;
   };
+  /** Two people who have said they aren't married to each other. */
+  const partners = s.two && estate.married === false;
   const minors = estate.relatives.filter((r) => r.relation === "child" && (ageOf(r) ?? 99) < 18);
   const children = estate.relatives.filter((r) => r.relation === "child");
+  /** Whether each child is one of theirs or both of theirs is known only once they've said, and matters only when some are from before. */
+  const whose = (r: Relative) => (estate.plan.blended && s.two ? (r.childOf ?? null) : "both");
+  const mine = (id: string) => (r: Relative) => whose(r) === "both" || whose(r) === id;
+  /** Children only this one of them has. */
+  const before = (id: string) => children.filter((r) => whose(r) === id);
+  /** Some child belongs to one of them and not the other. */
+  const mixed = children.some((r) => whose(r) !== "both");
+  /** The two of them are the parents of every child under 18, so they can sign for them together. */
+  const parentsAre = s.two && estate.married !== null && estate.plan.blended !== null && minors.every((r) => whose(r) === "both");
   const home = s.things.find((t) => t.sort === "home");
   /** The home stays with the other of them, whatever a will says. */
   const homeShared = home !== undefined && home.owners.length > 1;
   const heirs = s.heirs.map((h) => ({ ...h, age: h.charity ? null : ageOf(relative(h.id)!) }));
   const backup = estate.plan.heirs?.backup ?? [];
-  /** All their children, and nobody else, equally: then one born later shares too. */
-  const childrenEqually = heirs.length > 0 && heirs.length === children.length && heirs.every((h) => children.some((c) => c.id === h.id) && Math.abs(h.share - 1 / heirs.length) < 0.01);
+  /** All the children there are, and nobody else, equally. */
+  const allEqual = heirs.length > 0 && heirs.length === children.length && heirs.every((h) => children.some((c) => c.id === h.id) && Math.abs(h.share - 1 / heirs.length) < 0.01);
+  /** The same, where they are all children of both: then "my children" says it, and one born later shares too. */
+  const childrenEqually = allEqual && !mixed;
+  /** Whose share can't be handed to them without ending what they live on. */
+  const named = (id: string) => heirs.some((h) => h.id === id) || backup.includes(id) || ((facts.early ?? 0) > 0 && children.some((r) => r.id === id && whose(r) !== "both"));
+  const helped = estate.relatives.filter((r) => r.benefits && named(r.id));
+  /** The same, for a grandchild who gets something only by standing in for a parent who has died. */
+  const helpedLater = estate.relatives.filter((r) => r.benefits && !named(r.id) && r.parent !== null && named(r.parent));
 
   /** Who shares, in whole parts, so the shares always add up. */
   const shared = (list: { id: string; charity: boolean }[], rule: Rule["firstShares"], order: string[], living = "if they survive me"): string => {
@@ -88,7 +106,7 @@ export function openCase(household: Household, estate: Estate, facts: DraftFacts
   /** Lives outside this state, or isn't known to live in it. */
   const elsewhere = (id: string, state: string) => { address(id); return stateIn(of(id).address) !== state; };
   const signLine = (id: string) => [`Signature of ${full(id)}`, "Date"];
-  return { s, estate, facts, year, asks, ask, need, nobody, called, their, of, full, address, phone, born, county, relative, ageOf, tooYoung, chosen, minors, children, home, homeShared, heirs, backup, childrenEqually, shared, fixer, elsewhere, signLine };
+  return { s, estate, facts, year, asks, ask, need, nobody, called, their, of, full, address, phone, born, county, relative, ageOf, tooYoung, chosen, minors, children, partners, home, homeShared, heirs, backup, whose, mine, before, mixed, parentsAre, allEqual, childrenEqually, helped, helpedLater, shared, fixer, elsewhere, signLine };
 }
 /** Two witnesses, wherever a paper takes them. */
 export const WITNESS_LINES: Block[] = ["First", "Second"].map((which) => ({ is: "sign", lines: [`${which} witness: signature`, "Print name", "Address"] }));

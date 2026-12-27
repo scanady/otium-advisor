@@ -2,8 +2,8 @@ import { roleOf } from "@kumiren/engine/estateAdvice";
 import { BLANK, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars } from "@kumiren/engine/estateDrafts";
 import { couldFix } from "@kumiren/engine/papers/longTrust";
 import { DRAFT_STATES } from "@kumiren/engine/papers/states";
-import { draftFactsOf, type Role } from "@kumiren/engine/estatePlan";
-import { dateLong, plural, stateName } from "@kumiren/engine/format";
+import { byWill, EARLY, draftFactsOf, type Role } from "@kumiren/engine/estatePlan";
+import { dateLong, estimate, plural, stateName } from "@kumiren/engine/format";
 import { Field, Segmented } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
 import { ArrowLeft } from "lucide-react";
@@ -31,6 +31,7 @@ const TRUST = "Your living trust";
 /** Which row says why a paper isn't written. */
 const rowOf = (papers: string) => (papers === GUARDIAN ? "guardian" : papers === TRUST ? "trust" : "will");
 const kindOf = (d: Draft) => d.id.split("-")[0];
+const part = (percent: number) => (percent === 50 ? "half" : "a quarter");
 /** What a paper is called in the state it is written for. */
 const nameOf = (k: string, packet: Packet) => (k === "health" ? packet.health : KINDS[k].name);
 
@@ -281,17 +282,53 @@ function linesOf({ doc, view, update, today }: PlanProps, packet: Packet): { tit
     ),
   };
 
+  const kids = doc.estate.relatives.filter((r) => r.relation === "child");
+  const unsaid = plan.blended ? kids.filter((r) => r.childOf === undefined) : [];
+  /** Whose child each one is, is settled. */
+  const wholes = plan.blended !== null && unsaid.length === 0;
+  /** Whoever has children the other doesn't, and what goes by that one's will as things stand. */
+  const early = s.people.flatMap((p) => { const of = kids.filter((r) => r.childOf === p.id); return of.length ? [{ p, who: listed(of.map((r) => name(r.id))), many: of.length > 1, goes: byWill(s, p.id) }] : []; });
   // In the order People has them, whatever order the papers asked in.
   const place = (id: string) => doc.estate.relatives.findIndex((r) => r.id === id);
   const others = [...new Set(asks.flatMap((a) => (a.about && !own.has(a.about) ? [a.about] : [])))].sort((a, b) => place(a) - place(b));
   const questions: (Line | false)[] = [
     (ask("county") !== undefined || facts.county !== "") && { id: "county", short: "Your county", act: "Add your county", said: [facts.county.trim()].filter(Boolean), has: Boolean(facts.county.trim()), body: <div className="es-entry__fields"><Field label="The county you live in"><input type="text" className="text-input" autoComplete="off" placeholder="Hillsborough" value={facts.county} onChange={(e) => set((f) => ({ ...f, county: e.target.value.replace(/ county$/i, "") }))} /></Field></div> },
     ask("blended") !== undefined && {
-      id: "blended", short: "Earlier children", quiet: plan.blended === null, act: "Say if either of you had children before", has: plan.blended !== null, said: plan.blended === null ? [] : [plan.blended ? "From another relationship" : "None from another relationship"],
+      // One line for both: whose child each is matters only once some are from another relationship.
+      id: "blended", short: "Your children", quiet: !wholes, has: wholes,
+      act: unsaid.length ? `Say whose child ${listed(unsaid.map((r) => name(r.id)))} ${unsaid.length > 1 ? "are" : "is"}` : "Say if either of you has children from another relationship",
+      said: plan.blended === null ? [] : !plan.blended ? ["All of both of you"] : [...unsaid.map((r) => `${name(r.id)}: not said yet`), ...s.people.flatMap((p) => { const of = kids.filter((r) => r.childOf === p.id); return of.length ? [`${listed(of.map((r) => name(r.id)))}: ${p.name}'s`] : []; }), ...[kids.filter((r) => r.childOf === "both")].flatMap((of) => (of.length ? [`${listed(of.map((r) => name(r.id)))}: both of yours`] : []))],
       body: (
         <>
-          <p className="es-note">Does either of you have children from another relationship? A will that leaves everything to each other could leave them out.</p>
-          <Segmented label="Children from another relationship?" value={plan.blended === null ? null : plan.blended ? "some" : "none"} options={[{ value: "none", label: "None" }, { value: "some", label: "One of us does" }]} onChange={(v) => setPlan(update, { blended: v === "some" })} />
+          <div className="field">
+            <span className="field__label">Does either of you have children from another relationship?</span>
+            <Segmented label="Does either of you have children from another relationship?" value={plan.blended === null ? null : plan.blended ? "some" : "none"} options={[{ value: "none", label: "No" }, { value: "some", label: "Yes" }]} onChange={(v) => setPlan(update, { blended: v === "some" })} />
+          </div>
+          {plan.blended && kids.map((r) => (
+            <div className="field" key={r.id}>
+              <span className="field__label">Whose child is {name(r.id)}?</span>
+              <Segmented label={`Whose child is ${name(r.id)}?`} value={r.childOf ?? null} options={[...s.people.map((p) => ({ value: p.id, label: p.name })), { value: "both", label: "Both of you" }]} onChange={(v) => update((d) => ({ ...d, estate: { ...d.estate, relatives: d.estate.relatives.map((x) => (x.id === r.id ? { ...x, childOf: v } : x)) } }))} />
+            </div>
+          ))}
+        </>
+      ),
+    },
+    ask("early") !== undefined && {
+      id: "early", short: "At the first death", quiet: facts.early === null, act: `Say what ${listed(early.map((x) => x.who))} ${early.length > 1 || early[0]?.many ? "get" : "gets"} first`, has: facts.early !== null,
+      // What would really happen comes first: a share of a will that reaches nothing is nothing.
+      said: facts.early === null ? [] : facts.early === 0 ? [`Nothing yet for ${listed(early.map((x) => x.who))}`] : early.flatMap((x) => (x.goes < 1 ? [`Nothing for ${x.who} by the will today`, `It says ${part(facts.early!)}, but nothing ${x.p.name} owns goes by it`] : [`About ${estimate((x.goes * facts.early!) / 100)} for ${x.who}`, `${cap(part(facts.early!))} of what goes by ${x.p.name}'s will`])),
+      body: (
+        <>
+          {early.map((x) => (
+            <p className="es-note" key={x.p.id}>
+              {x.goes < 1 ? "Nothing" : `About ${estimate(x.goes)}`} goes by {x.p.name}'s will today. What you own together, and anything with a form on it, goes its own way. <a className="link" href="#/things">See what goes where</a>
+            </p>
+          ))}
+          <div className="field">
+            <span className="field__label">{early.length === 1 ? `If ${early[0].p.name} dies first, how much of what goes by the will should ${early[0].who} get then?` : "When one of you dies first, how much of what goes by the will should that one's own children get then?"}</span>
+            <Segmented label="How much should they get at the first death?" value={facts.early === null ? null : String(facts.early)} options={EARLY.map((n) => ({ value: String(n), label: n === 0 ? "Nothing yet" : n === 25 ? "A quarter" : "Half" }))} onChange={(v) => set((f) => ({ ...f, early: Number(v) }))} />
+            <p className="field__hint">Yours to settle. The rest goes to whoever is left, whose own will can still leave them a share, but who could change it.</p>
+          </div>
         </>
       ),
     },
@@ -299,17 +336,17 @@ function linesOf({ doc, view, update, today }: PlanProps, packet: Packet): { tit
       id: "deed", short: "Your home's deed", quiet: facts.survivorDeed === null, act: "Say how you own your home", has: facts.survivorDeed !== null, said: facts.survivorDeed === null ? [] : [facts.survivorDeed ? "Goes to whoever lives longer" : "Doesn't, or not sure"],
       body: (
         <>
-          <p className="es-note">It goes to whoever lives longer if you were married when you both went on the deed, or if the deed says "right of survivorship" or "tenants by the entirety".</p>
+          <p className="es-note">{s.married ? 'It goes to whoever lives longer if you were married when you both went on the deed, or if the deed says "right of survivorship" or "tenants by the entirety".' : 'It goes to whoever lives longer only if the deed says "right of survivorship". If not, half belongs to each of you.'}</p>
           <Segmented label="What happens to the home when one of you dies?" value={facts.survivorDeed === null ? null : facts.survivorDeed ? "goes" : "not"} options={[{ value: "goes", label: "Goes to whoever lives longer" }, { value: "not", label: "Doesn't, or not sure" }]} onChange={(v) => set((f) => ({ ...f, survivorDeed: v === "goes" }))} />
         </>
       ),
     },
     ask("single") !== undefined && {
-      id: "single", short: "Married or not", quiet: facts.single === null, act: "Say whether you're married", has: facts.single !== null, said: facts.single === null ? [] : [facts.single ? "Not married" : "Married, or separated"],
+      id: "single", short: s.two ? "Married to someone else" : "Married or not", quiet: facts.single === null, act: s.two ? "Say if either of you is married to someone else" : "Say whether you're married", has: facts.single !== null, said: facts.single === null ? [] : [facts.single ? (s.two ? "No" : "Not married") : s.two ? "Yes, one of you" : "Married, or separated"],
       body: (
         <>
-          <p className="es-note">Being separated still counts as married. A husband or wife has rights no will can take away.</p>
-          <Segmented label="Are you married to anyone?" value={facts.single === null ? null : facts.single ? "single" : "married"} options={[{ value: "single", label: "Not married" }, { value: "married", label: "Married, or separated" }]} onChange={(v) => set((f) => ({ ...f, single: v === "single" }))} />
+          <p className="es-note">{s.two && "Is either of you still married to someone else? "}Being separated still counts as married. A husband or wife has rights no will can take away.</p>
+          <Segmented label={s.two ? "Is either of you still married to someone else?" : "Are you married to anyone?"} value={facts.single === null ? null : facts.single ? "single" : "married"} options={[{ value: "single", label: s.two ? "No" : "Not married" }, { value: "married", label: s.two ? "Yes, one or both of us" : "Married, or separated" }]} onChange={(v) => set((f) => ({ ...f, single: v === "single" }))} />
         </>
       ),
     },
@@ -521,7 +558,9 @@ export function Papers(props: PlanProps & { at: string | null }) {
   };
   // What holds a paper up comes before its blanks: first what is answered on another page, then what is answered here.
   const elsewhere = packet.stops.find((x) => x.at !== undefined && !x.at.startsWith("papers/"));
-  const ask = left.find((l) => packet.stops.some((x) => x.at === `papers/${l.id}`)) ?? left.find((l) => l.id !== open) ?? left[0];
+  /** Lines a will can't be written without. */
+  const waits = left.filter((l) => packet.stops.some((x) => x.at === `papers/${l.id}`));
+  const ask = waits[0] ?? left.find((l) => l.id !== open) ?? left[0];
   const unread = finished(packet) && !view.plan.agreed.includes("papers");
   // Every paper keeps its place, written or not.
   const rows = Object.keys(KINDS).filter((k) => (k === "trust" && view.plan.design !== null && view.trust) || ((k === "certificate" || k === "fill") && view.plan.design !== null && view.trust) || k === "will" || k === "list" || packet.drafts.some((d) => kindOf(d) === k) || (k === "guardian" && packet.stops.some((x) => x.papers === GUARDIAN)));
@@ -634,13 +673,13 @@ export function Papers(props: PlanProps & { at: string | null }) {
         </section>
         <section className="sec" aria-label="What goes in them">
           <h2 className="sec__title">What goes in them</h2>
-          <p className="es-note">{left.length ? `${left.length} ${plural(left.length, "line", "lines")} still to fill in. ${left.some((l) => packet.stops.some((x) => x.at === `papers/${l.id}`)) ? "The wills wait on the top of the list. Anything else can be left blank and written on the paper." : "You can leave any blank and write on the paper."}` : refused ? "Everything the papers we can write need is here." : "Everything these papers need is here."}</p>
+          <p className="es-note">{left.length ? `${left.length} ${plural(left.length, "line", "lines")} still to fill in. ${waits.length ? `The ${view.s.two ? "wills need" : "will needs"} ${waits.length === 1 ? "one" : waits.length} of them first. Anything else can be left blank and written on the paper.` : "You can leave any blank and write on the paper."}` : refused ? "Everything the papers we can write need is here." : "Everything these papers need is here."}</p>
           {groups.map((g) => (
             <div key={g.title} className="es-group">
               <h3 className="es-sub">{g.title}</h3>
               <ul className="es-entries">
                 {g.lines.map((l) => {
-                  const after = open === l.id ? (lines.slice(lines.indexOf(l) + 1).find((x) => !x.has) ?? left.find((x) => x.id !== l.id)) : undefined;
+                  const after = open === l.id ? (waits.find((x) => x.id !== l.id) ?? lines.slice(lines.indexOf(l) + 1).find((x) => !x.has) ?? left.find((x) => x.id !== l.id)) : undefined;
                   return (
                     <Entry key={l.id} id={l.id} label={l.short} title={l.act} said={l.said.length > 0 && <span className="es-said"><b>{l.said[0]}</b>{l.said.slice(1).map((x) => <span key={x}>{x}</span>)}</span>} has={l.has} first={false} open={open === l.id} quiet={l.quiet} next={after && { short: after.short, go: () => setOpen(after.id) }} onOpen={() => setOpen(l.id)} onClose={() => close(l.id)}>
                       {l.body}
@@ -652,7 +691,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
           ))}
         </section>
       </div>
-      <NextPage {...props} from="papers" quiet={left.length > 0 || open !== null || elsewhere !== undefined || unread} open={left.length ? "You can fill in the rest later." : unread ? "Read the things to check first." : undefined} />
+      <NextPage {...props} from="papers" quiet={left.length > 0 || open !== null || elsewhere !== undefined || unread} open={waits.length ? `Your ${view.s.two ? "wills aren't" : "will isn't"} written yet.` : left.length ? "You can fill in the rest later." : unread ? "Read the things to check first." : undefined} />
       <div className="es-print-only">
         <Feet drafts={packet.drafts} today={today} />
         <Notes packet={packet} today={today} paper />

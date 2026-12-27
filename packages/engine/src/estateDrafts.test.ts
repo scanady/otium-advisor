@@ -12,14 +12,14 @@ const TODAY = new Date(2026, 11, 25);
 const kid = (id: string, name: string, birthYear: number): Relative => ({ id, name, relation: "child", birthYear, parent: null, benefits: false });
 const adult = (id: string, name: string, relation: Relative["relation"]): Relative => ({ ...kid(id, name, 1970), relation });
 
-function packet({ one = false, trust = false, assets, accounts = [], state = "FL", relatives = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)], plan = {}, facts = {} }: { one?: boolean; trust?: boolean; assets?: Household["assets"]; accounts?: Household["savings"]["accounts"]; state?: string; relatives?: Relative[]; plan?: Partial<EstatePlan>; facts?: Partial<DraftFacts> } = {}) {
+function packet({ one = false, married = true, trust = false, assets, accounts = [], state = "FL", relatives = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)], plan = {}, facts = {} }: { one?: boolean; married?: boolean; trust?: boolean; assets?: Household["assets"]; accounts?: Household["savings"]["accounts"]; state?: string; relatives?: Relative[]; plan?: Partial<EstatePlan>; facts?: Partial<DraftFacts> } = {}) {
   const people = [{ id: "a", name: "Alex", birthYear: 1976, birthMonth: 1 }, { id: "b", name: "Jordan", birthYear: 1978, birthMonth: 1 }].slice(0, one ? 1 : 2);
   const household: Household = {
     version: 1, synthetic: false, state, sources: {}, people, policies: [],
     savings: { detail: "accounts", balance: 0, groups: { retirement: 0, brokerage: 0, cash: 0 }, accounts },
     assets: assets ?? [{ id: "h", name: "Home", kind: "home", owner: one ? "a" : "joint", state, value: 400_000, basis: 0, loan: null }],
   };
-  const estate: Estate = { ...emptyEstate(), married: one ? null : true, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: trust ? "stage" : "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
+  const estate: Estate = { ...emptyEstate(), married: one ? null : married, relatives: [...relatives, adult("d", "Robin", "sibling"), adult("o", "Morgan", "other")], plan: { ...emptyEstatePlan(), aim: "finish", design: trust ? "stage" : "will", blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" }, ...plan } };
   return draftsFor(household, estate, { ...emptyDraftFacts(), county: "Hillsborough", survivorDeed: true, single: true, ...facts }, TODAY);
 }
 const flat = (blocks: Block[]): Block[] => blocks.flatMap((b) => (b.is === "together" ? flat(b.blocks) : [b]));
@@ -88,8 +88,8 @@ describe("Florida drafts", () => {
     expect(will).toMatch(/divided into 5 equal parts: 4 to .*Robin.*1 to .*Morgan/);
   });
 
-  it("stops when a backup is on benefits, and when a child under 18 is left nothing", () => {
-    expect(find(packet({ relatives: [kid("x", "Sky", 1995), { ...adult("n", "Nell", "other"), benefits: true }], plan: { heirs: { first: ["x"], backup: ["n"] } } }), "will")).toBeUndefined();
+  it("holds a share for a backup on benefits, and stops when a child under 18 is left nothing", () => {
+    expect(words(find(packet({ relatives: [kid("x", "Sky", 1995), { ...adult("n", "Nell", "other"), benefits: true }], plan: { heirs: { first: ["x"], backup: ["n"] } } }), "will"))).toMatch(/Supplemental Security Income/);
     expect(find(packet({ plan: { heirs: { first: ["d"], backup: [] } } }), "will")).toBeUndefined();
   });
 
@@ -469,5 +469,167 @@ describe("North Carolina's papers", () => {
     const home = [{ id: "h", name: "Home", kind: "home" as const, owner: "a", state: "NC", value: 400_000, basis: 0, loan: null }];
     expect(p({ assets: home })!.stops).toEqual([]);
     expect(packet({ assets: home })!.stops.length).toBeGreaterThan(0);
+  });
+});
+
+describe("wills for families the usual words don't fit", () => {
+  const ellis = { ...kid("e", "Ellis", 1990), childOf: "a" };
+  const both = [kid("x", "Sky", 2011), kid("y", "Kit", 2005)].map((r) => ({ ...r, childOf: "both" }));
+  const before = { relatives: [...both, ellis], plan: { blended: true } };
+  const early = (n: number | null, more: Parameters<typeof packet>[0] = {}) => packet({ ...before, facts: { early: n }, ...more });
+  const clauses = (d: Draft | undefined) => flat(d?.blocks ?? []).flatMap((b) => (b.is === "item" ? [`${b.mark} ${b.text}`] : [])).join("\n");
+  const will = (p: ReturnType<typeof packet>, id: string) => clauses(find(p, `will-${id}`));
+  const helped = { ...kid("y", "Kit", 1995), benefits: true };
+
+  describe.each(STATES)("in %s", (state) => {
+    it("leaves a partner everything, and never calls them a husband or wife", () => {
+      const p = packet({ state, married: false })!;
+      expect(p.stops.filter((x) => x.papers.includes("will"))).toEqual([]);
+      const text = will(p, "a");
+      expect(text).toMatch(/I am not married\. "My partner" in this will means/);
+      expect(text).toMatch(/to my partner, if my partner survives me/);
+      expect(text.replace(/If we have married each other, this counts instead: .*/, "")).not.toMatch(/our marriage/);
+      expect(text).not.toMatch(/my spouse|My spouse|without a spouse/);
+      expect(text).toMatch(/no longer together as a couple, this will is read as if my partner had died before me/);
+    });
+
+    it("asks two people who aren't married whether either is married to someone else, and stops if so", () => {
+      expect(packet({ state, married: false, facts: { single: null } })!.stops.map((x) => x.at)).toContain("papers/single");
+      expect(find(packet({ state, married: false, facts: { single: false } }), "will")).toBeUndefined();
+    });
+
+    it("asks whose child each one is, then what they get first, before it writes", () => {
+      expect(packet({ state, ...before, relatives: [...both, kid("e", "Ellis", 1990)] })!.stops.map((x) => x.at)).toContain("papers/blended");
+      expect(early(null, { state })!.stops.map((x) => x.at)).toEqual(["papers/early"]);
+      expect(find(early(0, { state }), "will")).toBeDefined();
+    });
+
+    it("names each one's own children, and leaves the other's out if the couple parts", () => {
+      const p = early(0, { state });
+      expect(will(p, "a")).toMatch(/^1\.2 My children are .*Ellis/m);
+      expect(will(p, "b")).not.toMatch(/^1\.2 My children are .*Ellis/m);
+      expect(will(p, "b")).toMatch(/Ellis.* is a child of my spouse and not of mine/);
+      expect(will(p, "b")).toMatch(/My spouse's own child, unless I have adopted them, and that child's descendants are read then as having died before me too/);
+      expect(will(p, "a")).not.toMatch(/own child, unless/);
+    });
+
+    it("gives only one's own children from before a share while the other is living", () => {
+      const p = early(25, { state });
+      expect(will(p, "a")).toMatch(/If my spouse survives me, I give a quarter of everything else .* to \[\[Ellis's full legal name\]\], and what is left of it to my spouse/);
+      expect(will(p, "b")).not.toMatch(/a quarter of/);
+      expect(will(early(0, { state }), "a")).not.toMatch(/a quarter of|I give half of/);
+    });
+
+    it("never puts a share in the hands of someone on benefits, or of a custodian for them", () => {
+      const text = will(packet({ state, relatives: [kid("x", "Sky", 2011), helped] }), "a");
+      expect(text).toMatch(/to \[\[Kit's full legal name\]\], or to anyone else but my spouse who is due something .* isn't handed to them, to a custodian or to a guardian/);
+      expect(text).toMatch(/This Article comes before every other Article/);
+      expect(text).toMatch(/no state is to be paid back from it/);
+      expect(will(packet({ state }), "a")).not.toMatch(/Supplemental Security Income/);
+    });
+
+    it("points to articles and paragraphs that are there", () => {
+      for (const p of [early(50, { state, relatives: [...both, { ...ellis, benefits: true }] }), packet({ state, married: false, relatives: [...both, helped] }), packet({ state, one: true, relatives: [helped] }), early(25, { state, married: false })]) for (const id of ["will-a", "will-b"]) {
+        const d = find(p, id);
+        if (!d) { expect(id === "will-b" && find(p, "will-a") !== undefined).toBe(true); continue; }
+        const titles = flat(d.blocks).flatMap((b) => (b.is === "heading" && /^Article \d/.test(b.text) ? [b.text] : []));
+        const marks = new Set(flat(d.blocks).flatMap((b) => (b.is === "item" ? [b.mark] : [])));
+        const text = clauses(d);
+        for (const [, n] of text.matchAll(/Article (\d+)/g)) expect(titles.length).toBeGreaterThanOrEqual(Number(n));
+        for (const [, m] of text.matchAll(/(?:in|under) (\d+\.\d+)/g)) expect(marks.has(m)).toBe(true);
+        const young = /handed over as Article (\d+) says/.exec(text)?.[1];
+        if (young) expect(titles[Number(young) - 1]).toMatch(/young people/);
+      }
+    });
+
+    it("writes the trust for children from before only where a part locks, and wills instead where none does", () => {
+      const locked = packet({ state, ...before, plan: { blended: true, design: "long" } })!;
+      expect(find(locked, "trust")).toBeDefined();
+      expect(words(find(locked, "trust"))).toMatch(/a child of the other who isn't also theirs is left out/);
+      const open = packet({ state, ...before, plan: { blended: true, design: "stage", terms: { first: "all" } }, facts: { early: 25 } })!;
+      expect(find(open, "trust")).toBeUndefined();
+      expect(find(open, "will")).toBeDefined();
+      expect(open.stops.map((x) => x.chose?.at)).toContain("terms/first");
+    });
+  });
+
+  describe.each(STATES)("the reviewer's cases, in %s", (state) => {
+    const notes = (p: ReturnType<typeof packet>) => p!.checks.map((c) => `${c.about}: ${c.says}`).join("\n");
+    const ill = { ...ellis, benefits: true };
+
+    it("keeps a grandchild's share in a trust when their parent has died and they get benefits", () => {
+      const p = packet({ state, relatives: [kid("y", "Kit", 1995), { ...kid("r", "Rae", 2014), relation: "grandchild", parent: "y", benefits: true }] });
+      expect(will(p, "a")).toMatch(/Rae's full legal name\]\], or to anyone else but my spouse/);
+      expect(notes(p)).toMatch(/Rae gets something only if their parent dies first/);
+    });
+
+    it("never says to name someone on benefits on a policy, nor that they get it at once", () => {
+      const text = notes(early(25, { state, relatives: [...both, ill] }));
+      expect(text).toMatch(/should pay Ellis's trust, never Ellis directly/);
+      expect(text).toMatch(/into a trust for Ellis's life/);
+      expect(text).not.toMatch(/Ellis is too old for a custodian/);
+    });
+
+    it("says in dollars what a share of a will that reaches nothing comes to", () => {
+      expect(notes(early(25, { state }))).toMatch(/If Alex dies first, the will gives Ellis nothing today: It leaves Ellis a quarter, but nothing Alex owns goes by it/);
+      const accounts = [{ id: "m", name: "", provider: "", kind: "brokerage" as const, owner: "a", balance: 80_000 }];
+      expect(notes(early(25, { state, accounts }))).toMatch(/The will leaves Ellis a quarter: about \$20,000 of the \$80,000 that goes by it today/);
+    });
+
+    it("ends a partner's jobs when they part, and treats them as a husband or wife would be if they marry", () => {
+      const p = packet({ state, married: false });
+      expect(words(find(p, "power-a"))).toMatch(/no longer together, .*and my successor agent acts/);
+      expect(words(find(p, "release-a"))).toMatch(/no longer together, this permission ends/);
+      expect(will(p, "a")).toMatch(/If we have married each other, this counts instead: If our marriage has ended/);
+      expect(words(find(packet({ state }), "power-a"))).not.toMatch(/no longer together/);
+    });
+
+    it("never hands a benefits trust over, joins it to one a state can claim, or lets it be closed as small", () => {
+      const text = will(packet({ state, relatives: [helped] }), "a");
+      expect(text).toMatch(/It is never handed to them/);
+      expect(text).toMatch(/no state has to be paid back from it, and its terms/);
+      expect(text).toMatch(/because it is small, under section .*General Statutes|because it is small, under section .*Florida Statutes/);
+    });
+
+    it("warns when whoever runs the trust gets what is left, and doesn't ask someone to run their own", () => {
+      const own = (first: string) => packet({ state, relatives: [kid("x", "Sky", 1994), helped], plan: { roles: { first, next: "o" } } });
+      expect(notes(own("x"))).toMatch(/Sky would decide what is spent for Kit, and could get what is left/);
+      expect(notes(own("y"))).toMatch(/Ask Morgan first/);
+    });
+
+    it("doesn't count an adopted stepchild twice", () => {
+      expect(will(early(0, { state }), "b")).toMatch(/unless I legally adopt them. Either way, that child takes only what this will gives by name/);
+      expect(clauses(find(packet({ state, ...before, plan: { blended: true, design: "long" } }), "trust"))).toMatch(/This paragraph isn't for a child named in 1\.4\./);
+    });
+
+    it("says a trust gives children from before nothing at the first death", () => {
+      expect(notes(packet({ state, ...before, plan: { blended: true, design: "long", facts: { ...emptyDraftFacts(), early: 25 } }, facts: { early: 25 } }))).toMatch(/They get nothing until you have both died.*You said a quarter at the first death/);
+    });
+  });
+
+  it("warns first that Florida can hand part of the home to someone on benefits", () => {
+    const p = packet({ relatives: [kid("x", "Sky", 2011), helped] })!;
+    expect(p.checks.find((c) => c.on === "settle" && c.about === "The home, and Kit's benefits")?.says).toMatch(/straight to Kit, whatever a will or a trust says/);
+    expect(packet({ relatives: [helped] })!.checks.some((c) => c.about === "The home, and Kit's benefits")).toBe(false);
+  });
+
+  it("has only the two parents of every child sign who raises them", () => {
+    expect(find(early(0), "guardian")).toBeDefined();
+    const young = early(0, { relatives: [...both, { ...ellis, birthYear: 2012 }] })!;
+    expect(find(young, "guardian")).toBeUndefined();
+    expect(will(young, "b")).not.toMatch(/separate declaration/);
+  });
+
+  it("says which of them could get none of the home in Florida", () => {
+    const about = (p: ReturnType<typeof packet>) => p!.checks.map((c) => c.about);
+    expect(about(early(0))).toContain("Ellis could get none of the home");
+    expect(about(early(0, { relatives: [{ ...kid("x", "Sky", 2011), childOf: "a" }, { ...kid("y", "Kit", 1995), childOf: "both" }] }))).not.toContain("Sky could get none of the home");
+  });
+
+  it("stops where Florida won't let a half of the home be left", () => {
+    const half = { married: false, facts: { survivorDeed: false } };
+    expect(find(packet(half), "will")).toBeUndefined();
+    expect(find(packet({ ...half, relatives: [kid("y", "Kit", 1995)] }), "will")).toBeDefined();
+    expect(find(packet({ ...half, state: "NC" }), "will")).toBeDefined();
   });
 });
