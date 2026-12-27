@@ -30,9 +30,9 @@ The one list, and a line for each stage. A tick box in four places let the plan 
 | P2: on a phone the first step starts low | Left: shorter now, but the four figures sit on top of every Decide page |
 | P2: claims due in 2045 weighed as much as this winter's work | Fixed: Later folds, with its next day |
 | P2: Estate's Next up shows lateness in plain grey | Left: the same step carries a Late tag just below |
-| P2: a stage's next step didn't look like a link | Fixed |
-| P3: the same count twice on Estate's Overview | Fixed |
-| P3: Print with nothing to print | Fixed |
+| P2: a stage's next step didn't look like a link | Fixed: it looks like one now |
+| P3: the same count twice on Estate's Overview | Fixed: only the top of the page has it |
+| P3: Print with nothing to print | Fixed: no Print button until there is a step |
 
 ## Pictures
 ![What to do, desktop, full: part way](2026-12-26-freedom-steps/part-way.webp)
