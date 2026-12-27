@@ -70,6 +70,11 @@ export const GLOSSARY = {
     means: "the share of a goal's or layer's cost your plan pays for, most protected first: needs, then the layers the cut order cuts last, and what it cuts first comes last. \"Needs 92% funded\", \"Not funded\".",
     never: ["paid for", "covered", "met", "reached", "Not reached yet", "financed", "paid in full", "afforded"],
   },
+  onTrack: {
+    say: "on track",
+    means: "your plan funds the goal, a worse market still does, and the saving it counts on has been seen going in. A need is on track when needs last to the end in as many market runs as your bar asks. When only the first is true the goal is at risk.",
+    never: ["in good shape", "healthy"],
+  },
   roomToSpare: {
     say: "room to spare",
     means: "what your plan holds above the core's cost, said in dollars and never as 101%, and only for a clear margin: a tenth or more above what everything asked for needs (wishes included). Inside a tenth the core is \"funded\" (\"$1.96M of $1.94M needed\"), because a poor few years or costs a tenth higher use that up.",

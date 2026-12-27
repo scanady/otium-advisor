@@ -490,6 +490,10 @@ export interface Plan {
   reviews: Reviews;
   /** Where each figure came from and when it was last checked; see figures.ts for the keys. */
   sources: Record<string, FigureSource>;
+  /** One-time goals they have done, and the day: no longer part of what the plan pays for. */
+  finished?: { goal: Goal; on: string }[];
+  /** What to do with money the plan doesn't need, once they have said (see scoreboard.ts). */
+  extra?: "keep" | "sooner" | "spend";
   /** The day each yearly job was last done, by its id (see rounds.ts). */
   rounds?: Record<string, string>;
   /** What "best" means when the advisor compares options. */
@@ -1371,6 +1375,8 @@ function buildPlan(input: unknown): Plan {
     setupDone: saved.setupDone === true,
     reviews: cleanReviews(saved.reviews),
     sources: cleanSources(saved.sources),
+    ...(Array.isArray(saved.finished) ? { finished: rawList(saved.finished, "Goals done").flatMap((f) => (isRaw(f.goal) && typeof f.on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f.on) ? [{ goal: cleanGoal(f.goal, n), on: f.on }] : [])) } : {}),
+    ...(saved.extra !== undefined ? { extra: ["keep", "sooner", "spend"].includes(saved.extra as string) ? (saved.extra as "keep") : undefined } : {}),
     ...(isRaw(saved.rounds) ? { rounds: Object.fromEntries(Object.entries(saved.rounds).filter((x): x is [string, string] => typeof x[1] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x[1]))) } : {}),
     objective: cleanObjective(saved.objective),
     cutOrder: cleanCutOrder(saved.cutOrder),

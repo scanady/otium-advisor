@@ -1,3 +1,5 @@
+import { scoresOf } from "@kumiren/engine/scoreboard";
+import { countWords } from "../components/Standing";
 import { Fragment, useMemo } from "react";
 import { Scene } from "@kumiren/ui/Scene";
 import { firstSentence } from "../decide/agenda";
@@ -454,6 +456,9 @@ export function OverviewPage(props: PageProps) {
     props.go("decide", decideAt.item("freedom-date"));
     sliders.discard();
   };
+  const scored = dirty ? (drafted.result ? draft : null) : plan;
+  const scores = useMemo(() => (scored && hasPricedGoal(scored) ? scoresOf(scored, r, today) : null), [scored, r, today]);
+  const needsAtRisk = !!scores && plan.goals.some((g) => g.priority === "need" && scores.get(g.id)?.why === "market");
   const review = reviewState(plan, today);
   // A due or half-done check-in is the next step, offered once, in Next up.
   const checkinOn = review.state === "due" || readDraft(plan) !== null;
@@ -530,6 +535,14 @@ export function OverviewPage(props: PageProps) {
               </p>
               {planHasRoomToSpare(r) && <p className="ov-stat__sub">About {estimate(r.projectedAtFreedom - r.requirement.nestEgg)} to spare.</p>}
               <TierBar result={r} compact />
+              {scores && (
+                <p className="ov-stat__sub" data-markets>
+                  {needsAtRisk ? "Needs are at risk in a worse market. " : ""}Goal by goal: {countWords(scores)}.{" "}
+                  <a className="link" href={hrefTo("goals")}>
+                    See each one
+                  </a>
+                </p>
+              )}
             </>
           ) : (
             <>

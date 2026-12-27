@@ -1,24 +1,19 @@
 import { ArrowDown, ArrowUp, Check, ChevronDown, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import type { Result } from "@kumiren/engine";
+import type { Standing } from "@kumiren/engine/scoreboard";
 import { estimate, money, rate } from "@kumiren/engine/format";
 import { nameOf, youAll } from "@kumiren/engine/people";
 import { goalLabel, CATEGORY_LABEL, DEFAULT_MORTGAGE, assetLabel, mortgagePayment, type Goal, type GoalCategory, type Mortgage, type Plan, type Priority, type Vote } from "@kumiren/engine/plan";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
 import { AnnualAmount, WhenPicker } from "../../components/fields";
+import { StandingTag, StandingWhy } from "../../components/Standing";
 import { costShort, homeCost } from "../../goaltext";
 import { PRIORITY_OPTIONS, VOTE_OPTIONS, votesDiffer, votesOf } from "../../votes";
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as GoalCategory[];
 const SAID: Record<Vote, string> = { need: "a need", want: "a want", wish: "a wish", skip: "something to leave out" };
-
-/** Whether the plan pays for it: the one look for it on this page. */
-export const Funded = ({ yes, children }: { yes: boolean; children: ReactNode }) => (
-  <span className={`ge-state${yes ? " is-funded" : ""}`}>
-    {yes && <Check size={15} strokeWidth={2.6} aria-hidden />}
-    {children}
-  </span>
-);
 
 /** A labelled group of controls; not a <label>, since it can hold several inputs. */
 function Group({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -38,8 +33,14 @@ interface Props {
   plan: Plan;
   /** This goal buys a home: how it is paid for, and what keeping it costs. They are bought together or not at all. */
   home: { mortgage?: Mortgage; upkeep: Goal[] } | null;
-  /** Whether the plan funds it, said only where the goals of its kind differ. */
-  funded: boolean | null;
+  /** Where it stands; null until that is worked out, or while it has no cost. */
+  standing: Standing | null;
+  /** Said on the closed row only where the goals of its kind differ. */
+  showStanding: boolean;
+  /** Its kind already says why, above the list. */
+  said: boolean;
+  onOrder: () => void;
+  result: Result;
   /** The plan pays for it in full. */
   paidFor: boolean;
   /** The money it needs at freedom. */
@@ -53,6 +54,8 @@ interface Props {
   onMortgage: (m: Mortgage | undefined) => void;
   onUpkeep: (yearly: number) => void;
   onMoney: () => void;
+  /** Null for a goal that can't be marked done. */
+  onDone: (() => void) | null;
   onRemove: () => void;
   /** Which way it can move within its kind; null where order doesn't matter. */
   order: { up: boolean; down: boolean } | null;
@@ -60,7 +63,7 @@ interface Props {
 }
 
 /** One goal: its name and what it costs. Opened, the two things that matter most (the cost and how much it matters), then the rest in a fold. */
-export function GoalRow({ goal: g, plan, home, funded, paidFor, atFreedom, open, autoFocus, onToggle, onPatch, onPriority, onVote, onMortgage, onUpkeep, onMoney, onRemove, order, onMove }: Props) {
+export function GoalRow({ goal: g, plan, home, standing, showStanding, said, onOrder, result, paidFor, atFreedom, open, autoFocus, onToggle, onPatch, onPriority, onVote, onMortgage, onUpkeep, onMoney, onDone, onRemove, order, onMove }: Props) {
   const { people } = plan;
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -85,9 +88,9 @@ export function GoalRow({ goal: g, plan, home, funded, paidFor, atFreedom, open,
         <button type="button" className="item__head ge-row" aria-expanded={open} aria-controls={id} onClick={onToggle}>
           <span className="item__name">
             <b>{name}</b>
-            {funded !== null && (
+            {showStanding && standing && (
               <small>
-                <Funded yes={funded}>{funded ? "Funded" : "Not funded yet"}</Funded>
+                <StandingTag status={standing.status} />
               </small>
             )}
           </span>
@@ -98,6 +101,7 @@ export function GoalRow({ goal: g, plan, home, funded, paidFor, atFreedom, open,
 
       {open && (
         <div className="item__body" id={id} role="group" aria-label={`Edit ${label}`} ref={root}>
+          {standing && !said && <StandingWhy standing={standing} goal={g} plan={plan} result={result} onOrder={onOrder} />}
           <div className="ge-fields">
             <Group label={home ? "Price" : "Cost"} hint={recurring ? undefined : "In today's dollars."}>
               <span data-amount>
@@ -219,9 +223,16 @@ export function GoalRow({ goal: g, plan, home, funded, paidFor, atFreedom, open,
               )}
             </div>
           </Fold>
-          <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={onRemove}>
-            <Trash2 size={15} aria-hidden /> Remove {name}
-          </button>
+          <div className="ge-row__acts">
+            {onDone && (
+              <button type="button" className="btn btn--line btn--sm" onClick={onDone}>
+                <Check size={15} aria-hidden /> We've done this
+              </button>
+            )}
+            <button type="button" className="btn btn--quiet btn--sm item__remove" onClick={onRemove}>
+              <Trash2 size={15} aria-hidden /> Remove {name}
+            </button>
+          </div>
         </div>
       )}
     </li>

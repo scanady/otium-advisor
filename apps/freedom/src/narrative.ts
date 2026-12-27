@@ -36,6 +36,7 @@ export const DEFINITIONS = {
   monthly: define("savingNeeded"),
   earliest: define("earliestFreedom"),
   tier: define("funded"),
+  onTrack: define("onTrack"),
 } as const;
 
 /** What the plan assumes, in the words of the preset it matches: "Middle assumptions", or "your own assumptions". */
