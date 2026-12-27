@@ -1,4 +1,4 @@
-import { DRAFT_STATES } from "./estateDrafts.ts";
+import { DRAFT_STATES, signedWith } from "./papers/states.ts";
 import { emptyRule, toSettle, trustOf, type Estate, type Route, type Rule, type Will } from "./estate.ts";
 import { heirWords, roleOf, rolesFor, termOf, termsFor } from "./estateAdvice.ts";
 import { jobs } from "./estateNext.ts";
@@ -182,7 +182,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
   const open = rolesFor(s, estate, design).filter((r) => (r.role === "health" || r.role === "guardian") && roleOf(r, estate) === null);
   const minors = needGuardian(estate, s.year);
   const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
-  const drafts = DRAFT_STATES.some((x) => x === s.state);
+  const drafts = s.state !== null && DRAFT_STATES.includes(s.state);
   const said = (id: string) => estate.plan.steps[id]?.seen !== undefined;
   const signed = isSigned(s, estate, design);
   const hasTrust = s.people.some((p) => estate.wills[p.id]?.document === "trust");
@@ -195,7 +195,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
     how: [
       "Before you go, read the final papers beside your plan in plain words. Ask about anything that differs.",
       `Check who is in charge, who gets it, ${trust ? "and when" : "and who if they have died"}.`,
-      s.state === "FL" ? "Sign with the attorney, two witnesses and a notary, all together." : "Sign the way the attorney says: your state has its own rules on witnesses and a notary.",
+      signedWith(s.state) ?? "Sign the way the attorney says: your state has its own rules on witnesses and a notary.",
       "Say where the originals are, on Important details.",
     ],
     proof: `The signed ${trust ? "trust" : s.two ? "wills say" : "will says"}${trust ? " says" : ""} what your plan does, and you know where the ${trust || !s.two ? "original is" : "originals are"}.`,

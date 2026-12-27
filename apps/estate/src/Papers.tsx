@@ -1,8 +1,9 @@
 import { roleOf } from "@kumiren/engine/estateAdvice";
 import { BLANK, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars } from "@kumiren/engine/estateDrafts";
-import { couldFix } from "@kumiren/engine/estateLongTrustFlorida";
+import { couldFix } from "@kumiren/engine/papers/longTrust";
+import { DRAFT_STATES } from "@kumiren/engine/papers/states";
 import { draftFactsOf, type Role } from "@kumiren/engine/estatePlan";
-import { dateLong, plural } from "@kumiren/engine/format";
+import { dateLong, plural, stateName } from "@kumiren/engine/format";
 import { Field, Segmented } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
 import { ArrowLeft } from "lucide-react";
@@ -19,7 +20,7 @@ const KINDS: Record<string, { name: string; for: string }> = {
   will: { name: "Will", for: "Who gets what, and who sees to it." },
   list: { name: "List of belongings", for: "Who gets particular things. You fill it in by hand." },
   power: { name: "Power of attorney for money", for: "Who handles your money if you can't." },
-  health: { name: "Health care surrogate", for: "Who speaks to doctors if you can't." },
+  health: { name: "Health care", for: "Who speaks to doctors if you can't." },
   living: { name: "Living will", for: "What you want at the end of your life." },
   release: { name: "Release of health records", for: "Who may see them." },
   guardian: { name: "Who raises your children", for: "Filed with the court before it's ever needed." },
@@ -30,6 +31,8 @@ const TRUST = "Your living trust";
 /** Which row says why a paper isn't written. */
 const rowOf = (papers: string) => (papers === GUARDIAN ? "guardian" : papers === TRUST ? "trust" : "will");
 const kindOf = (d: Draft) => d.id.split("-")[0];
+/** What a paper is called in the state it is written for. */
+const nameOf = (k: string, packet: Packet) => (k === "health" ? packet.health : KINDS[k].name);
 
 /* ------------------------------------------------------------------ on paper */
 
@@ -54,7 +57,7 @@ function Piece({ b }: { b: Block }) {
   if (b.is === "fields") return <dl className="es-deed__fields">{b.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><Words text={v} /></dd></div>)}</dl>;
   if (b.is === "sign") return <div className="es-deed__sign">{b.lines.map((l, i) => <span key={i} className="es-deed__line"><Words text={l} /></span>)}</div>;
   if (b.is === "together") return <div className="es-deed__together">{b.blocks.map((x, i) => <Piece key={i} b={x} />)}</div>;
-  if (b.is === "recording") return <div className="es-deed__clerk"><p>Prepared by: <Words text={b.prepared} /></p><span>Space for the county clerk</span></div>;
+  if (b.is === "recording") return <div className="es-deed__clerk"><p>Prepared by: <Words text={b.prepared} /></p><span>Space for {b.keeper ?? "the county clerk"}</span></div>;
   return <div className="es-deed__break" />;
 }
 
@@ -99,7 +102,7 @@ function Notes({ packet, today, paper }: { packet: Packet; today: Date; /** Prin
     <div>
       {once.map((d) => (
         <section key={d.id}>
-          <h3>{KINDS[kindOf(d)].name}</h3>
+          <h3>{nameOf(kindOf(d), packet)}</h3>
           <Signing draft={d} />
         </section>
       ))}
@@ -109,7 +112,7 @@ function Notes({ packet, today, paper }: { packet: Packet; today: Date; /** Prin
     <div>
       {once.map((d) => (
         <section key={d.id}>
-          <h3>{KINDS[kindOf(d)].name}</h3>
+          <h3>{nameOf(kindOf(d), packet)}</h3>
           <ul className="es-law">
             {flat(d.blocks).flatMap((b, i) => ("law" in b && b.law?.length && "text" in b ? [
               <li key={i}>
@@ -126,7 +129,7 @@ function Notes({ packet, today, paper }: { packet: Packet; today: Date; /** Prin
     <article className="sec es-paper es-notes" aria-label={NOTES}>
       {paper && <h2 className="es-paper__title">{NOTES}</h2>}
       <p>
-        Drafted by Kumiren from this household's answers on {dateLong(today)}. The clauses were read against the 2026 Florida Statutes on {dateLong(new Date(`${packet.checked}T12:00`))}. No attorney has reviewed them. "You" is whoever signs.
+        Drafted by Kumiren from this household's answers on {dateLong(today)}. The clauses were read against {packet.statutes} on {dateLong(new Date(`${packet.checked}T12:00`))}. No attorney has reviewed them. "You" is whoever signs.
       </p>
       {CHECKS.map(({ on, title }, g) => {
         const of = packet.checks.filter((c) => c.on === on);
@@ -484,7 +487,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
         <Head title="Your papers">A trust or wills, powers of attorney and health papers.</Head>
         <section className="sec sec--start" aria-labelledby="es-no-papers">
           <h2 className="sec__title" id="es-no-papers">
-            {view.s.state === null ? "Which state do you live in?" : "We can only write these for Florida so far"}
+            {view.s.state === null ? "Which state do you live in?" : `We can only write these for ${listed(DRAFT_STATES.map(stateName))} so far`}
           </h2>
           <p>{view.s.state === null ? "Each state has its own words and its own rules for signing." : "Papers made for another state could fail in yours. An attorney where you live can work from your brief instead."}</p>
           <a className="btn" href={view.s.state === null ? "#/people" : "#/real/brief"}>
@@ -574,7 +577,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
               return (
                 <li key={k} className="es-row es-row--paper">
                   <div>
-                    <b>{KINDS[k].name}</b>
+                    <b>{nameOf(k, packet)}</b>
                     <p className="es-note">{k === "will" && hasTrust ? "Sends whatever was left out to the trust." : KINDS[k].for}{of[0]?.gist && ` ${of[0].gist}`}</p>
                     {k === "trust" && of[0] && blanksIn(of[0]).length > 0 && <p className="es-note">{blanksIn(of[0]).length} still blank: {listed(blanksIn(of[0]).slice(0, 2).map((b) => b.charAt(0).toLowerCase() + b.slice(1)))}{blanksIn(of[0]).length > 2 && ", and more"}.</p>}
                     {k === "will" && of.length > 0 && direct && <p className="es-note">For now, until the trust is signed. These leave things to people directly.</p>}

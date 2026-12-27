@@ -1,6 +1,3 @@
-import type { Estate } from "./estate.ts";
-import type { Household } from "./household.ts";
-import { draftFlorida } from "./estateDraftsFlorida.ts";
 import type { Role } from "./estatePlan.ts";
 
 /*
@@ -67,9 +64,15 @@ export type Block =
   /** Kept on one page: signatures are never cut off from what they sign. */
   | { is: "together"; blocks: Block[] }
   /** The space a county clerk needs, and who prepared it, on a paper that may be recorded. */
-  | { is: "recording"; prepared: string }
+  | { is: "recording"; prepared: string; /** Whose office it is recorded in, where it isn't the county clerk's. */ keeper?: string }
   /** Starts a page of its own. */
   | { is: "break" };
+
+/** A step in signing a paper so that it counts. */
+export interface Signing {
+  says: string;
+  law: string[];
+}
 
 export interface Draft {
   id: string;
@@ -84,7 +87,7 @@ export interface Draft {
   /** What the foot of every page calls it, where its name doesn't say whose it is. */
   foot?: string;
   /** How it has to be signed to count. */
-  signing: { says: string; law: string[] }[];
+  signing: Signing[];
 }
 
 /** Why a paper isn't drafted, and what to do instead. */
@@ -109,6 +112,10 @@ export interface Check {
 
 export interface Packet {
   state: string;
+  /** What the clauses were read against: "the 2026 Florida Statutes". */
+  statutes: string;
+  /** What the state calls the paper that names someone to speak for your health. */
+  health: string;
   /** The day the clauses were last read against the law. */
   checked: string;
   drafts: Draft[];
@@ -121,11 +128,3 @@ export interface Packet {
 /** A blank in a paper: printed as a line with its label under it. */
 export const BLANK = /\[\[([^\]]+)\]\]/g;
 export const blank = (label: string) => `[[${label}]]`;
-
-/** The states there are clauses for. */
-export const DRAFT_STATES = ["FL"] as const;
-
-/** The papers their plan needs. Null where there are no clauses for the state they live in. */
-export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet | null {
-  return household.state === "FL" ? draftFlorida(household, estate, facts, today) : null;
-}

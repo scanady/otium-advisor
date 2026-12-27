@@ -164,7 +164,7 @@ Without Compose: `docker build -t kumiren . && docker run -d --init -p 127.0.0.1
 
 ## Kumiren Estate
 
-A second app on the same folder, for what happens to what you have. It suggests wills or a trust and says why, shows how the plan would work through time, lets you try it on a hard life, and ends with a to-do list and a brief for your attorney. In Florida it also drafts the basic papers from your answers: wills, powers of attorney, health papers and who raises the children. It works with or without a freedom plan. Where you have one, it already knows your people, accounts and home.
+A second app on the same folder, for what happens to what you have. It suggests wills or a trust and says why, shows how the plan would work through time, lets you try it on a hard life, and ends with a to-do list and a brief for your attorney. In Florida and North Carolina it also drafts the papers from your answers: a living trust, wills, powers of attorney, health papers and who raises the children. It works with or without a freedom plan. Where you have one, it already knows your people, accounts and home.
 
 ```sh
 npm run estate     # http://127.0.0.1:5321
@@ -176,7 +176,7 @@ npm run estate     # http://127.0.0.1:5321
 
 Kumiren is young and there's real work to do. Contributions are welcome, especially if you know personal finance, tax or US state rules. Good places to start:
 
-- **Add your state.** State tax has full rules only for Florida and North Carolina; every other state uses a flat rate. Each state is one self-contained module in `packages/engine/src/states/`.
+- **Add your state.** State tax has full rules only for Florida and North Carolina; every other state uses a flat rate. Each state is one self-contained module in `packages/engine/src/states/`. For estate papers, see [adding a state](docs/adding-a-state.md).
 - **Fill a gap in the model.** [How the model works](docs/how-the-model-works.md) lists what isn't modelled yet, such as health-insurance subsidies before 65 and part-year state returns.
 - **Check the math.** Find a figure that looks wrong? Open an issue with the sample household or a made-up example. Never share your real plan.
 

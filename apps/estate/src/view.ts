@@ -1,7 +1,8 @@
 import type { Rule } from "@kumiren/engine/estate";
 import { advise, roleOf, rolesFor, termsFor, type Advice, type RoleInfo, type Term } from "@kumiren/engine/estateAdvice";
 import { COMPANY, draftFactsOf, heirsRule, situationOf, type Design, type EstatePlan, type Situation } from "@kumiren/engine/estatePlan";
-import { draftsFor, type Packet } from "@kumiren/engine/estateDrafts";
+import type { Packet } from "@kumiren/engine/estateDrafts";
+import { draftsFor } from "@kumiren/engine/papers/states";
 import type { Progress } from "@kumiren/engine/estateSteps";
 import type { Raw } from "@kumiren/engine/household";
 import { namer, type PageProps, type Update } from "./model";

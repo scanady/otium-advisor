@@ -218,7 +218,7 @@ export const PLACING: PlacingRule[] = [
       {
         place: "in", label: "Put it in now", why: `A new deed.${noCourt(t, s)}${kept(t, s)} If you own it as a married couple, North Carolina goes on protecting it from what only one of you owes, until one of you dies. Ask the attorney to say so in the deed.`,
         todo: { why: `${DEED} Ask for the statement that keeps a married couple's protection (G.S. 41-65).` },
-        paper: (w) => ({ do: "Have a North Carolina attorney write a new deed to the trust.", words: w.title, note: `Ask them to say in it that the property is held under G.S. 41-65: that law goes on protecting it from what only one of you owes while you are both living and married. ${TELL}` }),
+        paper: (w) => ({ do: "Have a North Carolina attorney write a new deed to the trust.", words: w.title, note: `If you own it as tenants by the entirety, ask them to say in it that the property is held under G.S. 41-65: that law goes on protecting it from what only one of you owes while you are both living and married. ${TELL}` }),
       },
       leaveOut(t, s),
     ],
