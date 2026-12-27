@@ -48,7 +48,7 @@
 
 .todo__year a {
   display: grid;
-  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
   align-items: baseline;
   min-height: 32px;
   padding: 5px 0;
@@ -56,25 +56,49 @@
   text-decoration: none;
 }
 
-.todo__year a:hover {
+.todo__year a:hover .todo__title {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .todo__year .num,
-.todo__year small,
-.todo__year svg {
+.todo__year small {
   color: var(--grey);
 }
 
 .todo__year small {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
   font-size: var(--text-note);
 }
 
-.todo__year svg {
-  align-self: center;
+/* Which app a thing is done in. */
+.todo__app {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+.todo__go {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* One width, so names and days line up down the list whatever the row ends with. */
+@media (min-width: 761px) {
+  .todo .item__head {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 7rem;
+  }
+
+  .todo .item__head > svg {
+    justify-self: end;
+  }
 }
 
 /* The day a late thing was due is what to see first. */

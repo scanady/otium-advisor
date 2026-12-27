@@ -1,7 +1,7 @@
 import { dayDate, isoDay } from "@kumiren/engine/days";
 import { and, dateMonthLong, dateShort, plural } from "@kumiren/engine/format";
 import { calendarFile, countOf, grouped, type App, type Todo, type Todos } from "@kumiren/engine/todo";
-import { ArrowUpRight, CalendarPlus, ChevronRight } from "lucide-react";
+import { CalendarPlus, ChevronRight, Landmark, Mountain } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Segmented } from "./fields";
 import { Fold } from "./Fold";
@@ -39,12 +39,20 @@ function Tag({ x }: { x: Todo }) {
 type Someone = { id: string; name: string };
 const namesOf = (x: Todo, people: Someone[]) => (people.length < 2 ? "" : x.who.length === people.length ? "Both of you" : and(x.who.map((id) => people.find((p) => p.id === id)?.name || "Someone")));
 const whenOf = (x: Todo) => (x.done !== undefined ? (x.done ? dateShort(dayDate(x.done)) : "") : x.state === "wait" ? "" : x.due ? `By ${dateShort(dayDate(x.due))}${x.yearly ? ", then every year" : ""}` : "No day yet");
-/** Leans when it goes to the other app. */
-const Go = ({ away }: { away: boolean }) => (away ? <ArrowUpRight size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />);
+/** The app a thing is done in, by its symbol and its name: said on every row, so nobody has to work out which. */
+const In = ({ app }: { app: App }) => {
+  const Icon = app === "freedom" ? Mountain : Landmark;
+  return (
+    <span className="todo__app">
+      <Icon size={15} strokeWidth={1.9} aria-hidden />
+      <span className="sr-only">In Kumiren </span>
+      {APP[app]}
+    </span>
+  );
+};
 
 function LinkRow({ x, who, here, other, undated }: { x: Todo; who: string; here: App; other: string; /** Its heading says it has no day. */ undated?: boolean }) {
-  const away = x.app !== null && x.app !== here;
-  const when = [undated ? "" : whenOf(x), away && `in ${APP[x.app!]}`].filter(Boolean).join(", ");
+  const when = undated ? "" : whenOf(x);
   return (
     <a className="item__head step__link" href={link(x, here, other)}>
       <span className="item__name">
@@ -55,9 +63,12 @@ function LinkRow({ x, who, here, other, undated }: { x: Todo; who: string; here:
       </span>
       <span className="item__value step__when">
         {who && <span>{who}</span>}
-        {when && <small className={x.late ? "todo__late" : undefined}>{when.charAt(0).toUpperCase() + when.slice(1)}</small>}
+        {when && <small className={x.late ? "todo__late" : undefined}>{when}</small>}
       </span>
-      <Go away={away} />
+      <span className="todo__go">
+        {x.app && <In app={x.app} />}
+        <ChevronRight size={16} aria-hidden />
+      </span>
     </a>
   );
 }
@@ -228,15 +239,15 @@ function Year({ list, undated, later, today, row, save }: { list: Todo[]; undate
                           {x.due!.startsWith(m) ? Number(x.due!.slice(8)) : ""}
                         </span>
                         <span>
-                          {x.title} <Tag x={x} />
+                          <span className="todo__title">{x.title}</span> <Tag x={x} />
                           <small>
                             {row.who(x)}
                             <span className={x.due!.startsWith(m) ? "sr-only" : undefined}>
                               {row.who(x) && ", "}by {dateShort(dayDate(x.due!))}
                             </span>
+                            {x.app && <In app={x.app} />}
                           </small>
                         </span>
-                        <Go away={x.app !== null && x.app !== row.here} />
                       </a>
                     </li>
                   ))}
