@@ -33,6 +33,8 @@ export interface Todo {
   yearly: boolean;
   /** The day it was done, "" when no day was kept; absent while it is still to do. */
   done?: string;
+  /** The decision it carries out, by its key. */
+  decision?: string;
   /** What it waits for, or which year was missed. */
   note?: string;
   /** Where it is done, in its own app. */
@@ -67,7 +69,7 @@ export function todosOf({ household, freedom, plan, estate, today }: { household
     for (const x of stepsOf(plan, today)) {
       if (chosen && COVERED.has(x.kind ?? "")) continue;
       const over = x.state === "done";
-      (over ? done : list).push({ id: `freedom-${x.id}`, app: "freedom", title: x.title, who: x.by === "both" ? everyone : [plan.people[x.by].id], due: x.due, state: x.state === "later" || x.state === "done" ? "open" : x.state, ...(over && { done: x.action.done ?? "" }), late: stepLate(x, day), yearly: x.yearly, ...(x.missed && { note: missedNote(x.missed) }), at: `#/decide/todo/${x.id}` });
+      (over ? done : list).push({ id: `freedom-${x.id}`, app: "freedom", title: x.title, who: x.by === "both" ? everyone : [plan.people[x.by].id], due: x.due, state: x.state === "later" || x.state === "done" ? "open" : x.state, ...(over && { done: x.action.done ?? "" }), late: stepLate(x, day), yearly: x.yearly, decision: x.record.key, ...(x.missed && { note: missedNote(x.missed) }), at: `#/decide/todo/${x.id}` });
     }
     const review = reviewState(plan, today);
     if (review.state !== "setup") {

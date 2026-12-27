@@ -12,6 +12,7 @@ import { confirmStep, isLate, isNow, setStep, stepsOf, type Step } from "../../d
 import { isoDay } from "@kumiren/engine/days";
 import { ADVISORS } from "../../guidance";
 import { decideAt, hrefTo } from "../../routes";
+import { DECIDE_FIRST } from "../../useTodos";
 import type { PageProps } from "../types";
 import { dateText } from "./shared";
 
@@ -47,7 +48,7 @@ export function StepLinks({ steps, plan, today }: { steps: Step[]; plan: Plan; t
   );
 }
 
-function Body({ step, plan, update, today, next }: { step: Step; next: () => void } & Pick<PageProps, "plan" | "update" | "today">) {
+function Body({ step, plan, update, today, next, again }: { step: Step; next: () => void; /** Its decision is worth another look. */ again: boolean } & Pick<PageProps, "plan" | "update" | "today">) {
   const day = isoDay(today);
   const [value, setValue] = useState<number | null>(null);
   const patch = (p: Parameters<typeof setStep>[2], undo?: string) => update((q) => setStep(q, step.id, p), undo ? { undo } : undefined);
@@ -58,6 +59,11 @@ function Body({ step, plan, update, today, next }: { step: Step; next: () => voi
   const short = step.ask !== undefined && value !== null && (step.ask.value > 0 || step.ask.zero === true) && Math.abs(value - step.ask.value) >= 1;
   return (
     <>
+      {again && (
+        <p className="step__proof">
+          <b>{DECIDE_FIRST}.</b>
+        </p>
+      )}
       {step.missed && (
         <p className="step__proof">
           <b>{step.missed}'s was never marked done.</b>
@@ -145,7 +151,7 @@ function Body({ step, plan, update, today, next }: { step: Step; next: () => voi
 }
 
 /** What was decided, being carried out: what to do now, what comes later on its day, and what is done. */
-export function StepsPage({ plan, update, today, todos, open }: Pick<PageProps, "plan" | "update" | "today" | "todos"> & { open: string | null }) {
+export function StepsPage({ plan, update, today, todos, agenda, open }: Pick<PageProps, "plan" | "update" | "today" | "todos" | "agenda"> & { open: string | null }) {
   const steps = useMemo(() => stepsOf(plan, today, todos.estate), [plan, today, todos]);
   const day = isoDay(today);
   const ready = (list: Step[]) => list.find((x) => x.state === "open" || x.state === "check")?.id ?? null;
@@ -179,7 +185,7 @@ export function StepsPage({ plan, update, today, todos, open }: Pick<PageProps, 
   };
   const row = (x: Step) => (
     <StepRow key={x.id} id={x.id} text={x.title} tag={<Standing step={x} day={day} />} who={x.state === "done" ? undefined : whose(x, plan)} when={whenOf(x)} open={at === x.id} onToggle={() => setAt(at === x.id ? null : x.id)} paper={x.state !== "done" && <StepHow how={x.how} proof={x.proof} />}>
-      <Body step={x} plan={plan} update={update} today={today} next={() => goOn(x.id)} />
+      <Body step={x} again={x.state !== "done" && !!agenda.byId.get(x.record.key)?.revisit} plan={plan} update={update} today={today} next={() => goOn(x.id)} />
     </StepRow>
   );
   return (

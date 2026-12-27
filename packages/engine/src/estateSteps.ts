@@ -209,7 +209,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
     const id = `move-${t.key}`;
     const naming = want !== null && (want.inTrust === true || [...want.first, ...want.backup].some((x) => x.startsWith("trust:")));
     return [{
-      id, text: option?.place === "later" ? `Check the deed to ${t.called}` : option?.place === "in" ? `Move ${t.called} into the trust` : `Send in a new form for ${t.called}`,
+      id, text: option?.place === "later" ? `Check the deed to ${t.called}` : option?.place === "in" ? `Move ${t.called} into the trust` : `Change who gets ${t.called}`,
       why: option ? (option.place === "later" ? "It stays in both your names for now. Whoever is left moves it into the trust." : option.todo!.why) : `${s.two && t.owners.length === 1 ? `${s.people.find((p) => !t.owners.includes(p.id))?.name} first, then ` : ""}${heirWords(s)}. A new form.`,
       ...handle(t, want, s, household, estate, design),
       who: t.owners.length > 1 ? "both" : t.owners[0],

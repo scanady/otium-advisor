@@ -29,7 +29,7 @@ import { DecidePage } from "./pages/DecidePage";
 import { AdvicePage } from "./pages/AdvicePage";
 import { countOf } from "@kumiren/engine/todo";
 import { ToDoPage } from "./pages/ToDoPage";
-import { EstateSide, useTodos } from "./useTodos";
+import { DECIDE_FIRST, EstateSide, useTodos } from "./useTodos";
 import { SETUP_STEPS, resumeStep, setupStepIndex } from "./pages/setup/steps";
 import { UndoToast, type Undoable } from "@kumiren/ui/UndoToast";
 import { useAdvisor } from "./useAdvisor";
@@ -397,8 +397,11 @@ export function App() {
   const reviewNow = useMemo(() => (plan ? reviewState(plan, today) : null), [plan?.reviews, plan?.setupDone, today]);
   // Everything on the table, in the order to take it: decisions, figures to confirm, reminders and a check-in when one is due.
   const suggestions = useSuggestions();
-  const todos = useTodos(plan, today);
   const { agenda, parking, progress } = useAgenda({ plan, today, advisor, reminders, levers, ready: rankingsReady });
+
+  const gathered = useTodos(plan, today);
+  // What is up for another look is decided again before it is carried out.
+  const todos = useMemo(() => gathered && { ...gathered, list: gathered.list.map((x) => (x.decision && agenda?.byId.get(x.decision)?.revisit ? { ...x, note: DECIDE_FIRST } : x)) }, [gathered, agenda]);
 
   // Explore keeps its headline row in view: its height (and its offset) is added to the scroll padding, like the outcome strip's.
   const stuckKey = `${page}/${section}/${result !== null && agenda !== null}`;

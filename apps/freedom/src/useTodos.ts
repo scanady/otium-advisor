@@ -5,6 +5,9 @@ import { estateSide, todosOf, type Todos } from "@kumiren/engine/todo";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { readEstate } from "./persist";
 
+/** Said of a step whose decision is worth another look. */
+export const DECIDE_FIRST = "This decision is worth another look first";
+
 export interface TodoState extends Todos {
   /** Kumiren Estate's address, without the part after #. */
   estateUrl: string;
