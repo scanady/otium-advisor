@@ -131,6 +131,14 @@ export function After({ view, doc, update, today, at }: PlanProps & { at: string
               );
             })}
           </ol>
+          {which === LAST && view.trust && by === "plan" && (
+            <p className="es-note no-print">
+              After the first year, the{" "}
+              <a className="link" href="#/handbook/year">
+                handbook says how to run the trust each year
+              </a>
+            </p>
+          )}
           <p className="es-note es-after__by">
             {by === "plan" ? (
               "This follows your signed plan."

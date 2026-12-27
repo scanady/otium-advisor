@@ -189,7 +189,7 @@ async function visit(v) {
         if (shots) {
           const folder = join(shots, v.app, v.id);
           mkdirSync(folder, { recursive: true });
-          await page.screenshot({ path: join(folder, `${address.replace("/", "-")}-${width}-${theme}.webp`), type: "webp", quality: 80, fullPage: true });
+          await page.screenshot({ path: join(folder, `${address.replaceAll("/", "-")}-${width}-${theme}.webp`), type: "webp", quality: 80, fullPage: true });
         }
       }
       await context.close();

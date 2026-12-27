@@ -2,6 +2,7 @@ import { isoDay } from "@kumiren/engine/days";
 import { toSettle } from "@kumiren/engine/estate";
 import { DESIGN } from "@kumiren/engine/estateAdvice";
 import { LAST } from "@kumiren/engine/estateAfter";
+import { nextTrial, trialsFor } from "@kumiren/engine/estateHandbook";
 import { isLate, isSigned, stepsFor } from "@kumiren/engine/estateSteps";
 import { dateShort, plural } from "@kumiren/engine/format";
 import { NextStep } from "@kumiren/ui/NextStep";
@@ -42,7 +43,10 @@ function nextOf(props: PlanProps, went: (id: PageId) => boolean): Next | null {
   const today = isoDay(props.today);
   // What is late comes first, and what they can do now comes before what they are waiting to hear about.
   const step = steps.find((x) => isLate(x, today)) ?? steps.find((x) => x.state === "open" || x.state === "check") ?? steps.find((x) => x.state === "asked");
-  if (!step) return null;
+  if (!step) {
+    const trial = nextTrial(trialsFor(s, doc.estate, design, props.today));
+    return trial && { kicker: "Find out if it would work", title: trial.text, says: trial.why, href: `#/handbook/try/${trial.id}`, cta: "See how" };
+  }
   const title = step.state === "asked" ? `Check on it: ${step.text.charAt(0).toLowerCase()}${step.text.slice(1)}` : step.text;
   return { kicker: "Make it real", title, says: step.state === "asked" ? `Sent ${dateShort(new Date(`${step.asked}T12:00`))}. It's done when you have this: ${step.proof.charAt(0).toLowerCase()}${step.proof.slice(1)}` : `${isLate(step, today) ? `This was due ${dateShort(new Date(`${step.by}T12:00`))}. ` : ""}${step.note ?? step.why}`, href: `#/real/todo/${step.id}`, cta: "See how" };
 }
@@ -85,12 +89,20 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean; /**
   const parts = PARTS.filter((p) => p.id !== "papers" || view.papers !== null);
   const pages: PageId[] = ["matters", "advice", ...parts.map((p) => p.id)];
   const toRead = signed ? [] : pages.filter((id) => !went(id));
+  const trials = signed && !blocked ? trialsFor(s, doc.estate, design, today) : [];
   /** Each stage of the plan, how far along it is, and what is left in it. */
   const stages = plan.design === null ? [] : [
     { title: "Decide", done: pages.length - toRead.length, of: pages.length, left: toRead.map((id) => nameOf(id, trust)), href: `#/${toRead[0] ?? "plan"}` },
     ...groups.map((g) => { const left = g.steps.filter((x) => x.state !== "done"); return { title: g.title, done: g.steps.length - left.length, of: g.steps.length, left: left.map((x) => x.text), href: `#/real/todo${left[0] ? `/${left[0].id}` : ""}` }; }),
   ];
   const sum = (of: (g: (typeof stages)[number]) => number) => stages.reduce((n, g) => n + of(g), 0);
+  const [done, inAll] = [sum((g) => g.done), sum((g) => g.of)];
+  if (signed && stages.length > 0) {
+    // What can be tried now comes before what is waiting for something.
+    const first = nextTrial(trials);
+    const left = trials.filter((x) => x.state !== "done").sort((a, b) => Number(b === first) - Number(a === first));
+    stages.push({ title: "Try it out", done: trials.length - left.length, of: trials.length, left: left.map((x) => x.text), href: `#/handbook/try${left[0] ? `/${left[0].id}` : ""}` });
+  }
   const settle = plan.design === null ? 0 : toSettle(things, doc.household, doc.estate, year).length;
   /** What can't wait for its turn, each by name. */
   const watch = [
@@ -112,7 +124,7 @@ export function Overview(props: PlanProps & { went: (id: PageId) => boolean; /**
           <p className="es-home__says">{says}</p>
           {stages.length > 0 && !over && died.length === 0 && (
             <p>
-              {sum((g) => g.done)} of {sum((g) => g.of)} done, from deciding to finishing up.
+              {done} of {inAll} done, from deciding to finishing up.
             </p>
           )}
         </section>

@@ -213,6 +213,16 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 
 **Someone on SSI or Medicaid** has a term of their own in every trust: a special needs trust, with no regular payments. The other terms about paying leave them out.
 
+## 9. The handbook
+
+**If someone can't manage.** Health first, then nothing in a hurry. **[thumb]** The rest follows the law on powers of attorney: act only for them, keep a record, protect their plan for who gets what, and stop the day they die. A bank has a set time to answer in Florida and North Carolina. Social Security doesn't accept a power of attorney at all: someone has to be appointed as payee. With nothing signed, the guide says so and changes its steps: doctors turn to close family in the order the state sets, and only a court can put someone in charge of what is in one name.
+
+**Running the trust each year.** Its own accounts, an account to everyone it is for, a tax return by April 15, careful investing, no dealing with it for yourself, and 30 days' notice to stop. Those are law. The month to do it in, a one-page investment plan, answering requests within two weeks, and a second person going through the accounts are **[thumb]**. What it says about paying people is always the household's own terms.
+
+**Practice runs and outside checks.** What to try, and how often (one to three years), is **[thumb]**. Something is "worked" only because they said it did when they tried it. What went wrong stays open until it has been tried again.
+
+**Left out on purpose:** benefits for veterans, Medicaid planning, a guardianship already before a court, a business that has to be run meanwhile, and how to fill in any form.
+
 ## Draft papers
 
 **Florida only.** The clauses are in `packages/engine/src/estateDraftsFlorida.ts`. Each one that rests on a law names the section, and the app lists them under **Your papers**, **Notes on these papers**. They were read against the 2026 Florida Statutes in December 2026. Where Florida gives a form (the health surrogate, the living will, a will's affidavit, a notary's certificate), its words are used and what we added is ours. `node scripts/estate-drafts.mjs [folder]` prints a full set for a made-up couple.

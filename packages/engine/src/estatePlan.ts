@@ -1,5 +1,6 @@
 import { thingsOf, isMinor, type Estate, type Rule, type Thing } from "./estate.ts";
 import { emptyDraftFacts, type DraftFacts, type Particulars } from "./estateDrafts.ts";
+import type { TrialResult } from "./estateHandbook.ts";
 import type { Progress } from "./estateSteps.ts";
 import { joinPlan, type Household, type Raw } from "./household.ts";
 import { ACCOUNT_KINDS, assetLabel, normalizePlan, type Plan } from "./plan.ts";
@@ -47,6 +48,8 @@ export interface EstatePlan {
   agreed: string[];
   /** Steps to carry it out, by id: who, by when, and what they have confirmed (see estateSteps.ts). */
   steps: Record<string, Progress>;
+  /** Practice runs and outside checks, by id: when each was last tried, and what went wrong (see estateHandbook.ts). */
+  trials: Record<string, TrialResult>;
   /** Steps done in the guide for after a death, by id. */
   done: string[];
   /** Who to call and where things are, by question (see startAsks): a name or a place, and a phone number. */
@@ -63,7 +66,7 @@ export interface EstatePlan {
   reviewed: string | null;
 }
 
-export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], steps: {}, done: [], start: {}, papers: "", died: {}, facts: emptyDraftFacts(), letter: "", reviewed: null });
+export const emptyEstatePlan = (): EstatePlan => ({ aim: null, matters: {}, worries: {}, blended: null, heirs: null, keep: null, upkeep: null, design: null, places: {}, roles: {}, terms: {}, agreed: [], steps: {}, trials: {}, done: [], start: {}, papers: "", died: {}, facts: emptyDraftFacts(), letter: "", reviewed: null });
 
 /** Someone who shares it in the end. */
 export interface Heir {
@@ -288,6 +291,11 @@ export function normalizeEstatePlan(input: unknown, known: { people: Set<string>
     terms: by(splitJoin(p.terms), (k) => TERMS.includes(k as TermId), (x) => (typeof x === "string" && x.length < 40 ? x : null)),
     agreed: strings(p.agreed),
     steps: stepsFrom(p.steps, strings(p.done), known),
+    trials: by(p.trials, () => true, (v) => {
+      if (!isObject(v)) return null;
+      const kept: TrialResult = { ...(isDay(v.on) && { on: v.on, ...(typeof v.fix === "string" && { fix: v.fix }) }), ...(isDay(v.by) && { by: v.by }) };
+      return Object.keys(kept).length ? kept : null;
+    }),
     done: strings(p.done).filter((x) => x.startsWith("after:")),
     start: by(p.start, (k) => !k.startsWith("job:") || known.relatives.has(k.slice(4)), (v) => {
       const text = (x: unknown) => (typeof x === "string" ? x : "");
