@@ -238,7 +238,7 @@ function factsFrom(v: unknown, known: { people: Set<string>; relatives: Set<stri
     const kept = Object.fromEntries(Object.entries({ fullName: text(x.fullName), born: isDay(x.born) ? x.born : "", address: text(x.address), phone: text(x.phone) }).filter(([, y]) => y));
     return Object.keys(kept).length ? [[id, kept]] : [];
   });
-  return { county: text(f.county), survivorDeed: said(f.survivorDeed), single: said(f.single), company: text(f.company), watch: known.relatives.has(f.watch as string) ? (f.watch as string) : null, of: Object.fromEntries(each) };
+  return { county: text(f.county), survivorDeed: said(f.survivorDeed), single: said(f.single), company: text(f.company), watch: known.relatives.has(f.watch as string) ? (f.watch as string) : null, fixer: known.relatives.has(f.fixer as string) ? (f.fixer as string) : null, of: Object.fromEntries(each) };
 }
 
 /** What the papers are filled in from. A named person's phone has one home, on Important details. */

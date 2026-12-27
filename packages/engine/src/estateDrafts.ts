@@ -35,13 +35,15 @@ export interface DraftFacts {
   company: string;
   /** Who else sees what whoever handles their money does with it: a relative's id. */
   watch: string | null;
+  /** Who can put the trust right once they can't, where it carries on: a relative's id. */
+  fixer: string | null;
   of: Record<string, Partial<Particulars>>;
 }
-export const emptyDraftFacts = (): DraftFacts => ({ county: "", survivorDeed: null, single: null, company: "", watch: null, of: {} });
+export const emptyDraftFacts = (): DraftFacts => ({ county: "", survivorDeed: null, single: null, company: "", watch: null, fixer: null, of: {} });
 
 /** Something the papers need from them. `about` is who, for a fact about someone; `role` for a job nobody has been given. */
 export interface Ask {
-  fact: keyof Particulars | "county" | "deed" | "single" | "blended" | "company" | "watch" | "job";
+  fact: keyof Particulars | "county" | "deed" | "single" | "blended" | "company" | "watch" | "fixer" | "job";
   about?: string;
   role?: Role;
   label: string;
@@ -77,6 +79,8 @@ export interface Draft {
   blocks: Block[];
   /** What it says of theirs, in a line each, with the clause that says it. */
   says?: { text: string; mark: string }[];
+  /** What kind of one it is, where the household had a choice: "Hands over each share at the ages you chose." */
+  gist?: string;
   /** What the foot of every page calls it, where its name doesn't say whose it is. */
   foot?: string;
   /** How it has to be signed to count. */
@@ -96,6 +100,8 @@ export interface Stop {
 
 /** Something a reviewer, or the household, should look at. */
 export interface Check {
+  /** What to do with it: agree it with the attorney, tell them if it is so, or know we chose it. Left out: good to know. */
+  on?: "settle" | "tell" | "chose";
   about: string;
   says: string;
   law: string[];

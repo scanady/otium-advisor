@@ -1,5 +1,6 @@
 import { roleOf } from "@kumiren/engine/estateAdvice";
-import { BLANK, stateIn, type Ask, type Block, type Draft, type DraftFacts, type Packet, type Particulars } from "@kumiren/engine/estateDrafts";
+import { BLANK, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars } from "@kumiren/engine/estateDrafts";
+import { couldFix } from "@kumiren/engine/estateLongTrustFlorida";
 import { draftFactsOf, type Role } from "@kumiren/engine/estatePlan";
 import { dateLong, plural } from "@kumiren/engine/format";
 import { Field, Segmented } from "@kumiren/ui/fields";
@@ -83,6 +84,14 @@ function blanksIn(draft: Draft): string[] {
 }
 
 /** What an attorney would want first: what to look at, what isn't written or is blank, how each is signed, and the law. */
+/** The things to check, by what to do with them. */
+const CHECKS: { on: Check["on"]; title: string }[] = [
+  { on: "settle", title: "Settle these with the attorney" },
+  { on: "tell", title: "Tell the attorney if this is you" },
+  { on: "chose", title: "What we chose for you" },
+  { on: undefined, title: "Good to know" },
+];
+
 function Notes({ packet, today, paper }: { packet: Packet; today: Date; /** Printed: nothing folded. */ paper?: boolean }) {
   const missing = packet.asks.filter((a) => !a.has);
   const once = packet.drafts.filter((d, i) => packet.drafts.findIndex((x) => kindOf(x) === kindOf(d)) === i);
@@ -119,14 +128,23 @@ function Notes({ packet, today, paper }: { packet: Packet; today: Date; /** Prin
       <p>
         Drafted by Kumiren from this household's answers on {dateLong(today)}. The clauses were read against the 2026 Florida Statutes on {dateLong(new Date(`${packet.checked}T12:00`))}. No attorney has reviewed them. "You" is whoever signs.
       </p>
-      <h2 className="es-notes__head">Look at these first</h2>
-      <ul>
-        {packet.checks.map((c) => (
-          <li key={c.about}>
-            <b>{c.about}.</b> {c.says} {c.law.length > 0 && <small>{c.law.join("; ")}</small>}
-          </li>
-        ))}
-      </ul>
+      {CHECKS.map(({ on, title }, g) => {
+        const of = packet.checks.filter((c) => c.on === on);
+        // Numbered straight through, so either side of a table can say "number seven".
+        const before = CHECKS.slice(0, g).reduce((k, x) => k + packet.checks.filter((c) => c.on === x.on).length, 0);
+        const list = (
+          <ol start={before + 1}>
+            {of.map((c) => (
+              <li key={c.about}>
+                <b>{c.about}.</b> {c.says} {c.law.length > 0 && <small>{c.law.join("; ")}</small>}
+              </li>
+            ))}
+          </ol>
+        );
+        if (of.length === 0) return null;
+        // Nothing to do about these, so they wait behind their name on a screen.
+        return on === undefined && before > 0 && !paper ? <Fold key={title} label={title} note={`${of.length} more`}>{list}</Fold> : <Fragment key={title}><h2 className="es-notes__head">{title}</h2>{list}</Fragment>;
+      })}
       {packet.stops.length > 0 && (
         <>
           <h2 className="es-notes__head">Not written</h2>
@@ -313,9 +331,27 @@ function linesOf({ doc, view, update, today }: PlanProps, packet: Packet): { tit
       </>
     ),
   };
+  const fixer: Line | false = ask("fixer") !== undefined && {
+    id: "fixer", short: "Who can fix the trust later", act: "Say who can fix the trust later", said: facts.fixer && ask("fixer")!.has ? [name(facts.fixer)] : [], has: ask("fixer")!.has,
+    body: (
+      <>
+        <p className="es-note">If the law changes, or a clause doesn't work as you meant, they can correct the wording{plan.terms.replace === "court" ? "" : ", replace whoever runs the trust"} and move it to another state. They can't change who gets what. Ask them first. If you name nobody, the attorney can add a name before you sign.</p>
+        <div className="es-entry__fields">
+          <Field label="Someone who doesn't share in it or run it" hint={<a className="link" href="#/people">Add someone to choose from, such as your attorney</a>}>
+            <select value={ask("fixer")!.has ? (facts.fixer ?? "") : ""} onChange={(e) => set((f) => ({ ...f, fixer: e.target.value || null }))}>
+              <option value="">Choose someone</option>
+              {doc.estate.relatives.filter((r) => couldFix(r, s.year, [...s.heirs.map((h) => h.id), ...(plan.heirs?.backup ?? [])], [plan.roles.first, plan.roles.next])).map((r) => (
+                <option key={r.id} value={r.id}>{name(r.id)}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </>
+    ),
+  };
   return [
     { title: s.two ? "About the two of you" : "About you", lines: [...questions.filter((x): x is Line => x !== false && x.id !== "county" && x.id !== "company"), ...s.people.map((p) => person(p.id)), ...questions.filter((x): x is Line => x !== false && (x.id === "county" || x.id === "company"))] },
-    { title: "About the people you name", lines: [jobs, ...(watch ? [watch] : []), ...others.map(person)] },
+    { title: "About the people you name", lines: [jobs, ...(watch ? [watch] : []), ...(fixer ? [fixer] : []), ...others.map(person)] },
   ];
 }
 
@@ -352,16 +388,16 @@ function Reading({ props, draft, packet }: { props: PlanProps; draft: Draft | nu
             </div>
           }
         >
-          {draft?.id === "fill" ? "For after the trust is signed. Go through it with the attorney before you move anything." : draft ? "A draft for an attorney to check. It isn't ready to sign." : "Print this with the papers. It says what to check first, and why each clause is there."}
+          {draft?.id === "fill" ? "For after the trust is signed. Go through it with the attorney before you move anything." : draft ? `A draft for an attorney ${draft.id === "trust" && props.view.plan.design === "long" ? "who writes long trusts " : ""}to check. It isn't ready to sign.` : "Print this with the papers. It says what to check first, and why each clause is there."}
         </Head>
       </div>
       {draft ? (
-        <div className="es-split">
+        <div className="es-split es-split--paper">
           <Deed draft={draft} />
           <div className="stack no-print">
             <section className="sec es-about" aria-label="About this paper">
               <h2 className="sec__title">What it's for</h2>
-              <p>{KINDS[kindOf(draft)].for}</p>
+              <p>{KINDS[kindOf(draft)].for}{draft.gist && ` ${draft.gist}`}</p>
               {draft.says && (
                 <>
                   <h3 className="es-sub">What you decided, and where it says so</h3>
@@ -487,8 +523,10 @@ export function Papers(props: PlanProps & { at: string | null }) {
   // Every paper keeps its place, written or not.
   const rows = Object.keys(KINDS).filter((k) => (k === "trust" && view.plan.design !== null && view.trust) || ((k === "certificate" || k === "fill") && view.plan.design !== null && view.trust) || k === "will" || k === "list" || packet.drafts.some((d) => kindOf(d) === k) || (k === "guardian" && packet.stops.some((x) => x.papers === GUARDIAN)));
   const hasTrust = packet.drafts.some((d) => d.id === "trust");
+  /** What there is to do something about; the rest is good to know. */
+  const toCheck = packet.checks.filter((c) => c.on !== undefined).length || packet.checks.length;
   /** The kind they chose isn't one we can write. */
-  const refused = packet.stops.some((x) => x.papers === TRUST);
+  const refused = packet.stops.some((x) => x.papers === TRUST && x.at === undefined);
   /** Their plan is a trust and we haven't written it, so the wills stand on their own. */
   const direct = view.plan.design !== null && view.trust && !hasTrust;
   return (
@@ -508,7 +546,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
                 </a>
               ) : unread ? (
                 <a className={open === null ? "btn" : "btn btn--line"} href="#/papers/notes">
-                  Read the {packet.checks.length} things to check
+                  Read the {toCheck} {plural(toCheck, "thing", "things")} to check
                 </a>
               ) : (
                 ask && (
@@ -537,7 +575,8 @@ export function Papers(props: PlanProps & { at: string | null }) {
                 <li key={k} className="es-row es-row--paper">
                   <div>
                     <b>{KINDS[k].name}</b>
-                    <p className="es-note">{k === "will" && hasTrust ? "Sends whatever was left out to the trust." : KINDS[k].for}</p>
+                    <p className="es-note">{k === "will" && hasTrust ? "Sends whatever was left out to the trust." : KINDS[k].for}{of[0]?.gist && ` ${of[0].gist}`}</p>
+                    {k === "trust" && of[0] && blanksIn(of[0]).length > 0 && <p className="es-note">{blanksIn(of[0]).length} still blank: {listed(blanksIn(of[0]).slice(0, 2).map((b) => b.charAt(0).toLowerCase() + b.slice(1)))}{blanksIn(of[0]).length > 2 && ", and more"}.</p>}
                     {k === "will" && of.length > 0 && direct && <p className="es-note">For now, until the trust is signed. These leave things to people directly.</p>}
                     {of.length === 0 && (k === "list" || (k === "trust" && why.length === 0)) && <p className="es-note">Comes with the {view.s.two ? "wills" : "will"}.</p>}
                     {of.length === 0 && (k === "certificate" || k === "fill") && <p className="es-note">Comes with the trust.</p>}
@@ -579,7 +618,7 @@ export function Papers(props: PlanProps & { at: string | null }) {
               <div>
                 <b>{NOTES}</b>
                 <p className="es-note">
-                  {packet.checks.length} {plural(packet.checks.length, "thing", "things")} to look at first, and the law behind each clause, for you and the attorney.
+                  {toCheck} {plural(toCheck, "thing", "things")} to look at first, and the law behind each clause, for you and the attorney.
                 </p>
               </div>
               <div className="chips">

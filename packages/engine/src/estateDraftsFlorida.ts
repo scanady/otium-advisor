@@ -2,11 +2,12 @@ import { estateTaxFree, type Estate, type Relative, type Rule } from "./estate.t
 import { blank, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars, type Stop } from "./estateDrafts.ts";
 import { COMPANY, situationOf, type PlanThing, type Role } from "./estatePlan.ts";
 import { estimate } from "./format.ts";
-import { TRUST, trustPapers, trustStops, type TrustPapers } from "./estateTrustFlorida.ts";
+import { couldFix } from "./estateLongTrustFlorida.ts";
+import { trustPapers, trustStops, type TrustPapers } from "./estateTrustFlorida.ts";
 import type { Household } from "./household.ts";
 
 /*
- * The papers most Florida households need: the simple living trust when that is their plan (estateTrustFlorida.ts), a will with its affidavit, a power of attorney, the choice
+ * The papers most Florida households need: the living trust when that is their plan (estateTrustFlorida.ts), a will with its affidavit, a power of attorney, the choice
  * of someone to speak for your health, a living will, a release of health records, and the choice of who raises the
  * children. Read against the 2026 Florida Statutes on the date below. No attorney has reviewed them yet.
  *
@@ -523,6 +524,15 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     };
   };
 
+  /** Only someone they picked, and only while they neither share in the trust nor run it. */
+  const fixer = () => {
+    const r = facts.fixer === null ? undefined : relative(facts.fixer);
+    const fits = r !== undefined && !tooYoung(r.id) && couldFix(r, year, [...heirs.map((h) => h.id), ...backup], [estate.plan.roles.first, estate.plan.roles.next]);
+    if (!fits) return { name: need("Who can fix the trust later", undefined, { fact: "fixer" }), address: "____________________" };
+    ask({ fact: "fixer", label: "Who can fix the trust later" }, true);
+    return { name: full(r.id), address: address(r.id) };
+  };
+
   /* ---- put together */
   const wills = !stops.length;
   if (homeShared && s.married) ask({ fact: "deed", label: "How you own your home" }, facts.survivorDeed !== null);
@@ -532,12 +542,12 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
   if (!wills && stops.every((x) => x.at?.startsWith("papers/"))) for (const { id } of s.people) willFor(id);
   const first3 = estate.plan.heirs;
   // Said at once, whatever the wills still wait for: answering the rest won't get it written.
-  const against = estate.plan.design === "long" ? [{ papers: TRUST, why: "Your plan is a trust that carries on for decades. We can't write that one yet.", instead: "An attorney can write it from your brief." }] : estate.plan.design === "stage" ? trustStops({ s, estate, LAWYER }) : [];
+  const against = estate.plan.design === "long" || estate.plan.design === "stage" ? trustStops({ s, estate, LAWYER }) : [];
   stops.push(...against);
-  if (wills && estate.plan.design === "stage") {
+  if (wills && (estate.plan.design === "long" || estate.plan.design === "stage")) {
     if (!against.length) {
       trust = trustPapers({
-        s, estate, full, address, county, born, called, chosen, nobody, childrenEqually, LAWYER, WITNESSES, signLine, notarized,
+        s, estate, full, address, county, born, called, chosen, nobody, fixer, charities: [...new Set([...heirs.map((h) => h.id), ...backup])].filter((id) => relative(id)?.relation === "charity").map(full), childrenEqually, LAWYER, WITNESSES, signLine, notarized,
         witnesses: WITNESS_LINES, children: children.map((c) => c.id), people: heirs.filter((h) => !h.charity).map((h) => h.id),
         charity: heirs.some((h) => h.charity) || backup.some((id) => relative(id)?.relation === "charity"),
         sharesOut: childrenEqually ? `to ${s.two ? "our" : "my"} children, in equal shares` : shared(heirs, first3?.firstShares, first3?.first ?? []),
@@ -589,15 +599,15 @@ export function draftFlorida(household: Household, estate: Estate, facts: DraftF
     });
     if (keptBy && !trust) checks.push({ about: "If the custodian dies too", says: `Ask ${called(keptBy)} to sign a paper naming the next custodian on the day they take over, in front of a witness who isn't that person. Otherwise a child of 14 may choose.`, law: [S("710.121")] });
     const unnamed = children.filter((c) => !heirs.some((h) => h.id === c.id));
-    if (unnamed.length) checks.push({ about: "A child who gets nothing", says: `${and(unnamed.map((c) => called(c.id)))} ${unnamed.length > 1 ? "aren't" : "isn't"} left anything. Make sure that is what you mean.`, law: [] });
+    if (unnamed.length) checks.push({ on: "tell", about: "A child who gets nothing", says: `${and(unnamed.map((c) => called(c.id)))} ${unnamed.length > 1 ? "aren't" : "isn't"} left anything. Make sure that is what you mean.`, law: [] });
     if (!childrenEqually) checks.push({ about: "A child born later", says: "They would get the share Florida law gives them, which cuts into what you've left to others. Sign new wills if you have or adopt a child.", law: [S("732.302")] });
     const byForm = s.things.filter((t) => t.route.by === "form" && t.value > 0);
     if (byForm.length) checks.push({ about: "Accounts and policies with their own forms", says: `${estimate(byItself)} in all, ${trust ? "which go by their own forms, not by your wills" : "which the will doesn't touch"}: ${and(byForm.map((t: PlanThing) => t.called))}. Each goes to whoever its form names.${trust ? " How to fill the trust says what to write on each." : ""}${trust ? " Never write a child under 18 on a form: name the trust instead." : ` Never write a child under 18 on a form without a custodian: "[adult], as custodian for [child] under the Florida Uniform Transfers to Minors Act". That custodian may have to hand over at 18.`}`, law: [S("710.104"), S("710.123(1)(b)")] });
-    for (const [says, names] of settling) checks.push({ about: `${and(names)}, to settle ${s.two ? "your estates" : "your estate"}`, says, law: [S("733.302"), S("733.304")] });
-    if (s.elsewhere.length) checks.push({ about: "Property in another state", says: `${and(s.elsewhere.map((t) => t.called))}: the will covers it, but that state usually needs its own court case, and its own signing rules decide whether the power of attorney can be used to sell it.`, law: [S("709.2201(5)")] });
-    if (s.things.some((t) => t.sort === "business")) checks.push({ about: "Your business", says: "The will passes on what you own of it. An operating or shareholder agreement may say something different, and that usually wins.", law: [] });
+    for (const [says, names] of settling) checks.push({ on: "settle", about: `${and(names)}, to settle ${s.two ? "your estates" : "your estate"}`, says, law: [S("733.302"), S("733.304")] });
+    if (s.elsewhere.length) checks.push({ on: "settle", about: "Property in another state", says: `${and(s.elsewhere.map((t) => t.called))}: the will covers it, but that state usually needs its own court case, and its own signing rules decide whether the power of attorney can be used to sell it.`, law: [S("709.2201(5)")] });
+    if (s.things.some((t) => t.sort === "business")) checks.push({ on: "tell", about: "Your business", says: "The will passes on what you own of it. An operating or shareholder agreement may say something different, and that usually wins.", law: [] });
   }
-  checks.push({ about: "Which special powers to give your agent", says: "Marked No, your agent can't make gifts, name new beneficiaries or create a trust. They can still spend, sell and withdraw, and that can leave less, or nothing, for the people you've chosen. Only choose someone you trust completely. If you may need Medicaid for nursing care one day, ask legal aid before marking these No.", law: [S("709.2202")] });
+  checks.push({ on: "settle", about: "Which special powers to give your agent", says: "Marked No, your agent can't make gifts, name new beneficiaries or create a trust. They can still spend, sell and withdraw, and that can leave less, or nothing, for the people you've chosen. Only choose someone you trust completely. If you may need Medicaid for nursing care one day, ask legal aid before marking these No.", law: [S("709.2202")] });
   if (!trust && estate.plan.design !== null && estate.plan.design !== "will") checks.push({ about: "Your trust", says: "Your plan is a living trust. These wills don't mention one, because we haven't written it: they leave things to people directly. Once you have a trust, wills that send everything to it replace these.", law: [] });
 
   return { state: "FL", checked: FLORIDA_CHECKED, drafts, stops, asks, checks };

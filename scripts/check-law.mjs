@@ -14,7 +14,7 @@ const root = join(import.meta.dirname, "..");
 export const LAW = join(root, "packages/engine/law");
 /** A person looks at each fact again at least this often. */
 const QUARTER = 92;
-const DRAFTS = ["estateDraftsFlorida.ts", "estateTrustFlorida.ts"];
+const DRAFTS = ["estateDraftsFlorida.ts", "estateTrustFlorida.ts", "estateLongTrustFlorida.ts"];
 
 /** What a page says, read one tag at a time: styles and scripts skipped, a new line after each paragraph. */
 function wordsOf(html) {

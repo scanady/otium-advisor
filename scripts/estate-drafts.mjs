@@ -9,15 +9,16 @@ import { splitPlan } from "../packages/engine/src/household.ts";
 import { normalizePlan } from "../packages/engine/src/plan.ts";
 import { HOUSEHOLDS } from "./estate-households.mjs";
 
-// --trust: the same couple with the simple living trust.
-const withTrust = process.argv.includes("--trust");
+// --trust: the same couple with the simple living trust. --long: with the one that carries on, and a part locked.
+const long = process.argv.includes("--long");
+const withTrust = long || process.argv.includes("--trust");
 const out = process.argv.slice(2).find((x) => !x.startsWith("--")) ?? "/tmp/estate-drafts";
 mkdirSync(out, { recursive: true });
 const year = new Date().getFullYear();
 const couple = HOUSEHOLDS.find((h) => h.id === "couple");
 const { household } = splitPlan(JSON.parse(JSON.stringify(normalizePlan(couple.plan))));
 household.state = "FL";
-const estate = normalizeEstate({ ...couple.estate, plan: { aim: withTrust ? "start" : "finish", design: withTrust ? "stage" : "will", terms: withTrust ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }] }, household);
+const estate = normalizeEstate({ ...couple.estate, plan: { aim: long ? "last" : withTrust ? "start" : "finish", design: long ? "long" : withTrust ? "stage" : "will", terms: withTrust && !long ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }, ...(long ? [{ id: "v", name: "Dana", relation: "other", birthYear: year - 46, parent: null, benefits: false }] : [])] }, household);
 const [alex, jordan] = household.people.map((p) => p.id);
 const at = "1200 Example Bay Drive, Tampa, FL 33600";
 const facts = {
@@ -26,12 +27,14 @@ const facts = {
   single: null,
   company: "",
   watch: null,
+  fixer: long ? "v" : null,
   of: {
     [alex]: { fullName: "Alex Rowan Example", born: "1976-03-14", address: at, phone: "(813) 555-0110" },
     [jordan]: { fullName: "Jordan Lee Example", born: "1978-08-02", address: at, phone: "(813) 555-0111" },
     x: { fullName: "Sky Marie Example", born: `${year - 15}-05-09` },
     y: { fullName: "Kit Rowan Example", born: `${year - 21}-02-20` },
     d: { fullName: "Robin Dale Example", address: "88 Sample Lane, Orlando, FL 32800", phone: "(407) 555-0102" },
+    v: { fullName: "Dana Quill Example", address: "27 Placeholder Avenue, Tampa, FL 33602" },
     o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601", phone: "(813) 555-0101" },
   },
 };

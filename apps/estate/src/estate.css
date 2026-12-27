@@ -1645,6 +1645,11 @@ a.es-box:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* What it says of theirs comes before many screens of the paper itself. */
+  .es-split--paper > :last-child {
+    order: -1;
+  }
+
   /* One tab for each group; its pages sit above the page. */
   .es-app .nav-groups {
     display: block;
@@ -2328,6 +2333,11 @@ a.es-box:hover {
   margin: 8px 0 6px;
   color: var(--ink);
   font-size: var(--text-base);
+}
+
+/* A browser counts in fixed-width digits, and theirs has a slashed zero. */
+.es-notes li::marker {
+  font-variant-numeric: lining-nums proportional-nums;
 }
 
 .es-notes small {
