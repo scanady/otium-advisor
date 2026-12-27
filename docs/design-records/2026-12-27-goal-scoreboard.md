@@ -32,6 +32,8 @@ The list on Goals, with one line of counts on Overview. A kind of goal says its 
 | P3: "a tenth more kept in hand" was unclear | Fixed: "setting aside 10% more than it needs" |
 | P3: a lone fold in its own card | Fixed: it is the list's last row |
 
+The reviewer then looked at new pictures and rejected nothing. It asked whether the yearly cost left out goals that aren't funded. It doesn't, and now says so. The step also no longer repeats the figures below it.
+
 ## Pictures
 ![Desktop, full: a plan that falls short](2026-12-27-goal-scoreboard/short.webp)
 ![Desktop: funded, but at risk in a worse market](2026-12-27-goal-scoreboard/at-risk.webp)

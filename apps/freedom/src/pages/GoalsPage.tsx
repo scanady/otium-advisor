@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Result } from "@kumiren/engine";
 import { dayDate, isoDay } from "@kumiren/engine/days";
-import { chancePercent, dateShort, estimate, percent, plural } from "@kumiren/engine/format";
+import { dateShort, estimate, plural } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
 import { canFinish, finishGoal, LEAVE, reopenGoal, scoresOf, type Standing } from "@kumiren/engine/scoreboard";
 import { Avatar } from "@kumiren/ui/Avatar";
@@ -186,7 +186,7 @@ export function GoalsPage({ plan, result, update, go, section, today, agenda, op
     if (blank) return null;
     if (short !== null) return { title: "Bring the cost of freedom down", says: `Your needs cost about ${estimate(short)} a year more than any date within reach can pay for.`, href: date, cta: "See what could change that" };
     if (standings.some((x) => x.why === "saving")) return { title: "Confirm what you save", says: "Your plan funds these only with the saving you agreed, and it hasn't all been seen going in.", href: hrefTo("todo"), cta: "See To do" };
-    if (needsAt?.status === "risk" && result.odds.markets) return { title: "Make your needs last in a worse market", says: `They last to the end in ${chancePercent(result.odds.markets.needsHold)} of market runs, and your bar is ${percent(plan.objective.needsHold)}. Decide weighs saving more, working longer and spending less.`, href: date, cta: "Open it in Decide" };
+    if (needsAt?.status === "risk") return { title: "Make your needs last in a worse market", says: "Decide weighs saving more, working longer and spending less.", href: date, cta: "Open it in Decide" };
     if (differ.length > 0) return { title: `You see ${differ.length} ${plural(differ.length, "goal", "goals")} differently`, says: `${named(differ.map((g) => goalInSentence(goalLabel(g, plan))), 4)}. Decide together whether each is a need, a want or a wish.`, href: hrefTo("decide", decideAt.item(GOALS_ID)), cta: "Talk them through" };
     if (kinds.some((k) => k.funded < k.of)) return { title: `See what would fund ${kinds.every((k) => k.funded === 0) ? "them" : "the rest"}`, says: "Decide weighs working longer, saving more and spending less, and suggests one.", href: date, cta: "Open it in Decide" };
     if (atRisk > 0) return { title: "See what a worse market would take", says: "Your plan funds everything here. A worse market wouldn't, and there are things you can do now.", href: hrefTo("years", "markets"), cta: "See what would help" };
@@ -365,7 +365,7 @@ export function GoalsPage({ plan, result, update, go, section, today, agenda, op
             )}
             {!blank && (
               <p className="note">
-                All of it costs about <b className="num">{estimate(result.averageAnnualCost)}</b> a year on average, with{" "}
+                Everything here, funded or not, costs about <b className="num">{estimate(result.averageAnnualCost)}</b> a year on average, with{" "}
                 <a className="link" href={hrefTo("goals", "built-in")}>
                   built-in costs
                 </a>{" "}
