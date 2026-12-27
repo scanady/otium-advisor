@@ -196,7 +196,10 @@ async function visit(v) {
         if (shots) {
           const folder = join(shots, v.app, v.id);
           mkdirSync(folder, { recursive: true });
-          await page.screenshot({ path: join(folder, `${address.replaceAll("/", "-")}-${width}-${theme}.webp`), type: "webp", quality: 80, fullPage: true });
+          // A WebP can't be taller than this, and a long paper on a phone is. Only the picture stops there: the checks above read it all.
+          const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+          const whole = tall <= 16_383 ? { fullPage: true } : { clip: { x: 0, y: 0, width, height: 16_383 }, captureBeyondViewport: true };
+          await page.screenshot({ path: join(folder, `${address.replaceAll("/", "-")}-${width}-${theme}.webp`), type: "webp", quality: 80, ...whole });
         }
       }
       await context.close();

@@ -87,7 +87,7 @@ const buyInTrust = (t: PlanThing, why: string): PlaceOption => ({ place: "in", l
 /** Once the trust owns it, whoever is told to change the owner. */
 const RETITLE = "Ask the bank or firm to change the owner to the trust.";
 const retitled = (w: PaperWords): PaperSays => ({ do: "Ask the bank or firm to change its owner to the trust.", words: w.title, note: "You use it just as before, under the same Social Security number." });
-const askThenRetitle = (w: PaperWords): PaperSays => ({ do: "Ask the attorney first. If they agree, ask the bank or firm to change its owner to the trust.", words: w.title, note: FL_RISK });
+const askThenRetitle = (w: PaperWords, locks: boolean): PaperSays => ({ do: "Ask the attorney first. If they agree, ask the bank or firm to change its owner to the trust.", words: w.title, note: `${FL_RISK}${locks ? " Left in both names, none of it would be locked when the first of you dies. The attorney should weigh one against the other." : ""}` });
 
 export const PLACING: PlacingRule[] = [
   /* ---- bought later */
@@ -270,7 +270,7 @@ export const PLACING: PlacingRule[] = [
             const first = other ? w.full(other.id) : null;
             return {
               do: w.people ? `On its own form, name ${first ? `${first} first, and the trust second` : "the trust"}. Don't move it.` : `On its own form, name ${first ? `${first} first, then ` : ""}each charity itself, not the trust. Don't move it.`,
-              ...(w.people && { first: "Ask the attorney first: name the trust, or each person's share in it?", words: w.to, as: first ? SECOND : EXACTLY }),
+              ...(w.people && { first: "Ask the attorney whether to name the trust, or each person's share in it. For each person's share, they have to give you the words.", words: w.to, as: first ? SECOND : EXACTLY }),
               note: [
                 `It stays in ${w.full(t.owners[0])}'s name: ${t.taxed === "no" ? "moving it would end its tax-free growth, and could bring tax and a penalty" : "moving it would tax all of it at once"}.`,
                 s.married && "When one of you dies, whoever is left moves it to their own account and fills in a new form.",
@@ -344,7 +344,7 @@ export const PLACING: PlacingRule[] = [
       };
       const move: PlaceOption = {
         place: "in", label: s.locks ? "Ask, then put it in" : "Put it in now", why: s.locks ? `Part of it can only be locked at the first death if it's in the trust. But ask your attorney before you move it. ${FL_RISK}` : `Simpler if you both become ill. ${FL_RISK} Only on your attorney's advice.`, ...(!s.locks && { warn: true }),
-        todo: { why: `Ask the attorney first: moving it may end its protection from what only one of you owes. Then ask the firm to change the owner to the trust.` }, paper: askThenRetitle,
+        todo: { why: `Ask the attorney first: moving it may end its protection from what only one of you owes. Then ask the firm to change the owner to the trust.` }, paper: (w) => askThenRetitle(w, s.locks),
       };
       return s.locks ? [move, form, leaveJoint] : [form, move, leaveJoint];
     },
@@ -374,7 +374,7 @@ export const PLACING: PlacingRule[] = [
     over: ["cash"],
     rests: ["flCouple", "flShield", "flShieldInTrust", "flPayable", "cashSameDay"],
     when: (t, s) => t.sort === "cash" && couple(t, s) && s.state === "FL",
-    options: () => {
+    options: (_, s) => {
       const label = "Both names, then the trust";
       return [
         {
@@ -382,7 +382,7 @@ export const PLACING: PlacingRule[] = [
           paper: (w) => ({ do: "Keep it in both your names, and ask the bank to pay the trust once you have both died.", words: `${w.couple}, with right of survivorship, payable on death to ${w.lower}`, as: "Ask for exactly this", note: `${JOINT_KEPT} If the bank won't do it, ask the attorney before you move the account.` }),
         },
         { place: "out", label: "Leave it out", why: "Whoever is left needs money the same day. What's left after you both goes through court, then to the trust.", paper: () => ({ do: "Leave it in both your names.", note: "Whoever is left then has money the same day. After you both, it goes through court, then to the trust." }) },
-        { place: "in", label: "Put it in now", why: `It makes everyday banking fussier. ${FL_RISK} Only on your attorney's advice.`, warn: true, todo: { why: `${ONLY_AGREED} Moving it may end its protection from what only one of you owes.` }, paper: askThenRetitle },
+        { place: "in", label: "Put it in now", why: `It makes everyday banking fussier. ${FL_RISK} Only on your attorney's advice.`, warn: true, todo: { why: `${ONLY_AGREED} Moving it may end its protection from what only one of you owes.` }, paper: (w) => askThenRetitle(w, s.locks) },
       ];
     },
   },

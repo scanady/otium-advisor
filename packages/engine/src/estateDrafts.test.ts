@@ -139,7 +139,7 @@ describe("Florida drafts", () => {
   });
 });
 
-describe("the simple living trust", () => {
+describe("the living trust", () => {
   const terms = { first: "all" };
   const grown = [kid("x", "Sky", 1998), kid("y", "Kit", 1995)];
   const charity: Relative = { ...kid("c", "The Trail Society, Inc.", 0), relation: "charity", birthYear: null };
@@ -156,19 +156,18 @@ describe("the simple living trust", () => {
   };
 
   it("is written only when it is their plan, and the wills don't mention one until then", () => {
-    for (const design of [null, "will", "long"] as const) {
+    for (const design of [null, "will"] as const) {
       const p = packet({ plan: { terms, design } });
       expect(find(p, "trust")).toBeUndefined();
       expect(words(find(p, "will"))).not.toContain("Living Trust");
     }
-    expect(packet({ plan: { terms, design: "long" } })!.stops).toEqual([expect.objectContaining({ papers: "Your living trust", why: expect.stringMatching(/carries on/) })]);
     expect(packet({ plan: { terms, design: "will" } })!.stops).toEqual([]);
     expect(find(packet({ trust: true, plan: { terms } }), "trust")).toBeDefined();
   });
 
   it("treats a term it can't hold as theirs to keep: it says where the choice is, and holds nothing else up", () => {
-    const stop = packet({ trust: true })!.stops[0];
-    expect(stop.chose?.at).toBe("terms/first");
+    const stop = packet({ trust: true, plan: { terms: { gift: "10" } } })!.stops[0];
+    expect(stop.chose?.at).toBe("terms/gift");
     expect(stop.at).toBeUndefined();
   });
 
@@ -177,7 +176,7 @@ describe("the simple living trust", () => {
     expect(find(p, "trust")).toBeUndefined();
     expect(p.stops.map((x) => x.at)).toEqual(["papers/deed"]);
     // What it can't hold is said at once, not after they have answered everything else.
-    for (const plan of [{ design: "long" as const }, { design: "stage" as const }]) expect(packet({ plan, facts: { survivorDeed: null } })!.stops.some((x) => x.papers === "Your living trust")).toBe(true);
+    for (const design of ["long", "stage"] as const) expect(packet({ plan: { design, terms: { gift: "10" } }, facts: { survivorDeed: null } })!.stops.some((x) => x.papers === "Your living trust")).toBe(true);
   });
 
   it.each(Object.entries(SHAPES))("points to articles that say what it claims: %s", (_, shape) => {
@@ -196,9 +195,9 @@ describe("the simple living trust", () => {
 
   it("sends what the wills hold to the trust, and nowhere if the trust stops", () => {
     expect(words(find(packet({ trust: true, plan: { terms } }), "will"))).toMatch(/to the trustee then serving of The .* Living Trust/);
-    const p = packet({ trust: true });
+    const p = packet({ trust: true, plan: { terms: { gift: "10" } } });
     expect(find(p, "trust")).toBeUndefined();
-    expect(p!.stops.find((x) => x.papers === "Your living trust")!.why).toMatch(/locks part of it/);
+    expect(p!.stops.find((x) => x.papers === "Your living trust")!.why).toMatch(/first death/);
     expect(words(find(p, "will"))).toContain("If my spouse doesn't survive me, I give my remaining estate to my children");
   });
 
@@ -216,7 +215,7 @@ describe("the simple living trust", () => {
   it("doesn't freeze a share over student aid, and keeps a benefit from being a right to be paid", () => {
     const text = words(find(packet({ trust: true, plan: { terms } }), "trust"));
     expect(text).toContain("Student aid and help paying for ordinary health insurance don't count");
-    expect(text).toMatch(/If the reason is a benefit, 5\.2 doesn't apply/);
+    expect(text).toMatch(/such a benefit, 5\.2 doesn't apply, whether or not they can manage money/);
   });
 
   it("hands over in steps that end with everything", () => {
@@ -234,7 +233,7 @@ describe("the simple living trust", () => {
         const text = clause(x.mark)?.text ?? "";
         if (/Theirs to take/.test(x.text)) expect(text).toMatch(/^From \d+ they may take/);
         else if (/^Before that/.test(x.text)) expect(text).toMatch(/^Until then/);
-        else if (/ runs it when/.test(x.text)) expect(text).toMatch(/is the trustee/);
+        else if (/ runs the trust when/.test(x.text)) expect(text).toMatch(/is the trustee/);
         else if (/shown the accounts/.test(x.text)) expect(text).toMatch(/an account every year/);
         else if (/^After/.test(x.text)) expect(text).toMatch(/divided at once|gives what is left/);
         else expect(text).toMatch(/may use, change or cancel|The trust is mine/);
@@ -246,9 +245,141 @@ describe("the simple living trust", () => {
     const account = (id: string, kind: "brokerage" | "cash" | "401k", owner: string) => ({ id, name: id, provider: "", kind, owner, balance: 100_000 });
     const d = find(packet({ trust: true, plan: { terms }, accounts: [account("j", "brokerage", "joint"), account("k", "401k", "a"), account("m", "401k", "b"), account("s", "brokerage", "a")] }), "fill")!;
     const blocks = flat(d.blocks);
-    expect(blocks[1]).toMatchObject({ text: expect.stringMatching(/^One thing moves in now\. Three things need a new form, or a word with the bank\. One thing stays as it is\./) });
+    expect(blocks[1]).toMatchObject({ text: expect.stringMatching(/^One thing moves in, if the attorney agrees\. Three things need a new form, or a word with the bank\. One thing stays as it is\./) });
     blocks.forEach((b, i) => { if (b.is === "act") expect(blocks[i - 1].is).toBe("heading"); });
     expect(blocks.filter((b) => b.is === "act")).toHaveLength(5);
+  });
+
+  /* ---- the part that locks, the trust that carries on, and a place kept */
+  const cabin = { id: "c1", name: "Lake cabin", kind: "property" as const, owner: "joint", state: "NC", value: 300_000, basis: 0, loan: null };
+  const home = { id: "h", name: "Home", kind: "home" as const, owner: "joint", state: "FL", value: 400_000, basis: 0, loan: null };
+  const keeps = { assets: [home, cabin] as Household["assets"] };
+  const friend = adult("e", "Lee", "other");
+  const long = (terms: EstatePlan["terms"] = {}, more: Parameters<typeof packet>[0] = {}) => packet({ ...more, relatives: more.relatives ?? [...grown, friend], facts: { fixer: "e", ...more.facts }, plan: { design: "long", terms, ...more.plan } });
+  const trustOf = (p: ReturnType<typeof packet>) => words(find(p, "trust"));
+  const LONG: Record<string, () => ReturnType<typeof packet>> = {
+    "as suggested": () => long(),
+    "one person": () => long({}, { one: true }),
+    "nothing locked": () => long({ first: "all" }),
+    "locked, then handed over at set ages": () => packet({ trust: true }),
+    "their own decisions": () => long({ extra: "own", invest: "adviser", replace: "protector", end: "choose", pay: "none" }),
+    "for any reason": () => long({ extra: "alone", invest: "trustee", replace: "court", end: "stop", fix: "court" }),
+    "with a charity": () => long({}, { relatives: [...grown, charity, friend], plan: { heirs: { first: ["x", "y", "c"], firstShares: [50, 25, 25], backup: ["d"] } } }),
+    "charity only": () => long({}, { relatives: [charity, friend], plan: { heirs: { first: ["c"], backup: [] } } }),
+    "a place": () => long({}, { ...keeps, plan: { matters: { a: ["keep"] } } }),
+    "a place, one person, one child": () => long({ sell: "any", keepFor: "0" }, { ...keeps, one: true, assets: [{ ...home, owner: "a" }, { ...cabin, owner: "a" }], relatives: [grown[0], friend], plan: { matters: { a: ["keep"] } } }),
+    "a place, handed over at set ages, half to a charity": () => packet({ ...keeps, trust: true, relatives: [...grown, charity], plan: { matters: { a: ["keep"] }, heirs: { first: ["x", "y"], backup: ["c"] }, terms: { proceeds: "half", sell: "all" } } }),
+  };
+
+  it.each(Object.entries(LONG))("writes the trust that carries on, and every pointer in it lands: %s", (_, make) => {
+    const p = make()!;
+    expect(p.stops).toEqual([]);
+    const d = find(p, "trust")!;
+    const text = words(d);
+    expect(text).not.toMatch(/undefined|null|NaN|\.\.|goes divided/);
+    for (const b of flat(d.blocks)) if (b.is === "item") expect(b.text).not.toMatch(/  | ,/);
+    const titles = [...text.matchAll(/^Article (\d+)\. (.*)$/gm)].map((m) => m[2]);
+    const about = (n: string) => titles[Number(n) - 1];
+    const marks = new Set(flat(d.blocks).flatMap((b) => (b.is === "item" ? [b.mark] : [])));
+    for (const [, m] of text.matchAll(/\b(\d{1,2}\.\d)\b/g)) expect(marks, m).toContain(m);
+    for (const [, n] of text.matchAll(/(?:passes|take|share in this trust|goes to the family,) under Article (\d+)/g)) expect(about(n)).toMatch(/^After/);
+    for (const [, n] of text.matchAll(/after what Article (\d+) takes/g)) expect(about(n)).toBe("Debts and taxes");
+    for (const [, n] of text.matchAll(/protector named in Article (\d+)/g)) expect(about(n)).toBe("Someone who can put it right");
+    for (const [, n] of text.matchAll(/set apart under Article (\d+)/g)) expect(about(n)).toMatch(/^Keeping/);
+    for (const [, n] of text.matchAll(/each share held under Article (\d+)/g)) expect(about(n)).toBe("Each person's trust");
+    for (const [, n] of text.matchAll(/only what Article (\d+) says/g)) expect(about(n)).toBe("When the first of us dies");
+    for (const x of d.says!) expect(marks, x.text).toContain(x.mark);
+  });
+
+  it("locks a part the way the tax law asks: all the income, nobody else, and nothing the survivor can change", () => {
+    const text = trustOf(long());
+    expect(text).toMatch(/pays whoever is left all the income of the Locked Part, at least once a year, and may never hold it back/);
+    expect(text).toMatch(/While they live, nobody may use any of it for anyone else/);
+    expect(text).toMatch(/This doesn't limit either of us over our own part\. It does limit whoever is left over the Locked Part/);
+    expect(trustOf(long({ first: "all" }))).not.toContain("Locked Part");
+  });
+
+  it("never lets anyone decide their own extra money beyond what the law protects, unless they chose that", () => {
+    expect(trustOf(long())).toMatch(/Only an independent trustee may decide this/);
+    expect(trustOf(long({ extra: "own" }))).toMatch(/for one thing only: to decide, alone, what their trust pays them for health, education, maintenance and support/);
+    expect(trustOf(long({ extra: "alone" }))).toMatch(/as much as they want from their trust, for any reason/);
+    // Choosing in a will who is next must never reach themselves, or the whole trust counts as theirs.
+    expect(trustOf(long({ end: "choose" }))).toMatch(/can't choose themselves, their estate, the people they owe or the people their estate owes/);
+  });
+
+  it("asks who can fix it later, and never takes someone who shares in it or runs it", () => {
+    for (const fixer of [null, "x", "d", "o"]) {
+      const p = long({}, { facts: { fixer } })!;
+      expect(p.asks.find((a) => a.fact === "fixer")?.has).toBe(false);
+      expect(trustOf(p)).toContain("Who can fix the trust later");
+    }
+    expect(long()!.asks.find((a) => a.fact === "fixer")?.has).toBe(true);
+    expect(long({ fix: "court" }, { facts: { fixer: null } })!.asks.some((a) => a.fact === "fixer")).toBe(false);
+  });
+
+  it("leaves replacing the trustee to a court where that was chosen, even with someone to fix the wording", () => {
+    expect(trustOf(long())).toMatch(/The protector may, .*: replace a trustee/);
+    expect(trustOf(long({ replace: "court" }))).toMatch(/The protector may, .*: change the wording/);
+  });
+
+  it("never suggests leaving out an account the plan moves in", () => {
+    const account = { id: "k", name: "Joint pot", provider: "", kind: "brokerage" as const, owner: "joint", balance: 100_000 };
+    const about = (terms: EstatePlan["terms"]) => long(terms, { accounts: [account] })!.checks.find((c) => c.about === "Accounts you own together")!.says;
+    expect(about({})).toMatch(/^Your plan moves your Joint pot into the trust\. Moving/);
+    expect(about({ first: "all" })).toMatch(/^We suggest leaving your Joint pot in both names/);
+  });
+
+  it("keeps the locked part from being thinned, reached or spent on anyone but whoever is left", () => {
+    const text = trustOf(long());
+    // A child whoever is left adopts later doesn't share in the part of the one who died.
+    expect(text).toMatch(/For the Locked Part, .*it means only the children of the one whose part it was/);
+    expect(text).toMatch(/the Locked Part\. .*subject to a spendthrift trust/);
+    expect(text).toMatch(/the other's part may be used only to pay whoever is left what they need for health, maintenance and support/);
+    expect(trustOf(long({ first: "all" }))).toMatch(/whoever is left may use the other's part for care, bills and the funeral/);
+  });
+
+  it("counts every limit from the first death, and gives the whole paper one limit", () => {
+    const limits = (p: ReturnType<typeof packet>) => new Set([...trustOf(p).matchAll(/([\d,]+ years after (?:the first of us dies|I die))/g)].map((m) => m[1]));
+    expect(limits(LONG["a place"]())).toEqual(new Set(["1,000 years after the first of us dies"]));
+    expect(limits(LONG["a place, handed over at set ages, half to a charity"]())).toEqual(new Set(["90 years after the first of us dies"]));
+    expect(limits(long({}, { one: true }))).toEqual(new Set(["1,000 years after I die"]));
+  });
+
+  it("never makes a payment something they can demand, or a benefit's rules optional", () => {
+    const text = trustOf(long({ pay: "none" }));
+    expect(text).not.toMatch(/pays when they ask/);
+    expect(text).toMatch(/may, but never has to, pay for things that add to the benefit and don't replace it, whether or not they can manage money/);
+    expect(trustOf(long({ end: "choose" }))).toMatch(/doesn't undo what they said under \d\.5 in a will they signed while they could/);
+  });
+
+  it("sends what someone leaves to the nearest branch, and a benefit's rules win, whichever trust it is", () => {
+    for (const p of [long(), long({ child: "others" }), long({ end: "choose" }), long({ end: "stop" }), packet({ trust: true })]) {
+      expect(trustOf(p)).toMatch(/of their nearest ancestor who was our descendant.*with the descendants then living of anyone who outlived the last of us taking that person's place/);
+      expect(trustOf(p)).toMatch(/will soon need such a benefit, .*whether or not they can manage money/);
+      expect(trustOf(p)).not.toMatch(/If not, the trustee pays/);
+    }
+  });
+
+  it("holds what a sold place brings as it holds everything else", () => {
+    expect(trustOf(LONG["a place"]())).toMatch(/goes to the family, in the shares Article 4 gave them when the last of us died.*Each share is held under Article 6/);
+    expect(trustOf(long({ end: "stop" }, { ...keeps, plan: { matters: { a: ["keep"] } } }))).toMatch(/held or handed over under Article 6, as it would be if it came from the trust of the person whose place they took/);
+    expect(trustOf(LONG["a place"]())).toMatch(/If we owned "Lake cabin" together, or the one who died owned it/);
+  });
+
+  it("says who replaces the locked part's trustee once, with or without a protector", () => {
+    expect(trustOf(long())).toMatch(/While they can't manage, only the protector may/);
+    for (const p of [long({ fix: "court" }), long({ replace: "court" }), packet({ trust: true })]) expect(trustOf(p)).toMatch(/While they can't manage, only a court may/);
+  });
+
+  it("stops where a place's money would go to a charity nobody named", () => {
+    const p = long({ proceeds: "charity" }, { ...keeps, plan: { matters: { a: ["keep"] } } })!;
+    expect(find(p, "trust")).toBeUndefined();
+    expect(p.stops[0].at).toBe("terms/proceeds");
+  });
+
+  it("tells the bank who can direct the trustee later, only where someone can", () => {
+    expect(words(find(long(), "certificate"))).toMatch(/No power of direction is in force.*as protector and to each person/);
+    expect(words(find(packet({ trust: true }), "certificate"))).toContain("The trust contains no powers of direction.");
   });
 
   it("asks a bank for the words the law needs on an account in both names", () => {
