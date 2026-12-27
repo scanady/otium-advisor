@@ -4,17 +4,18 @@
 //   npm run law -- --save    keep today's text as the copy, once whoever ran it has read the change
 //
 // It only reads public law. It knows nothing of any household, changes no advice, and never runs inside the apps.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FACTS } from "../packages/engine/src/rules/facts.ts";
-import { florida } from "../packages/engine/src/rules/sources.ts";
+import { florida, northCarolina } from "../packages/engine/src/rules/sources.ts";
 import { everything, TOPICS } from "./estate-advice.mjs";
 
 const root = join(import.meta.dirname, "..");
 export const LAW = join(root, "packages/engine/law");
 /** A person looks at each fact again at least this often. */
 const QUARTER = 92;
-const DRAFTS = ["estateDraftsFlorida.ts", "estateTrustFlorida.ts", "estateLongTrustFlorida.ts"];
+/** Each state's papers cite its own sections as S("…"), in a folder of their own. */
+const PAPERS = { florida, northCarolina };
 
 /** What a page says, read one tag at a time: styles and scripts skipped, a new line after each paragraph. */
 function wordsOf(html) {
@@ -50,9 +51,13 @@ export function watched() {
   const out = new Map();
   const add = (source, by) => { const e = out.get(source.copy) ?? { ...source, by: new Set() }; e.by.add(by); out.set(source.copy, e); };
   for (const f of Object.values(FACTS)) for (const { source } of f.sources) if (source.copy) add(source, `fact: ${f.says}`);
-  for (const file of DRAFTS) {
-    const code = readFileSync(join(root, "packages/engine/src", file), "utf8");
-    for (const [, section] of code.matchAll(/\bS\("(\d+\.\d+)/g)) add(florida(section), `papers: ${file}`);
+  for (const [state, source] of Object.entries(PAPERS)) {
+    const folder = join(root, "packages/engine/src/papers", state);
+    if (!existsSync(folder)) continue;
+    for (const file of readdirSync(folder)) {
+      const code = readFileSync(join(folder, file), "utf8");
+      for (const [, section] of code.matchAll(/\bS\("([0-9A-Z]+[-.][0-9A-Z.-]*[0-9A-Z])/g)) add(source(section), `papers: ${state}/${file}`);
+    }
   }
   return out;
 }

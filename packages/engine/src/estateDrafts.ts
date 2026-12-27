@@ -1,6 +1,7 @@
 import type { Estate } from "./estate.ts";
 import type { Household } from "./household.ts";
-import { draftFlorida } from "./estateDraftsFlorida.ts";
+import { writePapers } from "./papers/packet.ts";
+import { STATE_LAWS } from "./papers/states.ts";
 import type { Role } from "./estatePlan.ts";
 
 /*
@@ -71,6 +72,12 @@ export type Block =
   /** Starts a page of its own. */
   | { is: "break" };
 
+/** A step in signing a paper so that it counts. */
+export interface Signing {
+  says: string;
+  law: string[];
+}
+
 export interface Draft {
   id: string;
   name: string;
@@ -84,7 +91,7 @@ export interface Draft {
   /** What the foot of every page calls it, where its name doesn't say whose it is. */
   foot?: string;
   /** How it has to be signed to count. */
-  signing: { says: string; law: string[] }[];
+  signing: Signing[];
 }
 
 /** Why a paper isn't drafted, and what to do instead. */
@@ -123,9 +130,10 @@ export const BLANK = /\[\[([^\]]+)\]\]/g;
 export const blank = (label: string) => `[[${label}]]`;
 
 /** The states there are clauses for. */
-export const DRAFT_STATES = ["FL"] as const;
+export const DRAFT_STATES: readonly string[] = Object.keys(STATE_LAWS);
 
 /** The papers their plan needs. Null where there are no clauses for the state they live in. */
 export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet | null {
-  return household.state === "FL" ? draftFlorida(household, estate, facts, today) : null;
+  const law = household.state === null ? undefined : STATE_LAWS[household.state];
+  return law ? writePapers(law, household, estate, facts, today) : null;
 }

@@ -182,7 +182,7 @@ export function stepsFor(s: Situation, household: Household, estate: Estate, des
   const open = rolesFor(s, estate, design).filter((r) => (r.role === "health" || r.role === "guardian") && roleOf(r, estate) === null);
   const minors = needGuardian(estate, s.year);
   const helped = s.heirs.filter((h) => h.benefits).map((h) => h.name);
-  const drafts = DRAFT_STATES.some((x) => x === s.state);
+  const drafts = s.state !== null && DRAFT_STATES.includes(s.state);
   const said = (id: string) => estate.plan.steps[id]?.seen !== undefined;
   const signed = isSigned(s, estate, design);
   const hasTrust = s.people.some((p) => estate.wills[p.id]?.document === "trust");

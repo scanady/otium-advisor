@@ -1,6 +1,6 @@
 import { roleOf } from "@kumiren/engine/estateAdvice";
 import { BLANK, stateIn, type Ask, type Block, type Check, type Draft, type DraftFacts, type Packet, type Particulars } from "@kumiren/engine/estateDrafts";
-import { couldFix } from "@kumiren/engine/estateLongTrustFlorida";
+import { couldFix } from "@kumiren/engine/papers/longTrust";
 import { draftFactsOf, type Role } from "@kumiren/engine/estatePlan";
 import { dateLong, plural } from "@kumiren/engine/format";
 import { Field, Segmented } from "@kumiren/ui/fields";
