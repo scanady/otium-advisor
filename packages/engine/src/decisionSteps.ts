@@ -1,12 +1,11 @@
-import { freedomMonth, monthAtAge, resolveWhen, type Advisor, type Month } from "@kumiren/engine";
-import { bucketTotals } from "@kumiren/engine/accounts";
-import { ageLabel, money } from "@kumiren/engine/format";
-import { confirmedSaving, unconfirmedSaving, type ActionItem, type DecisionRecord, type PersonIndex, type Plan } from "@kumiren/engine/plan";
-import { nameOf } from "@kumiren/engine/people";
-import { isoDay } from "../figures";
-import { beneficiariesToConfirm } from "./basics";
-import { setActionDone, standingActions } from "./records";
-import type { Recorded } from "./undo";
+import { freedomMonth, monthAtAge, resolveWhen, type Advisor, type Month } from "./engine.ts";
+import { beneficiariesToConfirm, bucketTotals } from "./accounts.ts";
+import { ageLabel, money } from "./format.ts";
+import { confirmedSaving, unconfirmedSaving, type ActionItem, type DecisionRecord, type PersonIndex, type Plan } from "./plan.ts";
+import { nameOf } from "./people.ts";
+import { isoDay } from "./days.ts";
+import { setActionDone, standingActions } from "./decisionRecords.ts";
+import { NEAR, roundOf } from "./rounds.ts";
 
 /*
  * Carrying out what was decided. A decision changes the plan the moment it is agreed, so the plan can count on money or
@@ -19,6 +18,8 @@ export type StepState = "open" | "asked" | "check" | "later" | "done";
 
 export interface Step {
   id: string;
+  /** Which of the kinds below it is. */
+  kind?: string;
   action: ActionItem;
   record: DecisionRecord;
   /** The decision's own words hold something the rest doesn't: an order, a share, an amount. */
@@ -47,6 +48,8 @@ export interface Step {
   due: string | null;
   /** Comes round every year. */
   yearly: boolean;
+  /** The last year it came round and wasn't done. */
+  missed: number | null;
 }
 
 interface Kind {
@@ -66,7 +69,7 @@ interface Kind {
   shown?: (c: Ctx) => string;
   /** When it falls due, for a step whose day follows the plan. */
   month?: (c: Ctx) => Month | null;
-  yearly?: { month: number; from: (c: Ctx) => Month };
+  yearly?: { month: number; closes?: boolean; from: (c: Ctx) => Month };
   by?: (c: Ctx) => PersonIndex | "both" | undefined;
 }
 interface Ctx {
@@ -145,7 +148,7 @@ const KINDS: Kind[] = [
     by: (c) => claimOf(c)?.person,
   },
   { id: "withdrawals", title: "Set up what you live on in freedom", is: /^Set up withdrawals in this order/, how: () => ["Turn off automatic reinvesting in the account you'll spend from first.", "Set a monthly transfer to your bank, and ask for tax to be held back if you want it.", "Keep a few months of spending in cash."], proof: "The first month's money arrives from the account you meant.", did: "The first one arrived", sent: "It's set up", month: freedom },
-  { id: "convert", title: "Convert to Roth, every December", is: /^Each December from freedom, convert/, how: () => ["Early in December, ask your tax advisor how much to convert this year.", "Ask the firm to convert it before December 31, and pay the tax from other money.", "Set aside the tax: it's due with that year's return."], proof: "The December statement shows the conversion.", did: "This year's is done", sent: "We've asked the firm", yearly: { month: 11, from: freedom } },
+  { id: "convert", title: "Convert to Roth, every December", is: /^Each December from freedom, convert/, how: () => ["Early in December, ask your tax advisor how much to convert this year.", "Ask the firm to convert it before December 31, and pay the tax from other money.", "Set aside the tax: it's due with that year's return."], proof: "The December statement shows the conversion.", did: "This year's is done", sent: "We've asked the firm", yearly: { month: 11, closes: true, from: freedom } },
   { id: "rebalance", title: "Move toward your stock share, every January", is: /over the five years before freedom, and rebalance each year/, how: () => ["Compare today's stock share with the one you chose.", "Change it inside retirement accounts first: no tax is due there.", "Move about a fifth of the way each year until freedom, then keep it there."], proof: "Your accounts together are within about five points of the share you want.", did: "This year's is done", yearly: { month: 0, from: (c) => freedom(c) - 60 } },
   { id: "guardrail", title: "Check whether to trim spending, every January", is: /^Each January in freedom, compare savings with the plan/, how: () => ["Update balances on Money.", "Compare the total with what the plan expected by now, on Year by year.", "If it's far enough behind, cut the yearly wants and wishes you agreed, for this year only."], proof: "You've compared them, and set this year's spending.", did: "This year's is done", yearly: { month: 0, from: freedom } },
   { id: "move-home", title: "Make the new state your legal home", is: /your legal home when you move/, how: () => ["Change your driver's license, and your voter and vehicle registration.", "File for any homestead exemption the new state has.", "Keep a record of the days you spend in each state, and tell the old one you've left."], proof: "The license and registrations show the new address, and the first tax return is filed as a resident.", did: "It's all changed", month: movesIn },
@@ -165,37 +168,32 @@ export const kindOf = (text: string) => KINDS.find((k) => k.is.test(text));
 const firstOf = (m: Month) => isoDay(new Date(Math.floor(m / 12), m % 12, 1, 12));
 const inDays = (today: Date, n: number) => isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12));
 
-/** The next time a yearly step comes round: not before it starts, and not the year it was last done. */
-function nextRound({ month, from }: { month: number; from: Month }, today: Date, done: string | null): string {
-  const starts = Math.floor(from / 12) + (from % 12 > month ? 1 : 0);
-  // A job for January is still this year's in February; a year that was missed isn't made up.
-  const year = Math.max(starts, today.getFullYear(), done ? Number(done.slice(0, 4)) + 1 : 0);
-  return isoDay(new Date(year, month + 1, 0, 12));
-}
-
-/** Every step of the decisions that stand: what is due or waiting first, then what comes later, then what is done. */
-export function stepsOf(plan: Plan, today: Date): Step[] {
+/** Every step of the decisions that stand (with an estate plan in Kumiren Estate, seeing the attorney is done there): what is due or waiting first, then what comes later, then what is done. */
+export function stepsOf(plan: Plan, today: Date, estate: { signed: boolean; href: string } | null = null): Step[] {
   let turn = 0;
   const steps = standingActions(plan).map(({ action, record }): Step => {
     const c: Ctx = { plan, today, action, record };
     const k = kindOf(action.text);
     const yearly = k?.yearly !== undefined;
     const month = k?.month?.(c) ?? null;
-    const due = k?.yearly ? nextRound({ month: k.yearly.month, from: k.yearly.from(c) }, today, action.done) : (action.due ?? (month === null ? null : firstOf(month)));
-    const shows = k?.shows?.(c);
-    const state: StepState = shows === true ? "done" : shows === false && action.done ? "check" : action.done && !yearly ? "done" : action.asked ? "asked" : due !== null && due > inDays(today, 92) ? "later" : "open";
+    const from = k?.yearly ? firstOf(k.yearly.from(c)) : "";
+    const round = k?.yearly ? roundOf(k.yearly, from > record.date.slice(0, 10) ? from : record.date.slice(0, 10), action.done, isoDay(today)) : null;
+    const due = round ? round.due : (action.due ?? (month === null ? null : firstOf(month)));
+    const elsewhere = k?.id === "attorney" ? estate : null;
+    const shows = elsewhere ? elsewhere.signed : k?.shows?.(c);
+    const state: StepState = shows === true ? "done" : shows === false && action.done ? "check" : action.done && !yearly ? "done" : action.asked ? "asked" : due !== null && due > inDays(today, NEAR) ? "later" : "open";
     const errand = () => (plan.people.length > 1 ? ((turn++ % 2) as PersonIndex) : 0);
-    const applied = (record as Recorded).applied;
+    const { applied } = record as { applied?: { changes: string[] } };
     return {
       id: action.id, action, record, title: k ? (typeof k.title === "function" ? k.title(c) : k.title) : action.text, text: action.text, says: k !== undefined && SAYS.has(k.id),
       how: k?.how(c) ?? ["Do it, then check that it happened."],
       proof: k ? (typeof k.proof === "function" ? k.proof(c) : k.proof) : "You've seen something that shows it.",
       did: k?.did || "We've seen it",
-      ...(k?.sent && { sent: k.sent }), ...(k?.ask && { ask: k.ask(c) }), ...(k?.there && { there: k.there }),
-      state, ...(state === "check" && { note: `You marked this done. ${k!.shown!(c)}.` }),
+      ...(k?.sent && { sent: k.sent }), ...(k?.ask && { ask: k.ask(c) }), ...(elsewhere ? { there: { href: elsewhere.href, label: "Do it in Kumiren Estate" } } : k?.there && { there: k.there }),
+      state, ...(state === "check" && { note: `You marked this done. ${elsewhere ? "Kumiren Estate doesn't show your plan signed" : k!.shown!(c)}.` }),
       counted: state !== "done" && !yearly && (applied?.changes.length ?? 0) > 0,
       by: action.by === "both" || (action.by !== undefined && plan.people[action.by]) ? action.by : (k?.by?.(c) ?? errand()),
-      who: action.who, due, yearly,
+      who: action.who, due, yearly, missed: round?.missed ?? null, ...(k && { kind: k.id }),
     };
   });
   const rank = (x: Step) => (x.state === "done" ? 2 : x.state === "later" ? 1 : 0);

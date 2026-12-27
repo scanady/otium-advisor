@@ -1,5 +1,5 @@
+import { isoDay } from "@kumiren/engine/days";
 import { LETTER_ADVICE, letterTopics, type LetterTopic } from "@kumiren/engine/estateNext";
-import { dayOf } from "@kumiren/engine/estateSteps";
 import { Check, Plus } from "lucide-react";
 import { useRef } from "react";
 import { listed } from "./model";
@@ -37,7 +37,7 @@ export function Letter(props: PlanProps) {
           <p className="es-letter__from">{listed(s.people.map((p) => p.name))}</p>
           <div className="es-foot-row no-print">
             {plan.letter.trim() !== "" && (
-              <button type="button" className={finished ? "btn btn--line" : "btn"} onClick={() => setStep(update, "letter", { seen: finished ? undefined : dayOf(props.today) })}>
+              <button type="button" className={finished ? "btn btn--line" : "btn"} onClick={() => setStep(update, "letter", { seen: finished ? undefined : isoDay(props.today) })}>
                 {finished ? "Keep working on it" : "It's finished for now"}
               </button>
             )}

@@ -1,4 +1,5 @@
 import { toSettle } from "@kumiren/engine/estate";
+import { countOf } from "@kumiren/engine/todo";
 import { answered, startAsks } from "@kumiren/engine/estateAfter";
 import { stepsFor } from "@kumiren/engine/estateSteps";
 import { count, estimate } from "@kumiren/engine/format";
@@ -24,6 +25,7 @@ import { Runs } from "./Runs";
 import { changedElsewhere, keepDraft, missing, open, put, saveOver, type Doc, type Opened } from "./store";
 import { Terms } from "./Terms";
 import { Things, Wills } from "./Things";
+import { ToDoPage, todosFor } from "./ToDoPage";
 import { TryLife } from "./TryLife";
 import { viewOf, type PlanProps } from "./view";
 import { WhatIf } from "./WhatIf";
@@ -216,6 +218,8 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
 
   const things = useMemo(() => thingsIn(doc, today), [doc, today]);
   const view = useMemo(() => viewOf(doc, today, opened.freedom), [doc, today, opened]);
+  const todos = useMemo(() => todosFor(doc, opened.freedom, today), [doc, opened, today]);
+  const due = useMemo(() => countOf(todos.list, today), [todos, today]);
   const props: PlanProps = { doc, update, today, things, planned, view };
   const steps = view.blocked || !view.plan.design ? [] : stepsFor(view.s, doc.household, doc.estate, view.design).flatMap((g) => g.steps);
   // How it works asks for nothing, so moving on from it is going through it. Make it real is done when its list is.
@@ -263,10 +267,10 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
                 <ul className="nav">
                   {g.pages.map((p, i) => {
                     const Icon = p.icon;
-                    const count = p.id === "what-if" && open > 0 ? open : 0;
+                    const count = p.id === "what-if" ? open : p.id === "todo" ? due.late : 0;
                     return (
                       <li key={p.id} data-lead={i === 0}>
-                        <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p, trust)}, ${count} to settle` : undefined}>
+                        <a href={`#/${p.id}`} aria-current={page === p.id ? "page" : undefined} aria-label={count ? `${named(p, trust)}, ${count} ${p.id === "todo" ? "late" : "to settle"}` : undefined}>
                           <span className="nav__icon">
                             <Icon className="es-icon" size={19} strokeWidth={1.9} aria-hidden />
                             <g.icon className="es-icon--group" size={20} strokeWidth={1.9} aria-hidden />
@@ -310,7 +314,8 @@ function Shell({ opened, today }: { opened: Opened; today: Date }) {
               ))}
             </nav>
           )}
-          {page === "overview" && !unready && <Overview {...props} went={gone} />}
+          {page === "overview" && !unready && <Overview {...props} went={gone} left={due.near} />}
+          {page === "todo" && !unready && <ToDoPage {...props} todos={todos} port={opened.port} at={at.at} plan={opened.freedom !== null} />}
           {page === "matters" && !unready && <Matters {...props} />}
           {page === "advice" && !unready && <Advice {...props} />}
           {page === "plan" && !unready && <Works {...props} at={at.at} />}

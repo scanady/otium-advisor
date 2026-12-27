@@ -71,7 +71,7 @@ export function DecidePage(props: ExploreProps) {
   }
   if (place === decideAt.todo) {
     return (
-      <Place title="What to do" print={standingActions(props.plan).length > 0} lead="Deciding changes the plan. These steps make it real." back={{ href: "#/decide", label: "Back to the session" }}>
+      <Place title="Steps from your decisions" print={standingActions(props.plan).length > 0} lead="Deciding changes the plan. These steps make it real." back={{ href: "#/decide", label: "Back to the session" }}>
         <StepsPage {...props} open={from ?? null} />
       </Place>
     );

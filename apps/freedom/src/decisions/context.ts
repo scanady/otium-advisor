@@ -2,7 +2,7 @@ import { ageAt, retireMonth } from "@kumiren/engine";
 import type { Plan } from "@kumiren/engine/plan";
 import { nowMonthOf } from "./helpers";
 import { contextProjection } from "./memo";
-import { latestRecord } from "./records";
+import { latestRecord } from "@kumiren/engine/decisionRecords";
 import type { DecisionContext, Reach } from "./types";
 
 /** Works out once what every stage reads. The projection runs without market histories, so it's cheap. */

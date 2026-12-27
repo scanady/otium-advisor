@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { project } from "@kumiren/engine";
 import { samplePlan, type Plan } from "@kumiren/engine/plan";
-import { checkinChanges, completeReview, expectedBalance, NO_CHANGE, SAID, reviewState, trackingOf, warningToday } from "./review";
+import { checkinChanges, completeReview, expectedBalance, NO_CHANGE, SAID, trackingOf, warningToday } from "./review";
+import { reviewState } from "@kumiren/engine/reviews";
 
 const today = new Date(2026, 10, 15);
 const done = (cadence: 3 | 6 | 12, date: Date): Plan => {

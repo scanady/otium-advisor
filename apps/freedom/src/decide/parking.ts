@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Advisor } from "@kumiren/engine";
-import { isoDay } from "../figures";
+import { isoDay } from "@kumiren/engine/days";
 import { NOTHING_PARKED, type Parked } from "./agenda";
 
 /** Kept in this browser only, like the ticks beside a question: it is how the household has arranged its agenda, not part of the plan. */

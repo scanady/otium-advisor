@@ -1,10 +1,13 @@
-import { confirmed, dated, dayOf, isLate, stepsFor, type Step } from "@kumiren/engine/estateSteps";
+import { isoDay } from "@kumiren/engine/days";
+import { confirmed, dated, isLate, stepsFor, type Step } from "@kumiren/engine/estateSteps";
 import { dateShort } from "@kumiren/engine/format";
+import { hasBeneficiaryForm } from "@kumiren/engine/accounts";
+import type { Household } from "@kumiren/engine/household";
 import { Field } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
 import { StepHow, StepRow } from "@kumiren/ui/Step";
 import { useEffect, useRef, useState } from "react";
-import { named, PAGES } from "./pages";
+import { named as pageName, PAGES } from "./pages";
 import { Warn } from "./parts";
 import { setStep, type PlanProps } from "./view";
 
@@ -13,14 +16,20 @@ const day = (iso: string) => dateShort(new Date(`${iso}T12:00`));
 /** A link says where it goes: the page's name in the menu. */
 const opens = (at: string, trust: boolean) => {
   const page = PAGES.find((p) => p.id === at.replace(/^#\//, "").split("/")[0]);
-  return page ? `Go to ${named(page, trust)}` : "Open it";
+  return page ? `Go to ${pageName(page, trust)}` : "Open it";
 };
+
+/** A form they have seen is named and current: Kumiren Freedom asks the same of retirement accounts, and shouldn't ask again. */
+const named = (household: Household, step: string): Household => ({
+  ...household,
+  savings: { ...household.savings, accounts: household.savings.accounts.map((a) => (step === `move-account:${a.id}` && hasBeneficiaryForm(a) ? { ...a, beneficiary: "yes" } : a)) },
+});
 
 /** Where a step stands, in a word or two; nothing while it is simply next. */
 function Standing({ step, today }: { step: Step; today: string }) {
   if (step.state === "done") return <span className="tag tag--ok">Done</span>;
   if (step.state === "check") return <span className="tag tag--now">Look again</span>;
-  if (step.state === "asked") return isLate(step, today) ? <span className="tag tag--now">No answer yet</span> : <span className="tag">Waiting to hear</span>;
+  if (step.state === "asked") return isLate(step, today) ? <span className="tag tag--now">Late, no answer</span> : <span className="tag">Waiting to hear</span>;
   if (isLate(step, today)) return <span className="tag tag--now">Late</span>;
   return null;
 }
@@ -96,7 +105,7 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
                 type="button"
                 className={first ? "btn btn--line" : "btn"}
                 onClick={() => {
-                  update((d) => ({ ...d, estate: confirmed(d.estate, step, today, s, design) }), { undo: `Done, and on record: ${step.text}` });
+                  update((d) => ({ household: named(d.household, step.id), estate: confirmed(d.estate, step, today, s, design) }), { undo: `Done, and on record: ${step.text}` });
                   next();
                 }}
               >
@@ -124,7 +133,7 @@ function Body({ step, props, today, next }: { step: Step; props: PlanProps; toda
 export function Steps(props: PlanProps & { open: string | null }) {
   const { view, doc, update, open } = props;
   const { s, design } = view;
-  const today = dayOf(props.today);
+  const today = isoDay(props.today);
   const groups = stepsFor(s, doc.household, doc.estate, design, props.today);
   const all = groups.flatMap((g) => g.steps);
   const ready = (list: Step[]) => list.find((x) => x.state === "open" || x.state === "check")?.id ?? null;
@@ -157,7 +166,7 @@ export function Steps(props: PlanProps & { open: string | null }) {
     );
   };
   return (
-    <section className="sec" aria-label="What to do" ref={list}>
+    <section className="sec" aria-label="Steps" ref={list}>
       <p>
         <b>{done === all.length ? "All done, and on record." : `${done} of ${all.length} done.`}</b>
         {count("asked") > 0 && ` ${count("asked")} waiting to hear back.`}

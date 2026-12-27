@@ -1,4 +1,6 @@
-import { plural } from "@kumiren/engine/format";
+import { dayDate } from "@kumiren/engine/days";
+import { dateMonthLong, plural } from "@kumiren/engine/format";
+import { opensOn } from "@kumiren/engine/rounds";
 import { nameOf } from "@kumiren/engine/people";
 import type { PersonIndex, Plan } from "@kumiren/engine/plan";
 import { Field, NumberField } from "@kumiren/ui/fields";
@@ -7,16 +9,17 @@ import { ChevronRight } from "lucide-react";
 import { StepHow, StepRow } from "@kumiren/ui/Step";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStep, isLate, isNow, setStep, stepsOf, type Step } from "../../decisions";
-import { isoDay } from "../../figures";
+import { isoDay } from "@kumiren/engine/days";
 import { ADVISORS } from "../../guidance";
 import { decideAt, hrefTo } from "../../routes";
+import { DECIDE_FIRST } from "../../useTodos";
 import type { PageProps } from "../types";
 import { dateText } from "./shared";
 
 function Standing({ step, day }: { step: Step; day: string }) {
   if (step.state === "done") return <span className="tag tag--ok">Done</span>;
   if (step.state === "check") return <span className="tag tag--now">Look again</span>;
-  if (step.state === "asked") return isLate(step, day) ? <span className="tag tag--now">No answer yet</span> : <span className="tag">Waiting to hear</span>;
+  if (step.state === "asked") return isLate(step, day) ? <span className="tag tag--now">Late, no answer</span> : <span className="tag">Waiting to hear</span>;
   return isLate(step, day) ? <span className="tag tag--now">Late</span> : null;
 }
 const whose = (step: Step, plan: Plan) => (plan.people.length < 2 ? "" : step.by === "both" ? "Both of you" : nameOf(plan.people[step.by], step.by));
@@ -45,7 +48,7 @@ export function StepLinks({ steps, plan, today }: { steps: Step[]; plan: Plan; t
   );
 }
 
-function Body({ step, plan, update, today, next }: { step: Step; next: () => void } & Pick<PageProps, "plan" | "update" | "today">) {
+function Body({ step, plan, update, today, next, again }: { step: Step; next: () => void; /** Its decision is worth another look. */ again: boolean } & Pick<PageProps, "plan" | "update" | "today">) {
   const day = isoDay(today);
   const [value, setValue] = useState<number | null>(null);
   const patch = (p: Parameters<typeof setStep>[2], undo?: string) => update((q) => setStep(q, step.id, p), undo ? { undo } : undefined);
@@ -56,6 +59,16 @@ function Body({ step, plan, update, today, next }: { step: Step; next: () => voi
   const short = step.ask !== undefined && value !== null && (step.ask.value > 0 || step.ask.zero === true) && Math.abs(value - step.ask.value) >= 1;
   return (
     <>
+      {again && (
+        <p className="step__proof">
+          <b>{DECIDE_FIRST}.</b>
+        </p>
+      )}
+      {step.missed && (
+        <p className="step__proof">
+          <b>{step.missed}'s was never marked done.</b>
+        </p>
+      )}
       {step.note && (
         <p className="step__proof">
           <b>{step.note}</b>
@@ -103,6 +116,10 @@ function Body({ step, plan, update, today, next }: { step: Step; next: () => voi
               Open it again
             </button>
           )
+        ) : step.yearly && step.state === "later" ? (
+          <span className="note">
+            {step.action.done && `Last done ${dateText(step.action.done)}. `}Nothing to do until {dateMonthLong(dayDate(opensOn(step.due!)))}.
+          </span>
         ) : step.there ? (
           <a className="btn" href={step.there.href}>
             {step.there.label}
@@ -134,8 +151,8 @@ function Body({ step, plan, update, today, next }: { step: Step; next: () => voi
 }
 
 /** What was decided, being carried out: what to do now, what comes later on its day, and what is done. */
-export function StepsPage({ plan, update, today, open }: Pick<PageProps, "plan" | "update" | "today"> & { open: string | null }) {
-  const steps = useMemo(() => stepsOf(plan, today), [plan, today]);
+export function StepsPage({ plan, update, today, todos, agenda, open }: Pick<PageProps, "plan" | "update" | "today" | "todos" | "agenda"> & { open: string | null }) {
+  const steps = useMemo(() => stepsOf(plan, today, todos.estate), [plan, today, todos]);
   const day = isoDay(today);
   const ready = (list: Step[]) => list.find((x) => x.state === "open" || x.state === "check")?.id ?? null;
   const [at, setAt] = useState<string | null>(() => open ?? ready(steps));
@@ -168,11 +185,11 @@ export function StepsPage({ plan, update, today, open }: Pick<PageProps, "plan" 
   };
   const row = (x: Step) => (
     <StepRow key={x.id} id={x.id} text={x.title} tag={<Standing step={x} day={day} />} who={x.state === "done" ? undefined : whose(x, plan)} when={whenOf(x)} open={at === x.id} onToggle={() => setAt(at === x.id ? null : x.id)} paper={x.state !== "done" && <StepHow how={x.how} proof={x.proof} />}>
-      <Body step={x} plan={plan} update={update} today={today} next={() => goOn(x.id)} />
+      <Body step={x} again={x.state !== "done" && !!agenda.byId.get(x.record.key)?.revisit} plan={plan} update={update} today={today} next={() => goOn(x.id)} />
     </StepRow>
   );
   return (
-    <section className="sec step__top" aria-label="What to do" ref={list}>
+    <section className="sec step__top" aria-label="Your steps" ref={list}>
       <p>
         <b>
           {done.length} of {steps.length} done.

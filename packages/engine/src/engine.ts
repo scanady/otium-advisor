@@ -57,7 +57,7 @@ export const monthDate = (m: Month) => new Date(Math.floor(m / 12), m % 12, 1);
 
 const monthlyRate = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
 
-export function monthAtAge(p: Person, age: number): Month {
+export function monthAtAge(p: Pick<Person, "birthYear" | "birthMonth">, age: number): Month {
   return monthOf(p.birthYear, p.birthMonth) + Math.round(age * 12);
 }
 

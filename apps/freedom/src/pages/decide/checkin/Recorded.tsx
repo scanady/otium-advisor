@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { dateLong, fundedPercent, monthLabel } from "@kumiren/engine/format";
-import { lastReview, NO_CHANGE, reviewState, SAID } from "../../../review";
+import { NO_CHANGE, SAID } from "../../../review";
+import { lastReview, reviewState } from "@kumiren/engine/reviews";
 import type { Plan, Snapshot } from "@kumiren/engine/plan";
 import { fundedPct } from "./shared";
 

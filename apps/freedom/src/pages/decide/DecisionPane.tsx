@@ -3,6 +3,7 @@ import { inSentence } from "../../decide/inSentence";
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
 import { firstSentence, type AgendaItem } from "../../decide/agenda";
 import { asksOf, describeChanges, othersStop } from "../../changes";
+import { useEstateSide } from "../../useTodos";
 import { StepLinks } from "./StepsPage";
 import { blindSpots, confidenceOf, coreFunded, isUndoable, listNames, meetsBars, metricsOf, needsCell, recordDecision, stepsOf, undoDecision, type Cell, type Option, type Recorded } from "../../decisions";
 import { leaveClause } from "../../decisions/answer";
@@ -267,6 +268,7 @@ interface Props {
  */
 export function DecisionPane({ item, plan, result, update, today, checked, onToggle, onDecided, onUndone, onRedone, onExplore, onMatters, scenario, onDraftUsed, hrefOf, extra, actions }: Props) {
   const view = item.view!;
+  const estate = useEstateSide();
   const { decision: d, evaluated, advice, status } = view;
   const record = status.record;
   const couple = plan.people.length > 1;
@@ -421,7 +423,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
   const unanswered = asksSaving !== null && !!pickedOption && pickedOption.id === asked?.id ? `First say if you can save ${estimate(asksSaving)} a month.` : null;
   const { groups, hidden } = layoutOptions({ pool: showAll ? evaluated : evaluated.filter((e) => visible.includes(e)), advice, objective: plan.objective, picked, expanded: showMore, beside });
 
-  const todos = record ? stepsOf(plan, today).filter((x) => x.record.id === record.id) : [];
+  const todos = record ? stepsOf(plan, today, estate).filter((x) => x.record.id === record.id) : [];
   const didApply = record ? (record as Recorded).applied : undefined;
   const undoRecord = () => {
     if (!record) return;

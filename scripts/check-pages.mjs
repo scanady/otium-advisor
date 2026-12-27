@@ -30,21 +30,23 @@ const root = join(import.meta.dirname, "..");
 const freedom = async (path) => (await runnerImport(join(root, "apps/freedom/src", path), { root, logLevel: "error" })).module;
 /** What there is to open: each app's made-up households, with the files, browser storage and pages each one needs. */
 async function visits(app) {
+  const [{ HOUSEHOLDS }, { PAGES }, { SETUP_STEPS }] = await Promise.all([freedom("fixtures/households.ts"), freedom("pages/types.ts"), freedom("pages/setup/steps.ts")]);
+  const both = estate.bothPlans(HOUSEHOLDS.find((h) => h.id === "carrying-out").plan(new Date()));
   if (app === "estate")
-    return estate.HOUSEHOLDS.map((h) => ({
+    return [...estate.HOUSEHOLDS, { id: "both-plans", ...both }].map((h) => ({
       app, id: h.id, title: "Kumiren Estate", storage: {},
       files: { ...(h.plan && { "plan.json": h.plan }), ...(h.estate && { "estate.json": h.estate }) },
       pages: h.plan ? [...estate.PAGES, ...(h.id === "couple" ? estate.SETUP : [])] : estate.SETUP.slice(0, 1),
       dark: h.id === "couple",
     }));
-  const [{ HOUSEHOLDS }, { PAGES }, { SETUP_STEPS }] = await Promise.all([freedom("fixtures/households.ts"), freedom("pages/types.ts"), freedom("pages/setup/steps.ts")]);
   const main = PAGES.map((p) => p.id);
   // Every tab and step once, on the sample; the other households show the main pages in their own states.
   const every = [...main, ...["words", "built-in", "goals", "legacy"].map((t) => `goals/${t}`), ...["people", "assets", "income", "protection"].map((t) => `money/${t}`), "years/markets", "years/flow", "decide/explore", "decide/questions", "decide/freedom-date", "decide/social-security"];
   // The sample can't go past the first step of setting up, so the steps are opened on a household of its own.
   const steps = SETUP_STEPS.map((x) => `setup/${x.id}`);
   const today = new Date();
-  return HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren Freedom", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, "decide/freedom-date", ...steps] : h.id === "carrying-out" ? [...main, "decide/todo", "decide/life-cover:1"] : h.id === "single" ? [...main, "decide/freedom-date"] : main, dark: h.id === "sample" }));
+  const together = { app, id: "both-plans", title: "Kumiren Freedom", storage: {}, files: { "plan.json": both.plan, "estate.json": both.estate }, pages: ["overview", "todo", "todo/calendar", "decide/todo"], dark: true };
+  return [together, ...HOUSEHOLDS.map((h) => ({ app, id: h.id, title: "Kumiren Freedom", storage: h.storage?.(today) ?? {}, files: { "plan.json": h.id === "underfunded" ? { ...h.plan(today), synthetic: false } : h.plan(today) }, pages: h.id === "sample" ? every : h.id === "underfunded" ? [...main, "decide/freedom-date", ...steps] : h.id === "carrying-out" ? [...main, "decide/todo", "decide/life-cover:1"] : h.id === "single" ? [...main, "decide/freedom-date"] : main, dark: h.id === "sample" }))];
 }
 
 /** Any port nobody is using. */

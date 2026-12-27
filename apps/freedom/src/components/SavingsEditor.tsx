@@ -10,7 +10,7 @@ import type { UpdatePlan } from "../pages/types";
 import { Field, NumberField, Segmented } from "@kumiren/ui/fields";
 import { Fold } from "@kumiren/ui/Fold";
 import { AddRow } from "@kumiren/ui/AddRow";
-import { hasBeneficiaryForm } from "../decisions/basics";
+import { hasBeneficiaryForm } from "@kumiren/engine/accounts";
 import { FindField, matchesFind } from "@kumiren/ui/FindField";
 import "./SavingsEditor.css";
 

@@ -6,6 +6,7 @@ import type { Recommendation } from "../guidance";
 import type { Plan } from "@kumiren/engine/plan";
 import type { Suggestions } from "../assistant/client";
 import type { SaveState } from "./decide/checkin/Recorded";
+import type { TodoState } from "../useTodos";
 import type { AdvisorState } from "../useAdvisor";
 
 export interface UpdateOptions {
@@ -23,6 +24,7 @@ export const PAGES = [
   { id: "money", label: "Money" },
   { id: "advice", label: "Advice" },
   { id: "decide", label: "Decide" },
+  { id: "todo", label: "To do" },
   { id: "years", label: "Year by year" },
   { id: "assumptions", label: "Assumptions" },
   { id: "setup", label: "Set up" },
@@ -56,6 +58,8 @@ export interface PageProps {
   parking: Parking;
   /** What was decided, handled or finished since the page opened. */
   progress: Progress;
+  /** Everything to do, from this plan and the estate plan. */
+  todos: TodoState;
   /** The date the model works from: one value for the whole app, refreshed when the day changes. */
   today: Date;
   /** Whether the plan file is saved, so a moment that says "saved" tells the truth. */

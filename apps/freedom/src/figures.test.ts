@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkFigures, compareReturn, isoDay, listFigures, materiality } from "./figures";
+import { checkFigures, compareReturn, listFigures, materiality } from "./figures";
+import { isoDay } from "@kumiren/engine/days";
 import { HOUSEHOLDS } from "./fixtures/households";
 import type { Plan } from "@kumiren/engine/plan";
 

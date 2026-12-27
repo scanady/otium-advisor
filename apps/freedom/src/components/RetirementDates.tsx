@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ageLabel, duration, monthLabel, monthLabelLong } from "@kumiren/engine/format";
 import { nameOf } from "@kumiren/engine/people";
 import { hrefTo } from "../routes";
-import { reviewState } from "../review";
+import { reviewState } from "@kumiren/engine/reviews";
 import type { Person, Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { Avatar } from "@kumiren/ui/Avatar";

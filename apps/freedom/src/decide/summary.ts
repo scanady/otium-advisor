@@ -1,9 +1,9 @@
 import { isUndoable, stepsOf, type Step } from "../decisions";
 import type { Recorded } from "../decisions";
 import type { Advisor } from "@kumiren/engine";
-import { isoDay } from "../figures";
+import { isoDay } from "@kumiren/engine/days";
 import type { DecisionRecord, Plan } from "@kumiren/engine/plan";
-import { reviewState } from "../review";
+import { reviewState } from "@kumiren/engine/reviews";
 import { resolveItem, type Agenda, type AgendaItem, type Parked } from "./agenda";
 
 /** The address of the summary: `#/decide/summary`. Not an item of the agenda. */
@@ -56,7 +56,7 @@ export interface Summary {
  * What a session came to: what was decided today, what is left to do and by when, what is with a
  * professional and the questions to bring, and when to look again.
  */
-export function buildSummary(plan: Plan, agenda: Agenda, parked: Parked, today: Date, checked: Record<string, boolean>): Summary {
+export function buildSummary(plan: Plan, agenda: Agenda, parked: Parked, today: Date, checked: Record<string, boolean>, estate: Parameters<typeof stepsOf>[2] = null): Summary {
   const day = isoDay(today);
   const latest = new Map<string, DecisionRecord>();
   for (const r of plan.decisions) if (isoDay(new Date(r.date)) === day) latest.set(r.key, r);
@@ -85,7 +85,7 @@ export function buildSummary(plan: Plan, agenda: Agenda, parked: Parked, today: 
 
   const checkin: CheckinToday | null = checkedIn ? { changes: done.changes, notes: done.notes, next: review.state === "setup" ? null : review.due } : null;
 
-  return { checkin, decided, handled, todos: stepsOf(plan, today).filter((t) => t.state !== "done" || t.action.done === day), waiting, lookAgain };
+  return { checkin, decided, handled, todos: stepsOf(plan, today, estate).filter((t) => t.state !== "done" || t.action.done === day), waiting, lookAgain };
 }
 
 /** Whether there is nothing at all to say about the session. */

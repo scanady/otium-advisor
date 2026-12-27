@@ -1,8 +1,9 @@
 import { Fragment, useMemo } from "react";
 import { Scene } from "@kumiren/ui/Scene";
 import { firstSentence } from "../decide/agenda";
-import { isNow, stepsOf } from "../decisions";
-import { StepLinks } from "./decide/StepsPage";
+import { stepsOf } from "../decisions";
+import { countOf, grouped } from "@kumiren/engine/todo";
+import { ToDoLinks } from "@kumiren/ui/ToDo";
 import { realityLine } from "../decisions/helpers";
 import { AnswerRing, DefineFigure, Sentence, TierBar } from "../components/answer";
 import { Fold } from "@kumiren/ui/Fold";
@@ -16,7 +17,7 @@ import { ageLabel, dateLong, dateMonthLong, duration, estimate, money, monthLabe
 import { initial, nameOf, youAll } from "@kumiren/engine/people";
 import { assumptionsName, changeSegments, DEFINITIONS, marketsLine, onPlanSegments, planHasRoomToSpare } from "../narrative";
 import { confirmedSaving, confirmSaving, hasPricedGoal, isBlankPlan, unconfirmedSaving, type Plan } from "@kumiren/engine/plan";
-import { lastReview, reviewState } from "../review";
+import { lastReview, reviewState } from "@kumiren/engine/reviews";
 import type { PageProps } from "./types";
 import { patchDraft, readDraft } from "./decide/checkin/draft";
 import { CHECKIN_SUMMARY } from "./decide/checkin/items";
@@ -288,9 +289,10 @@ function Steps({
   ready,
   update,
   today,
+  todos,
   due,
   primary,
-}: Pick<PageProps, "plan" | "agenda" | "update" | "today"> & {
+}: Pick<PageProps, "plan" | "agenda" | "update" | "today" | "todos"> & {
   ready: boolean;
   /** The check-in is due, not just begun early. */
   due: boolean;
@@ -300,8 +302,10 @@ function Steps({
   const steps = agenda.checkin;
   const done = steps.filter((i) => i.state === "done").length;
   const lead = agenda.first;
-  const carrying = stepsOf(plan, today);
-  const todos = carrying.filter(isNow);
+  const carrying = stepsOf(plan, today, todos.estate);
+  const near = grouped(todos.list, today);
+  /** The first two to do, whichever plan they are from. */
+  const first = [...near.now, ...near.undated, ...near.months.flatMap((m) => m.items)].slice(0, 2);
   const counting = carrying.filter((t) => t.counted).length;
   const inCheckin = !!lead?.checkin;
   /** Goals against pay: the plainest reason the date doesn't work yet, so it is the one given. */
@@ -338,7 +342,7 @@ function Steps({
       ) : (
         <p className="comment">{agenda.framing}</p>
       )}
-      {ready && unconfirmedSaving(plan) >= 1 && !todos.some((t) => /saving to /.test(t.text)) && (
+      {ready && unconfirmedSaving(plan) >= 1 && !carrying.some((t) => t.kind === "saving" && t.state !== "done") && (
         <p className="note ov-saving" role="status">
           The plan assumes {money(plan.savings.monthlyContribution)} a month saved; {money(confirmedSaving(plan))} is what you've confirmed. Check the next statement, then confirm it or say what you save now on Money.{" "}
           <button type="button" className="btn btn--line btn--sm" onClick={() => update(confirmSaving, { undo: "Saving confirmed" })}>
@@ -347,13 +351,13 @@ function Steps({
         </p>
       )}
 
-      {todos.length > 0 && (
+      {first.length > 0 && (
         <>
           <h3 className="ov-steps__h">To do</h3>
           {counting > 0 && <p className="note">Your plan already counts on {counting} {plural(counting, "step that isn't", "steps that aren't")} done.</p>}
-          <StepLinks steps={todos.slice(0, 2)} plan={plan} today={today} />
-          <a className="link" href={hrefTo("decide", decideAt.todo)}>
-            See all {carrying.filter((t) => t.state !== "done").length} left
+          <ToDoLinks list={first} people={plan.people} here="freedom" other={todos.estateUrl} />
+          <a className="link" href={hrefTo("todo")}>
+            See everything to do ({countOf(todos.list, today).near})
           </a>
         </>
       )}
@@ -453,7 +457,7 @@ export function OverviewPage(props: PageProps) {
   const review = reviewState(plan, today);
   // A due or half-done check-in is the next step, offered once, in Next up.
   const checkinOn = review.state === "due" || readDraft(plan) !== null;
-  const next = { plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty };
+  const next = { todos: props.todos, plan, agenda: props.agenda, ready: props.agendaReady, update, today, due: review.state === "due", primary: !dirty };
 
   const priced = hasPricedGoal(plan);
   // Freedom already begun: the nest egg is what there is now.

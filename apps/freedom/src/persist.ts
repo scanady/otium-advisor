@@ -77,6 +77,19 @@ export async function putPlan(body: string): Promise<void> {
   revision = res.headers.get("ETag") ?? revision;
 }
 
+/** The estate plan as Kumiren Estate saved it, and where that app is. Read here, and only ever changed there. */
+export async function readEstate(): Promise<{ estate: unknown; port: number }> {
+  const res = await fetch("/api/plan/estate");
+  if (!res.ok) throw new Error("Couldn't read your estate plan.");
+  return res.json();
+}
+
+/** Whether the file has changed since this page last saw it: Kumiren Estate changes the household's facts too. */
+export async function planChangedElsewhere(): Promise<boolean> {
+  const res = await fetch("/api/plan").catch(() => null);
+  return res !== null && (res.ok || res.status === 404) && res.headers.get("ETag") !== revision;
+}
+
 /** One of the copies the server keeps of the plan file beside it. */
 export interface PlanBackup {
   name: string;

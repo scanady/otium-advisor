@@ -5,7 +5,7 @@ import { buildSummary, isQuiet, nowIsEmpty } from "../../decide/summary";
 import { undoDecision } from "../../decisions";
 import { project, type Result } from "@kumiren/engine";
 import { OutcomeBar } from "../../components/answer";
-import { isoDay } from "../../figures";
+import { isoDay } from "@kumiren/engine/days";
 import { dateLong, plural } from "@kumiren/engine/format";
 import { ADVISORS } from "../../guidance";
 import type { Parking } from "../../decide/parking";
@@ -14,6 +14,7 @@ import { nameOf } from "@kumiren/engine/people";
 import type { Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../types";
 import { AdvisorChip, dateText } from "./shared";
+import { useEstateSide } from "../../useTodos";
 import { StepLinks } from "./StepsPage";
 import { dropStoredDrafts } from "./itemDraft";
 
@@ -38,7 +39,8 @@ interface Props {
  * to look again.
  */
 export function Summary({ plan, result, agenda, parking, progress, update, today, checked, hrefOf, lead }: Props) {
-  const summary = useMemo(() => buildSummary(plan, agenda, parking.parked, today, checked), [plan, agenda, parking.parked, today, checked]);
+  const estate = useEstateSide();
+  const summary = useMemo(() => buildSummary(plan, agenda, parking.parked, today, checked, estate), [plan, agenda, parking.parked, today, checked, estate]);
   const { checkin, decided, handled, todos, waiting, lookAgain } = summary;
   const day = isoDay(today);
   const made = decided.length + handled.length;

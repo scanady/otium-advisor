@@ -1,7 +1,8 @@
 import { Check as CheckIcon } from "lucide-react";
 import { Fold } from "@kumiren/ui/Fold";
 import { FIGURES_ID } from "../../decide/agenda";
-import { figureStatus, isoDay, listFigures, type Check } from "../../figures";
+import { figureStatus, listFigures, type Check } from "../../figures";
+import { isoDay } from "@kumiren/engine/days";
 import { money } from "@kumiren/engine/format";
 import type { PageProps } from "../types";
 import { hrefTo } from "../../routes";
