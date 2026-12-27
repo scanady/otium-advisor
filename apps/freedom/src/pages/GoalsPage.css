@@ -37,6 +37,10 @@
   color: var(--on-hero);
 }
 
+.ge-hero .ge-score {
+  color: var(--on-hero);
+}
+
 .ge-hero .next {
   margin-top: 12px;
 }
@@ -87,6 +91,10 @@
   background: var(--tier-want);
 }
 
+.ge-dot--leave {
+  background: var(--teal);
+}
+
 .ge-dot--wish {
   background: var(--tier-wish);
 }
@@ -97,20 +105,6 @@
   flex-wrap: wrap;
   gap: 2px 16px;
   font-size: var(--text-sm);
-}
-
-.ge-state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--grey);
-}
-
-.ge-state.is-funded {
-  color: var(--green-ink);
 }
 
 .ge-row__cost {
@@ -165,11 +159,39 @@
   gap: 8px;
 }
 
-.ge-cut {
-  padding-block: 8px;
+.ge-row__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
-.ge-cut .fold,
+.ge-extra {
+  display: grid;
+  gap: 14px;
+}
+
+.ge-extra__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.ge-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.ge-done small {
+  margin-left: 10px;
+  color: var(--grey);
+}
+
 .ge-add .fold {
   border-top: 0;
 }

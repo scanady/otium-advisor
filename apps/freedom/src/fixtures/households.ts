@@ -227,6 +227,17 @@ const carryingOut = (today: Date): Plan => {
   return completeReview(q, project(q, { today: then, runs: 200, skipEarliest: true }), { kind: "setup", changes: [], notes: "" }, then);
 };
 
+/** Everything funded with money over, one goal already done, and no wish to leave a set amount: the choice of where extra goes. */
+const extraMoney = (): Plan => {
+  const p = wellfunded();
+  const [trip] = p.goals.filter((g) => g.category === "travel");
+  return {
+    ...p, synthetic: false, setupDone: true, savings: { ...p.savings, balance: 9_000_000 }, legacy: { ...p.legacy, mode: "target", target: 1_000_000 }, extra: "sooner",
+    goals: [...p.goals, { ...trip, id: "g-party", name: "A big anniversary party", category: "other", frequency: "once", amount: 40_000, count: 1, asset: undefined, start: { type: "freedom" } }],
+    finished: [{ goal: { ...trip, id: "g-canada", name: "Drive across Canada", frequency: "once", amount: 18_000, count: 1 }, on: "2026-08-14" }],
+  };
+};
+
 export const HOUSEHOLDS: readonly Household[] = [
   { id: "sample", description: "The sample household as it ships: two people still working, setup not done.", plan: sample },
   { id: "blank", description: "Nothing entered yet: a fresh start.", plan: blankPlan },
@@ -234,6 +245,7 @@ export const HOUSEHOLDS: readonly Household[] = [
   { id: "retired", description: "Both already retired, drawing down, Social Security in pay.", plan: retired },
   { id: "underfunded", description: "Heavily underfunded: needs not safe, the money runs out early.", plan: underfunded },
   { id: "wellfunded", description: "Comfortably over-funded.", plan: wellfunded },
+  { id: "extra-money", description: "Everything funded with money over, and a goal already done.", plan: extraMoney },
   { id: "checkin-due", description: "Setup done nine months ago on a six-month cadence: a check-in is due.", plan: checkinDue },
   { id: "checkin-half", description: "Check-in due, with a half-finished check-in saved in the browser.", plan: checkinDue, storage: checkinHalf },
   { id: "carrying-out", description: "Five decisions made, and what they take part done: late, waiting, done, and years off.", plan: carryingOut },

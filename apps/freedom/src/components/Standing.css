@@ -1,0 +1,18 @@
+/* Where a goal stands: the same look on Goals and Overview. */
+.standing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.standing--track {
+  color: var(--green-ink);
+}
+
+.standing--risk {
+  color: var(--amber);
+}

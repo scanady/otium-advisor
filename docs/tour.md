@@ -6,7 +6,7 @@ Every page, what it's for and what you can do there. New here? Start with [Make 
 
 - **Set up** (guided): a nine-step session for one or two people, about 20 minutes, that can be paused and resumed: who you are, your picture of freedom in each of your words, goals with each partner's priorities, savings, Social Security and other income, built-in costs, how cautious to be, then your plan and how often to check in.
 - **Overview**: the answer in one sentence, what today's path pays for (needs / wants / wishes), the chance the money lasts, the projection, your biggest moves and next up.
-- **Goals**: what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
+- **Goals**: where each goal stands (on track, at risk, not funded yet or done) and why, and where money beyond them all could go. Below that, what freedom should hold, in each of your words. Each goal is a need, want or wish; switch to "Each of you" to give separate views and see where you differ.
 - **Money**, in four tabs: **People** (who you are, pay, when each of you stops working), **Assets** (savings, your home and other assets: property, a business, anything you could sell), **Income** (Social Security with claiming age, other income) and **Protection** (life insurance). Each tab has its own address, e.g. `#/money/assets`.
 - **To do** (`#/todo`, in both apps): everything there is to do from both plans, by when, with whose it is. **Calendar** shows the year by month and saves a file for the calendar you already use.
 - **Steps from your decisions** (`#/decide/todo`): what your decisions take. Each says how to do it, who, by when, and what shows it is done. Yearly ones come round again.
