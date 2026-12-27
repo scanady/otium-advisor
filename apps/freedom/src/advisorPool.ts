@@ -1,6 +1,7 @@
 import type { AdvisorWork } from "./advisorWork";
 import type { AdvisorSnapshot } from "./decisions";
-import type { Reach } from "./decisions/types";
+import type { Free } from "./decisions/search";
+import type { Searched } from "./decisions/types";
 import type { PricedOptions } from "./decisions/view";
 import type { Plan } from "@kumiren/engine/plan";
 import type { JobWorker } from "./usePlanJob";
@@ -72,13 +73,14 @@ export class AdvisorPool implements JobWorker {
 
     const first = this.worker(0);
     const keys = await send<string[]>(first, { kind: "keys" });
-    // One worker weighs the figures; the rest share the decisions.
+    // One worker weighs the figures, then searches the choices that cost nothing; the rest share the decisions.
     const shares = deal(keys, this.size - 1);
-    const [priced, material] = await Promise.all([
+    const [priced, { weighed: material, free }] = await Promise.all([
       Promise.all(shares.map((share, i) => send<PricedOptions>(this.worker(i + 1), { kind: "price", keys: share }))).then((parts) => Object.assign({}, ...parts) as PricedOptions),
-      send<[string, number][]>(first, { kind: "material" }),
+      // One after the other on the same worker: it answers one request at a time.
+      send<[string, number][]>(first, { kind: "material" }).then(async (weighed) => ({ weighed, free: await send<Free>(first, { kind: "free" }) })),
     ]);
-    const done = await send<{ priced: PricedOptions; reach: Reach | null }>(first, { kind: "reach", priced });
-    return send<AdvisorSnapshot>(first, { kind: "finish", priced: done.priced, reach: done.reach, material });
+    const done = await send<{ priced: PricedOptions; searched: Searched }>(first, { kind: "search", priced, free });
+    return send<AdvisorSnapshot>(first, { kind: "finish", priced: done.priced, searched: done.searched, material });
   }
 }

@@ -5,6 +5,8 @@ import { meetsBars } from "./answer";
 import { goalChanges, leaveOut, r2, trimWants, withMonthlySaving } from "./helpers";
 import { barsText, byObjective, closenessDiffers, compareMetrics, explain, standingText } from "./objective";
 import { MOST_TRIM, trimGoals } from "./reach";
+import { claimsOf, withFree } from "./search";
+import { taxActions, taxChoiceWords } from "./withdrawals";
 import type { Advice, Decision, DecisionContext, Evaluated, Option, OptionAction, StageModule } from "./types";
 import { confirmedSaving, type Objective, type Plan } from "@kumiren/engine/plan";
 
@@ -306,6 +308,32 @@ function decide(ctx: DecisionContext): Decision[] {
       });
     }
   }
+  let bestLead = "";
+  if (ctx.sooner) {
+    // The same bars met sooner, by choices that ask nothing of anyone.
+    const { shift, claims, tax } = ctx.sooner;
+    const apply = (p: Plan) => withFree(shiftRetirement(p, shift, today), { claims, tax });
+    const moved = apply(plan);
+    const alone = ctx.reach?.shift ?? null;
+    const claiming = claimsOf(moved).filter((c) => claimsOf(plan).find((x) => x.id === c.id)?.claimAge !== c.claimAge);
+    const who = claiming.map((c) => `${nameOf(plan.people[c.person], c.person)} claims Social Security at ${ageLabel(c.claimAge)}`);
+    const draws = tax.order !== plan.tax.order || tax.convertTo !== plan.tax.convertTo ? [taxChoiceWords(tax)] : [];
+    const by = [...(who.length ? ["claiming"] : []), ...(draws.length ? ["withdrawing"] : [])].join(" and ");
+    bestLead = alone === null ? `Work longer, ${by} better` : `Work longer, but ${duration(alone - shift)} less by ${by} better`;
+    freedomOptions.push({
+      id: "safe-best",
+      label: `Freedom in ${monthLabel(t.freedom + shift)}, with better claiming and withdrawals`,
+      detail: withStopAges(`${duration(shift)} later than planned${alone === null ? "" : `, but ${duration(alone - shift)} sooner than without them`}: ${[...who, ...draws].join("; ")}`, plan, moved),
+      apply,
+      caveat: `That's ${duration(shift)} more work${couple ? " for each of you" : ""}.`,
+      takes: [...who, ...draws].map((x) => x[0].toUpperCase() + x.slice(1)).join(". "),
+      reaches: true,
+      actions: [
+        ...claiming.map((c) => ({ text: `Claim Social Security for ${nameOf(plan.people[c.person], c.person)} at ${ageLabel(c.claimAge)}, applying about three months before at ssa.gov`, who: "you" as const, dueDays: null })),
+        ...(draws.length ? taxActions(tax) : []),
+      ],
+    });
+  }
   /* --- spending, when the core is short: wants are the lever the household can pull without working longer; needs are never cut */
   const costs: Record<string, string> = {};
   const spend = r.onPlan.coreCoverage < 1 - EPS ? solveSpending(ctx) : null;
@@ -400,6 +428,7 @@ function decide(ctx: DecisionContext): Decision[] {
     saving: "Save more, keep your date",
     stretch: "Save more and work longer",
     "safe-date": "Work longer to meet both bars",
+    "safe-best": bestLead,
     "safe-saving": "Save more to keep your date and meet both bars",
     "safe-trim": "Spend less on every goal to keep your date",
     "trim-wants": "Trim wants, keep your date",
@@ -413,6 +442,7 @@ function decide(ctx: DecisionContext): Decision[] {
     saving: "The least saving that funds the core on your plan.",
     stretch: `The most ${maxFrom}, and the date everything is funded then.`,
     "safe-date": "The earliest freedom that meets both your bars.",
+    "safe-best": "The earliest freedom that meets both your bars, with the best claiming ages and withdrawals we found.",
     "safe-saving": "The least saving that meets both your bars.",
     "safe-trim": "The least cut that meets both your bars.",
     "trim-wants": "The least cut to wants that funds the core on your plan.",

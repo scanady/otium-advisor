@@ -82,6 +82,17 @@ export function confidenceOf(ev: Evaluated[], advice: Advice, obj: Objective, pr
   if (!rec?.metrics) return null;
   const others = ev.filter((e) => e.metrics && !e.option.ruledOut && !e.option.needsCap && e.option.id !== rec.option.id);
   if (!others.length) return { kind: "alone", label: "Only one", text: "It's the only option priced, so nothing runs close behind it.", flip: advice.flip };
+  if (advice.onHeirs) {
+    const next = [...others].sort((a, b) => b.metrics!.legacy - a.metrics!.legacy)[0];
+    const now = others.find((e) => e.option.current);
+    const than = now ?? next;
+    const more = rec.metrics.legacy - than.metrics!.legacy;
+    const real = Math.max(10_000, rec.metrics.legacy * 0.01);
+    if (Math.abs(more) <= real) return { kind: "level", label: "Level", text: `It leaves heirs about as much as ${now ? "what the plan does now" : `"${next.option.label}"`}, so either is sound.`, flip: advice.flip };
+    const text = `It leaves your heirs about ${estimate(rec.metrics.legacy)} after their tax, ${estimate(more)} more than ${now ? "now" : `"${next.option.label}"`}. The chance that needs last to the end is ${chancePercent(rec.metrics.needsHold)}${now ? `, against ${chancePercent(now.metrics!.needsHold)} now` : ""}.`;
+    const clear = more > rec.metrics.legacy * 0.1;
+    return { kind: clear ? "clear" : "close", label: clear ? "Clear call" : "Close call", text, flip: advice.flip, runner: than.option.id };
+  }
   const runner = [...others].sort((a, b) => compareMetrics(a.metrics!, b.metrics!, obj))[0];
   // A pick that meets both bars is not a preference over a runner-up that only scores higher on the finer points
   // (more for heirs, more in a worse market): meeting the bars is enough, and the advisor stops there (freedom.ts).

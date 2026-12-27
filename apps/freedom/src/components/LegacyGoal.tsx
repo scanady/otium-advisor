@@ -1,7 +1,7 @@
 import { planShortYear } from "../narrative";
 import { useDeferredValue, useMemo } from "react";
 import { project, type Result } from "@kumiren/engine";
-import { estimate, money, percent } from "@kumiren/engine/format";
+import { estimate, money, percent, plural } from "@kumiren/engine/format";
 import { isBlankPlan, type LegacyMode, type Plan } from "@kumiren/engine/plan";
 import type { UpdatePlan } from "../pages/types";
 import { hrefTo } from "../routes";
@@ -9,7 +9,7 @@ import { AssetWarnings } from "./AssetsEditor";
 import { DecidedNote } from "./DecidedNote";
 import { Field, NumberField } from "@kumiren/ui/fields";
 import { RadioCard, RadioGroup } from "@kumiren/ui/RadioGroup";
-import { heirsStanding, heirsTaxWords, type HeirsTax } from "@kumiren/engine/taxplan";
+import { charityFirst, heirsStanding, heirsTaxWords, type HeirsTax } from "@kumiren/engine/taxplan";
 import { useToday } from "./today";
 import "./choice-cards.css";
 import "./LegacyGoal.css";
@@ -98,11 +98,40 @@ function HeirsTaxMeans({ h }: { h: HeirsTax }) {
   );
 }
 
+/** What the estate plan knows that changes the heirs' tax: how many share it, and a charity, which owes none. */
+function FromEstate({ plan, result, named, estateUrl, update }: { plan: Plan; result: Result; named: { people: number; charity: number }; estateUrl: string; update: UpdatePlan }) {
+  const saves = charityFirst(result.heirsTax, named.charity, result.toHeirs);
+  const differ = named.people > 0 && plan.tax.heirsRateAuto && named.people !== plan.tax.heirCount;
+  return (
+    <>
+      {differ && (
+        <p className="comment as-heirs__means">
+          Your estate plan names {named.people} {plural(named.people, "person", "people")}, and this counts {plan.tax.heirCount}.{" "}
+          <button type="button" className="link" onClick={() => update((p) => ({ ...p, tax: { ...p.tax, heirCount: Math.min(12, named.people) } }), { undo: `Counting ${named.people} ${plural(named.people, "heir", "heirs")}` })}>
+            Count {named.people}
+          </button>
+        </p>
+      )}
+      {named.people > 0 && saves >= WORTH_SAYING && (
+        <p className="comment as-heirs__means">
+          Your estate plan leaves {percent(named.charity)} to charity. Paid from pre-tax accounts first, that saves your other heirs about <b>{estimate(saves)}</b> in tax, because a charity owes none.{" "}
+          <a className="link" href={`${estateUrl}/#/things`}>
+            Name the charity in Kumiren Estate
+          </a>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Less than this isn't worth changing a form for. */
+const WORTH_SAYING = 10_000;
+
 /**
  * What you want left at the end: a goal like any other, priced by the nest egg each choice needs,
  * with what heirs would actually receive on today's path, after their tax.
  */
-export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Result; update: UpdatePlan }) {
+export function LegacyGoal({ plan, result, update, named, estateUrl }: { plan: Plan; result: Result; update: UpdatePlan; /** Who the estate plan names; null when it names nobody. */ named?: { people: number; charity: number } | null; estateUrl?: string }) {
   const today = useToday();
   const deferred = useDeferredValue(plan);
   // What each choice asks of the nest egg, on today's other numbers.
@@ -154,6 +183,7 @@ export function LegacyGoal({ plan, result, update }: { plan: Plan; result: Resul
         )}
         <HeirsTaxField plan={plan} h={result.heirsTax} update={update} />
         <HeirsTaxMeans h={result.heirsTax} />
+        {named && <FromEstate plan={plan} result={result} named={named} estateUrl={estateUrl ?? ""} update={update} />}
       </div>
       {blank ? (
         <p className="comment as-legacy-comment">Price a goal and add what you have saved to see what each choice asks of the nest egg and what your heirs would receive.</p>

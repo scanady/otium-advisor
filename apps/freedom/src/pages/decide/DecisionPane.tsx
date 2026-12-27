@@ -676,7 +676,7 @@ export function DecisionPane({ item, plan, result, update, today, checked, onTog
                 {g.title && !(hopeless && g === groups[0]) && <p className="gd-opts__sub">{g.title}</p>}
                 {g.rows.map(({ option: o, metrics }) => {
                   // One line under the title: what it asks of you, or, for the plan as it stands, what that is.
-                  const asks = dated ? (o.current ? keepsCost : o.apply ? asksOf(plan, o.apply(plan), true) : null) : o.lead ? (o.apply && !o.current ? (asksOf(plan, o.apply(plan)) ?? o.label) : o.label) : o.detail;
+                  const asks = o.takes ?? (dated ? (o.current ? keepsCost : o.apply ? asksOf(plan, o.apply(plan), true) : null) : o.lead ? (o.apply && !o.current ? (asksOf(plan, o.apply(plan)) ?? o.label) : o.label) : o.detail);
                   const on = picked === o.id;
                   return (
                     <div key={o.id} className={`gd-opt${on ? " is-picked" : ""}${o.ruledOut ? " is-out" : ""}`}>

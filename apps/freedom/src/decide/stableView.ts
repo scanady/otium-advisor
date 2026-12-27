@@ -1,4 +1,4 @@
-import { advisorView, type DecisionView, type PricedOptions, type Reach } from "../decisions";
+import { advisorView, type DecisionView, type PricedOptions, type Searched } from "../decisions";
 import type { Check } from "../figures";
 import type { Plan } from "@kumiren/engine/plan";
 
@@ -12,7 +12,7 @@ export type Said = Map<string, { record: string; text: string }>;
 export interface Priced {
   plan: Plan;
   priced: PricedOptions;
-  reach: Reach | null;
+  searched: Searched;
   material: [string, number][];
 }
 
@@ -29,7 +29,7 @@ export interface StableView {
  */
 export function stableView(plan: Plan, worked: Priced | null, said: Said, today: Date): StableView {
   const fresh = worked !== null && worked.plan === plan;
-  const view = advisorView(plan, fresh ? worked.priced : null, worked ? new Map(worked.material) : null, today, fresh ? worked.reach : null);
+  const view = advisorView(plan, fresh ? worked.priced : null, worked ? new Map(worked.material) : null, today, fresh ? worked.searched : null);
   if (fresh) {
     const now: Said = new Map(
       view.items.flatMap((i) => {

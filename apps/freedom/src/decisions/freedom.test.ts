@@ -6,7 +6,7 @@ import { listFigures } from "../figures";
 import { HOUSEHOLDS } from "../fixtures/households";
 import { chancePercent, estimate, savingNeeded } from "@kumiren/engine/format";
 import { blankPlan, samplePlan, type DecisionMetrics, type Plan } from "@kumiren/engine/plan";
-import { advisorView, decisionMetrics, decisionsFor, priceWithReach, recordDecision, type DecisionView } from ".";
+import { advisorView, decisionMetrics, decisionsFor, priceWithSearch, recordDecision, type DecisionView } from ".";
 import { meetsBars } from "./answer";
 import { market, metrics } from "./metrics.fixture";
 import { buildContext } from "./context";
@@ -102,9 +102,9 @@ const firstRun = (): Plan => {
 };
 
 const advisorOn = (plan: Plan) => {
-  const { priced, reach } = priceWithReach(plan, today);
-  const freedom = advisorView(plan, priced, null, today, reach).items.find((i) => i.decision.key === "freedom-date")!;
-  return { priced, reach, freedom };
+  const { priced, searched } = priceWithSearch(plan, today);
+  const freedom = advisorView(plan, priced, null, today, searched).items.find((i) => i.decision.key === "freedom-date")!;
+  return { priced, reach: searched.reach, sooner: searched.sooner, freedom };
 };
 const record = (plan: Plan, v: DecisionView, option: string) =>
   applyDerived(plan, recordDecision(plan, v.decision, v.decision.options.find((o) => o.id === option)!, { agreed: [true, true], note: "", advice: v.advice, metrics: null }, today), today);
@@ -240,8 +240,8 @@ describe("saving more when the most you could save is not known", () => {
     const saving = option(plan, "saving");
     expect(saving.needsCap).toBe(true);
     expect(saving.caveat).toBeUndefined();
-    const { priced, reach } = priceWithReach(plan, today);
-    const freedom = advisorView(plan, priced, null, today, reach).items.find((i) => i.decision.key === "freedom-date")!;
+    const { priced, searched } = priceWithSearch(plan, today);
+    const freedom = advisorView(plan, priced, null, today, searched).items.find((i) => i.decision.key === "freedom-date")!;
     expect(freedom.advice.recommended).not.toBe("saving");
   });
 
@@ -268,7 +268,7 @@ describe("saving more when the most you could save is not known", () => {
 describe("cutting every goal to meet the bars", () => {
   const offered = (trim: number) => {
     const plan = samplePlan();
-    const freedom = decisionsIn(buildContext(plan, today, { shift: null, saving: null, trim })).find((d) => d.key === "freedom-date")!;
+    const freedom = decisionsIn(buildContext(plan, today, { reach: { shift: null, saving: null, trim }, free: null, sooner: null })).find((d) => d.key === "freedom-date")!;
     return freedom.options.find((o) => o.id === "safe-trim");
   };
 

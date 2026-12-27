@@ -3,10 +3,10 @@ import type { Plan } from "@kumiren/engine/plan";
 import { nowMonthOf } from "./helpers";
 import { contextProjection } from "./memo";
 import { latestRecord } from "@kumiren/engine/decisionRecords";
-import type { DecisionContext, Reach } from "./types";
+import type { DecisionContext, Searched } from "./types";
 
 /** Works out once what every stage reads. The projection runs without market histories, so it's cheap. */
-export function buildContext(plan: Plan, today: Date, reach: Reach | null = null): DecisionContext {
+export function buildContext(plan: Plan, today: Date, searched: Searched | null = null): DecisionContext {
   const result = contextProjection(plan, today);
   const nowMonth = nowMonthOf(today);
   return {
@@ -20,6 +20,8 @@ export function buildContext(plan: Plan, today: Date, reach: Reach | null = null
     // Someone who works on past 59½ has no early years to bridge, however young they are when the other stops.
     early: plan.people.filter((p) => p.retireAge < 59.5 && ageAt(p, result.timeline.freedom) < 59.5),
     latest: (key) => latestRecord(plan, key),
-    reach,
+    reach: searched?.reach ?? null,
+    free: searched?.free ?? null,
+    sooner: searched?.sooner ?? null,
   };
 }
