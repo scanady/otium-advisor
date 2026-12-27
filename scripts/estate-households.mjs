@@ -71,6 +71,28 @@ export const HOUSEHOLDS = [
       },
     ),
   },
+  {
+    // The same, with a living trust that hands over at set ages and leaves whoever is left in charge: the trust and all that goes with it.
+    id: "trust-ready",
+    plan: withAccounts(accounts),
+    estate: estate(
+      { relatives: [...kids, relative("o", "Morgan", "other", 51)] },
+      {
+        aim: "start", design: "stage", terms: { first: "all" }, blended: false, agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"],
+        roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" },
+        start: { "job:d": { what: "", phone: "(407) 555-0102" }, "job:o": { what: "", phone: "(813) 555-0101" } },
+        facts: {
+          county: "Hillsborough", survivorDeed: true,
+          of: {
+            "person-1": { fullName: "Alex Rowan Example", born: "1976-03-14", address: "1200 Example Bay Drive, Tampa, FL 33600", phone: "(813) 555-0110" },
+            "person-2": { fullName: "Jordan Lee Example", born: "1978-08-02", address: "1200 Example Bay Drive, Tampa, FL 33600", phone: "(813) 555-0111" },
+            x: { fullName: "Sky Marie Example", born: `${YEAR - 15}-05-09` }, y: { fullName: "Kit Rowan Example", born: `${YEAR - 21}-02-20` },
+            d: { fullName: "Robin Dale Example", address: "88 Sample Lane, Orlando, FL 32800" }, o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601" },
+          },
+        },
+      },
+    ),
+  },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
     id: "one-person-will",
@@ -91,5 +113,5 @@ export const bothPlans = (freedomPlan) => {
   return { plan: { ...freedomPlan, synthetic: false, savings: { ...signed.plan.savings, monthlyContribution, confirmedContribution, accounts: signed.plan.savings.accounts.map((a, i) => (i === 0 ? { ...a, monthlyContribution } : a)) } }, estate: signed.estate };
 };
 
-export const PAGES = ["overview", "todo", "todo/calendar", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "handbook", "handbook/all", "handbook/year", "handbook/try", "handbook/try/find", "what-if", "people", "details", "details/attorney", "things"];
+export const PAGES = ["overview", "todo", "todo/calendar", "matters", "advice", "plan", "in", "who", "terms", "terms/gift", "try", "papers", "papers/deed", "papers/trust", "papers/certificate", "papers/fill", "papers/will-person-1", "papers/power-person-1", "papers/health-person-1", "papers/notes", "real/todo", "real/plan", "real/brief", "real/people", "real/keep", "letter", "after", "after/last", "handbook", "handbook/all", "handbook/year", "handbook/try", "handbook/try/find", "what-if", "people", "details", "details/attorney", "things"];
 export const SETUP = ["setup/you", "setup/people", "setup/things", "setup/matters"];

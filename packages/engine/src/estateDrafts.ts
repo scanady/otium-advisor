@@ -52,6 +52,9 @@ export interface Ask {
 export type Block =
   | { is: "heading"; text: string }
   | { is: "text"; text: string; law?: string[] }
+  /** What to do, and the exact words to do it with: only on the guide to filling a trust. */
+  | { is: "act"; text: string }
+  | { is: "words"; text: string; as: string }
   | { is: "item"; mark: string; text: string; law?: string[] }
   /** A power or a wish that counts only if they put their initials beside it. */
   | { is: "initial"; text: string; law?: string[] }
@@ -72,6 +75,10 @@ export interface Draft {
   /** Whose paper it is: person ids. */
   whose: string[];
   blocks: Block[];
+  /** What it says of theirs, in a line each, with the clause that says it. */
+  says?: { text: string; mark: string }[];
+  /** What the foot of every page calls it, where its name doesn't say whose it is. */
+  foot?: string;
   /** How it has to be signed to count. */
   signing: { says: string; law: string[] }[];
 }
@@ -83,6 +90,8 @@ export interface Stop {
   instead: string;
   /** Where in the app it can be put right; absent when it takes a lawyer. */
   at?: string;
+  /** What they chose that stands in the way, where it is: theirs to change or to keep, so nothing waits on it. */
+  chose?: { at: string; label: string };
 }
 
 /** Something a reviewer, or the household, should look at. */
@@ -110,8 +119,7 @@ export const blank = (label: string) => `[[${label}]]`;
 /** The states there are clauses for. */
 export const DRAFT_STATES = ["FL"] as const;
 
-/** Null where there are no clauses for the state they live in. */
-/** `withTrust` adds the simple living trust, for a sample: the app doesn't offer it yet. */
-export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date, withTrust = false): Packet | null {
-  return household.state === "FL" ? draftFlorida(household, estate, facts, today, withTrust) : null;
+/** The papers their plan needs. Null where there are no clauses for the state they live in. */
+export function draftsFor(household: Household, estate: Estate, facts: DraftFacts, today: Date): Packet | null {
+  return household.state === "FL" ? draftFlorida(household, estate, facts, today) : null;
 }

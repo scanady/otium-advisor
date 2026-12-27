@@ -1,8 +1,9 @@
 import { termOf, termsFor } from "./estateAdvice.ts";
 import { cites } from "./rules/facts.ts";
-import { placeOf, ruleOf, type PaperWords } from "./rules/placing.ts";
+import { placeOf, ruleOf, type PaperSays, type PaperWords } from "./rules/placing.ts";
 import type { Estate } from "./estate.ts";
 import { type Block, type Check, type Draft, type Stop } from "./estateDrafts.ts";
+import { and as plain } from "./format.ts";
 import type { PlanThing, Role, Situation } from "./estatePlan.ts";
 
 /*
@@ -45,18 +46,22 @@ export interface TrustNeeds {
   LAWYER: string;
 }
 const and = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : words.length === 2 ? words.join(" and ") : `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}`);
+const COUNT = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const ORDINAL = ["a half", "a third", "a quarter"];
+
+/** What the stops about it are filed under. */
+export const TRUST = "Your living trust";
 
 /** Why this trust would be the wrong one for them, or [] when it fits. */
 export function trustStops({ s, estate, LAWYER }: Pick<TrustNeeds, "s" | "estate" | "LAWYER">): Stop[] {
   const out: Stop[] = [];
-  const no = (why: string, instead = LAWYER, at?: string) => out.push({ papers: "Your living trust", why, instead, ...(at && { at }) });
+  const no = (why: string, instead = LAWYER, chose?: Stop["chose"]) => out.push({ papers: TRUST, why, instead, ...(chose && { chose }) });
   const terms = termsFor(s, estate, "stage");
   const said = (id: string) => { const t = terms.find((x) => x.id === id); return t ? termOf(t, estate).value : undefined; };
-  if (s.two && said("first") !== "all") no("Your plan locks part of it when the first of you dies. This simple trust leaves whoever is left in charge of all of it.", "The trust that can do that isn't written yet.", "terms/first");
-  if (s.two && (said("gift") ?? "0") !== "0") no("Your plan gives something to the family at the first death, which this trust can't do yet.", "Change it on The terms, or ask an attorney.", "terms/gift");
+  if (s.two && said("first") !== "all") no("Your plan locks part of it when the first of you dies.", "An attorney writes that kind, from your brief.", { at: "terms/first", label: "Look at that choice again" });
+  if (s.two && (said("gift") ?? "0") !== "0") no("Your plan gives something to the family at the first death, which this trust can't do yet.", "An attorney can write one that does, from your brief.", { at: "terms/gift", label: "Look at that choice again" });
   if (s.place && placeOf(s.place, s, estate).place === "in") no(`Your plan has its own rules for keeping ${s.place.called}, which this trust can't hold yet.`);
-  if (said("purpose") === "list") no("Your plan limits what the money may be spent on to a list you write yourselves.", "Change it on The terms, or ask an attorney.", "terms/purpose");
+  if (said("purpose") === "list") no("Your plan limits what the money may be spent on to a list you write yourselves.", "An attorney can write one that does, from your brief.", { at: "terms/purpose", label: "Look at that choice again" });
   return out;
 }
 
@@ -204,6 +209,14 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
     id: "trust",
     name: "Your living trust",
     whose: ids,
+    foot: name,
+    says: [
+      { text: two ? `Whoever is left has all of it, and can change it.` : "It's yours to use, change or cancel.", mark: two ? "3.2" : "2.1" },
+      { text: `${After(after)}, it goes ${n.people.length || n.charity ? `to ${plain(s.heirs.map((h) => h.name))}` : "to whoever you chose"}.`, mark: `${at("after")}.1` },
+      ...(n.people.length ? [{ text: ages.length === 1 ? `Theirs to take at ${ages[0]}.` : `Theirs to take in parts, at ${plain(ages.map(String))}.`, mark: `${at("shares")}.3` }, { text: free ? "Before that, the trustee may pay them for anything." : "Before that, it pays for health, school and living costs.", mark: `${at("shares")}.2` }] : []),
+      ...(line[0] ? [{ text: `${n.called(line[0])} runs it ${two ? "when neither of you can" : "when you can't"}${line[1] ? `, then ${n.called(line[1])}` : ""}.`, mark: `${at("runs")}.${two ? 2 : 1}` }] : []),
+      ...(line[1] ? [{ text: `${n.called(line[1])} is shown the accounts every year while ${n.called(line[0])} runs it for you.`, mark: `${at("runs")}.${two ? 7 : 6}` }] : []),
+    ],
     blocks: [
       ...b,
       { is: "together", blocks: [
@@ -234,6 +247,7 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
   const certificate: Draft = {
     id: "certificate",
     name: "Certification of trust",
+    foot: `Certification of trust, ${name}`,
     whose: ids,
     blocks: [
       { is: "heading", text: "Certification of Trust" },
@@ -257,25 +271,38 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
 
   /* ---- what to do with each thing */
   const joint = (t: PlanThing) => t.owners.length > 1;
-  const TO = `"${two ? "The trustees" : "The trustee"} then serving of ${name}, dated ____________________, ________"`;
-  const LOWER = TO.slice(1).replace(/^The/, "the");
+  const TO = `${two ? "The trustees" : "The trustee"} then serving of ${name}, dated ____________________, ________`;
+  const LOWER = TO.replace(/^The/, "the");
   const words: PaperWords = { to: TO, lower: LOWER, title, couple: `${names}, a married couple, as tenants by the entirety`, full, people: n.people.length > 0, charity: n.charity };
   const moves = s.things.filter((t) => t.value > 0 && t.sort !== "lump").map((t) => {
     const o = placeOf(t, s, estate);
-    return { t, do: o.paper?.(words) ?? o.why, law: cites(ruleOf(t, s).rests) };
+    return { t, at: o.place, ...(o.paper?.(words) ?? { do: o.why }), law: cites(ruleOf(t, s).rests) } satisfies PaperSays & Record<string, unknown>;
   });
+  const now = moves.filter((m) => m.at === "in").length;
+  const byForm = moves.filter((m) => m.at === "form").length;
+  const stays = moves.length - now - byForm;
+  const things = (k: number) => (k === 1 ? "One thing" : `${COUNT[k] ?? k} things`);
+  /** The whole of it first: a guide to filling a trust that moves little in looks wrong until it says so. */
+  const sum = [now === 0 ? "Nothing you own moves in now." : `${things(now)} ${now === 1 ? "moves" : "move"} in now.`, ...(byForm ? [`${things(byForm)} ${byForm === 1 ? "needs" : "need"} a new form, or a word with the bank.`] : []), ...(stays ? [`${things(stays)} ${stays === 1 ? "stays" : "stay"} as ${stays === 1 ? "it is" : "they are"}.`] : [])].join(" ");
+  const told = new Map<string, string>();
   const guide: Draft = {
     id: "fill",
     name: "How to fill the trust",
+    foot: `How to fill ${name}`,
     whose: ids,
     blocks: [
       { is: "heading", text: "How to fill the trust" },
-      { is: "text", text: "This isn't a paper to sign. Once the trust is signed, go through what you own, one thing at a time. A trust controls only what is in it, or what is sent to it." },
-      ...moves.flatMap((m): Block[] => [{ is: "heading", text: m.t.label }, { is: "text", text: m.do, law: m.law }]),
-      { is: "heading", text: "What to leave out" },
+      { is: "text", text: `${sum} A trust controls only what is in it, or what is sent to it. Every blank below is the same: the day the trust was signed.` },
+      ...moves.flatMap((m): Block[] => {
+        // The same reasons twice are read once: the second time it says whose they are.
+        const before = m.note && told.get(m.note);
+        if (m.note && !before) told.set(m.note, m.t.called);
+        return [{ is: "heading", text: m.t.label }, { is: "act", text: m.do }, ...(m.first ? [{ is: "text", text: m.first } satisfies Block] : []), ...(m.words ? [{ is: "words", text: m.words, as: m.as ?? "The new owner, written exactly" } satisfies Block] : []), ...(m.note ? [{ is: "text", text: before ? `For the same reasons as ${before}.` : m.note, law: m.law } satisfies Block] : [])];
+      }),
+      { is: "heading", text: "What needs no form" },
       { is: "text", text: "Your belongings go by your will, so that your signed list of who gets what still counts. Cars you drive are usually simpler left out too. If you leave out the account you pay bills from, put a pay-on-death form on it, or it goes through court.", law: [S("732.515")] },
       { is: "heading", text: "When you buy something new" },
-      { is: "text", text: "Ask the same question of it. Anything left in one name with no form on it goes through court, then to the trust." },
+      { is: "text", text: "Ask whether it needs a form that names the trust. Anything left in one name with no form on it goes through court, then to the trust." },
     ],
     signing: [{ says: "There's nothing to sign here. Mark each one done on Make it real once you've seen the proof.", law: [] }],
   };
@@ -284,8 +311,8 @@ export function trustPapers(n: TrustNeeds): TrustPapers {
   const checks: Check[] = [
     ...(two ? [{ about: "Whoever is left can change everything", says: "Nothing is locked at the first death. They could spend it all, marry again, or leave it to someone else. If that worries either of you, choose the plan that locks a part. If they marry again, the new husband or wife can claim 30% of nearly everything, and rights in the home, whatever this trust says, unless they signed that away. A will signed before that wedding can also give them half of what goes through court.", law: [S("736.0603(1)"), S("732.2065"), S("732.301"), S("732.702")] }] : []),
     ...(marriedJoint.length ? [{ about: "Accounts you own together", says: `We suggest leaving ${and(marriedJoint.map((t) => t.called))} in both names, with the trust to be paid when you have both died. Moving ${marriedJoint.length > 1 ? "them" : "it"} in could give up protection from what only one of you owes: Florida's courts disagree. The attorney should decide.`, law: [S("736.0505(1)(a)"), ...cites(["flCouple", "flShield", "flShieldInTrust"])] }] : []),
-    ...(!s.things.some((t) => t.sort === "home") ? [] : [{ about: "The home isn't in the trust", says: s.married ? "It passes to whoever is left, who then has a lawyer deed it in. If they don't, it goes through court after them. While a child is under 18, Florida sends a home straight to the children whatever a trust says." : "It needs a deed written by a lawyer, and Florida limits who you can leave it to while you have a child under 18.", law: [S("732.4015"), S("736.1109(1)")] }]),
-    ...(s.married ? [{ about: "If either of you isn't a U.S. citizen, or you ever lived together in a community property state", says: "Don't use this trust before a lawyer has looked at it: gifts between you are taxed differently, or the property is owned differently. The states are Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington and Wisconsin.", law: ["26 U.S.C. §2523(i)", S("736.0602(2)(a)")] }] : []),
+    ...(!s.things.some((t) => t.sort === "home") ? [] : [{ about: "The home isn't in the trust", says: s.married ? "It passes to whoever is left, who then has an attorney deed it in. If they don't, it goes through court after them. While a child is under 18, Florida sends a home straight to the children whatever a trust says." : "It needs a deed written by an attorney, and Florida limits who you can leave it to while you have a child under 18.", law: [S("732.4015"), S("736.1109(1)")] }]),
+    ...(s.married ? [{ about: "If either of you isn't a U.S. citizen, or you ever lived together in a community property state", says: "Don't use this trust before an attorney has looked at it: gifts between you are taxed differently, or the property is owned differently. The states are Arizona, California, Idaho, Louisiana, Nevada, New Mexico, Texas, Washington and Wisconsin.", law: ["26 U.S.C. §2523(i)", S("736.0602(2)(a)")] }] : []),
     { about: "Your trust gives no protection while you live", says: "What you can take back, people you owe can reach. It saves court and lets someone step in. It doesn't hide or shield anything of yours.", law: [S("736.0505(1)(a)")] },
     ...(!n.people.length ? [] : [{ about: "Someone who takes a share at the ages you chose", says: "Once they may take it, people they owe may reach it, whether or not they have. Before that it is much harder to reach, though child support and some other claims still can.", law: [S("736.0505(2)(a)"), S("736.0503")] }]),
     ...(n.people.length && said("fix") === "protector" ? [{ about: "Someone to fix it later", says: "Your plan names someone who could update the wording. This simple trust doesn't, because it ends once the last share is handed over. After you, a change takes the agreement of the trustee and everyone it is for, which the trust allows, or a court.", law: [S("736.0412")] }] : []),
