@@ -13,6 +13,8 @@ import type { TrustPapers } from "./trust.ts";
 export const POINTS = [
   /* The trust itself: making it, changing it, ending it */
   "trust.create",
+  "trust.laterChild",
+  "trust.rewrite",
   "trust.needs",
   "trust.receives",
   "trust.ours",
@@ -145,6 +147,7 @@ export const POINTS = [
   /* The page a bank asks for */
   "proof.all",
   "proof.says",
+  "proof.taxpayer",
   "proof.date",
   "proof.maker",
   "proof.trustee",
@@ -194,9 +197,33 @@ export interface StateLaw {
     /** How a trust that closes early says when it ends: "until they are 25. …" */
     closes: string;
   };
+  /** When a couple coming apart counts as over, before a court says so. Each is worded for where it is printed. */
+  parting: {
+    /** A will: "If our marriage has ended …, this will is read as if my spouse had died before me. …" */
+    will: string;
+    /** A trust: "If our marriage has ended … when one of us dies". */
+    trust: string;
+    /** A trust, on what may be paid meanwhile: "From the day such a case is filed". */
+    since: string;
+    /** A trust, on what doesn't count. */
+    not: string;
+    /** A release: "If either of us files for divorce, …,". */
+    files: string;
+  };
   will: {
+    /** Why the children get nothing while a husband or wife is living. */
+    childrenLater: string;
+    /** The rest of their belongings, after the list: only where a list has to be followed. */
+    belongings: string;
+    executor: string;
+    /** Who the court would have look after a child's property, and whether they need a bond. */
+    propertyGuardian: string;
+    guardianBond: string;
+    bond: string;
     /** The article on the home, where the state limits who a home can go to. */
     home?: (w: { article: (title: string) => void; say: (text: string, ...law: string[]) => void; trust: TrustPapers | null; spouse: boolean; people: number; two: boolean }) => void;
+    /** Land and buildings due to someone young, where they don't pass through whoever settles the estate. */
+    land?: string;
     /** After who should raise the children: a paper of its own that says the same, where there is one. */
     raising: (two: boolean) => string;
     /** From where they sign to the last witness and whatever proves it to the court. */
@@ -214,21 +241,44 @@ export interface StateLaw {
     agree: (after: string) => string;
     /** Follows "… receives the accounts and notices of anyone under 18 or who can't manage, and …". */
     standsFor: string;
-    /** The law on someone who directs a trustee: "Sections …, Florida Statutes,". */
-    directing: string;
+    /** The law on someone who directs a trustee. `who`: "the protector and whoever …". */
+    directing: (who: string) => string;
+    /** Stops a trustee moving a trust into a new one to get round what it says. */
+    noRewrite: string;
+    /** What someone may take whenever they like, and people they owe. */
+    openTake: string;
+    /** Who may not run the locked part while one of them is living, where it matters. */
+    lockedTrustee: string;
+    insurance: string;
+    /** Whether the page a bank asks for says who could direct the trustee. */
+    proofDirected: boolean;
     debts: (two: boolean) => string;
     /** What becomes of a home in the part that locks. */
     lockedHome: string;
     proofSection: string;
+    /** What the locked part pays whoever is left. */
+    lockedPays: string;
+    /** More the page a bank asks for has to say. */
+    proofMore: string[];
     /** Between the makers' signatures and the notary's page. */
     witnessed: (names: string, two: boolean) => Block[];
     signing: (two: boolean) => Signing[];
     /** The notes that come with a trust. */
-    agreeNote: string;
+    agreeNote: { about: string; says: string };
+    /** Who can change a trust that finishes, after them. */
+    laterChange: string;
+    /** Whether people they owe can reach what someone may take but hasn't. */
+    canTake: string;
+    /** The same, for someone who may take all of it whenever they like. */
+    takesAll: (age: number) => string;
     claims: string;
     remarries: string;
-    look: (x: { s: Situation; locks: boolean; marriedJoint: PlanThing[]; movedIn: PlanThing[] }) => Check[];
+    look: (x: { s: Situation; locks: boolean; homeIn: boolean; marriedJoint: PlanThing[]; movedIn: PlanThing[] }) => Check[];
   };
+  /** What the state calls the paper that names someone to speak for your health. */
+  health: string;
+  /** Who has to be there when a plan is signed. */
+  signedWith: string;
   /** A notary's certificate for these people on this paper. */
   notarized: (names: string, paper: string) => Block[];
   /** The papers the state has its own forms for. `guardian` only where parents can sign one. */
@@ -239,5 +289,10 @@ export interface StateLaw {
   look: (c: Case, x: { trust: TrustPapers | null; wills: boolean }) => Check[];
 }
 
+/** How each state's laws are cited. */
+const CITED: Record<string, string> = { FL: "Fla. Stat.", NC: "N.C.G.S." };
+/** Leaves out the laws of states that have no say here: not where they live, nor where the thing stands. */
+export const ofThese = (cites: string[], ...states: string[]) => cites.filter((x) => { const from = Object.keys(CITED).find((code) => x.startsWith(CITED[code])); return from === undefined || states.includes(from); });
+
 /** A state's laws on some points, for a clause: `...L("trust.create")`. */
-export const on = (law: StateLaw) => (...points: Point[]) => points.flatMap((p) => law.cite[p]);
+export const on = (law: StateLaw) => (...points: Point[]) => [...new Set(points.flatMap((p) => law.cite[p]))];

@@ -110,6 +110,20 @@ export const HOUSEHOLDS = [
       },
     ),
   },
+  {
+    // The same in North Carolina, whose forms, signing and names for things are its own.
+    id: "carolina",
+    plan: (() => { const p = withAccounts(accounts); return { ...p, assets: p.assets.map((a) => (a.state === "FL" ? { ...a, name: "Raleigh home", state: "NC" } : a)), tax: { ...p.tax, homes: [{ state: "NC", from: null }] } }; })(),
+    estate: estate(
+      { relatives: [...kids, relative("o", "Morgan", "other", 51), relative("v", "Dana", "other", 46)] },
+      {
+        aim: "last", design: "long", blended: false, agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"],
+        roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" },
+        start: { "job:d": { what: "", phone: "(407) 555-0102" }, "job:o": { what: "", phone: "(919) 555-0101" } },
+        facts: { ...READY, county: "Wake", fixer: "v", of: { ...READY.of, ...Object.fromEntries(["person-1", "person-2"].map((id) => [id, { ...READY.of[id], address: "1200 Example Ridge Road, Raleigh, NC 27601" }])), v: { fullName: "Dana Quill Example", address: "27 Placeholder Avenue, Raleigh, NC 27602" } } },
+      },
+    ),
+  },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
     id: "one-person-will",

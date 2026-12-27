@@ -57,5 +57,5 @@ export function writePapers(law: StateLaw, household: Household, estate: Estate,
     else stops.push({ papers: "Who raises your children", why: "Both parents have to sign it, and we can't tell from here who they are.", instead: LAWYER });
   }
   checks.push(...law.look(c, { trust, wills }));
-  return { state: law.code, checked: law.checked, drafts, stops, asks, checks };
+  return { state: law.code, statutes: law.statutes, health: law.health, checked: law.checked, drafts, stops, asks, checks };
 }

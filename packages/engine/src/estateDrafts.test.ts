@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { emptyEstate, type Estate, type Relative } from "./estate.ts";
-import { draftsFor, emptyDraftFacts, stateIn, type Block, type DraftFacts, type Draft } from "./estateDrafts.ts";
+import { emptyDraftFacts, stateIn, type Block, type DraftFacts, type Draft } from "./estateDrafts.ts";
 import { emptyEstatePlan, type EstatePlan } from "./estatePlan.ts";
+import { POINTS } from "./papers/law.ts";
+import { draftsFor, STATE_LAWS } from "./papers/states.ts";
 import type { Household } from "./household.ts";
 
 /** Christmas 2026, so a child born on December 30, 2008 is 17 by the calendar and 18 by the year. */
@@ -25,7 +28,7 @@ const find = (p: ReturnType<typeof packet>, id: string) => p!.drafts.find((d) =>
 const why = (p: ReturnType<typeof packet>) => p!.stops.map((s) => s.why).join(" ");
 
 describe("Florida drafts", () => {
-  it("drafts nothing for a state whose law hasn't been read", () => expect(packet({ state: "NC" })).toBeNull());
+  it("drafts nothing for a state whose law hasn't been read", () => expect(packet({ state: "GA" })).toBeNull());
 
   it("drafts a couple's wills only once the deed is known to pass the home to whoever lives longer", () => {
     expect(find(packet(), "will")).toBeDefined();
@@ -139,6 +142,9 @@ describe("Florida drafts", () => {
   });
 });
 
+/** Where papers are written, so what holds for one state is held to for all. */
+const STATES = Object.keys(STATE_LAWS);
+
 describe("the living trust", () => {
   const terms = { first: "all" };
   const grown = [kid("x", "Sky", 1998), kid("y", "Kit", 1995)];
@@ -179,7 +185,7 @@ describe("the living trust", () => {
     for (const design of ["long", "stage"] as const) expect(packet({ plan: { design, terms: { gift: "10" } }, facts: { survivorDeed: null } })!.stops.some((x) => x.papers === "Your living trust")).toBe(true);
   });
 
-  it.each(Object.entries(SHAPES))("points to articles that say what it claims: %s", (_, shape) => {
+  it.each(STATES.flatMap((state) => Object.entries(SHAPES).map(([name, shape]) => [`${name}, ${state}`, { ...shape, state }] as const)))("points to articles that say what it claims: %s", (_, shape) => {
     const p = packet({ trust: true, ...shape });
     const text = words(find(p, "trust"));
     expect(text).not.toMatch(/undefined|null|NaN|\.\.|goes divided/);
@@ -255,24 +261,27 @@ describe("the living trust", () => {
   const home = { id: "h", name: "Home", kind: "home" as const, owner: "joint", state: "FL", value: 400_000, basis: 0, loan: null };
   const keeps = { assets: [home, cabin] as Household["assets"] };
   const friend = adult("e", "Lee", "other");
-  const long = (terms: EstatePlan["terms"] = {}, more: Parameters<typeof packet>[0] = {}) => packet({ ...more, relatives: more.relatives ?? [...grown, friend], facts: { fixer: "e", ...more.facts }, plan: { design: "long", terms, ...more.plan } });
+  const long = (terms: EstatePlan["terms"] = {}, more: Parameters<typeof packet>[0] = {}) => packet({ state, ...more, relatives: more.relatives ?? [...grown, friend], facts: { fixer: "e", ...more.facts }, plan: { design: "long", terms, ...more.plan } });
   const trustOf = (p: ReturnType<typeof packet>) => words(find(p, "trust"));
+  let state = "FL";
   const LONG: Record<string, () => ReturnType<typeof packet>> = {
     "as suggested": () => long(),
     "one person": () => long({}, { one: true }),
     "nothing locked": () => long({ first: "all" }),
-    "locked, then handed over at set ages": () => packet({ trust: true }),
+    "locked, then handed over at set ages": () => packet({ state, trust: true }),
     "their own decisions": () => long({ extra: "own", invest: "adviser", replace: "protector", end: "choose", pay: "none" }),
     "for any reason": () => long({ extra: "alone", invest: "trustee", replace: "court", end: "stop", fix: "court" }),
     "with a charity": () => long({}, { relatives: [...grown, charity, friend], plan: { heirs: { first: ["x", "y", "c"], firstShares: [50, 25, 25], backup: ["d"] } } }),
     "charity only": () => long({}, { relatives: [charity, friend], plan: { heirs: { first: ["c"], backup: [] } } }),
     "a place": () => long({}, { ...keeps, plan: { matters: { a: ["keep"] } } }),
     "a place, one person, one child": () => long({ sell: "any", keepFor: "0" }, { ...keeps, one: true, assets: [{ ...home, owner: "a" }, { ...cabin, owner: "a" }], relatives: [grown[0], friend], plan: { matters: { a: ["keep"] } } }),
-    "a place, handed over at set ages, half to a charity": () => packet({ ...keeps, trust: true, relatives: [...grown, charity], plan: { matters: { a: ["keep"] }, heirs: { first: ["x", "y"], backup: ["c"] }, terms: { proceeds: "half", sell: "all" } } }),
+    "a place, handed over at set ages, half to a charity": () => packet({ state, ...keeps, trust: true, relatives: [...grown, charity], plan: { matters: { a: ["keep"] }, heirs: { first: ["x", "y"], backup: ["c"] }, terms: { proceeds: "half", sell: "all" } } }),
   };
 
-  it.each(Object.entries(LONG))("writes the trust that carries on, and every pointer in it lands: %s", (_, make) => {
+  it.each(STATES.flatMap((at) => Object.entries(LONG).map(([name, make]) => [`${name}, ${at}`, at, make] as const)))("writes the trust that carries on, and every pointer in it lands: %s", (_, at, make) => {
+    state = at;
     const p = make()!;
+    state = "FL";
     expect(p.stops).toEqual([]);
     const d = find(p, "trust")!;
     const text = words(d);
@@ -387,5 +396,78 @@ describe("the living trust", () => {
     const h = (kind: "brokerage" | "cash") => { const p = packet({ trust: true, plan: { terms }, accounts: [{ ...account, kind }] }); return words(find(p, "fill")); };
     expect(h("brokerage")).toMatch(/tenants by the entirety, TOD the trustees then serving/);
     expect(h("cash")).toMatch(/right of survivorship, payable on death to the trustees then serving/);
+  });
+});
+
+describe("every state's papers", () => {
+  const grown = [kid("x", "Sky", 1998), kid("y", "Kit", 1995)];
+  const all = (state: string) => [packet({ state }), packet({ state, trust: true }), packet({ state, one: true, relatives: grown }), packet({ state, plan: { design: "long" } })].flatMap((p) => p!.drafts);
+  /** What another state's papers would give away: its name, or how its laws are cited. */
+  const others = (state: string) => Object.values(STATE_LAWS).filter((l) => l.code !== state).flatMap((l) => [l.name, l.cite["trust.create"][0].split(" §")[0]]);
+
+  it.each(STATES)("name no other state, and cite no other state's law: %s", (state) => {
+    for (const d of all(state)) {
+      for (const o of others(state)) expect(words(d), d.name).not.toContain(o);
+      for (const x of [...d.signing.flatMap((g) => [g.says, ...g.law]), ...flat(d.blocks).flatMap((b) => ("law" in b ? (b.law ?? []) : []))]) for (const o of others(state)) expect(x, d.name).not.toContain(o);
+    }
+  });
+
+  it.each(STATES)("rest on law somebody has read and saved, and say so where there is none: %s", (state) => {
+    const law = STATE_LAWS[state];
+    const none = POINTS.filter((x) => law.cite[x].length === 0);
+    // A point left empty is a claim that the state has no such law, so each one is listed, on purpose, in docs/adding-a-state.md.
+    const listed = readFileSync(new URL("../../../docs/adding-a-state.md", import.meta.url), "utf8").split(`## ${law.name}`)[1]?.split("\n## ")[0] ?? "";
+    expect(none.filter((x) => !listed.includes(`\`${x}\``))).toEqual([]);
+    expect(law.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it.each(STATES)("say how each one is signed so it counts: %s", (state) => {
+    for (const d of all(state)) expect(d.signing.length, d.name).toBeGreaterThan(0);
+    const need = (id: string) => all(state).find((d) => d.id.startsWith(id))!.signing.map((g) => g.says).join(" ");
+    expect(need("will")).toMatch(/[Tt]wo adults watch you sign/);
+    expect(need("power")).toMatch(/notary/);
+  });
+});
+
+describe("North Carolina's papers", () => {
+  const p = (more: Parameters<typeof packet>[0] = {}) => packet({ state: "NC", ...more });
+  const saved = (section: string) => readFileSync(new URL(`../law/nc-${section}.txt`, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const plain = (text: string) => text.replace(/\(Initial\)/g, " ").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+
+  it("print the state's own forms word for word", () => {
+    for (const [id, section] of [["power", "32C-3-301"], ["health", "32A-25.1"], ["living", "90-321"]] as const) {
+      const form = plain(saved(section));
+      const lines = flat(find(p(), id)!.blocks).flatMap((b) => ((b.is === "text" || b.is === "initial" || b.is === "item") && b.law === undefined ? [plain(b.text)] : []));
+      const official = lines.filter((l) => l.length > 25 && !/Example|full legal name|address\]\]|Official seal|These are part of/.test(l));
+      expect(official.length).toBeGreaterThan(20);
+      for (const l of official) expect(form, l.slice(0, 60)).toContain(l);
+    }
+  });
+
+  it("hand a young person's money over at 21, and never promise longer", () => {
+    const will = words(find(p(), "will"));
+    expect(will).toMatch(/ends when they reach 21/);
+    expect(will).not.toMatch(/\b25\b/);
+    expect(words(find(p({ trust: true }), "trust"))).toMatch(/Transfers to Minors Act, until they are 21\./);
+  });
+
+  it("don't promise that a list of belongings has to be followed", () => expect(words(find(p(), "will"))).toMatch(/North Carolina law doesn't make them/));
+
+  it("name who raises the children in the wills, and nowhere else", () => {
+    expect(find(p(), "guardian")).toBeUndefined();
+    expect(words(find(p(), "will"))).toMatch(/I ask the court to appoint .* as guardian of the person/);
+    expect(p()!.stops).toEqual([]);
+  });
+
+  it("tell the trustee they must pay whoever is left, or it doesn't count toward their claim", () => {
+    const text = words(find(p({ trust: true }), "trust"));
+    expect(text).toMatch(/must pay whoever is left all the income/);
+    expect(text).toMatch(/must also pay them, or pay for them, out of the rest of it, what the trustee decides they need for health, maintenance and support/);
+  });
+
+  it("write a will for a home in one name, which Florida's can't", () => {
+    const home = [{ id: "h", name: "Home", kind: "home" as const, owner: "a", state: "NC", value: 400_000, basis: 0, loan: null }];
+    expect(p({ assets: home })!.stops).toEqual([]);
+    expect(packet({ assets: home })!.stops.length).toBeGreaterThan(0);
   });
 });

@@ -7,7 +7,6 @@ const HIPAA = "45 CFR §164.508(c)";
 
 /** Whoever speaks for someone's health: the other of them first, then whom they chose. */
 export const speakersOf = ({ s, chosen }: Case) => (id: string): string[] => { const partner = s.two ? s.people.find((p) => p.id !== id)!.id : null; const h = chosen("health"); return [...(partner ? [partner] : []), ...(h ? [h] : [])]; };
-export const DIVORCE = "If either of us files for divorce, annulment or legal separation,";
 
 /** Federal privacy law decides most of this one; each state adds the kinds of record that need a word of their own. */
 export function releasePaper(c: Case, law: StateLaw, trust: TrustPapers | null) {
@@ -28,7 +27,7 @@ export function releasePaper(c: Case, law: StateLaw, trust: TrustPapers | null) 
       { is: "text", text: `Notes a therapist or a drug or alcohol counselor keeps apart from my record aren't covered either way. Marking No doesn't limit what my ${law.release.agent} may see under that paper.` },
       { is: "text", text: "Why: I am asking for it myself, so the people above can help me and find out how I am." },
       { is: "text", text: "How long it lasts: until two years after I die, unless I cancel it first." },
-      ...(s.married ? [{ is: "text", text: `${DIVORCE} this permission ends for my spouse that day. It goes on for anyone else named.` } satisfies Block] : []),
+      ...(s.married ? [{ is: "text", text: `${law.parting.files} this permission ends for my spouse that day. It goes on for anyone else named.` } satisfies Block] : []),
       { is: "text", text: "I can cancel this at any time by telling my health care provider or plan in writing. That doesn't undo what was shared before they heard from me." },
       { is: "text", text: "I don't have to sign this. My treatment, payment, enrollment in a health plan and eligibility for benefits don't depend on it." },
       { is: "text", text: "Once shared, my information could be passed on by whoever receives it, and federal privacy rules may no longer protect it. A copy is as good as the original." },

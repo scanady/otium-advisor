@@ -18,7 +18,20 @@ export const FLORIDA: StateLaw = {
   statutes: "the 2026 Florida Statutes",
   checked: "2026-12-25",
   minors: MINORS,
+  parting: {
+    will: "If our marriage has ended in divorce or annulment, or a case to end it is still open when I die, this will is read as if my spouse had died before me. A case that was dismissed or closed without ending the marriage doesn't count.", // words-ok: a court dismisses a case
+    trust: "If our marriage has ended in divorce or annulment, or a case to end it is still open when one of us dies,",
+    since: "From the day such a case is filed",
+    not: "A case that was dismissed or closed without ending the marriage doesn't count.", // words-ok: a court dismisses a case
+    files: "If either of us files for divorce, annulment or legal separation,",
+  },
   will: {
+    childrenLater: "If my spouse survives me, my children, including any born or adopted later, get only what my list of belongings leaves them. I do this on purpose.",
+    belongings: "the rest of my tangible personal property",
+    executor: "my personal representative",
+    propertyGuardian: "a guardian of property",
+    guardianBond: "",
+    bond: "No personal representative has to post a bond.",
     home: ({ article, say, trust, spouse, people, two }) => {
     article("The home I live in");
     say("Florida law and the state constitution limit how a home can be left by someone with a spouse or a child under 18. If I can't leave my home, or a share in it, as this will says, it goes as the law requires, and the rest of this will still stands.", S("732.401"), S("732.4015"));
@@ -71,7 +84,12 @@ export const FLORIDA: StateLaw = {
     changedBy: "a paper that names this trust and is signed like a will: at the end, in front of two witnesses who sign too.",
     agree: (after) => `${after}, the trustee and all the qualified beneficiaries may together change this trust under section 736.0412, Florida Statutes, without a court.`,
     standsFor: "represents and binds them under section 736.0306, Florida Statutes.",
-    directing: "Sections 736.1401 to 736.1416, Florida Statutes,",
+    directing: (who) => `Sections 736.1401 to 736.1416, Florida Statutes, apply to ${who}, except where this trust says otherwise.`,
+    noRewrite: "No trustee may use section 736.04117, Florida Statutes, or any power like it, to move a trust into another one that changes who benefits, how much they get or when, except to protect someone's public benefits.",
+    openTake: "What they may take whenever they like isn't protected this way.",
+    lockedTrustee: "",
+    insurance: "Money from life insurance and retirement accounts isn't used for those debts either.",
+    proofDirected: true,
     debts: (two) => `${two ? "When either of us dies" : "When I die"}, the trustee files a notice of trust with the court, and pays what the personal representative says in writing is needed for ${two ? "that person's" : "my"} debts, taxes and costs, if ${two ? "their" : "my"} estate can't.${two ? " It comes from that person's own part." : ""} A home protected by Florida's constitution isn't used for this. The trustee may hold back what these may need before handing over a share.`,
     lockedHome: "A home of the one who died that Florida's constitution protects isn't part of the Locked Part. It goes to whoever is left outright if the law allows, and if not, as the law requires.",
     proofSection: "section 736.1017, Florida Statutes",
@@ -86,7 +104,12 @@ export const FLORIDA: StateLaw = {
       { says: `The trust's date is the day ${two ? "the second of you signs" : "you sign"}. Write it in every blank, here, in ${two ? "both wills" : "your will"} and on every form, before you sign the ${two ? "wills" : "will"}.`, law: [S("732.513(1)")] },
       { says: "Then move things in. Until you do, the trust controls almost nothing.", law: [] },
     ],
-    agreeNote: "Florida lets whoever runs a trust and everyone who shares in it agree to change or end it, whatever the paper says.",
+    agreeNote: { about: "Changing it later without a court", says: "Florida lets whoever runs a trust and everyone who shares in it agree to change or end it, whatever the paper says." },
+    laterChange: "After you, a change takes the agreement of the trustee and everyone it is for, which the trust allows, or a court.",
+    canTake: "Once they may take it, people they owe may reach it, whether or not they have. Before that it is much harder to reach, though child support and some other claims still can.",
+    takesAll: (age) => `From ${age} each person can empty their trust, so a divorce or a lawsuit can probably reach it, and it counts as theirs for estate tax.`,
+    lockedPays: "The trustee pays whoever is left all the income of the Locked Part, at least once a year, and may never hold it back. The trustee also pays them, or pays for them, what they need from the rest of it for health, maintenance and support in their usual way of life.",
+    proofMore: [],
     claims: "Whoever is left can claim enough to bring what they get up to 30% of nearly everything. The locked part is written so that 80% of it counts toward that. Signing the claim away takes an agreement of its own.",
     remarries: "If they marry again, the new husband or wife can claim 30% of nearly everything, and rights in the home, whatever this trust says, unless they signed that away. A will signed before that wedding can also give them half of what goes through court.",
     look: ({ s, locks, marriedJoint, movedIn }) => [
@@ -100,6 +123,8 @@ export const FLORIDA: StateLaw = {
     ...(!s.things.some((t) => t.sort === "home") ? [] : [{ about: "The home isn't in the trust", says: s.married ? "It passes to whoever is left, who then has an attorney deed it in. If they don't, it goes through court after them. While a child is under 18, Florida sends a home straight to the children whatever a trust says." : "It needs a deed written by an attorney, and Florida limits who you can leave it to while you have a child under 18.", law: [S("732.4015"), S("736.1109(1)")] }]),
     ],
   },
+  health: "Health care surrogate",
+  signedWith: "Sign with the attorney, two witnesses and a notary, all together.",
   notarized,
   forms: floridaForms,
   stops: {
@@ -113,6 +138,8 @@ export const FLORIDA: StateLaw = {
   look: floridaLook,
   cite: {
     "trust.create": [S("736.0401")],
+    "trust.laterChild": [S("732.302")],
+    "trust.rewrite": [S("736.04117")],
     "trust.needs": [S("736.0402")],
     "trust.receives": [S("733.808(1)")],
     "trust.ours": [S("736.0603(1)")],
@@ -228,6 +255,7 @@ export const FLORIDA: StateLaw = {
     "pour.lapse": [S("732.513(4)")],
     "proof.all": [S("736.1017")],
     "proof.says": [S("736.1017(1)")],
+    "proof.taxpayer": [],
     "proof.date": [S("736.1017(1)(a)")],
     "proof.maker": [S("736.1017(1)(b)")],
     "proof.trustee": [S("736.1017(1)(c)")],
