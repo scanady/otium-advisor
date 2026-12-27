@@ -90,7 +90,6 @@ export function Agenda({
   const [decided, setDecided] = useState(false);
   const row = (i: AgendaItem) => <Row key={i.id} item={i} current={i.id === currentId} href={hrefOf(i.id)} first={i.id === agenda.first?.id} />;
   const holds = (list: AgendaItem[]) => currentId !== null && list.some((i) => i.id === currentId);
-  const todos = agenda.decided.reduce((n, i) => n + i.todos, 0);
 
   // Every worker behind the agenda answers before it is drawn, so it never changes under the first thing you read.
   if (loading) {
@@ -154,7 +153,7 @@ export function Agenda({
         </Fold>
       )}
       {(agenda.decided.length > 0 || recorded) && (
-        <Fold title="Decided" count={agenda.decided.length + (recorded ? 1 : 0)} note={todos > 0 ? `${todos} to do` : undefined} open={decided || holds(agenda.decided)} onToggle={() => setDecided((v) => !v)}>
+        <Fold title="Decided" count={agenda.decided.length + (recorded ? 1 : 0)} open={decided || holds(agenda.decided)} onToggle={() => setDecided((v) => !v)}>
           <ul className="gd-rows">
             {recorded && (
               <li>

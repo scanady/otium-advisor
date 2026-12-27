@@ -14,6 +14,9 @@ export const decideAt = {
   exploreFrom: (id: string) => `explore/${id}`,
   /** Every question to bring, by subject. */
   questions: "questions",
+  /** What to do to carry out what was decided; given a step, it opens on it. */
+  todo: "todo",
+  step: (id: string) => `todo/${id}`,
   /** What an assistant has suggested, waiting to be approved. */
   assistant: "assistant",
 } as const;
@@ -22,7 +25,7 @@ export const decideAt = {
 export const hrefTo = (page: PageId, section?: string) => (section ? `#/${page}/${section}` : `#/${page}`);
 
 /** The places in Decide that are not items of the agenda. */
-export const DECIDE_PLACES = ["explore", "questions", "assistant"] as const;
+export const DECIDE_PLACES = ["explore", "questions", "todo", "assistant"] as const;
 
 export interface Route {
   page: PageId;

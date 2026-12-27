@@ -1,7 +1,7 @@
 import { DRAFT_KEY } from "../pages/decide/checkin/draft";
 import { project } from "@kumiren/engine";
 import { completeReview } from "../review";
-import { blankPlan, samplePlan, type Account, type AccountKind, type Goal, type GoalCategory, type Plan, type PersonIndex } from "@kumiren/engine/plan";
+import { blankPlan, samplePlan, type Account, type AccountKind, type ActionItem, type DecisionRecord, type Goal, type GoalCategory, type Plan, type PersonIndex } from "@kumiren/engine/plan";
 
 /**
  * Made-up households that put the app in states the sample never reaches, so every interface change
@@ -202,6 +202,31 @@ const longNames = (): Plan => {
   );
 };
 
+/** Three decisions in: some of what they take is late, waiting, done, or years off, and the plan counts on it already. */
+const carryingOut = (today: Date): Plan => {
+  const p = samplePlan();
+  const on = (days: number) => { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const saving = p.savings.monthlyContribution;
+  const record = (key: string, question: string, choiceLabel: string, actions: Partial<ActionItem>[], changes: string[]): DecisionRecord =>
+    ({ id: `r-${key}`, key, date: `${on(-45)}T12:00:00.000Z`, question, choice: "chosen", choiceLabel, recommended: null, reason: "", provisional: false, agreed: [true, true], note: "", metrics: null, basis: "", actions: actions.map((a, i) => ({ id: `${key}-${i}`, text: "", who: "you", due: null, done: null, ...a })), applied: { changes, revert: [] } }) as DecisionRecord;
+  const q: Plan = {
+    ...p,
+    setupDone: true,
+    savings: { ...p.savings, monthlyContribution: saving + 1_000, confirmedContribution: saving },
+    income: p.income.map((i) => (i.kind === "social-security" && i.person === 0 ? { ...i, claimAge: 70 } : i)),
+    policies: [...p.policies, { id: "p-new", name: "", insured: 1, kind: "term", benefit: 400_000, premium: 0, ends: { type: "age", person: 1, age: 60 } }],
+    decisions: [
+      record("freedom-date", "When does freedom start?", "Save $1,000 more a month", [{ text: `Raise saving to $${(saving + 1_000).toLocaleString("en-US")} a month: payroll contributions and automatic transfers, then check the next statement`, due: on(-15) }], ["Saving goes up by $1,000 a month"]),
+      record("life-cover:1", "Protect Alex if Jordan dies while working?", "$400,000 of term life insurance to 60", [{ text: "Get quotes for $400,000 of level term life on Jordan to 60, from an independent broker", who: "insurance", due: on(15), asked: on(-6) }, { text: "Enter the premium on Money → Protection once you've chosen a policy", due: on(45) }], ["Adds $400,000 of term life insurance on Jordan"]),
+      record("fees", "What are you paying for advice and funds?", "Cut to about 0.25%", [{ text: "Add up what you pay a year, in dollars, for funds and advice", due: on(-15), done: on(-20) }, { text: "Interview a flat-fee or hourly fiduciary planner, and compare low-cost index funds with what you hold", who: "planner", due: on(45) }], ["Fees go down to 0.25%"]),
+      record("social-security", "When should each of you claim Social Security?", "Alex at 70, Jordan at 67", [{ text: "Claim Social Security for Alex at 70, applying about three months before at ssa.gov" }, { text: "Claim Social Security for Jordan at 67, applying about three months before at ssa.gov" }], ["Alex claims at 70"]),
+      record("drawdown", "In what order will you draw on your accounts, and will you convert to Roth?", "Same, and convert to Roth up to the 22% bracket", [{ text: "Each December from freedom, convert pre-tax savings to Roth up to the top of the 22% bracket; ask a tax advisor to size it each year", who: "tax" }], ["Converts to Roth"]),
+    ],
+  };
+  const then = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 50, 12);
+  return completeReview(q, project(q, { today: then, runs: 200, skipEarliest: true }), { kind: "setup", changes: [], notes: "" }, then);
+};
+
 export const HOUSEHOLDS: readonly Household[] = [
   { id: "sample", description: "The sample household as it ships: two people still working, setup not done.", plan: sample },
   { id: "blank", description: "Nothing entered yet: a fresh start.", plan: blankPlan },
@@ -211,6 +236,7 @@ export const HOUSEHOLDS: readonly Household[] = [
   { id: "wellfunded", description: "Comfortably over-funded.", plan: wellfunded },
   { id: "checkin-due", description: "Setup done nine months ago on a six-month cadence: a check-in is due.", plan: checkinDue },
   { id: "checkin-half", description: "Check-in due, with a half-finished check-in saved in the browser.", plan: checkinDue, storage: checkinHalf },
+  { id: "carrying-out", description: "Five decisions made, and what they take part done: late, waiting, done, and years off.", plan: carryingOut },
   { id: "long-names", description: "Very long names, 20+ goals and 14 accounts, to stress layout.", plan: longNames },
   { id: "legacy-core", description: "Funded on its plan, with a set amount to leave that is cut first: a worse market cuts into what they leave.", plan: legacyCore },
 ];

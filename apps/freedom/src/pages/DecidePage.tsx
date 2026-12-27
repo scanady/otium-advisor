@@ -1,14 +1,16 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { decideAt } from "../routes";
 import { AssistantPage } from "./decide/AssistantPage";
 import { Explore } from "./decide/Explore";
 import { QuestionsPage } from "./decide/QuestionsPage";
+import { standingActions } from "../decisions";
+import { StepsPage } from "./decide/StepsPage";
 import { Session } from "./decide/Session";
 import type { ExploreProps } from "./types";
 
 /** A place outside the session, with the way back to where you were. */
-function Place({ title, lead, back, children }: { title: string; lead: string; back: { href: string; label: string }; children: ReactNode }) {
+function Place({ title, lead, back, print, children }: { title: string; lead: string; back: { href: string; label: string }; /** A page meant for paper. */ print?: boolean; children: ReactNode }) {
   return (
     <div className="stack dc-hub">
       <header className="page-head no-print">
@@ -17,6 +19,11 @@ function Place({ title, lead, back, children }: { title: string; lead: string; b
         </a>
         <h1>{title}</h1>
         <p>{lead}</p>
+        {print && (
+          <button type="button" className="btn btn--line btn--sm dc-hub__print" onClick={() => window.print()}>
+            <Printer size={14} aria-hidden /> Print
+          </button>
+        )}
       </header>
       {children}
     </div>
@@ -59,6 +66,13 @@ export function DecidePage(props: ExploreProps) {
     return (
       <Place title="Questions to ask" lead="Everything to bring to whoever can help, by subject. Tick them off as you get answers and note what they said." back={{ href: "#/decide", label: "Back to the session" }}>
         <QuestionsPage agenda={props.agenda} household={props.plan.people} />
+      </Place>
+    );
+  }
+  if (place === decideAt.todo) {
+    return (
+      <Place title="What to do" print={standingActions(props.plan).length > 0} lead="Deciding changes the plan. These steps make it real." back={{ href: "#/decide", label: "Back to the session" }}>
+        <StepsPage {...props} open={from ?? null} />
       </Place>
     );
   }

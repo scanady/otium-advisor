@@ -1167,32 +1167,6 @@ a.es-box:hover {
   font-weight: 600;
 }
 
-.es-home__cases {
-  display: grid;
-  margin: 0;
-}
-
-.es-home__cases > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-  gap: 2px 20px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.es-home__cases dt {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.es-home__cases dd {
-  margin: 0;
-}
-
-.es-home__cases + p {
-  margin-top: 14px;
-}
-
 /* Beside the sky the card is too narrow for a button next to the words. */
 @media (min-width: 1181px) {
   .es-home__next .next {
@@ -2304,48 +2278,89 @@ a.es-box:hover {
   }
 }
 
-/* ---- one step to carry the plan out */
-
-.es-step {
-  display: grid;
-  gap: 12px;
-}
-
-/* The offer to set days keeps off the line above it. */
 p + .es-offer {
   margin-top: 8px;
 }
 
-.es-step__why,
-.es-step__proof {
-  max-width: 72ch;
-}
-
-.es-step__how {
+/* What can't wait for its turn, named above the stages. */
+.es-watch {
   display: grid;
-  gap: 6px;
-  max-width: 72ch;
-  margin: 0;
-  padding-left: 22px;
+  gap: 8px;
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
 }
 
-.es-step .field,
-.es-step select {
-  min-width: 0;
-  max-width: 100%;
+.es-watch li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: baseline;
 }
 
-.es-step__when span {
-  font-weight: 500;
+.es-watch .tag {
+  justify-self: start;
 }
 
-.es-step--print {
-  display: none;
+/* ---- how far along each stage of the plan is */
+
+.es-stages {
+  display: grid;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
 }
 
-@media print {
-  .es-step--print {
-    display: grid;
-    padding-bottom: 10px;
+.es-stages > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.es-stages a {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 12rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.es-stages a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.es-stages b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.es-stages__bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--wash-2);
+}
+
+.es-stages__bar i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+
+.es-stages__count {
+  display: grid;
+  gap: 1px;
+}
+
+.es-stages__count small {
+  color: var(--grey);
+  font-size: var(--text-note);
+}
+
+@media (max-width: 760px) {
+  .es-stages a {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 0;
   }
 }

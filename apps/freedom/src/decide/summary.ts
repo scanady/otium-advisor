@@ -1,8 +1,8 @@
-import { isUndoable, standingActions } from "../decisions";
+import { isUndoable, stepsOf, type Step } from "../decisions";
 import type { Recorded } from "../decisions";
 import type { Advisor } from "@kumiren/engine";
 import { isoDay } from "../figures";
-import type { ActionItem, DecisionRecord, Plan } from "@kumiren/engine/plan";
+import type { DecisionRecord, Plan } from "@kumiren/engine/plan";
 import { reviewState } from "../review";
 import { resolveItem, type Agenda, type AgendaItem, type Parked } from "./agenda";
 
@@ -46,7 +46,7 @@ export interface Summary {
   /** Reminders dealt with today. */
   handled: AgendaItem[];
   /** To-dos from the decisions that stand: open ones soonest first, then any ticked off today. */
-  todos: { action: ActionItem; record: DecisionRecord }[];
+  todos: Step[];
   /** What is with a professional. */
   waiting: Waiting[];
   lookAgain: LookAgain[];
@@ -85,7 +85,7 @@ export function buildSummary(plan: Plan, agenda: Agenda, parked: Parked, today: 
 
   const checkin: CheckinToday | null = checkedIn ? { changes: done.changes, notes: done.notes, next: review.state === "setup" ? null : review.due } : null;
 
-  return { checkin, decided, handled, todos: standingActions(plan).filter((t) => !t.action.done || t.action.done === day), waiting, lookAgain };
+  return { checkin, decided, handled, todos: stepsOf(plan, today).filter((t) => t.state !== "done" || t.action.done === day), waiting, lookAgain };
 }
 
 /** Whether there is nothing at all to say about the session. */

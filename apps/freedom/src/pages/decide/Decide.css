@@ -259,55 +259,6 @@
   accent-color:var(--primary);
 }
 
-.dc-todos {
-  gap:6px;
-  margin:0;
-  padding:0;
-  list-style:none;
-  display:grid;
-}
-
-.dc-todos li {
-  background:var(--surface);
-  border-radius:var(--radius-md);
-  grid-template-columns:auto auto minmax(0,1fr);
-  align-items:center;
-  gap:10px;
-  padding:10px 14px;
-  display:grid;
-}
-
-.dc-todos input {
-  width:17px;
-  height:17px;
-  accent-color:var(--green);
-}
-
-.dc-todos__text {
-  gap:2px;
-  display:grid;
-}
-
-.dc-todos__text b {
-  color:var(--ink);
-  font-size:var(--text-base);
-  font-weight:600;
-}
-
-.dc-todos__text small {
-  color:var(--grey);
-  font-size:var(--text-note);
-}
-
-.dc-todos li.is-done b {
-  color:var(--grey);
-  text-decoration:line-through;
-}
-
-.dc-todos li.is-late small {
-  color:var(--amber);
-}
-
 .dc-taxyears {
   background:var(--wash);
   border-radius:var(--radius-md);
@@ -2142,10 +2093,6 @@
   }
 }
 
-.gd-sum .dc-todos li {
-  background: var(--wash);
-}
-
 /* Figures still being worked out: the options' shapes, in the columns they will fill, so nothing moves when they land. */
 .gd-suggest--wait {
   min-height: calc(var(--text-base) * 8);
@@ -2264,3 +2211,13 @@
   list-style: none;
 }
 
+/* Print sits at the top right of a page meant for paper. */
+.dc-hub {
+  position: relative;
+}
+
+.dc-hub__print {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
