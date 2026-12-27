@@ -88,6 +88,12 @@ export function heirsTaxWords(h: HeirsTax): string {
   return `${who} with about ${money(h.income)} of their own taxable income${h.heirs === 1 ? "" : " each"}, emptying it over ten years: about ${percent(h.worked)} goes to tax.`;
 }
 
+/**
+ * What the other heirs save in tax when a charity's share (`charity`, 0 to 1, of everything left) is paid from pre-tax accounts
+ * first instead of a share of each account: a charity owes no income tax on them. `left` is what heirs receive in all.
+ */
+export const charityFirst = (h: HeirsTax, charity: number, left: number): number => h.rate * Math.max(0, Math.min(h.inherited, charity * left) - charity * h.inherited);
+
 /** A heirs' tax bill below this is not worth reorganising savings around. */
 export const HEIRS_TAX_MATTERS = 25_000;
 /** The federal brackets the plan can convert to Roth in, highest first (the withdrawal-order options). */

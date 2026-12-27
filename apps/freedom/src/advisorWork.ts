@@ -1,5 +1,6 @@
-import type { Reach } from "./decisions/types";
-import { materialFigures, priceDecisions, pricedKeys, snapshotFrom, withReach, type PricedOptions } from "./decisions/view";
+import { searchFree, type Free } from "./decisions/search";
+import type { Searched } from "./decisions/types";
+import { materialFigures, priceDecisions, pricedKeys, snapshotFrom, withSearch, type PricedOptions } from "./decisions/view";
 import type { Plan } from "@kumiren/engine/plan";
 
 /** One piece of the advisor's work. See `advisorPool.ts`, which shares the pieces out between several workers and puts the answer together. */
@@ -7,8 +8,9 @@ export type AdvisorWork =
   | { kind: "keys" }
   | { kind: "price"; keys: string[] }
   | { kind: "material" }
-  | { kind: "reach"; priced: PricedOptions }
-  | { kind: "finish"; priced: PricedOptions; reach: Reach | null; material: [string, number][] };
+  | { kind: "free" }
+  | { kind: "search"; priced: PricedOptions; free: Free }
+  | { kind: "finish"; priced: PricedOptions; searched: Searched; material: [string, number][] };
 
 export type AdvisorRequest = { id: number; plan: Plan; today: number } & AdvisorWork;
 
@@ -22,9 +24,11 @@ export function doAdvisorWork(req: AdvisorRequest): unknown {
       return priceDecisions(req.plan, today, null, new Set(req.keys));
     case "material":
       return materialFigures(req.plan, today);
-    case "reach":
-      return withReach(req.plan, today, req.priced);
+    case "free":
+      return searchFree(req.plan, today);
+    case "search":
+      return withSearch(req.plan, today, req.priced, req.free);
     case "finish":
-      return snapshotFrom(req.plan, today, req.priced, req.reach, req.material);
+      return snapshotFrom(req.plan, today, req.priced, req.searched, req.material);
   }
 }

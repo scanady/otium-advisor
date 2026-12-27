@@ -25,10 +25,17 @@ function subjectGone(plan: Plan, key: string): boolean {
   return false;
 }
 
+/** What a step settles, when more than one decision can settle it. */
+const topicOf = (text: string) => (/^(Claim Social Security for |Note the claiming plan)/.test(text) ? "claim" : /^(Set up withdrawals in this order|Each December from freedom, convert)/.test(text) ? "draw" : null);
+
 /** Actions from the decisions that stand (the latest per key, about something still in the plan), open ones first, by due date. */
 export function standingActions(plan: Plan): { action: ActionItem; record: DecisionRecord }[] {
   const latest = new Map<string, DecisionRecord>();
   for (const r of plan.decisions) latest.set(r.key, r);
-  const out = [...latest.values()].filter((record) => !subjectGone(plan, record.key)).flatMap((record) => record.actions.map((action) => ({ action, record })));
+  const standing = [...latest.values()].filter((record) => !subjectGone(plan, record.key)).flatMap((record) => record.actions.map((action) => ({ action, record })));
+  // Two decisions can say when to claim, or how to draw: the one made last is the one to carry out.
+  const said = new Map<string, DecisionRecord>();
+  for (const { action, record } of standing) { const t = topicOf(action.text); if (t && (said.get(t)?.date ?? "") <= record.date) said.set(t, record); }
+  const out = standing.filter(({ action, record }) => { const t = topicOf(action.text); return t === null || said.get(t) === record; });
   return out.sort((a, b) => Number(!!a.action.done) - Number(!!b.action.done) || (a.action.due ?? "9999").localeCompare(b.action.due ?? "9999"));
 }

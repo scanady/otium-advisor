@@ -84,7 +84,7 @@ export function headline(kinds: { priority: Priority; funded: number; of: number
   return base.endsWith("yet.") ? base : base.replace(/\.$/, `, but ${most}.`);
 }
 
-export function GoalsPage({ plan, result, update, go, section, today, agenda, openWhatIf }: PageProps) {
+export function GoalsPage({ plan, result, update, go, section, today, agenda, todos, openWhatIf }: PageProps) {
   // What the answers rest on is worked out in the background from the moment the page opens.
   useDrivers(plan, today);
   const tab: GoalsTab = GOALS_TABS.find((t) => t.id === section)?.id ?? "goals";
@@ -421,7 +421,7 @@ export function GoalsPage({ plan, result, update, go, section, today, agenda, op
       )}
 
       {tab === "built-in" && <BuiltInCosts plan={plan} result={result} update={update} costOf={costOf} blank={blank} />}
-      {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} />}
+      {tab === "legacy" && <LegacyGoal plan={plan} result={result} update={update} named={todos.heirs} estateUrl={todos.estateUrl} />}
     </div>
   );
 }

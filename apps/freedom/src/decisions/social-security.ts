@@ -33,6 +33,9 @@ function decide(ctx: DecisionContext): Decision[] {
         combos.push({ ...claims, [x.id]: ax, [y.id]: ay });
       }
     }
+    // The best of every whole age either could claim at, once a worker has looked.
+    const found = ctx.free ? { ...claims, ...ctx.free.claims } : null;
+    if (found) combos.push(found);
     combos.push(claims);
     const idOf = (c: Record<string, number>) => ss.map((s) => c[s.id]).join("-");
     const seen = new Set<string>();
@@ -52,6 +55,7 @@ function decide(ctx: DecisionContext): Decision[] {
           (ss.some((s) => monthAtAge(plan.people[s.person], c[s.id]) < t.freedom) ? ". Claimed before freedom, so the plan counts it from freedom: while you work, the earnings test holds most of it back." : ""),
         apply: (p) => ({ ...p, income: p.income.map((i) => (i.kind === "social-security" && c[i.id] !== undefined ? { ...i, claimAge: c[i.id] } : i)) }),
         current: id === currentId,
+        ...(found && id === idOf(found) && { basis: "The best we found, trying ages around the usual ones across the market runs." }),
         // A step each: they fall due years apart.
         actions: id === currentId ? [] : ss.filter((s) => !settled(s)).map((s) => ({ text: `Claim Social Security for ${nameOf(plan.people[s.person], s.person)} at ${ageLabel(c[s.id])}, applying about three months before at ssa.gov`, who: "you" as const, dueDays: null })),
       });

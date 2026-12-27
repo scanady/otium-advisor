@@ -55,6 +55,14 @@ export function estateSide(household: Household, freedom: Raw | null, estate: Es
   return { signed: isSigned(situationOf(household, estate, today.getFullYear(), freedom, today), estate, design) };
 }
 
+/** Who the estate plan leaves things to in the end: how many people share it, and the part that goes to charity. Null until someone is named. */
+export function heirsNamed(household: Household, freedom: Raw | null, estate: Estate | null, today: Date): { people: number; charity: number } | null {
+  if (!estate) return null;
+  const { heirs } = situationOf(household, estate, today.getFullYear(), freedom, today);
+  if (heirs.length === 0) return null;
+  return { people: heirs.filter((h) => !h.charity).length, charity: heirs.filter((h) => h.charity).reduce((n, h) => n + h.share, 0) };
+}
+
 const COVERED = new Set(["attorney", "beneficiaries"]);
 
 export function todosOf({ household, freedom, plan, estate, today }: { household: Household; freedom: Raw | null; plan: Plan | null; estate: Estate | null; today: Date }): Todos {

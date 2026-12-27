@@ -8,7 +8,17 @@ import { type Residence, type Plan } from "@kumiren/engine/plan";
 import { r2 } from "./helpers";
 import { needsLastWords } from "./answer";
 import { band, firstMeeting } from "./objective";
+import type { TaxChoice } from "./search";
 import type { Decision, DecisionContext, Option, StageModule } from "./types";
+
+/** A way to draw and convert, as part of a sentence. */
+export const taxChoiceWords = (t: TaxChoice) => `${t.order === "conventional" ? "draw brokerage and cash first, Roth last" : "draw a little from every account each year"}${t.convertTo === null ? "" : `, and convert to Roth up to the ${percent(t.convertTo)} bracket`}`;
+
+/** What it takes to carry one out. */
+export const taxActions = (t: TaxChoice) => [
+  ...(t.convertTo === null || t.order === "proportional" ? [{ text: "Set up withdrawals in this order with each account's custodian when freedom starts", who: "you" as Advisor, dueDays: null }] : []),
+  ...(t.convertTo === null ? [] : [{ text: `Each December from freedom, convert pre-tax savings to Roth up to the top of the ${percent(t.convertTo)} bracket; ask a tax advisor to size it each year`, who: "tax" as Advisor, dueDays: null }]),
+];
 
 function decide(ctx: DecisionContext): Decision[] {
   const { plan, today, result: r, timeline: t } = ctx;
@@ -22,13 +32,17 @@ function decide(ctx: DecisionContext): Decision[] {
     // Between freedom and required withdrawals, taxable income may be unusually low.
     const rmdAges = plan.people.map((p) => monthAtAge(p, rmdAge(p.birthYear)));
     const windowYears = Math.max(0, (Math.min(...rmdAges) - t.freedom) / 12);
-    const strategies: { id: string; label: string; detail: string; tax: Plan["tax"] }[] = [
-      { id: "conventional", label: "Brokerage and cash first, then pre-tax, Roth last", detail: "The usual order: lets tax-deferred money grow longest.", tax: { ...plan.tax, order: "conventional", convertTo: null } },
-      { id: "convert-12", label: "Same, and convert to Roth up to the 12% bracket", detail: "", tax: { ...plan.tax, order: "conventional", convertTo: 0.12 } },
-      { id: "convert-22", label: "Same, and convert to Roth up to the 22% bracket", detail: "", tax: { ...plan.tax, order: "conventional", convertTo: 0.22 } },
-      { id: "convert-24", label: "Same, and convert to Roth up to the 24% bracket", detail: "", tax: { ...plan.tax, order: "conventional", convertTo: 0.24 } },
-      { id: "proportional", label: "A little from every account each year", detail: "Keeps taxable income steady from year to year.", tax: { ...plan.tax, order: "proportional", convertTo: null } },
-    ];
+    const same = (a: TaxChoice, b: TaxChoice) => a.order === b.order && a.convertTo === b.convertTo;
+    const now: TaxChoice = { order: plan.tax.order, convertTo: plan.tax.convertTo };
+    const offered: TaxChoice[] = [{ order: "conventional", convertTo: null }, ...[0.12, 0.22, 0.24].map((convertTo): TaxChoice => ({ order: "conventional", convertTo })), { order: "proportional", convertTo: null }];
+    // What the search found, and what the plan does now, when the usual ones don't include them.
+    for (const t of [ctx.free?.tax, now]) if (t && !offered.some((o) => same(o, t))) offered.push(t);
+    const strategies = offered.map((t) => {
+      const upTo = t.convertTo === null ? "" : `convert to Roth up to the ${percent(t.convertTo)} bracket`;
+      return t.order === "conventional"
+        ? { ...t, id: t.convertTo === null ? "conventional" : `convert-${Math.round(t.convertTo * 100)}`, label: t.convertTo === null ? "Brokerage and cash first, then pre-tax, Roth last" : `Brokerage and cash first, and ${upTo}`, detail: "The usual order: lets tax-deferred money grow longest." }
+        : { ...t, id: t.convertTo === null ? "proportional" : `even-${Math.round(t.convertTo * 100)}`, label: `A little from every account each year${upTo && `, and ${upTo}`}`, detail: "Keeps taxable income steady from year to year." };
+    });
     const rmdStart = plan.people.map((p, i) => `${nameOf(p, i)} at ${rmdAge(p.birthYear)}`).join(", ");
     // What heirs would pay on the pre-tax money left to them, and whether converting it in a lower bracket would cost less.
     const heirs = heirsStanding(r.heirsTax);
@@ -60,28 +74,27 @@ function decide(ctx: DecisionContext): Decision[] {
       provisional: plan.tax.taxableNow === null ? "Without this year's taxable income, the plan guesses how full your brackets are before freedom." : null,
       priced: true,
       options: strategies.map((s) => {
-        const converted = s.tax.convertTo === null ? 0 : taxPlan({ ...plan, tax: s.tax }, today).converted;
+        const converted = s.convertTo === null ? 0 : taxPlan({ ...plan, tax: { ...plan.tax, order: s.order, convertTo: s.convertTo } }, today).converted;
         return {
           id: s.id,
           label: s.label,
-          detail: s.tax.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.tax.convertTo)} bracket with conversions: about ${estimate(converted)} in all, none while either of you relies on marketplace health cover. The tax is paid as you go.`,
-          apply: (p: Plan) => ({ ...p, tax: { ...p.tax, order: s.tax.order, convertTo: s.tax.convertTo } }),
-          current: plan.tax.order === s.tax.order && plan.tax.convertTo === s.tax.convertTo,
-          actions:
-            s.tax.convertTo === null
-              ? [{ text: `Set up withdrawals in this order with each account's custodian when freedom starts`, who: "you" as Advisor, dueDays: null }]
-              : [{ text: `Each December from freedom, convert pre-tax savings to Roth up to the top of the ${percent(s.tax.convertTo)} bracket; ask a tax advisor to size it each year`, who: "tax" as Advisor, dueDays: null }],
+          detail: s.convertTo === null ? s.detail : `Fills each year's income to the top of the ${percent(s.convertTo)} bracket with conversions: about ${estimate(converted)} in all, none while either of you relies on marketplace health cover. The tax is paid as you go.`,
+          apply: (p: Plan) => ({ ...p, tax: { ...p.tax, order: s.order, convertTo: s.convertTo } }),
+          current: same(s, now),
+          ...(ctx.free && same(s, ctx.free.tax) && { basis: "The best of the 12 ways tried, by what is left after every tax." }),
+          actions: taxActions(s),
         };
       }),
       advise: (ev) => {
-        // Strategies move tax between years, which the market histories can't see (the tax is worked
-        // out once, on the steady path). So: keep only options as funded and as likely to hold as the best, to
-        // the point, then choose on what's left after every tax, including the heirs' at their rate.
+        // Strategies move tax between years, which the market histories can't fully see (the tax is worked
+        // out once, on the steady path). So: keep only options as funded as the best and about as likely to hold as
+        // now, then choose on what's left after every tax, including the heirs' at their rate.
         const priced = ev.filter((e) => e.metrics);
         if (!priced.length) return { recommended: null, reason: "Working out the figures…", flip: null };
-        const bestNeeds = Math.max(...priced.map((e) => band(e.metrics!.needsHold)));
+        // Judged against the plan as it is, not the best chance here: the runs flatter converting (see search.ts).
+        const held = band((priced.find((e) => e.option.current) ?? priced[0]).metrics!.needsHold);
         const bestFunded = Math.max(...priced.map((e) => band(e.metrics!.coreOnPlan)));
-        const close = priced.filter((e) => band(e.metrics!.needsHold) >= bestNeeds - 1 && band(e.metrics!.coreOnPlan) >= bestFunded - 1);
+        const close = priced.filter((e) => band(e.metrics!.needsHold) >= held - 1 && band(e.metrics!.coreOnPlan) >= bestFunded - 1);
         const ranked = [...close].sort((a, b) => b.metrics!.legacy - a.metrics!.legacy);
         const best = ranked[0];
         if (!best) return { recommended: null, reason: "Working out the figures…", flip: null };
@@ -90,10 +103,10 @@ function decide(ctx: DecisionContext): Decision[] {
         const reason = next
           ? Math.abs(best.metrics!.legacy - next.metrics!.legacy) < 0.005
             ? `The bars and what heirs receive after every tax come out the same as with "${next.option.label}"; either is sound, and this one comes first in the usual order.`
-            : `The bars come out within a point either way, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
+            : `Your bars hold about as well as now, and this leaves heirs ${estimate(best.metrics!.legacy - next.metrics!.legacy)} more after every tax than "${next.option.label}", with heirs paying ${heirs} on inherited pre-tax money.`
           : `It's the only option that keeps the bars as high as the best; heirs pay ${heirs} on inherited pre-tax money.`;
         const flip = `If your heirs would pay a rate far from ${heirs} (how many there are and what they earn are on Goals, under what you want left at the end), the order can change: conversions pay off when heirs' rate is above the bracket you convert in. No conversions are made while either of you relies on marketplace health cover before 65.`;
-        return { recommended: best.option.id, reason, flip };
+        return { recommended: best.option.id, reason, flip, onHeirs: true };
       },
       // Worth settling before freedom when heirs would pay clearly more than a conversion costs: the years to convert in start then.
       urgency: heirs.worth ? "soon" : windowYears >= 2 ? "later" : undefined,

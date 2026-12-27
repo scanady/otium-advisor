@@ -1,4 +1,5 @@
 import type { Advisor, Month, Result } from "@kumiren/engine";
+import type { Free } from "./search";
 import type { Check, FigureKind } from "../figures";
 import type { DecisionMetrics, DecisionRecord, Objective, Person, Plan } from "@kumiren/engine/plan";
 
@@ -25,6 +26,8 @@ export interface Option {
   /** The option as something to do, where its label alone doesn't say what it is about ("claim Social Security with…"). */
   asks?: string;
   detail: string;
+  /** What it changes besides the date and the saving, said in its row: "Alex claims Social Security at 70". */
+  takes?: string;
   /** Where its figures come from, in one sentence, when the row says the rest ("The least saving that meets both bars."). */
   basis?: string;
   /** The plan with this option taken; omitted when it changes no figure (only actions follow). */
@@ -58,6 +61,8 @@ export interface Advice {
   reason: string;
   /** What would change the answer. */
   flip: string | null;
+  /** Chosen on what heirs receive rather than on the whole objective: the confidence says so in those terms. */
+  onHeirs?: boolean;
   /** Set when no option the household set meets both bars: what it would take, and the best of what falls short. */
   shortfall?: Shortfall;
 }
@@ -89,6 +94,15 @@ export interface Reach {
   trim: number | null;
 }
 
+/** What the long searches found, in a worker: null fields until then, or where there is nothing to say. */
+export interface Searched {
+  reach: Reach | null;
+  /** The best claiming ages and the best way to draw and convert, each on the plan as it stands. */
+  free: Free | null;
+  /** The earliest freedom that meets both bars with the free choices at their best, when that is clearly sooner than without them. */
+  sooner: (Free & { shift: number }) | null;
+}
+
 /**
  * What every stage module reads: the plan, today, and the projection worked out once for all of
  * them (without market histories: the options are priced separately, in a worker).
@@ -110,6 +124,8 @@ export interface DecisionContext {
   latest: (key: string) => DecisionRecord | null;
   /** What it would take to meet both bars, once a worker has found it for this plan; null until then, and when the plan already meets them. */
   reach: Reach | null;
+  free: Free | null;
+  sooner: Searched["sooner"];
 }
 
 export interface Decision {

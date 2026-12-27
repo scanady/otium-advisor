@@ -1,6 +1,7 @@
 import { advisorSnapshot, advisorView, decisionsFor, priceDecisions } from "../decisions";
 import { coreFunded, cutsText, meetsBars } from "../decisions/answer";
-import { withReach } from "../decisions/view";
+import { searchFree } from "../decisions/search";
+import { withSearch } from "../decisions/view";
 import { URGENCY_LABEL } from "../decide/agenda";
 import { chancePercent, estimate, fundedPercent, monthLabelLong } from "@kumiren/engine/format";
 import { advisorTitle } from "../guidance";
@@ -61,8 +62,8 @@ export interface DecisionDetail {
 /** One decision with each option priced; null when there is no such decision. Heavy. */
 export function decisionDetail(plan: Plan, today: Date, key: string): DecisionDetail | null {
   if (!decisionsFor(plan, today).some((d) => d.key === key)) return null;
-  const { priced, reach } = withReach(plan, today, priceDecisions(plan, today, null, key));
-  const view = advisorView(plan, priced, null, today, reach).items.find((v) => v.decision.key === key);
+  const { priced, searched } = withSearch(plan, today, priceDecisions(plan, today, null, key), searchFree(plan, today));
+  const view = advisorView(plan, priced, null, today, searched).items.find((v) => v.decision.key === key);
   if (!view) return null;
   const { decision: d, evaluated, advice, status } = view;
   return {

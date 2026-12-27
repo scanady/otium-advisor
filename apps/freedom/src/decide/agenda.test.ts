@@ -246,14 +246,14 @@ describe("a decision just recorded", () => {
     const plan = samplePlan();
     const priced = priceDecisions(plan, today);
     const material = [...materiality(plan, listFigures(plan), today)];
-    const before = stableView(plan, { plan, priced, reach: null, material }, new Map(), today);
+    const before = stableView(plan, { plan, priced, searched: { reach: null, free: null, sooner: null }, material }, new Map(), today);
     const v = before.view.items.find((i) => i.decision.key === "freedom-date")!;
     const option = v.decision.options.find((o) => o.id === v.advice.recommended)!;
     expect(option.apply).toBeDefined();
     const next = recordDecision(plan, v.decision, option, { agreed: [true, true], note: "", advice: v.advice, metrics: priced["freedom-date"][option.id] }, today);
 
     // The prices still belong to the plan before the decision: they are not read against the plan it made.
-    const meanwhile = stableView(next, { plan, priced, reach: null, material }, before.said, today);
+    const meanwhile = stableView(next, { plan, priced, searched: { reach: null, free: null, sooner: null }, material }, before.said, today);
     const during = meanwhile.view.items.find((i) => i.decision.key === "freedom-date")!;
     expect(during.status.record).not.toBeNull();
     expect(during.status.revisit).toEqual([]);
@@ -261,7 +261,7 @@ describe("a decision just recorded", () => {
     expect(a.byId.get("freedom-date")).toMatchObject({ group: "decided", state: "decided" });
 
     // And once they are worked out for the new plan, it isn't flagged either.
-    const settled = stableView(next, { plan: next, priced: priceDecisions(next, today), reach: null, material }, meanwhile.said, today);
+    const settled = stableView(next, { plan: next, priced: priceDecisions(next, today), searched: { reach: null, free: null, sooner: null }, material }, meanwhile.said, today);
     expect(settled.view.items.find((i) => i.decision.key === "freedom-date")!.status.revisit).toEqual([]);
   });
 

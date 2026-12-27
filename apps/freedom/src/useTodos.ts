@@ -1,7 +1,7 @@
 import { normalizeEstate } from "@kumiren/engine/estate";
 import { splitPlan, type Household, type Raw } from "@kumiren/engine/household";
 import type { Plan } from "@kumiren/engine/plan";
-import { estateSide, todosOf, type Todos } from "@kumiren/engine/todo";
+import { estateSide, heirsNamed, todosOf, type Todos } from "@kumiren/engine/todo";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { readEstate } from "./persist";
 
@@ -13,6 +13,8 @@ export interface TodoState extends Todos {
   estateUrl: string;
   /** What the estate plan says that a step here rests on; null when there is no estate plan. */
   estate: { signed: boolean; href: string } | null;
+  /** Who the estate plan leaves things to; null until someone is named there. */
+  heirs: { people: number; charity: number } | null;
   /** The estate plan is there and couldn't be read. */
   unread: boolean;
 }
@@ -49,6 +51,6 @@ export function useTodos(plan: Plan | null, today: Date): TodoState | null {
     const estate = plan.synthetic || read.estate === null ? null : normalizeEstate(read.estate, household);
     const estateUrl = `${location.protocol}//${location.hostname}:${read.port}`;
     const side = estateSide(household, freedom, estate, today);
-    return { ...todosOf({ household, freedom, plan, estate, today }), estateUrl, estate: side && { ...side, href: `${estateUrl}/#/real/todo` }, unread: read.unread };
+    return { ...todosOf({ household, freedom, plan, estate, today }), estateUrl, estate: side && { ...side, href: `${estateUrl}/#/real/todo` }, heirs: heirsNamed(household, freedom, estate, today), unread: read.unread };
   }, [plan, read, today]);
 }
