@@ -21,9 +21,11 @@ The [license](LICENSE.md) lets you use, change and share Kumiren for any noncomm
 
 Paying an attorney to review your own papers is fine. That is what they are for.
 
-## Please don't prepare papers for other people
+## Your responsibility
 
-The license doesn't cover this, so we ask: don't use Kumiren to prepare legal papers for anyone outside your household, even for free. States have rules about who may prepare legal papers. North Carolina, for one, sets conditions for websites that offer software like this, including review by an attorney licensed there ([N.C.G.S. §84-2.2](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_84/GS_84-2.2.html)). Kumiren hasn't had that review.
+Kumiren is for your own personal planning. It is meant to help you work more effectively with an attorney: to think things through, arrive with clear answers and good questions, and have drafts to talk about. It doesn't replace the attorney.
+
+How you use it, and what you do with what it makes, is up to you. You are responsible for following the laws and regulations that apply to you, and for working with an attorney to make sure your plan and your papers do too. Please don't use it to prepare legal papers for anyone outside your household.
 
 The code is public so that people can read it, check it and help improve it.
 
