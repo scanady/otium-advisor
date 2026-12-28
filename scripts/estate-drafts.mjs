@@ -1,4 +1,4 @@
-// Prints a full set of Florida drafts for a made-up couple, to read as paper: node scripts/estate-drafts.mjs [folder]
+// Prints a full set of drafts for a made-up couple, to read as paper: node scripts/estate-drafts.mjs [folder]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -10,8 +10,10 @@ import { normalizePlan } from "../packages/engine/src/plan.ts";
 import { HOUSEHOLDS } from "./estate-households.mjs";
 
 // --trust: the same couple with the simple living trust. --long: with the one that carries on, and a part locked. --nc: in North Carolina.
+// --partners: not married. --before: with a child of Alex's from before. --benefits: with a grown child on benefits.
 const long = process.argv.includes("--long");
 const withTrust = long || process.argv.includes("--trust");
+const has = (flag) => process.argv.includes(flag);
 const out = process.argv.slice(2).find((x) => !x.startsWith("--")) ?? "/tmp/estate-drafts";
 mkdirSync(out, { recursive: true });
 const year = new Date().getFullYear();
@@ -19,13 +21,14 @@ const couple = HOUSEHOLDS.find((h) => h.id === "couple");
 const { household } = splitPlan(JSON.parse(JSON.stringify(normalizePlan(couple.plan))));
 const NC = process.argv.includes("--nc");
 household.state = NC ? "NC" : "FL";
-const estate = normalizeEstate({ ...couple.estate, plan: { aim: long ? "last" : withTrust ? "start" : "finish", design: long ? "long" : withTrust ? "stage" : "will", terms: withTrust && !long ? { first: "all" } : {}, blended: false, roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, relatives: [...couple.estate.relatives, { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }, ...(long ? [{ id: "v", name: "Dana", relation: "other", birthYear: year - 46, parent: null, benefits: false }] : [])] }, household);
+const estate = normalizeEstate({ ...couple.estate, plan: { aim: long ? "last" : withTrust ? "start" : "finish", design: long ? "long" : withTrust ? "stage" : "will", terms: withTrust && !long ? { first: "all" } : {}, blended: has("--before"), roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" } }, married: !has("--partners"), relatives: [...couple.estate.relatives.map((r) => ({ ...r, ...(r.relation === "child" && { childOf: "both" }) })), ...(has("--before") || has("--benefits") ? [{ id: "e", name: "Ellis", relation: "child", birthYear: year - 30, parent: null, childOf: has("--before") ? couple.plan.people[0].id : "both", benefits: has("--benefits") }] : []), { id: "o", name: "Morgan", relation: "other", birthYear: year - 51, parent: null, benefits: false }, ...(long ? [{ id: "v", name: "Dana", relation: "other", birthYear: year - 46, parent: null, benefits: false }] : [])] }, household);
 const [alex, jordan] = household.people.map((p) => p.id);
 const at = NC ? "1200 Example Ridge Road, Raleigh, NC 27601" : "1200 Example Bay Drive, Tampa, FL 33600";
 const facts = {
   county: NC ? "Wake" : "Hillsborough",
   survivorDeed: true,
-  single: null,
+  single: has("--partners") ? true : null,
+  early: has("--before") ? 25 : null,
   company: "",
   watch: null,
   fixer: long ? "v" : null,
@@ -35,6 +38,7 @@ const facts = {
     x: { fullName: "Sky Marie Example", born: `${year - 15}-05-09` },
     y: { fullName: "Kit Rowan Example", born: `${year - 21}-02-20` },
     d: { fullName: "Robin Dale Example", address: "88 Sample Lane, Orlando, FL 32800", phone: "(407) 555-0102" },
+    e: { fullName: "Ellis Grey Example", born: `${year - 30}-04-02` },
     v: { fullName: "Dana Quill Example", address: "27 Placeholder Avenue, Tampa, FL 33602" },
     o: { fullName: "Morgan Ellis Reyes", address: "14 Placeholder Street, Tampa, FL 33601", phone: "(813) 555-0101" },
   },

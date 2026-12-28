@@ -26,8 +26,10 @@ export interface DraftFacts {
    * so ("right of survivorship", "tenants by the entirety"). Null: not looked at yet.
    */
   survivorDeed: boolean | null;
-  /** One person alone: that they aren't married to anyone, separated included. Null: not said yet. */
+  /** That nobody here is married to anyone else, separated included: one person alone, or two who aren't married. Null: not said yet. */
   single: boolean | null;
+  /** What part of each one's estate goes to their own children from before while the other is living, in percent. Null: not said yet. */
+  early: number | null;
   /** The bank or trust company, where they chose one over a person. */
   company: string;
   /** Who else sees what whoever handles their money does with it: a relative's id. */
@@ -36,11 +38,11 @@ export interface DraftFacts {
   fixer: string | null;
   of: Record<string, Partial<Particulars>>;
 }
-export const emptyDraftFacts = (): DraftFacts => ({ county: "", survivorDeed: null, single: null, company: "", watch: null, fixer: null, of: {} });
+export const emptyDraftFacts = (): DraftFacts => ({ county: "", survivorDeed: null, single: null, early: null, company: "", watch: null, fixer: null, of: {} });
 
 /** Something the papers need from them. `about` is who, for a fact about someone; `role` for a job nobody has been given. */
 export interface Ask {
-  fact: keyof Particulars | "county" | "deed" | "single" | "blended" | "company" | "watch" | "fixer" | "job";
+  fact: keyof Particulars | "county" | "deed" | "single" | "blended" | "early" | "company" | "watch" | "fixer" | "job";
   about?: string;
   role?: Role;
   label: string;

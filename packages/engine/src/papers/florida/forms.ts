@@ -36,9 +36,10 @@ export function floridaForms(c: Case, trust: TrustPapers | null) {
       { is: "heading", text: "Who acts for me" },
     );
     say(`I, ${full(id)}, of ${address(id)}, appoint ${lead}${agents.length ? `, of ${address(agents[0])},` : ""} as my agent.`, S("709.2105(1)"));
-    if (successor) say(`If ${lead} dies, resigns, becomes incapacitated, isn't qualified, declines to serve, is removed by a court, or loses authority for any other reason${spouse ? ", including under paragraph 4" : ""}, I appoint ${successor}, of ${agents[1] ? address(agents[1]) : blank("Their address")}, as successor agent, with the same authority. Anyone may rely on the sworn statement of ${successor} that this has happened, unless they have notice it isn't true.`, S("709.2111(2)"), S("709.2109(1)(g)"), S("709.2119(2)"));
+    if (successor) say(`If ${lead} dies, resigns, becomes incapacitated, isn't qualified, declines to serve, is removed by a court, or loses authority for any other reason${spouse || c.partners ? ", including under paragraph 4" : ""}, I appoint ${successor}, of ${agents[1] ? address(agents[1]) : blank("Their address")}, as successor agent, with the same authority. Anyone may rely on the sworn statement of ${successor} that this has happened, unless they have notice it isn't true.`, S("709.2111(2)"), S("709.2109(1)(g)"), S("709.2119(2)"));
     say("This durable power of attorney is not terminated by subsequent incapacity of the principal except as provided in chapter 709, Florida Statutes.", S("709.2104"));
     if (spouse) say("If either of us files for divorce, annulment or legal separation, my spouse's authority ends that day.", S("709.2109(2)(b)"));
+    else if (partner && c.partners) say(`If either of us tells the other in a dated, signed paper that we are no longer together, ${lead}'s authority ends that day, and my successor agent acts.`, S("709.2109(4)"), S("709.2111(2)"));
     const RECEIVES = "Naming or changing who receives them at my death needs my initials beside Yes below. In a rollover or replacement, my agent must keep the same people, as far as the new account or policy allows.";
     b.push({ is: "heading", text: "What my agent may do" });
     say("Banking. My agent has authority to conduct banking transactions as provided in section 709.2208(1), Florida Statutes.", S("709.2208(1)"));
@@ -139,6 +140,7 @@ export function floridaForms(c: Case, trust: TrustPapers | null) {
         { is: "fields", rows: person(first, "Who speaks for your health", "health") },
         { is: "text", text: "If my health care surrogate is not willing, able, or reasonably available to perform his or her duties, I designate as my alternate health care surrogate:", law: [S("765.202(3)")] },
         { is: "fields", rows: person(second, first ? "Who speaks for your health if your first choice can't" : "Who speaks for your health", "health") },
+        ...(c.partners && first ? [{ is: "text", text: `If either of us tells the other in a dated, signed paper that we are no longer together, ${full(first)} stops being my surrogate that day and my alternate serves. This counts whether or not I initial any line below.`, law: [S("765.202(3)")] } satisfies Block] : []),
         ...(s.married && first ? [{ is: "text", text: `If ${full(first)} or I file for divorce, annulment or legal separation, ${full(first)} stops being my surrogate that day and my alternate serves. This counts whether or not I initial any line below.`, law: [S("765.104(2)"), S("765.202(3)")] } satisfies Block] : []),
         { is: "heading", text: "Instructions for health care" },
         { is: "text", text: "I authorize my health care surrogate to:" },

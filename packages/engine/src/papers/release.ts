@@ -27,7 +27,7 @@ export function releasePaper(c: Case, law: StateLaw, trust: TrustPapers | null) 
       { is: "text", text: `Notes a therapist or a drug or alcohol counselor keeps apart from my record aren't covered either way. Marking No doesn't limit what my ${law.release.agent} may see under that paper.` },
       { is: "text", text: "Why: I am asking for it myself, so the people above can help me and find out how I am." },
       { is: "text", text: "How long it lasts: until two years after I die, unless I cancel it first." },
-      ...(s.married ? [{ is: "text", text: `${law.parting.files} this permission ends for my spouse that day. It goes on for anyone else named.` } satisfies Block] : []),
+      ...(s.married ? [{ is: "text", text: `${law.parting.files} this permission ends for my spouse that day. It goes on for anyone else named.` } satisfies Block] : c.partners ? [{ is: "text", text: `If either of us tells the other in a dated, signed paper that we are no longer together, this permission ends for that one that day. It goes on for anyone else named.` } satisfies Block] : []),
       { is: "text", text: "I can cancel this at any time by telling my health care provider or plan in writing. That doesn't undo what was shared before they heard from me." },
       { is: "text", text: "I don't have to sign this. My treatment, payment, enrollment in a health plan and eligibility for benefits don't depend on it." },
       { is: "text", text: "Once shared, my information could be passed on by whoever receives it, and federal privacy rules may no longer protect it. A copy is as good as the original." },

@@ -38,7 +38,7 @@ export const FLORIDA: StateLaw = {
     if (trust && (spouse || people > 0)) say(`If I own a home that Florida's constitution protects, and the law lets me leave it by will, I give it ${spouse ? "to my spouse outright, if my spouse survives me" : ""}${spouse && people > 0 ? ". If not, I give it " : ""}${people > 0 ? `separately to the trustee of ${trust.name}, or if that trust can't take it, to the trustee in 3.2, for the people (but not any charity) who share in that trust after ${two ? "we have both died" : "my death"}, each having their part of the home itself in proportion to their shares` : ""}. It isn't part of my remaining estate. Neither the home nor what it sells for may be used to pay my debts, taxes or costs.`, S("732.4015(1)"), S("736.1109"), S("733.607(1)"));
     if (!trust && people > 0) say(`If this will leaves the home I live in, or a share in it, to a person under ${MINORS.under} on the day I die, I give it to the custodian named for them in Article 5, as custodian for that person under the Florida Uniform Transfers to Minors Act, who may keep, rent or sell it. This lasts until ${MINORS.until}, or the latest earlier age the law allows. My personal representative may sign and record what is needed to show this.`, S("710.104"), S("710.106"), S("710.123(1)"), S("733.607(1)"));
     },
-    raising: (two) => (two ? " I have also signed, or mean to sign, a separate declaration that says the same." : ""),
+    raising: (together) => (together ? " I have also signed, or mean to sign, a separate declaration that says the same." : ""),
     signs: (id, { full }) => [{ is: "together", blocks: [
         { is: "text", text: `I sign this will on ____________________, ________, at ______________________________, Florida. It has ______ pages, counting this one and not the affidavit.` },
         { is: "sign", lines: [`Signature of ${full(id)}`] },
@@ -92,6 +92,7 @@ export const FLORIDA: StateLaw = {
     proofDirected: true,
     debts: (two) => `${two ? "When either of us dies" : "When I die"}, the trustee files a notice of trust with the court, and pays what the personal representative says in writing is needed for ${two ? "that person's" : "my"} debts, taxes and costs, if ${two ? "their" : "my"} estate can't.${two ? " It comes from that person's own part." : ""} A home protected by Florida's constitution isn't used for this. The trustee may hold back what these may need before handing over a share.`,
     lockedHome: "A home of the one who died that Florida's constitution protects isn't part of the Locked Part. It goes to whoever is left outright if the law allows, and if not, as the law requires.",
+    small: "section 736.0414(1), Florida Statutes",
     proofSection: "section 736.1017, Florida Statutes",
     witnessed: (names, two) => [
         { is: "text", text: `${names} signed this trust at the end, in front of us both. In front of ${two ? "both of them" : "them"} and of each other, we now sign as witnesses. We are both at least 18.`, law: [S("736.0403(2)(b)"), S("732.502")] },
@@ -129,10 +130,13 @@ export const FLORIDA: StateLaw = {
   forms: floridaForms,
   stops: {
     childAge: true,
-    home: ({ home, homeShared, minors, childrenEqually, s }, no, attorney) => {
-      if (home && !homeShared && minors.length) no(`Florida doesn't let a will leave the home you live in while you have a child under 18, and yours isn't owned by you both.`, attorney);
+    home: ({ home, homeShared, minors, allEqual, whose, facts, s }, no, attorney) => {
+      // Half each, with nobody's name on the other half: a will can leave a half only where its owner has no child under 18.
+      if (homeShared && !s.married && facts.survivorDeed === false && minors.length) no("Your deed doesn't pass the home to whoever lives longer, so half of it belongs to each of you. Florida doesn't let a will leave a half while its owner has a child under 18.", `${attorney} A new deed may fix it.`);
+      const owner = home?.owners[0];
+      if (home && !homeShared && (s.two ? minors.some((m) => whose(m) === "both" || whose(m) === owner) : minors.length > 0)) no(`Florida doesn't let a will leave the home you live in while you have a child under 18, and yours isn't owned by you both.`, attorney);
       if (home && !homeShared && s.married) no("Only one of you owns the home. Florida limits who it can be left to when you're married.", attorney);
-      if (minors.length && home && !childrenEqually) no("If you both die while a child is under 18, Florida decides who gets the home, and it may not match who you've chosen.", attorney);
+      if (minors.length && home && !allEqual) no("If you both die while a child is under 18, Florida decides who gets the home, and it may not match who you've chosen.", attorney);
     },
   },
   look: floridaLook,

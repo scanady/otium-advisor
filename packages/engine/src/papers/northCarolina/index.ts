@@ -35,7 +35,7 @@ export const NORTH_CAROLINA: StateLaw = {
     guardianBond: " I direct that no guardian I ask for has to give a bond.",
     bond: "No personal representative has to post a bond, whether or not they live in North Carolina.",
     land: `This covers land and buildings too. Any share in them that this will leaves to a person under ${MINORS.under} on the day I die, I give to the custodian named for them here, as custodian for that person under the ${MINORS.act}, who may keep, rent or sell it.`,
-    raising: (two) => (two ? " We have each named the same people in our own wills." : ""),
+    raising: (together) => (together ? " We have each named the same people in our own wills." : ""),
     signs: (id, { full }) => [
       { is: "together", blocks: [
         { is: "text", text: `I, ${full(id)}, the testator, sign my name to this instrument this ______ day of ____________________, ________ and being first duly sworn, do hereby declare to the undersigned authority that I sign and execute this instrument as my last will and that I sign it willingly (or willingly direct another to sign for me), that I execute it as my free and voluntary act for the purposes therein expressed, and that I am eighteen years of age or older, of sound mind, and under no constraint or undue influence. It has ______ pages, counting this one.`, law: [S("31-3.3"), S("31-11.6(a)")] },
@@ -94,6 +94,7 @@ export const NORTH_CAROLINA: StateLaw = {
     lockedHome: "A home can be part of the Locked Part. Whoever is left may live there for life without paying rent, and the trust pays what it costs to keep.",
     // The words "must" and "decides they need" are what make all of it count toward a husband or wife's claim (§30-3.3A(e)(1b)).
     lockedPays: "The trustee must pay whoever is left all the income of the Locked Part, at least once a year, and may never hold it back. The trustee must also pay them, or pay for them, out of the rest of it, what the trustee decides they need for health, maintenance and support in their usual way of life.",
+    small: "section 36C-4-414(a), North Carolina General Statutes",
     proofSection: "section 36C-10-1013, North Carolina General Statutes",
     proofMore: ["Its taxpayer number is the Social Security number of someone who made it. It isn't written here, and is given separately to whoever needs it."],
     witnessed: () => [],

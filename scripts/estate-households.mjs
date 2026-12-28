@@ -124,6 +124,32 @@ export const HOUSEHOLDS = [
       },
     ),
   },
+  {
+    // Two people who aren't married, with a child of one of them from before who gets benefits. Two answers still missing.
+    id: "partners",
+    plan: withAccounts(accounts),
+    estate: estate(
+      { married: false, relatives: [...kids.map((r) => ({ ...r, childOf: "both" })), relative("e", "Ellis", "child", 30, { benefits: true }), relative("o", "Morgan", "other", 51)] },
+      {
+        aim: "finish", design: "will", blended: true, agreed: ["matters", "advice"],
+        roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" },
+        facts: { ...READY, single: null, early: null, of: { ...READY.of, e: { fullName: "Ellis Grey Example", born: `${YEAR - 30}-04-02` } } },
+      },
+    ),
+  },
+  {
+    // The same family, married, with everything answered: a quarter goes to the child from before at the first death.
+    id: "before",
+    plan: withAccounts(accounts),
+    estate: estate(
+      { relatives: [...kids.map((r) => ({ ...r, childOf: "both" })), relative("e", "Ellis", "child", 30, { childOf: "person-1" }), relative("o", "Morgan", "other", 51)] },
+      {
+        aim: "finish", design: "will", blended: true, agreed: ["matters", "advice", "plan", "in", "who", "terms", "try"],
+        roles: { first: "d", next: "o", ill: "d", health: "d", guardian: "d", guardianNext: "o" },
+        facts: { ...READY, early: 25, of: { ...READY.of, e: { fullName: "Ellis Grey Example", born: `${YEAR - 30}-04-02` } } },
+      },
+    ),
+  },
   { id: "not-started", plan: withAccounts(accounts), estate: estate({ relatives: kids }, {}) },
   {
     id: "one-person-will",

@@ -244,7 +244,13 @@ A guide for whoever is left to do it: the survivor of a couple, or whoever is in
 
 **What the long trust fixes for them**, because nobody asked: deciding their own payments starts at 25 and investing at 30; whoever is left uses their own money before more than the locked part's income; a child either of them has later, without the other, shares only in that one's part; what someone leaves goes to the nearest branch of the family; a trust worth less than $50,000 may be closed; a home someone lives in isn't counted in the regular payment; under 18 that payment is used for them or kept; at most half of what there is to divide is set aside for a place, which may be rented out, and sold if its bills go unpaid for a year. The notes with the papers say so. The locked part follows the federal marital deduction's rules (26 U.S.C. §2056(b)(7)) and counts toward a husband or wife's claim: 80% of it in Florida (§732.2095), all of it in North Carolina (§30-3.3A). Every trust ends within 1,000 years, Florida's limit (§689.225(2)(g)), counted from the first death. The protector can't be anyone who shares in it or runs it **[law: 12, 13]**.
 
-**Not written, on purpose:** wills for two people who aren't married, for someone whose husband or wife isn't in the plan, with children from another relationship, for an heir on benefits, with a home that may not pass to whoever lives longer, or that leave out a child under 18. In Florida, also when only one of a couple owns the home. The app says why.
+**Not written, on purpose:** wills for someone married to a person who isn't in the plan, with a home that may not pass to a husband or wife who lives longer, or that leave out a child under 18. In Florida, also when only one of a married couple owns the home. The app says why.
+
+**Two people who aren't married** get wills, not a trust. Each leaves everything to the other first. Because the law cancels nothing when a couple like that parts, the papers do: a dated, signed paper, a marriage to someone else, or six months apart ends the partner's place in the will **[thumb]**, and the signed paper ends their jobs too.
+
+**Children from before.** The app asks whose child each one is, so that each will names only its own maker's children. It asks what they get at the first death: nothing, a quarter or half of what goes by that will **[thumb]**, and says what that comes to today. If the couple parts, the other's own children drop out. The living trust is written only when a part locks at the first death.
+
+**Someone on SSI or Medicaid.** Their share is held in a trust inside the will, for their life, by a trustee who may pay for things and never has to (SSA POMS SI 01120.200). It is never handed to them, and no state is paid back from it. Florida can still give part of a home straight to them while a child is under 18, with or without a will, so the notes say that first.
 
 ## Sources
 
