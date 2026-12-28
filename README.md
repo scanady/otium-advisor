@@ -10,7 +10,7 @@
 
 <sub>The sample household that ships with Kumiren. Every figure is made up.</sub>
 
-> **For personal use only.** Kumiren is a planning tool, not financial, tax or legal advice. No attorney has reviewed the papers it drafts, so have one check them before you sign anything. See [USAGE.md](USAGE.md).
+> **For personal use only.** Kumiren is a planning tool, not financial, tax or legal advice. No attorney has reviewed the papers it drafts, so have one check them before you sign anything. See [USAGE.md](USAGE.md) and the [license](LICENSE.md), which doesn't allow commercial use.
 
 ## Why Kumiren?
 
@@ -209,7 +209,9 @@ What only a rendered page can show is measured by the checks recipe in [`docs/re
 
 ## License
 
-This repository doesn't include a license yet.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share Kumiren for any noncommercial purpose. You may not sell it or use it commercially. That makes it source-available, not open source. The packages it depends on, and the copies of state laws in `packages/engine/law/`, keep their own terms.
+
+To use it commercially, ask first: open an issue.
 
 ## Additional resources
 

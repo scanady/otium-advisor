@@ -15,11 +15,17 @@ Kumiren Estate drafts wills, trusts, powers of attorney and health papers from y
 
 Kumiren Freedom's figures rest on the assumptions you give it and on tax and Social Security rules that change. Nothing in it is a promise. Before a decision you can't undo, such as when to retire or claim Social Security, check with a fee-only planner or a tax advisor.
 
-## Please don't use it for other people
+## No commercial use
 
-Don't use Kumiren to prepare papers for anyone outside your household, sell what it makes, or offer it to others as a service. States have rules about who may prepare legal papers. North Carolina, for one, sets conditions for websites that offer software like this, including review by an attorney licensed there ([N.C.G.S. §84-2.2](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_84/GS_84-2.2.html)). Kumiren hasn't had that review.
+The [license](LICENSE.md) lets you use, change and share Kumiren for any noncommercial purpose. It doesn't let you sell it, sell a service built on it, or use it commercially in any other way. The license is what counts; this page only explains it.
 
-The code is public so that people can read it, check it and help improve it. The repository has no license yet: see the [README](README.md#license).
+Paying an attorney to review your own papers is fine. That is what they are for.
+
+## Please don't prepare papers for other people
+
+The license doesn't cover this, so we ask: don't use Kumiren to prepare legal papers for anyone outside your household, even for free. States have rules about who may prepare legal papers. North Carolina, for one, sets conditions for websites that offer software like this, including review by an attorney licensed there ([N.C.G.S. §84-2.2](https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_84/GS_84-2.2.html)). Kumiren hasn't had that review.
+
+The code is public so that people can read it, check it and help improve it.
 
 ## Keep your own plan private
 

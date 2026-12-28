@@ -74,3 +74,7 @@ More: [Developing Kumiren](docs/development.md), [`PRODUCT.md`](PRODUCT.md) and 
 ## Questions?
 
 Open a [GitHub Discussion](../../discussions) or search existing issues first.
+
+## License
+
+Kumiren is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). By opening a pull request you agree that your contribution is under the same license, and that it is yours to give.
