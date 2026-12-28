@@ -36,6 +36,8 @@ Then:
 
 The tests in `estateDrafts.test.ts` run for every state in `STATE_LAWS` without being told about it. They check that every pointer in every paper lands, that no other state's name or law appears, that each paper says how it is signed, and that each empty point is listed here. Add tests for what is particular to the state, and compare its printed forms with the saved law, as North Carolina's do.
 
+For an attorney there: `node scripts/attorney-packet.mjs [folder]` prints one PDF for each state, with the questions we couldn't settle first (`scripts/attorney-questions.mjs`), a full set of papers for a made-up couple, and what differs for other families. Add the new state's questions there.
+
 Then read a full set aloud: `node scripts/estate-drafts.mjs --long /tmp/papers`. Have someone who didn't write it try to break the clauses. **None of this makes it reviewed by an attorney, and the app goes on saying so.**
 
 ## Florida
