@@ -2,6 +2,7 @@
   "name": "kumiren",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "description": "Kumiren: private, local-only planning for a household. One workspace for its apps and what they share.",
   "workspaces": [

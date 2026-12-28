@@ -10,6 +10,8 @@
 
 <sub>The sample household that ships with Kumiren. Every figure is made up.</sub>
 
+> **For personal use only.** Kumiren is a planning tool, not financial, tax or legal advice. No attorney has reviewed the papers it drafts, so have one check them before you sign anything. See [USAGE.md](USAGE.md) and the [license](LICENSE.md), which doesn't allow commercial use.
+
 ## Why Kumiren?
 
 Most people planning retirement end up with one of two things. One is a spreadsheet that gives a single number and no confidence. The other is an advisor's report built around accounts and products, not around the life they actually want. Big questions stay unanswered:
@@ -170,7 +172,7 @@ A second app on the same folder, for what happens to what you have. It suggests 
 npm run estate     # http://127.0.0.1:5321
 ```
 
-`docker compose up -d` starts both. It is planning help, not legal advice, and it doesn't write trusts. The papers it drafts are for an attorney to check, not to sign as they are. Its advice and its papers follow the [estate playbook](docs/estate-playbook.md), and no attorney has reviewed either yet.
+`docker compose up -d` starts both. It is planning help, not legal advice. The papers it drafts are for an attorney to check, not to sign as they are. Its advice and its papers follow the [estate playbook](docs/estate-playbook.md), and no attorney has reviewed either yet: read [Using Kumiren](USAGE.md) first.
 
 ## Contributing
 
@@ -207,7 +209,9 @@ What only a rendered page can show is measured by the checks recipe in [`docs/re
 
 ## License
 
-This repository doesn't include a license yet.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You may use, change and share Kumiren for any noncommercial purpose. You may not sell it or use it commercially. That makes it source-available, not open source. The packages it depends on, and the copies of state laws in `packages/engine/law/`, keep their own terms.
+
+To use it commercially, ask first: open an issue.
 
 ## Additional resources
 

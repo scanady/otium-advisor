@@ -2,6 +2,7 @@
   "name": "@kumiren/local-server",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "description": "What every Kumiren app's server shares: the household's files, their backups, and answering this machine only.",
   "exports": {
